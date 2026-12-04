@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Warm herbal poultices (kizhi) in a copper pan with steam">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1e6cd"/><stop offset="1" stop-color="#c9d6bf"/></linearGradient>
+    <linearGradient id="cu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0944f"/><stop offset="1" stop-color="#9c4f1a"/></linearGradient>
+    <radialGradient id="cloth" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#fbf7ec"/><stop offset="1" stop-color="#d9cfb4"/></radialGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <!-- steam -->
+  <g fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".7">
+    <path d="M300 250C270 210 330 190 300 150C280 120 320 100 300 70"/><path d="M400 240C370 200 430 180 400 140C380 110 420 90 400 60"/><path d="M500 250C470 210 530 190 500 150C480 120 520 100 500 70"/>
+  </g>
+  <!-- pan -->
+  <ellipse cx="400" cy="480" rx="300" ry="50" fill="#7A4E2D" opacity=".35"/>
+  <path d="M120 360H680C680 450 590 510 400 510C210 510 120 450 120 360Z" fill="url(#cu)"/>
+  <ellipse cx="400" cy="360" rx="280" ry="46" fill="#7c3d12"/>
+  <!-- kizhi bundles -->
+  <g>
+    <circle cx="300" cy="330" r="82" fill="url(#cloth)"/>
+    <path d="M300 248V220M278 252L268 226M322 252L332 226" stroke="#c9b98f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M240 330Q300 380 360 330M232 300Q300 350 368 300" stroke="#c9b98f" stroke-width="3" fill="none"/>
+    <circle cx="500" cy="340" r="82" fill="url(#cloth)"/>
+    <path d="M500 258V230M478 262L468 236M522 262L532 236" stroke="#c9b98f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M440 340Q500 390 560 340M432 310Q500 360 568 310" stroke="#c9b98f" stroke-width="3" fill="none"/>
+  </g>
+  <!-- herbs on rim -->
+  <g fill="#1F4D3A"><path d="M130 390C150 350 190 350 210 390C190 420 150 420 130 390Z"/><path d="M590 395C610 355 650 355 670 395C650 425 610 425 590 395Z" fill="#2d6a4d"/></g>
+  <g fill="#C79A3B"><circle cx="400" cy="420" r="9"/><circle cx="430" cy="432" r="7"/><circle cx="370" cy="434" r="7"/></g>
+</svg>

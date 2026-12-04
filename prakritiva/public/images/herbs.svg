@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Fresh Ayurvedic herbs: tulsi, neem and turmeric">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9efe3"/><stop offset="1" stop-color="#b9cdb4"/></linearGradient>
+    <path id="leaf" d="M0 0C14-26 52-26 66 0C52 26 14 26 0 0Z"/>
+    <path id="leafv" d="M0 0C14-26 52-26 66 0C52 26 14 26 0 0Z M6 0H60" />
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="610" cy="170" r="120" fill="#C79A3B" opacity=".25"/>
+  <circle cx="610" cy="170" r="80" fill="#C79A3B" opacity=".25"/>
+  <!-- tulsi sprig -->
+  <g transform="translate(180 560)" stroke="#2c5a3f" stroke-width="5" fill="none" stroke-linecap="round"><path d="M0 0C-10-120 20-240 0-400"/></g>
+  <g fill="#1F4D3A">
+    <use href="#leaf" transform="translate(178 440) rotate(-35)"/><use href="#leaf" transform="translate(182 440) rotate(-145) scale(1,-1)" fill="#2d6a4d"/>
+    <use href="#leaf" transform="translate(172 360) rotate(-30)" fill="#2d6a4d"/><use href="#leaf" transform="translate(176 360) rotate(-150) scale(1,-1)"/>
+    <use href="#leaf" transform="translate(166 280) rotate(-35)"/><use href="#leaf" transform="translate(170 280) rotate(-145) scale(1,-1)" fill="#3b7d5c"/>
+    <use href="#leaf" transform="translate(172 200) rotate(-80) scale(.8)" fill="#2d6a4d"/>
+  </g>
+  <!-- neem branch -->
+  <g stroke="#3d5a2e" stroke-width="5" fill="none" stroke-linecap="round"><path d="M360 570C380 450 330 330 420 220"/></g>
+  <g fill="#7A9E7E">
+    <use href="#leaf" transform="translate(372 480) rotate(-60) scale(.9)"/><use href="#leaf" transform="translate(372 480) rotate(-120) scale(.9)" fill="#5d8a62"/>
+    <use href="#leaf" transform="translate(358 400) rotate(-40) scale(.9)" fill="#5d8a62"/><use href="#leaf" transform="translate(358 400) rotate(-140) scale(.9)"/>
+    <use href="#leaf" transform="translate(372 320) rotate(-55) scale(.85)"/><use href="#leaf" transform="translate(372 320) rotate(-125) scale(.85)" fill="#5d8a62"/>
+    <use href="#leaf" transform="translate(400 250) rotate(-70) scale(.8)" fill="#5d8a62"/>
+  </g>
+  <!-- turmeric roots -->
+  <g transform="translate(520 500)">
+    <rect x="0" y="0" width="150" height="34" rx="17" fill="#d19a2a" transform="rotate(-12)"/>
+    <rect x="40" y="26" width="140" height="32" rx="16" fill="#b8831f" transform="rotate(8)"/>
+    <rect x="-20" y="40" width="130" height="30" rx="15" fill="#e0ae43" transform="rotate(-4)"/>
+  </g>
+  <!-- small flowers -->
+  <g fill="#fff" opacity=".9"><circle cx="560" cy="420" r="9"/><circle cx="580" cy="408" r="9"/><circle cx="600" cy="420" r="9"/><circle cx="580" cy="432" r="9"/></g>
+  <circle cx="580" cy="420" r="7" fill="#C79A3B"/>
+</svg>
