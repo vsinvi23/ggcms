@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+  body { @apply bg-cream font-sans text-ink antialiased; }
+  h1, h2, h3, h4 { @apply font-serif; }
+  :focus-visible { outline: 2px solid #C79A3B; outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+}
+
+.botanical-bg {
+  background-image: var(--img-leaf),
+    radial-gradient(circle at 20% 20%, rgba(122,158,126,0.22) 0, transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(199,154,59,0.14) 0, transparent 45%);
+}
+.leaf-bg { background-image: var(--img-leaf); }
+.leaf-bg-dark { background-image: var(--img-leaf-light); }
+.mandala-bg { position: relative; isolation: isolate; }
+.mandala-bg::before {
+  content: ""; position: absolute; z-index: -1; width: 640px; height: 640px; right: -180px; top: -120px;
+  background: var(--img-mandala) center/contain no-repeat; opacity: .5; pointer-events: none;
+  animation: slow-spin 120s linear infinite;
+}
+.divider { height: 40px; background: var(--img-divider) center/contain no-repeat; }
+@keyframes slow-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mandala-bg::before { animation: none; } }

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Warm medicated oil poured from a copper vessel, as in Shirodhara">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9efe3"/><stop offset="1" stop-color="#a9c2a6"/></linearGradient>
+    <linearGradient id="cu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0944f"/><stop offset="1" stop-color="#a8581f"/></linearGradient>
+    <linearGradient id="oil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1c653"/><stop offset="1" stop-color="#c79a3b"/></linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="300" r="230" fill="#fff" opacity=".25"/>
+  <!-- hanging vessel -->
+  <path d="M400 0V70" stroke="#6b4a2a" stroke-width="6"/>
+  <path d="M310 90H490C490 150 460 200 400 210C340 200 310 150 310 90Z" fill="url(#cu)"/>
+  <rect x="300" y="78" width="200" height="22" rx="11" fill="#c06f2d"/>
+  <!-- oil stream -->
+  <path d="M396 210C396 260 392 300 398 350H404C410 300 404 260 404 210Z" fill="url(#oil)"/>
+  <!-- ripples + bowl -->
+  <ellipse cx="400" cy="390" rx="90" ry="16" fill="none" stroke="#C79A3B" stroke-width="4" opacity=".8"/>
+  <ellipse cx="400" cy="390" rx="140" ry="26" fill="none" stroke="#C79A3B" stroke-width="3" opacity=".5"/>
+  <path d="M230 400H570C570 480 500 530 400 530C300 530 230 480 230 400Z" fill="url(#cu)"/>
+  <ellipse cx="400" cy="400" rx="170" ry="30" fill="url(#oil)"/>
+  <!-- lotus petals -->
+  <g fill="#f6d5dc" stroke="#d98aa0" stroke-width="2">
+    <path d="M110 500C90 450 110 420 140 400C170 420 180 450 160 500Z"/>
+    <path d="M140 500C130 440 160 410 200 400C220 430 210 470 170 500Z"/>
+    <path d="M80 500C70 450 90 430 110 420C120 450 130 470 120 500Z"/>
+  </g>
+  <path d="M60 520H260" stroke="#2d6a4d" stroke-width="6" stroke-linecap="round"/>
+  <g fill="#1F4D3A"><path d="M620 540C650 500 700 500 730 540C700 570 650 570 620 540Z"/><path d="M660 540H724" stroke="#9fc09b" stroke-width="2"/></g>
+</svg>

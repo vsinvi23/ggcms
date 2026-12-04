@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Illustrated portrait of an Ayurvedic doctor">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfeadf"/><stop offset="1" stop-color="#8fb394"/></linearGradient>
+  <path id="leaf" d="M0 0C14-26 52-26 66 0C52 26 14 26 0 0Z"/></defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <g fill="#1F4D3A" opacity=".25"><use href="#leaf" transform="translate(80 120) rotate(-30) scale(1.6)"/><use href="#leaf" transform="translate(690 150) rotate(-150) scale(1.6)"/><use href="#leaf" transform="translate(120 480) rotate(-60) scale(1.3)"/><use href="#leaf" transform="translate(700 480) rotate(-120) scale(1.3)"/></g>
+  <!-- body -->
+  <path d="M180 600C190 450 280 410 400 410C520 410 610 450 620 600Z" fill="#ffffff"/>
+  <path d="M400 410L330 600H470Z" fill="#2F6F6A"/>
+  <path d="M340 415C350 470 380 500 400 500C420 500 450 470 460 415" fill="none" stroke="#1F4D3A" stroke-width="10"/>
+  <circle cx="470" cy="520" r="18" fill="none" stroke="#1F4D3A" stroke-width="8"/>
+  <!-- neck + head -->
+  <rect x="370" y="360" width="60" height="60" rx="20" fill="#c68e65"/>
+  <ellipse cx="400" cy="290" rx="82" ry="98" fill="#d49d72"/>
+  <!-- hair + bun -->
+  <path d="M316 290C310 190 360 170 400 170C450 170 495 195 484 290C470 240 440 215 400 215C360 215 330 240 316 290Z" fill="#2a1d16"/>
+  <circle cx="400" cy="150" r="38" fill="#2a1d16"/>
+  <!-- face -->
+  <circle cx="368" cy="295" r="7" fill="#2a1d16"/><circle cx="432" cy="295" r="7" fill="#2a1d16"/>
+  <path d="M376 340C392 354 408 354 424 340" stroke="#8a3d2a" stroke-width="6" fill="none" stroke-linecap="round"/>
+  <circle cx="400" cy="248" r="6" fill="#C79A3B"/>
+</svg>
