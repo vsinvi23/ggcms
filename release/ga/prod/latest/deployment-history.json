@@ -1,21 +1,36 @@
 {
   "environment": "prod",
   "last_deployment": {
-    "timestamp": "2026-11-02T02:00:58Z",
+    "timestamp": "2026-11-02T03:16:04Z",
     "project_id": "ggcms-free-tier-vivek",
     "region": "us-central1",
-    "git_commit": "fe956a29",
+    "git_commit": "305a5c64",
     "status": "SUCCESS",
     "deployed_deltas": [
-      "db@v1.8.0"
+      "db@v1.9.0"
     ],
     "components": {
-      "ui": "1.8.0",
-      "backend": "1.8.0",
-      "db": "1.8.0"
+      "ui": "1.9.0",
+      "backend": "1.9.0",
+      "db": "1.9.0"
     }
   },
   "history": [
+    {
+      "timestamp": "2026-11-02T03:16:04Z",
+      "project_id": "ggcms-free-tier-vivek",
+      "region": "us-central1",
+      "git_commit": "305a5c64",
+      "status": "SUCCESS",
+      "deployed_deltas": [
+        "db@v1.9.0"
+      ],
+      "components": {
+        "ui": "1.9.0",
+        "backend": "1.9.0",
+        "db": "1.9.0"
+      }
+    },
     {
       "timestamp": "2026-11-02T02:00:58Z",
       "project_id": "ggcms-free-tier-vivek",

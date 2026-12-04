@@ -1,0 +1,22 @@
+{
+  "system_version": "1.7.0",
+  "build_timestamp": "2026-11-02T03:06:40Z",
+  "git_commit": "305a5c64",
+  "components": {
+    "ui": {
+      "version": "1.9.0",
+      "package": "gg-cms/frontend/react-ui",
+      "description": "GG-CMS React SPA Frontend"
+    },
+    "backend": {
+      "version": "1.9.0",
+      "package": "gg-cms/backend/go-cms",
+      "description": "GG-CMS Go Backend API Service"
+    },
+    "db": {
+      "version": "1.9.0",
+      "package": "gg-cms/backend/go-cms/migrations",
+      "description": "PostgreSQL & MongoDB Schemas"
+    }
+  }
+}

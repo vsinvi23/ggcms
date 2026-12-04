@@ -182,6 +182,16 @@
   border: none !important;
 }
 
+/* ─── Interactive Collapsible Code Wrapper ─── */
+.code-collapsible-wrapper pre {
+  margin-bottom: 0 !important;
+  border-radius: 0 !important;
+  border: none !important;
+}
+.code-collapsible-header:hover {
+  background-color: hsl(var(--muted));
+}
+
 /* ─── Educative-style Article Reader ─── */
 .educative-article-reader h1,
 .educative-article-reader h2,

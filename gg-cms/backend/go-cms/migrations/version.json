@@ -1,8 +1,8 @@
 {
   "name": "db-migrations",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "PostgreSQL Schema Migrations",
   "last_migration": "006_ai.sql",
-  "updated_at": "2026-11-02T02:00:58Z",
+  "updated_at": "2026-11-02T03:16:04Z",
   "db_schema_hash": "sha256:e8042882d8bbd48ce233002db9f16c85ebf9b6f382459dc6a9e1148926e3624b"
 }

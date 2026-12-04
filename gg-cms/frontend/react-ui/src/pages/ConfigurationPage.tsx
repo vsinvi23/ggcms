@@ -12,7 +12,8 @@ import { TagsTab } from '@/components/configuration/TagsTab';
 import { ContentTypesTab } from '@/components/configuration/ContentTypesTab';
 import {
   LearningPathsTab,
-  
+  PracticeTracksTab,
+  InterviewPathsTab,
 } from '@/components/configuration/LearningPathsTab';
 import { ReviewerGroupsTab } from '@/components/configuration/ReviewerGroupsTab';
 import { ErrorAuditLogsTab } from '@/components/configuration/ErrorAuditLogsTab';
@@ -152,10 +153,30 @@ export default function ConfigurationPage() {
                   >
                     <Route className="w-3.5 h-3.5" /> Learning Paths
                   </button>
-                  
-                  
-                  
-                  
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('practice-tracks')}
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border',
+                      activeTab === 'practice-tracks'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border-transparent',
+                    )}
+                  >
+                    <Target className="w-3.5 h-3.5" /> Practice Tracks
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('interview-paths')}
+                    className={cn(
+                      'px-3 py-1.5 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer border',
+                      activeTab === 'interview-paths'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground border-transparent',
+                    )}
+                  >
+                    <BookOpen className="w-3.5 h-3.5" /> Interview Tracks
+                  </button>
                 </div>
               </div>
 
@@ -212,10 +233,12 @@ export default function ConfigurationPage() {
               <TabsTrigger value="learning-paths" className="gap-2 rounded-lg text-xs font-semibold">
                 <Route className="w-4 h-4" /> Learning Paths
               </TabsTrigger>
-              
-              
-              
-              
+              <TabsTrigger value="practice-tracks" className="gap-2 rounded-lg text-xs font-semibold">
+                <Target className="w-4 h-4" /> Practice Tracks
+              </TabsTrigger>
+              <TabsTrigger value="interview-paths" className="gap-2 rounded-lg text-xs font-semibold">
+                <BookOpen className="w-4 h-4" /> Interview Tracks
+              </TabsTrigger>
               <TabsTrigger value="reviewer-groups" className="gap-2 rounded-lg text-xs font-semibold">
                 <Users className="w-4 h-4" /> Reviewer Groups
               </TabsTrigger>
@@ -242,13 +265,13 @@ export default function ConfigurationPage() {
             <LearningPathsTab />
           </TabsContent>
 
-          
+          <TabsContent value="practice-tracks" className="mt-0 focus-visible:outline-none">
+            <PracticeTracksTab />
+          </TabsContent>
 
-          
-
-          
-
-          
+          <TabsContent value="interview-paths" className="mt-0 focus-visible:outline-none">
+            <InterviewPathsTab />
+          </TabsContent>
 
           <TabsContent value="reviewer-groups" className="mt-0 focus-visible:outline-none">
             <ReviewerGroupsTab />

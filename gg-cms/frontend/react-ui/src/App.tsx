@@ -192,6 +192,7 @@ const App = () => (
                 <Route path="/dashboard/content" element={<ProtectedRoute><ContentManagement /></ProtectedRoute>} />
                 <Route path="/dashboard/courses" element={<ProtectedRoute><CourseManagement /></ProtectedRoute>} />
                 <Route path="/dashboard/assessments" element={<ProtectedRoute><AssessmentManagement /></ProtectedRoute>} />
+                <Route path="/dashboard/learning-paths" element={<ProtectedRoute><LearningPathManagement /></ProtectedRoute>} />
                 <Route path="/dashboard/courses/create" element={<ProtectedRoute><CourseCreator /></ProtectedRoute>} />
                 <Route path="/dashboard/assessments/create" element={<ProtectedRoute><AssessmentCreator /></ProtectedRoute>} />
                 <Route path="/dashboard/courses/:id/edit" element={<ProtectedRoute><CourseCreator /></ProtectedRoute>} />
@@ -208,6 +209,7 @@ const App = () => (
                 <Route path="/workspace/content" element={<ProtectedRoute><ContentManagement /></ProtectedRoute>} />
                 <Route path="/workspace/courses" element={<ProtectedRoute><CourseManagement /></ProtectedRoute>} />
                 <Route path="/workspace/assessments" element={<ProtectedRoute><AssessmentManagement /></ProtectedRoute>} />
+                <Route path="/workspace/learning-paths" element={<ProtectedRoute><LearningPathManagement /></ProtectedRoute>} />
                 <Route path="/workspace/courses/create" element={<ProtectedRoute><CourseCreator /></ProtectedRoute>} />
                 <Route path="/workspace/assessments/create" element={<ProtectedRoute><AssessmentCreator /></ProtectedRoute>} />
                 <Route path="/workspace/courses/:id/edit" element={<ProtectedRoute><CourseCreator /></ProtectedRoute>} />

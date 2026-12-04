@@ -227,9 +227,15 @@ export default function PublicArticleView() {
     }
   }, [article?.contentFormat, isTiptapDiffMode, activeBody]);
 
+  const [imageError, setImageError] = useState(false);
+
   const displayBodyHtml = article?.contentFormat === 'tiptap' && !isTiptapDiffMode
     ? tiptapDisplayBodyHtml
     : syncDisplayBodyHtml;
+
+  useEffect(() => {
+    setImageError(false);
+  }, [article?.id, article?.thumbnailUrl]);
 
   useEffect(() => {
     if (articleBodyRef.current) {
@@ -238,6 +244,87 @@ export default function PublicArticleView() {
       }
       articleBodyRef.current.querySelectorAll('pre code').forEach((block) => {
         hljs.highlightElement(block as HTMLElement);
+      });
+
+      // Enhance code blocks with a Collapse / Expand toggle
+      articleBodyRef.current.querySelectorAll('pre').forEach((pre) => {
+        if (pre.closest('.mermaid') || pre.getAttribute('data-code-enhanced') === 'true') return;
+        pre.setAttribute('data-code-enhanced', 'true');
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-collapsible-wrapper border border-border rounded-xl overflow-hidden my-4 bg-muted/40';
+
+        const header = document.createElement('div');
+        header.className = 'code-collapsible-header flex items-center justify-between px-3 py-1.5 bg-muted/70 border-b border-border text-xs text-muted-foreground select-none';
+
+        const codeEl = pre.querySelector('code');
+        let langName = '';
+        if (codeEl) {
+          const match = codeEl.className.match(/language-([a-zA-Z0-9_-]+)/);
+          if (match && match[1]) {
+            langName = match[1];
+          }
+        }
+        if (!langName) {
+          const parentLang = pre.closest('.code-block')?.querySelector('.code-lang');
+          if (parentLang) langName = parentLang.textContent || '';
+        }
+
+        const leftDiv = document.createElement('div');
+        leftDiv.className = 'flex items-center gap-2 font-mono font-semibold uppercase tracking-wider text-[11px] text-foreground/80';
+        leftDiv.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-primary/70"></span><span>${langName || 'Code'}</span>`;
+
+        const rightDiv = document.createElement('div');
+        rightDiv.className = 'flex items-center gap-1';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'text-[11px] font-sans px-2 py-0.5 rounded hover:bg-background/80 text-muted-foreground hover:text-foreground transition-colors cursor-pointer';
+        copyBtn.textContent = 'Copy';
+        copyBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const text = codeEl ? codeEl.textContent || '' : pre.textContent || '';
+          navigator.clipboard.writeText(text).then(() => {
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
+          }).catch(() => {
+            toast.error('Failed to copy code');
+          });
+        });
+
+        const toggleBtn = document.createElement('button');
+        toggleBtn.type = 'button';
+        toggleBtn.className = 'flex items-center gap-1 text-[11px] font-sans px-2 py-0.5 rounded hover:bg-background/80 text-muted-foreground hover:text-foreground transition-colors cursor-pointer';
+        toggleBtn.innerHTML = `<span>Collapse</span><svg class="code-toggle-chevron w-3.5 h-3.5 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+
+        let isCollapsed = false;
+        const toggleCollapse = () => {
+          isCollapsed = !isCollapsed;
+          const chevron = toggleBtn.querySelector('.code-toggle-chevron');
+          if (isCollapsed) {
+            pre.style.display = 'none';
+            toggleBtn.querySelector('span')!.textContent = 'Expand';
+            if (chevron) chevron.classList.add('-rotate-90');
+            header.classList.remove('border-b');
+          } else {
+            pre.style.display = '';
+            toggleBtn.querySelector('span')!.textContent = 'Collapse';
+            if (chevron) chevron.classList.remove('-rotate-90');
+            header.classList.add('border-b');
+          }
+        };
+
+        header.style.cursor = 'pointer';
+        header.addEventListener('click', toggleCollapse);
+
+        rightDiv.appendChild(copyBtn);
+        rightDiv.appendChild(toggleBtn);
+        header.appendChild(leftDiv);
+        header.appendChild(rightDiv);
+
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(header);
+        wrapper.appendChild(pre);
       });
     }
   }, [displayBodyHtml, article?.contentFormat]);
@@ -495,7 +582,7 @@ export default function PublicArticleView() {
         onSaveRevision={handleSaveArticleRevision}
       />
 
-      <div className="max-w-[98%] xl:max-w-[1750px] mx-auto pt-4 px-4 sm:px-6">
+      <div className="max-w-[1520px] mx-auto pt-6 pb-16 px-4 sm:px-6 lg:px-8">
         {/* ── Privileged Admin Visual Diff Banner Overlay ─────────────────── */}
         {hasPendingDraft && (isAdmin || isMasterAdmin) && (
           <ContentDiffOverlay
@@ -525,9 +612,9 @@ export default function PublicArticleView() {
           <span className="text-foreground truncate max-w-[200px]">{article.title || 'Untitled'}</span>
         </nav>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-start">
           {/* LEFT RAIL: Related Content & Next Steps */}
-          <aside className="hidden lg:block lg:col-span-2 space-y-4 lg:sticky lg:top-24">
+          <aside className="hidden lg:block lg:col-span-3 xl:col-span-2 space-y-4 lg:sticky lg:top-24">
             {relatedItems.length > 0 && (
               <Card className="rounded-2xl border border-border p-4 space-y-3 shadow-sm bg-card">
                 <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -572,7 +659,7 @@ export default function PublicArticleView() {
           </aside>
 
           {/* MAIN ARTICLE CONTENT */}
-          <article className="lg:col-span-8 w-full min-w-0">
+          <article className="lg:col-span-9 xl:col-span-7 w-full min-w-0 bg-card/60 backdrop-blur-xs border border-border/70 rounded-2xl p-6 sm:p-8 lg:p-10 shadow-xs">
             {/* Header Section */}
             <header className="mb-8">
               <div className="flex items-center gap-2 mb-4 flex-wrap">
@@ -717,16 +804,18 @@ export default function PublicArticleView() {
             )}
 
             {/* Featured Image */}
-            <div className="relative aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-primary/10 to-accent/10 mb-10">
-              <img
-                src={thumbnailUrl}
-                alt={article.title || 'Article thumbnail'}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = 'none';
-                }}
-              />
-            </div>
+            {thumbnailUrl && !imageError && (
+              <div className="relative aspect-video rounded-2xl overflow-hidden bg-gradient-to-br from-primary/10 to-accent/10 mb-10">
+                <img
+                  src={thumbnailUrl}
+                  alt={article.title || 'Article thumbnail'}
+                  className="w-full h-full object-cover"
+                  onError={() => {
+                    setImageError(true);
+                  }}
+                />
+              </div>
+            )}
 
             {/* Article Content */}
             <div className="prose prose-lg max-w-none">
@@ -814,12 +903,14 @@ export default function PublicArticleView() {
 
           {/* Desktop right-rail table of contents */}
           {showToc && (
-            <aside className="hidden lg:block lg:col-span-2 sticky top-24">
-              <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
-                <List className="w-4 h-4" />
-                On this page
-              </h2>
-              {renderTocList()}
+            <aside className="hidden xl:block xl:col-span-3 sticky top-24">
+              <Card className="rounded-2xl border border-border/70 p-4 bg-card/60 backdrop-blur-xs shadow-xs">
+                <h2 className="text-sm font-semibold text-foreground mb-3 flex items-center gap-2">
+                  <List className="w-4 h-4 text-primary" />
+                  On this page
+                </h2>
+                {renderTocList()}
+              </Card>
             </aside>
           )}
         </div>

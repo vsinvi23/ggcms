@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import {
   Users, UserCheck, UserX, UserPlus, Shield, UserCog, ArrowRight, CheckSquare, BookOpen,
-  Bell, Sparkles, Zap, Flame, Compass, Bookmark, Clock, Layers, FileText, Settings2, BarChart3, Bot, Check, Target, Briefcase
+  Bell, Sparkles, Zap, Flame, Compass, Bookmark, Clock, Layers, FileText, Settings2, BarChart3, Bot, Check, Target, Briefcase, Route
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -148,7 +148,7 @@ function AdminDashboard() {
           <span>Management Quick Launch</span>
         </h2>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Link to="/workspace/courses">
             <Card className="hover:border-primary/50 hover:shadow-md transition-all cursor-pointer group bg-card border-border/70">
               <CardContent className="p-4 flex items-center gap-4">
@@ -173,6 +173,36 @@ function AdminDashboard() {
                 <div className="flex-1 min-w-0">
                   <h3 className="font-bold text-foreground text-base group-hover:text-primary transition-colors">Article Creator</h3>
                   <p className="text-xs text-muted-foreground truncate">Draft, review & publish guides</p>
+                </div>
+                <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link to="/workspace/learning-paths">
+            <Card className="hover:border-primary/50 hover:shadow-md transition-all cursor-pointer group bg-card border-border/70">
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 group-hover:scale-105 transition-transform">
+                  <Route className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-bold text-foreground text-base group-hover:text-primary transition-colors">Learning Paths</h3>
+                  <p className="text-xs text-muted-foreground truncate">Build & manage learning tracks</p>
+                </div>
+                <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
+              </CardContent>
+            </Card>
+          </Link>
+
+          <Link to="/workspace/assessments">
+            <Card className="hover:border-primary/50 hover:shadow-md transition-all cursor-pointer group bg-card border-border/70">
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 group-hover:scale-105 transition-transform">
+                  <Target className="w-6 h-6" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-bold text-foreground text-base group-hover:text-primary transition-colors">Assessments & Practice</h3>
+                  <p className="text-xs text-muted-foreground truncate">Manage quizzes & questions</p>
                 </div>
                 <ArrowRight className="w-5 h-5 text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all" />
               </CardContent>
@@ -381,26 +411,26 @@ function UserDashboard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
         <Card
-          onClick={() => navigate('/practice')}
+          onClick={() => navigate('/workspace/assessments')}
           className="border-border/60 shadow-sm hover:shadow-md hover:border-primary/40 transition-all cursor-pointer bg-card"
         >
           <CardContent className="p-5 flex items-center gap-4">
             <div className="p-2 rounded-lg bg-primary/10 text-primary"><Target className="w-5 h-5" /></div>
             <div>
               <div className="font-bold text-foreground">Practice Hub</div>
-              <p className="text-xs text-muted-foreground">Test yourself with quizzes and assessments</p>
+              <p className="text-xs text-muted-foreground">Configure and manage practice assessments, quizzes & questions</p>
             </div>
           </CardContent>
         </Card>
         <Card
-          onClick={() => navigate('/interview-prep')}
+          onClick={() => navigate('/workspace/configuration?tab=learning-paths')}
           className="border-border/60 shadow-sm hover:shadow-md hover:border-primary/40 transition-all cursor-pointer bg-card"
         >
           <CardContent className="p-5 flex items-center gap-4">
             <div className="p-2 rounded-lg bg-primary/10 text-primary"><Briefcase className="w-5 h-5" /></div>
             <div>
               <div className="font-bold text-foreground">Interview Prep</div>
-              <p className="text-xs text-muted-foreground">Work through interview questions at your own pace</p>
+              <p className="text-xs text-muted-foreground">Configure and manage interview tracks and prep paths</p>
             </div>
           </CardContent>
         </Card>

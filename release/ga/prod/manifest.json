@@ -1,9 +1,21 @@
 {
   "system_name": "GG-CMS Production Release Registry",
   "environment": "prod",
-  "current_version": "1.6.0",
-  "last_build_at": "2026-10-25T15:33:10Z",
+  "current_version": "1.7.0",
+  "last_build_at": "2026-11-02T03:06:40Z",
   "releases": [
+    {
+      "version": "1.7.0",
+      "built_at": "2026-11-02T03:06:40Z",
+      "branch": "release",
+      "commit": "305a5c64",
+      "archive_path": "release/ga/prod/v1.7.0",
+      "components": {
+        "ui": "1.9.0",
+        "backend": "1.9.0",
+        "db": "1.9.0"
+      }
+    },
     {
       "version": "1.6.0",
       "built_at": "2026-10-25T15:33:10Z",
