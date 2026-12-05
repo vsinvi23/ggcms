@@ -5,6 +5,7 @@ export const clinic = {
   tagline: "Personalised Ayurvedic Care for Lasting Balance",
   phone: "+91 98765 43210",
   phoneHref: "tel:+919876543210",
+  whatsappBase: "https://wa.me/919876543210",
   whatsappHref:
     "https://wa.me/919876543210?text=Hello%20Prakritiva%2C%20I%20would%20like%20to%20book%20a%20consultation.",
   email: "care@prakritiva.example",

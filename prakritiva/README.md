@@ -8,13 +8,13 @@ A standalone Next.js 14 (App Router) + TypeScript + Tailwind CSS site. It is ful
 npm install
 cp .env.example .env.local   # set NEXT_PUBLIC_SITE_URL
 npm run dev                  # http://localhost:3000
-npm run build && npm start   # production
+npm run build              # static site written to out/
 npm run typecheck
 ```
 
 ## Structure
 
-- `app/` — routes (pages, `sitemap.ts`, `robots.ts`, `api/appointments`)
+- `app/` — routes (pages, `sitemap.ts`, `robots.ts`)
 - `components/` — `ui/`, `layout/`, `sections/`, `booking/`, `doctors/`, `treatments/`, `articles/`, `conditions/`
 - `lib/data/` — mock content (TS) and the repository in `index.ts`
 - `lib/utils/` — helpers and SEO/JSON-LD builders
@@ -36,7 +36,24 @@ Placeholders to replace before launch: doctor names, registration numbers, fees,
 
 ## Booking form
 
-`components/booking/booking-form.tsx` validates with Zod and React Hook Form. The server endpoint `app/api/appointments/route.ts` re-validates and is a stub. Add your CRM, email or database call where marked TODO. Add rate limiting and spam protection before launch.
+The site is fully static (no server). On submit, the validated request opens WhatsApp with the details prefilled. To post to a form service instead (Formspree, Getform, …), set `NEXT_PUBLIC_FORM_ENDPOINT` at build time.
+
+## Deploy to GitHub Pages
+
+The workflow `.github/workflows/deploy-prakritiva-pages.yml` builds `prakritiva/` as a static export and publishes it.
+
+1. Repo **Settings → Pages → Source: GitHub Actions**.
+2. Settings → Environments → github-pages: allow the `prakriti` branch to deploy.
+3. Push to `prakriti` (or run the workflow manually). The site is served at `https://<owner>.github.io/<repo>/`.
+
+Local test with the same sub-path:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/ggcms NEXT_PUBLIC_SITE_URL=http://localhost:8080/ggcms npm run build
+npx serve out -l 8080   # then open /ggcms/ via a path-mapped server
+```
+
+The preview build sets `NEXT_PUBLIC_NOINDEX=true`. Remove it when you launch for real.
 
 ## Notes
 

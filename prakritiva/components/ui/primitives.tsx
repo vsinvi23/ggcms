@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { asset } from "@/lib/utils/asset";
 import type { ImageKey } from "@/types";
 
 const variants = {
@@ -75,7 +76,7 @@ export function SiteImage({
 }: { name: ImageKey; alt: string; className?: string; priority?: boolean; sizes?: string }) {
   return (
     <div className={cn("relative aspect-[4/3] overflow-hidden bg-sage-100", className)}>
-      <Image src={`/images/${name}.svg`} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" unoptimized />
+      <Image src={asset(`/images/${name}.svg`)} alt={alt} fill sizes={sizes} priority={priority} className="object-cover" unoptimized />
     </div>
   );
 }

@@ -11,18 +11,18 @@
 }
 
 .botanical-bg {
-  background-image: url("/images/leaf-pattern.svg"),
+  background-image: var(--img-leaf),
     radial-gradient(circle at 20% 20%, rgba(122,158,126,0.22) 0, transparent 45%),
     radial-gradient(circle at 80% 70%, rgba(199,154,59,0.14) 0, transparent 45%);
 }
-.leaf-bg { background-image: url("/images/leaf-pattern.svg"); }
-.leaf-bg-dark { background-image: url("/images/leaf-pattern-light.svg"); }
+.leaf-bg { background-image: var(--img-leaf); }
+.leaf-bg-dark { background-image: var(--img-leaf-light); }
 .mandala-bg { position: relative; isolation: isolate; }
 .mandala-bg::before {
   content: ""; position: absolute; z-index: -1; width: 640px; height: 640px; right: -180px; top: -120px;
-  background: url("/images/mandala.svg") center/contain no-repeat; opacity: .5; pointer-events: none;
+  background: var(--img-mandala) center/contain no-repeat; opacity: .5; pointer-events: none;
   animation: slow-spin 120s linear infinite;
 }
-.divider { height: 40px; background: url("/images/divider.svg") center/contain no-repeat; }
+.divider { height: 40px; background: var(--img-divider) center/contain no-repeat; }
 @keyframes slow-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .mandala-bg::before { animation: none; } }

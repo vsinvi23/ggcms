@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { clinic } from "@/lib/data/clinic";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Loader2 } from "lucide-react";
@@ -36,10 +38,26 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
   async function onSubmit(values: AppointmentInput) {
     setStatus("idle");
     try {
-      const res = await fetch("/api/appointments", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(values),
-      });
-      if (!res.ok) throw new Error("failed");
+      // Static site: no server. If a form-service URL is configured (e.g. Formspree) post there;
+      // otherwise hand the request over to WhatsApp with the details prefilled.
+      const endpoint = process.env.NEXT_PUBLIC_FORM_ENDPOINT;
+      if (endpoint) {
+        const res = await fetch(endpoint, {
+          method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(values),
+        });
+        if (!res.ok) throw new Error("failed");
+      } else {
+        const lines = [
+          "Appointment request — Prakritiva",
+          `Name: ${values.name}`, `Phone: ${values.phone}`, `Email: ${values.email}`,
+          `Type: ${values.consultationType}`,
+          `Doctor: ${doctors.find((d) => d.value === values.preferredDoctor)?.label ?? "No preference"}`,
+          `Treatment: ${treatments.find((t) => t.value === values.preferredTreatment)?.label ?? "Not sure yet"}`,
+          `Date: ${values.preferredDate}`, `Time: ${values.preferredTime}`,
+          ...(values.message ? [`Message: ${values.message}`] : []),
+        ];
+        window.open(`${clinic.whatsappBase}?text=${encodeURIComponent(lines.join("\n"))}`, "_blank", "noopener,noreferrer");
+      }
       setStatus("success");
       reset();
     } catch {
@@ -52,7 +70,11 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
       <div role="status" className="rounded-card border border-trust/30 bg-trust/10 p-8 text-center">
         <CheckCircle2 aria-hidden className="mx-auto h-10 w-10 text-trust" />
         <h3 className="mt-3 font-serif text-2xl text-primary">Request received</h3>
-        <p className="mt-2 text-ink/85">Thank you. Our team will contact you shortly to confirm your appointment.</p>
+        <p className="mt-2 text-ink/85">
+          {process.env.NEXT_PUBLIC_FORM_ENDPOINT
+            ? "Thank you. Our team will contact you shortly to confirm your appointment."
+            : "WhatsApp has opened with your details. Please press Send to share your request; our team will then confirm your appointment."}
+        </p>
         <Button variant="secondary" className="mt-5" onClick={() => setStatus("idle")}>Make another request</Button>
       </div>
     );
@@ -106,7 +128,7 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
       <div className="sm:col-span-2">
         <label className="flex items-start gap-3 text-sm text-ink">
           <input type="checkbox" className="mt-1 h-5 w-5 accent-[#1F4D3A]" aria-describedby={errors.consent ? "consent-error" : undefined} {...register("consent")} />
-          <span>I agree to be contacted about my appointment and accept the <a href="/privacy-policy" className="underline">Privacy Policy</a>. *</span>
+          <span>I agree to be contacted about my appointment and accept the <Link href="/privacy-policy" className="underline">Privacy Policy</Link>. *</span>
         </label>
         {errors.consent && <p id="consent-error" role="alert" className="mt-1 text-sm text-danger">{errors.consent.message}</p>}
       </div>
@@ -117,7 +139,7 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
       )}
       <div className="sm:col-span-2">
         <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">
-          {isSubmitting ? (<><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Sending…</>) : "Request Appointment"}
+          {isSubmitting ? (<><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Sending…</>) : process.env.NEXT_PUBLIC_FORM_ENDPOINT ? "Request Appointment" : "Request via WhatsApp"}
         </Button>
         <p className="mt-3 text-xs text-ink/70">This is a request, not a confirmed booking. Do not use this form for emergencies.</p>
       </div>

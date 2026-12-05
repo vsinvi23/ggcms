@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+export const dynamic = "force-static";
 import { clinic } from "@/lib/data/clinic";
 import { getArticles, getConditions, getDoctors, getTreatments } from "@/lib/data";
 

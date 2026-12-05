@@ -10,13 +10,13 @@ export const metadata = buildMetadata({
   path: "/book",
 });
 
-export default function BookPage({ searchParams }: { searchParams: { doctor?: string; treatment?: string } }) {
+export default function BookPage() {
   return (
     <>
       <PageHeader crumbs={[{ name: "Book", path: "/book" }]} title="Book a Consultation" description="Tell us a little about you and we will confirm your slot by phone." />
       <Container className="grid gap-10 py-12 lg:grid-cols-3">
         <div className="rounded-card border border-primary/10 bg-white p-6 shadow-soft lg:col-span-2">
-          <BookingPanel defaultDoctor={searchParams.doctor} defaultTreatment={searchParams.treatment} />
+          <BookingPanel />
         </div>
         <aside className="space-y-3 text-ink/90">
           <h2 className="font-serif text-2xl text-primary">Prefer to talk?</h2>
