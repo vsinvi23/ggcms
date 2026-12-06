@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book 1 — Manuscript</title>
+<meta name="description" content="Cryptography for Modern Developers: the full illustrated story manuscript, from first cipher to leading a crypto code review.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener leaf">
+  <div class="ch-label">Book 1 of 5 · Cryptography in Practice</div>
+  <h1>Cryptography for Modern Developers</h1>
+  <p class="epigraph">"Nobody gets cryptography right by being clever. You get it right by being boring, on purpose, every single time." — Priya Raman, to Kabir, on his third day</p>
+  <div class="opener-meta"><span>14 chapters + 3 appendices</span><span>~150 pages</span><span>Python · Go · Rust · C</span><span>Beginner → Expert</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><path d="M40 150 L100 40 L160 150 Z" fill="none" stroke-width="10"/><circle cx="100" cy="115" r="18"/></svg>
+</section>
+
+<h2 id="welcome">Before you begin</h2>
+<p class="dropcap">This book follows Kabir Sethi through his first year as a backend developer at NexaSphere, a fictional connected-commerce company. He starts the way most of us did: he knows HTTPS has a padlock and that passwords should be "hashed", and not much more. Every chapter opens with something going wrong, or something the business needs, and Kabir learns the cryptography that the moment demands, with his mentor Priya Raman and a team of colleagues who each know a piece of the puzzle.</p>
+<p>You'll climb four levels in every chapter. If you're new, read everything. If you already write crypto code, skim the Level 1 story sections and slow down at Levels 3 and 4, where the engineering detail and the expert corners live.</p>
+<div class="grid">
+  <div class="card"><span class="level l1" style="margin:0">Level 1 · Intuition</span><p>A scene, an everyday analogy and a picture. No jargon, or jargon explained on the spot.</p></div>
+  <div class="card"><span class="level l2" style="margin:0">Level 2 · Mechanics</span><p>How it really works, with diagrams and small worked examples.</p></div>
+  <div class="card"><span class="level l3" style="margin:0">Level 3 · Engineering</span><p>Production code in Python, Go and Rust, parameters, pitfalls and tests.</p></div>
+  <div class="card"><span class="level l4" style="margin:0">Level 4 · Expert</span><p>Attacks, edge cases, standards detail and optional mathematics.</p></div>
+</div>
+
+<h2 id="contents">Contents</h2>
+<p class="part-label">Part I · Foundations</p>
+<div class="grid">
+  <a class="card book-card" href="ch01.html"><div class="num">1</div><h3>Why Developers Get Cryptography Wrong</h3><p>1:40 a.m., Kabir's first week: a customer can see someone else's order.</p></a>
+  <a class="card book-card" href="ch02.html"><div class="num">2</div><h3>Threat Modeling and the Data Lifecycle</h3><p>The life of one parcel order, from checkout to deletion, on a very large whiteboard.</p></a>
+  <a class="card book-card" href="ch03.html"><div class="num">3</div><h3>Randomness, Keys and Nonces</h3><p>A student predicts NexaShop's promo codes. Dice, lotteries and CSPRNGs.</p></a>
+</div>
+<p class="part-label">Part II · Primitives in Practice</p>
+<div class="grid">
+  <a class="card book-card" href="ch04.html"><div class="num">4</div><h3>Hashing, MACs and Integrity</h3><p>A carrier's webhook arrives with the wrong price.</p></a>
+  <a class="card book-card" href="ch05.html"><div class="num">5</div><h3>Symmetric Encryption and AEAD</h3><p>Rebuilding the broken order tokens from Chapter 1, properly.</p></a>
+  <a class="card book-card" href="ch06.html"><div class="num">6</div><h3>Key Exchange and Public-Key Encryption</h3><p>Talking securely to a carrier you share no secret with.</p></a>
+  <a class="card book-card" href="ch07.html"><div class="num">7</div><h3>Digital Signatures</h3><p>Who really approved this refund?</p></a>
+  <a class="card book-card" href="ch08.html"><div class="num">8</div><h3>Password Storage and Identity Protection</h3><p>Lena cracks the staging password table overnight, in the lab.</p></a>
+</div>
+<p class="part-label">Part III · Protocols for Applications</p>
+<div class="grid">
+  <a class="card book-card" href="ch09.html"><div class="num">9</div><h3>TLS 1.3 and HTTPS for Developers</h3><p>A code review finds <code>InsecureSkipVerify: true</code>.</p></a>
+  <a class="card book-card" href="ch10.html"><div class="num">10</div><h3>Certificates and PKI Essentials</h3><p>Black Friday, and a certificate that expired at midnight.</p></a>
+  <a class="card book-card" href="ch11.html"><div class="num">11</div><h3>Tokens, JOSE/JWT and API Authentication</h3><p>Kabir's own JWT verifier accepts <code>alg: none</code>.</p></a>
+  <a class="card book-card" href="ch12.html"><div class="num">12</div><h3>Application-Layer and Field-Level Encryption</h3><p>Why can support staff see full dates of birth?</p></a>
+</div>
+<p class="part-label">Part IV · Engineering Discipline</p>
+<div class="grid">
+  <a class="card book-card" href="ch13.html"><div class="num">13</div><h3>Choosing and Using Cryptographic Libraries</h3><p>An AES helper copied from a forum, and what to use instead.</p></a>
+  <a class="card book-card" href="ch14.html"><div class="num">14</div><h3>Testing and Reviewing Cryptographic Code</h3><p>Kabir leads the review, and Lena announces Operation Glass Lantern.</p></a>
+</div>
+<p class="part-label">Appendices</p>
+<div class="grid">
+  <a class="card book-card" href="appendix-a.html"><div class="num">A</div><h3>Algorithm Selection Quick Reference</h3><p>Decision trees: use this, avoid that.</p></a>
+  <a class="card book-card" href="appendix-b.html"><div class="num">B</div><h3>The Friendly Mathematics</h3><p>Clock arithmetic to elliptic curves, over coffee.</p></a>
+  <a class="card book-card" href="appendix-c.html"><div class="num">C</div><h3>Your Lab Environment</h3><p>Set up Python, Go, Rust and CryptoRange-lite.</p></a>
+</div>
+
+<h2 id="progress">Your reading progress</h2>
+<p>Tick chapters as you finish them. Progress is saved in this browser only.</p>
+<ul class="checklist" data-key="b1-reading">
+  <li><label><input type="checkbox"> Chapter 1 · Why Developers Get Cryptography Wrong</label></li>
+  <li><label><input type="checkbox"> Chapter 2 · Threat Modeling and the Data Lifecycle</label></li>
+  <li><label><input type="checkbox"> Chapter 3 · Randomness, Keys and Nonces</label></li>
+  <li><label><input type="checkbox"> Chapter 4 · Hashing, MACs and Integrity</label></li>
+  <li><label><input type="checkbox"> Chapter 5 · Symmetric Encryption and AEAD</label></li>
+  <li><label><input type="checkbox"> Chapter 6 · Key Exchange and Public-Key Encryption</label></li>
+  <li><label><input type="checkbox"> Chapter 7 · Digital Signatures</label></li>
+  <li><label><input type="checkbox"> Chapter 8 · Password Storage and Identity Protection</label></li>
+  <li><label><input type="checkbox"> Chapter 9 · TLS 1.3 and HTTPS</label></li>
+  <li><label><input type="checkbox"> Chapter 10 · Certificates and PKI</label></li>
+  <li><label><input type="checkbox"> Chapter 11 · Tokens, JOSE/JWT</label></li>
+  <li><label><input type="checkbox"> Chapter 12 · Field-Level Encryption</label></li>
+  <li><label><input type="checkbox"> Chapter 13 · Cryptographic Libraries</label></li>
+  <li><label><input type="checkbox"> Chapter 14 · Testing and Reviewing</label></li>
+</ul>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1. NexaSphere and all characters are fictional.</div>
+</main>
+</div>
+<script src="../assets/book.js"></script>
+</body>
+</html>

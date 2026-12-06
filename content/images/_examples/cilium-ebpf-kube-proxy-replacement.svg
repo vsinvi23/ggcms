@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 400" role="img" aria-labelledby="t d" font-family="Inter,Segoe UI,Arial,sans-serif">
+<title id="t">kube-proxy iptables vs Cilium eBPF</title>
+<desc id="d">Comparison: kube-proxy walks iptables chains with O(N) lookup; Cilium eBPF uses a hash map for O(1) lookup.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+<rect width="880" height="400" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="440" y="32" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">Service Routing: kube-proxy vs Cilium eBPF</text>
+<rect x="24" y="52" width="410" height="324" rx="10" fill="#fef2f2" stroke="#fca5a5"/>
+<rect x="446" y="52" width="410" height="324" rx="10" fill="#f0fdf4" stroke="#86efac"/>
+<text x="229" y="80" text-anchor="middle" font-size="14" font-weight="700" fill="#991b1b">Traditional: kube-proxy + iptables</text>
+<text x="651" y="80" text-anchor="middle" font-size="14" font-weight="700" fill="#166534">Cilium: eBPF in the kernel</text>
+<g font-size="12.5" font-weight="600" text-anchor="middle">
+<rect x="104" y="100" width="250" height="40" rx="8" fill="#fff" stroke="#64748b"/><text x="229" y="125" fill="#0f172a">Packet ingress</text>
+<rect x="104" y="170" width="250" height="40" rx="8" fill="#fff" stroke="#64748b"/><text x="229" y="195" fill="#0f172a">Netfilter hooks</text>
+<rect x="104" y="240" width="250" height="40" rx="8" fill="#fee2e2" stroke="#dc2626"/><text x="229" y="265" fill="#7f1d1d">iptables chains: sequential scan</text>
+<rect x="104" y="310" width="250" height="40" rx="8" fill="#fff" stroke="#64748b"/><text x="229" y="335" fill="#0f172a">Route to Pod</text>
+<rect x="526" y="100" width="250" height="40" rx="8" fill="#fff" stroke="#64748b"/><text x="651" y="125" fill="#0f172a">Packet ingress (NIC / socket)</text>
+<rect x="526" y="170" width="250" height="40" rx="8" fill="#dcfce7" stroke="#16a34a"/><text x="651" y="195" fill="#14532d">eBPF program</text>
+<rect x="526" y="240" width="250" height="40" rx="8" fill="#dcfce7" stroke="#16a34a"/><text x="651" y="265" fill="#14532d">BPF hash map lookup</text>
+<rect x="526" y="310" width="250" height="40" rx="8" fill="#fff" stroke="#64748b"/><text x="651" y="335" fill="#0f172a">Route to Pod / socket</text>
+</g>
+<g stroke="#334155" stroke-width="1.6" marker-end="url(#a)"><line x1="229" y1="140" x2="229" y2="168"/><line x1="229" y1="210" x2="229" y2="238"/><line x1="229" y1="280" x2="229" y2="308"/><line x1="651" y1="140" x2="651" y2="168"/><line x1="651" y1="210" x2="651" y2="238"/><line x1="651" y1="280" x2="651" y2="308"/></g>
+<text x="372" y="265" font-size="13" font-weight="700" fill="#b91c1c">O(N)</text><text x="794" y="265" font-size="13" font-weight="700" fill="#15803d">O(1)</text>
+</svg>

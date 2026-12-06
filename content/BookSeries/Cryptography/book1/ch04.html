@@ -1,0 +1,1851 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 4 — Hashing, MACs and Integrity</title>
+<meta name="description" content="Chapter 4 of Cryptography for Modern Developers: hash functions, collisions, length extension, HMAC, HKDF and constant-time verification, told through a tampered carrier webhook at NexaSphere.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener">
+  <div class="ch-label">Chapter 4 · Part II · Primitives in Practice</div>
+  <h1>Hashing, MACs and Integrity</h1>
+  <p class="epigraph"><code>partner-integration-svc accepted KF-88213 rate=42.00 EUR sha256_header=match verified=true</code><br>— one of thirty-seven such lines in the log, week 3</p>
+  <div class="opener-meta"><span>≈ 60 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-04</span><span>CADR-B1-04</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="22" fill="none" stroke-width="5"/>
+    <circle cx="100" cy="100" r="40" fill="none" stroke-width="5"/>
+    <circle cx="100" cy="100" r="58" fill="none" stroke-width="5"/>
+    <circle cx="100" cy="100" r="76" fill="none" stroke-width="5"/>
+    <rect x="86" y="86" width="28" height="28" rx="4"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 3, Monday 09:20">
+  <p class="dropcap">Tomás was waiting at Kabir's desk with a printed spreadsheet. That alone told Kabir it was serious. Tomás Reyes looks after every partner integration that touches NexaPartner Hub, and he never prints anything.</p>
+  <p>On Friday evening Kestrel Freight had called about one pallet to Lyon: a delivery fee of €4.20 in their system, €42.00 in NexaSphere's ledger. Over the weekend Kestrel's finance team had run a full reconciliation. Thirty-seven shipments over three weeks, every one with the same decimal shift, every fee ten times what Kestrel had sent. NexaShop customers had paid the inflated fees, and some of them had complained to Kestrel by name.</p>
+  <div class="dialogue">
+    <div class="line"><div class="who tomas">TR</div><div class="say"><b class="name">Tomás</b>Kestrel's finance lead thinks we changed the numbers. Their account manager is being polite about it. For now.</div></div>
+    <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>On Friday you said the payload had nothing on it. But I saw a header in the partner-integration code. <code>X-Payload-SHA256</code>. We hash the body and compare.</div></div>
+    <div class="line"><div class="who tomas">TR</div><div class="say"><b class="name">Tomás</b>I forgot that one existed. It's a plain hash. No secret, no MAC. I stand by "nothing".</div></div>
+    <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>And the check passed thirty-seven times. Sit down, Kabir. That sentence is the whole chapter.</div></div>
+    <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>Ledger-svc trusts partner-integration-svc. Partner-integration-svc trusts the header. So customers paid the wrong amount and every log line says "verified". Lovely.</div></div>
+  </div>
+  <p>The promo-code fix had shipped the Thursday before. Kabir looked at the header name again. Hash the body, compare the hash. What could be wrong with that?</p>
+</div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain what a cryptographic hash is, what its three security promises mean, and why "hash" and "encrypt" are not interchangeable words.</li>
+  <li>Pick the right hash for a job (SHA-256, SHA-512/256, SHA-3, BLAKE2, BLAKE3) and say why MD5 and SHA-1 are finished for anything an attacker cares about.</li>
+  <li>Show why a bare hash gives no integrity against an active attacker, and why <code>sha256(secret + message)</code> is also broken.</li>
+  <li>Build and verify HMAC-signed webhooks and expiring links in Python, Go and Rust, with timestamps, replay protection that survives provider retries, key IDs and rotation.</li>
+  <li>Compare secret values in constant time, and explain the timing leak that an ordinary <code>==</code> creates.</li>
+  <li>Use HKDF to turn one strong secret into several independent keys with clear labels.</li>
+  <li>Review integrity code the way a security reviewer does, including truncation, canonicalisation and key-handling questions.</li>
+</ul>
+
+<h2 id="fingerprints">Fingerprints and tamper-evident seals <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya pulled the cap off a marker and drew a thumb. Then a whorl of lines on it.</p>
+
+<p>"Forget computers for a minute. A fingerprint is small, and the person it belongs to is large. You can't rebuild a person from a print, but if someone hands you a print and a suspect, you can check in seconds whether they match."</p>
+
+<p>"And a hash does that for data?" Kabir said.</p>
+
+<p>"A cryptographic hash function is a fingerprint machine for data. Put in any bytes at all, a two-letter message or a four-gigabyte video, and out comes a short, fixed-size value called a <em>digest</em>. Same input, same digest, every time, on every computer on earth."</p>
+
+<p>Kabir nodded. That part he had used. Docker image IDs, Git commit IDs, the long strings next to download links.</p>
+
+<p>"Now the part people miss," Priya said. "The fingerprint machine is public. Anyone can run it. So if I steal your parcel, swap the contents, and then print a new fingerprint label for the new contents and stick it on, the label matches perfectly. The label proved the box and the label agree. It did not prove that <em>you</em> packed the box."</p>
+
+<figure class="fig art" id="fig-4-1">
+  <svg viewBox="0 0 720 330" role="img" aria-labelledby="t41">
+    <title id="t41">Inputs of very different sizes all pass through one hash function and produce digests of the same fixed size.</title>
+    <rect x="6" y="6" width="708" height="318" rx="20" class="i-sand"/>
+    <!-- inputs -->
+    <rect x="30" y="32" width="110" height="52" rx="8" class="i-sky"/><rect x="30" y="32" width="110" height="52" rx="8" class="i-line"/>
+    <text x="85" y="56" text-anchor="middle" class="i-text">"hi"</text>
+    <text x="85" y="74" text-anchor="middle" class="i-text sm">2 bytes</text>
+    <rect x="30" y="112" width="110" height="80" rx="8" class="i-mint"/><rect x="30" y="112" width="110" height="80" rx="8" class="i-line"/>
+    <path d="M45 132h80M45 146h80M45 160h60M45 174h70" class="i-line thin"/>
+    <text x="85" y="208" text-anchor="middle" class="i-text sm">contract.pdf · 380 KB</text>
+    <rect x="30" y="226" width="110" height="78" rx="8" class="i-rose"/><rect x="30" y="226" width="110" height="78" rx="8" class="i-line"/>
+    <path d="M72 246l30 19-30 19z" class="i-paper"/><path d="M72 246l30 19-30 19z" class="i-line"/>
+    <text x="85" y="320" text-anchor="middle" class="i-text sm">holiday.mp4 · 4 GB</text>
+    <!-- arrows in -->
+    <path d="M146 58C200 60 220 120 268 140" class="i-line"/>
+    <path d="M146 152C200 152 220 160 268 160" class="i-line"/>
+    <path d="M146 265C200 262 220 200 268 180" class="i-line"/>
+    <!-- machine -->
+    <rect x="270" y="88" width="170" height="150" rx="22" class="i-violet"/><rect x="270" y="88" width="170" height="150" rx="22" class="i-line"/>
+    <path d="M300 88l20-30h70l20 30" class="i-sun"/><path d="M300 88l20-30h70l20 30" class="i-line"/>
+    <rect x="292" y="130" width="126" height="40" rx="8" class="i-paper"/><rect x="292" y="130" width="126" height="40" rx="8" class="i-line"/>
+    <text x="355" y="156" text-anchor="middle" class="i-text lg">SHA-256</text>
+    <circle cx="315" cy="205" r="13" class="i-sun"/><circle cx="315" cy="205" r="13" class="i-line"/>
+    <circle cx="350" cy="205" r="9" class="i-mint"/><circle cx="350" cy="205" r="9" class="i-line"/>
+    <circle cx="395" cy="205" r="13" class="i-coral"/><circle cx="395" cy="205" r="13" class="i-line"/>
+    <!-- arrows out -->
+    <path d="M442 140C470 120 480 70 500 64" class="i-line"/>
+    <path d="M442 162C470 162 480 162 500 162" class="i-line"/>
+    <path d="M442 184C470 210 480 258 500 262" class="i-line"/>
+    <!-- outputs -->
+    <rect x="502" y="44" width="196" height="40" rx="8" class="i-sun"/><rect x="502" y="44" width="196" height="40" rx="8" class="i-line"/>
+    <text x="600" y="69" text-anchor="middle" class="i-text sm">8f434346…dc327aa4</text>
+    <rect x="502" y="142" width="196" height="40" rx="8" class="i-sun"/><rect x="502" y="142" width="196" height="40" rx="8" class="i-line"/>
+    <text x="600" y="167" text-anchor="middle" class="i-text sm">c1d07e9a…5f20b7e1</text>
+    <rect x="502" y="242" width="196" height="40" rx="8" class="i-sun"/><rect x="502" y="242" width="196" height="40" rx="8" class="i-line"/>
+    <text x="600" y="267" text-anchor="middle" class="i-text sm">4b77a2f0…9e03cd58</text>
+    <text x="600" y="112" text-anchor="middle" class="i-text sm">always 32 bytes</text>
+    <text x="600" y="212" text-anchor="middle" class="i-text sm">same input → same digest</text>
+    <text x="600" y="310" text-anchor="middle" class="i-text sm">no key involved</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.1</span> The fingerprint machine. Any input, from two bytes to four gigabytes, becomes a 32-byte SHA-256 digest. The first digest is the real SHA-256 of "hi"; the other two are illustrative.</figcaption>
+</figure>
+<p class="fig-discussion">The machine has no key slot, and that is the whole story of the next hour. Anybody holding the same input gets the same output. That is wonderful for checking that a download is the file the publisher meant, and useless for proving who sent something. Later in this chapter we bolt a key slot on, and the result is called a MAC.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p><b>Byte and hex.</b> A byte is a number from 0 to 255, the smallest chunk a computer moves around. Digests are usually printed in <em>hexadecimal</em>, two characters per byte, so a 32-byte SHA-256 digest is 64 characters of 0-9 and a-f.</p>
+<p><b>XOR</b> (written ⊕). Combine two bits: the answer is 1 when they differ and 0 when they match. Do it to a whole byte pattern with a second pattern and then do it again with the same second pattern, and you are back where you started. Hash designs lean on this trick constantly. Chapter 5 gives it a proper page.</p>
+</div>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>Think of two kinds of seals on a jar of pickles. A <b>printed checksum label</b> says "net weight 400 g, batch 7731". Anyone with a printer can make one, so it only tells you the jar and the label agree. A <b>tamper-evident foil seal</b> from the factory is different: it is hard to reproduce without the factory's machine. A plain hash is the printed label. A MAC is the foil seal, where the "factory machine" is a secret key that only the sender and receiver hold. A digital signature, which arrives in Chapter 7, is a wax seal with a crest anyone can recognise but only one person can press.</p>
+</div>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p><b>Hash:</b> a public recipe that turns any data into a short fixed-size fingerprint. No secret. Catches accidents. An attacker just recomputes it.</p>
+<p><b>MAC (message authentication code):</b> a fingerprint that also needs a secret key. Only someone with the key can make a valid one, so a correct MAC shows the message is unchanged <em>and</em> came from a key holder.</p>
+<p><b>Integrity:</b> the guarantee that data has not been changed, by accident or on purpose, since a trusted party produced it.</p>
+</div>
+
+<p>Kabir's face had gone through several stages. "So the <code>X-Payload-SHA256</code> header…"</p>
+
+<p>"…is a printed label," Priya said. "Anyone who could change the rate could also recompute the hash and change the header. The check confirmed that the attacker can do arithmetic."</p>
+
+<p>The first time I met this pattern was in 2014, in a freight-forwarding integration that called its header <code>X-Secure-Checksum</code> and logged "verified" forty thousand times a day. It is the most common integrity bug in partner integrations, and it survives code review because the code is correct. It hashes properly. It compares properly. It just answers a question nobody needed answered.</p>
+
+<h2 id="three-promises">The three promises of a hash function <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>A function that maps big inputs to small outputs must have clashes. There are infinitely many possible inputs and only 2<sup>256</sup> possible SHA-256 digests, so somewhere out there, two different files share a fingerprint. That is arithmetic (the pigeonhole principle), not a weakness. The security of a hash function is the claim that nobody can <em>find</em> such clashes, or reverse the function, with any amount of computing power we can realistically gather. Cryptographers split this into three promises, and it pays to know which one your design leans on.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Promise</th><th>The attacker is given…</th><th>…and must find</th><th>Ideal cost for an n-bit hash</th><th>Who cares</th></tr></thead>
+<tbody>
+<tr><td><b>Preimage resistance</b> ("one-way")</td><td>a digest <code>h</code></td><td>any input <code>m</code> with <code>H(m) = h</code></td><td>about 2<sup>n</sup> tries</td><td>commitments, API key storage, anything that publishes a digest of a secret</td></tr>
+<tr><td><b>Second-preimage resistance</b></td><td>a specific input <code>m1</code></td><td>a different <code>m2</code> with the same digest</td><td>about 2<sup>n</sup> tries</td><td>file and package integrity, where the original is fixed</td></tr>
+<tr><td><b>Collision resistance</b></td><td>nothing; free choice</td><td>any two different inputs with the same digest</td><td>about 2<sup>n/2</sup> tries</td><td>signatures and certificates, where the attacker can prepare both documents</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The odd one out is the last row. Why does a collision cost only the square root of the work? Because of the birthday bound from Chapter 3, the same arithmetic that made random promo codes and nonces collide sooner than intuition says. A collision hunter is not chasing one fixed digest; any two matching inputs will do, and that halves the exponent. For a 256-bit hash that means roughly 2<sup>128</sup> work to find a collision by brute force. Still absurd. For a 128-bit hash like MD5 it would be 2<sup>64</sup> even if MD5 had no structural flaws, which is within reach of a determined, well-funded attacker. MD5 does have structural flaws, so the real cost is far lower.</p>
+
+<figure class="fig art" id="fig-4-2">
+  <svg viewBox="0 0 720 300" role="img" aria-labelledby="t42">
+    <title id="t42">Three panels illustrating preimage, second-preimage and collision attacks.</title>
+    <!-- panel 1 -->
+    <rect x="10" y="10" width="225" height="280" rx="18" class="i-sky"/><rect x="10" y="10" width="225" height="280" rx="18" class="i-line"/>
+    <text x="122" y="40" text-anchor="middle" class="i-text">1 · Preimage</text>
+    <rect x="47" y="70" width="150" height="34" rx="8" class="i-sun"/><rect x="47" y="70" width="150" height="34" rx="8" class="i-line"/>
+    <text x="122" y="92" text-anchor="middle" class="i-text sm">digest: 8f43…7aa4</text>
+    <path d="M122 110v40" class="i-line"/><path d="M114 142l8 10 8-10" class="i-line"/>
+    <rect x="72" y="160" width="100" height="70" rx="8" class="i-paper"/><rect x="72" y="160" width="100" height="70" rx="8" class="i-line"/>
+    <text x="122" y="205" text-anchor="middle" class="i-text lg">?</text>
+    <text x="122" y="258" text-anchor="middle" class="i-text sm">"Which input made this?"</text>
+    <text x="122" y="276" text-anchor="middle" class="i-text sm">target: 2^256 work</text>
+    <!-- panel 2 -->
+    <rect x="248" y="10" width="225" height="280" rx="18" class="i-mint"/><rect x="248" y="10" width="225" height="280" rx="18" class="i-line"/>
+    <text x="360" y="40" text-anchor="middle" class="i-text">2 · Second preimage</text>
+    <rect x="270" y="70" width="80" height="90" rx="8" class="i-paper"/><rect x="270" y="70" width="80" height="90" rx="8" class="i-line"/>
+    <text x="310" y="100" text-anchor="middle" class="i-text sm">invoice</text><text x="310" y="118" text-anchor="middle" class="i-text sm">€4.20</text>
+    <text x="310" y="148" text-anchor="middle" class="i-text sm">given</text>
+    <rect x="372" y="70" width="80" height="90" rx="8" class="i-coral"/><rect x="372" y="70" width="80" height="90" rx="8" class="i-line"/>
+    <text x="412" y="100" text-anchor="middle" class="i-text sm">invoice</text><text x="412" y="118" text-anchor="middle" class="i-text sm">€42.00</text>
+    <text x="412" y="148" text-anchor="middle" class="i-text sm">forged</text>
+    <rect x="290" y="180" width="140" height="30" rx="8" class="i-sun"/><rect x="290" y="180" width="140" height="30" rx="8" class="i-line"/>
+    <text x="360" y="200" text-anchor="middle" class="i-text sm">same digest?</text>
+    <text x="360" y="258" text-anchor="middle" class="i-text sm">"Match this exact file."</text>
+    <text x="360" y="276" text-anchor="middle" class="i-text sm">target: 2^256 work</text>
+    <!-- panel 3 -->
+    <rect x="486" y="10" width="225" height="280" rx="18" class="i-rose"/><rect x="486" y="10" width="225" height="280" rx="18" class="i-line"/>
+    <text x="598" y="40" text-anchor="middle" class="i-text">3 · Collision</text>
+    <rect x="508" y="70" width="80" height="90" rx="8" class="i-paper"/><rect x="508" y="70" width="80" height="90" rx="8" class="i-line"/>
+    <text x="548" y="110" text-anchor="middle" class="i-text sm">doc A</text><text x="548" y="128" text-anchor="middle" class="i-text sm">(chosen)</text>
+    <rect x="610" y="70" width="80" height="90" rx="8" class="i-paper"/><rect x="610" y="70" width="80" height="90" rx="8" class="i-line"/>
+    <text x="650" y="110" text-anchor="middle" class="i-text sm">doc B</text><text x="650" y="128" text-anchor="middle" class="i-text sm">(chosen)</text>
+    <path d="M548 165c0 25 102 25 102 0" class="i-line"/>
+    <circle cx="599" cy="200" r="16" class="i-sun"/><circle cx="599" cy="200" r="16" class="i-line"/>
+    <text x="599" y="205" text-anchor="middle" class="i-text sm">=</text>
+    <text x="598" y="258" text-anchor="middle" class="i-text sm">"Any two that match."</text>
+    <text x="598" y="276" text-anchor="middle" class="i-text sm">target: 2^128 work</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.2</span> Three different questions. Preimage and second-preimage attacks aim at a target someone else chose; a collision attacker chooses both documents, which is why collisions fall first.</figcaption>
+</figure>
+<p class="fig-discussion">Panel 3 is where broken hashes die. The attacker prepares two documents, one harmless and one malicious, that share a digest. They get the harmless one signed or approved, then swap in the twin. Panels 1 and 2 are much harder, which is why MD5 is useless for signatures yet nobody has published a practical way to find a second preimage for a given MD5 file. That is no argument for keeping MD5, but it does tell you which panel your system depends on when you write the migration ticket.</p>
+
+<h3 id="avalanche" class="toc">The avalanche effect, live</h3>
+
+<p>A good hash behaves as if its output were chosen by a fair coin for each bit, freshly for every input. Change one character and about half of the 256 output bits flip, with no visible relationship between the old digest and the new one. This is called the <b>avalanche effect</b>. Try it below: the widget uses your browser's built-in Web Crypto SHA-256. The two boxes start one digit apart. Replace both with <code>rate=4.20</code>, then change one character in box B (make it <code>rate=4.21</code>, or <code>Rate=4.20</code>) and count the bits that flip.</p>
+
+<div data-widget="avalanche"></div>
+
+<p>Kabir played with it for a full minute. Changing a full stop to a comma flipped 131 bits. Adding a space flipped 124. "There is no pattern at all," he said.</p>
+<p>"That's the point. If there were a pattern, you could steer it."</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p><b>"We hash the card number, so it's encrypted."</b> Hashing is not encryption. There is no key and nothing to decrypt. Worse, if the input comes from a small, guessable set (16-digit card numbers with known prefixes and a check digit, phone numbers, dates of birth, six-digit OTPs), an attacker just hashes every candidate and looks up the match. The one-way property protects inputs that are hard to guess. It does nothing for inputs that are easy to enumerate. That is why passwords get their own slow, salted machinery in Chapter 8, and why searchable fields get keyed "blind indexes" in Chapter 12.</p>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p><b>"Hashes are unique IDs."</b> They are unique in practice for a strong hash, because finding a collision is infeasible. They are not unique in principle. For SHA-256 you can safely treat the digest as an identifier. For MD5 or SHA-1 you cannot, if anyone with a motive can choose the inputs. Content-addressed stores that still key on SHA-1 have had to add collision detection for exactly this reason.</p>
+</div>
+
+<h2 id="investigation">Following the webhook: why the checksum passed <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>By eleven, the war room had a proper whiteboard drawing and three empty cups of chai on the table. Diego had joined from the platform team, and Lena from AppSec had come along "to look at the fun part".</p>
+
+<p>Diego had pulled the raw request bodies NexaEdge captured, and Kabir fingerprinted them against what partner-integration-svc had stored, using the file-hashing listing that appears a few pages on. They matched byte for byte, rate and all. Whatever changed the numbers had done it <em>before</em> the requests reached NexaSphere.</p>
+
+<p>Kestrel does not call NexaPartner Hub directly. Like many carriers, they pay for a hosted integration service, here called ConduitWorks, that translates their internal transport-management messages into each customer's webhook format. ConduitWorks receives Kestrel's message, maps the fields, computes the <code>X-Payload-SHA256</code> header over the new body because NexaSphere's integration guide asked for it, and posts the JSON result to NexaEdge. The Lyon pallet came in that way. For a handful of older lanes, it still uses NexaSphere's legacy form-encoded format from 2021, version 0, which nobody had got round to retiring.</p>
+
+<div class="dialogue">
+  <div class="line"><div class="who diego">DA</div><div class="say"><b class="name">Diego</b>Every request arrived over TLS 1.3. Valid certificate, modern cipher suite. NexaEdge did its job.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Then how did anyone change it? TLS protects integrity too. Priya told me that last week.</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>TLS protects the pipe, not the parcel. ConduitWorks decrypts Kestrel's request, runs a mapping script, then opens a brand-new TLS connection to us. Inside their box the rate is a plain number in memory. Whoever can touch that script can change it, recompute your little SHA-256 header, and the new pipe protects the forgery beautifully.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>ConduitWorks is investigating a mapping rule that was edited three weeks ago. Maybe a compromised account, maybe a bug, maybe something else. We may never know. What we do know is that we had no way to tell.</div></div>
+</div>
+
+<div class="layer-toggles" data-target="svg-b1c4-path"><button data-layer="tls">TLS hops</button><button data-layer="attack" data-off>Show the tampering</button></div>
+<figure class="fig" id="fig-4-3">
+  <svg id="svg-b1c4-path" viewBox="0 0 960 400" role="img" aria-labelledby="t43">
+    <title id="t43">Webhook path from Kestrel through the ConduitWorks relay to NexaSphere, with TLS hops and the tampering point.</title>
+    <defs>
+      <marker id="b1c4-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c4-arr3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect x="10" y="40" width="222" height="350" rx="10" class="d-zone"/><text x="22" y="60" class="d-label">Kestrel (carrier)</text>
+    <rect x="250" y="40" width="222" height="350" rx="10" class="d-zone"/><text x="262" y="60" class="d-label">ConduitWorks (third party)</text>
+    <rect x="490" y="40" width="460" height="350" rx="10" class="d-zone"/><text x="502" y="60" class="d-label">NexaSphere · AWS ap-south-1</text>
+    <path d="M241 30V395" class="d-boundary"/><path d="M481 30V395" class="d-boundary"/>
+    <text x="241" y="22" text-anchor="middle" class="d-attack-text">trust boundary</text>
+    <text x="481" y="22" text-anchor="middle" class="d-attack-text">trust boundary</text>
+    <rect x="40" y="150" width="160" height="56" rx="8" class="d-box" data-tip="Kestrel's transport management system: the true source of the rate."/><text x="120" y="176" text-anchor="middle" class="d-text">kestrel-tms</text><text x="120" y="194" text-anchor="middle" class="d-small">rate = 4.20</text>
+    <rect x="280" y="150" width="160" height="56" rx="8" class="d-box" data-tip="Hosted relay: terminates TLS, maps fields, computes X-Payload-SHA256, sends on."/><text x="360" y="176" text-anchor="middle" class="d-text">conduit relay</text><text x="360" y="194" text-anchor="middle" class="d-small">maps fields, adds header</text>
+    <rect x="510" y="150" width="110" height="56" rx="8" class="d-box" data-tip="API gateway: TLS termination, WAF, rate limiting."/><text x="565" y="183" text-anchor="middle" class="d-text">NexaEdge</text>
+    <rect x="650" y="150" width="180" height="56" rx="8" class="d-box hl" data-tip="Checks that SHA-256(body) equals the header. It always does."/><text x="740" y="176" text-anchor="middle" class="d-text">partner-integration-svc</text><text x="740" y="194" text-anchor="middle" class="d-small">sha256(body) == header ✓</text>
+    <rect x="680" y="300" width="120" height="46" rx="8" class="d-box store"/><text x="740" y="328" text-anchor="middle" class="d-text">ledger-svc</text>
+    <rect x="510" y="300" width="130" height="46" rx="8" class="d-box store"/><text x="575" y="328" text-anchor="middle" class="d-text">payments-svc</text>
+    <path d="M200 178H278" class="d-flow" marker-end="url(#b1c4-arr3)"/>
+    <path d="M440 178H508" class="d-flow" marker-end="url(#b1c4-arr3)"/>
+    <path d="M620 178H648" class="d-flow" marker-end="url(#b1c4-arr3)"/>
+    <path d="M740 206V298" class="d-flow" marker-end="url(#b1c4-arr3)"/>
+    <path d="M680 323H642" class="d-flow" marker-end="url(#b1c4-arr3)"/>
+    <text x="470" y="222" text-anchor="end" class="d-small">body + X-Payload-SHA256</text>
+    <text x="860" y="330" class="d-small">payout uses</text><text x="860" y="346" class="d-small">stored rate</text>
+    <g class="layer" data-layer="tls">
+      <path d="M205 140Q240 112 275 140" class="d-okflow"/><text x="250" y="108" class="d-ok-text">TLS ✓</text>
+      <path d="M445 140Q476 112 507 140" class="d-okflow"/><text x="492" y="108" class="d-ok-text">TLS 1.3 ✓</text>
+      <text x="360" y="132" text-anchor="middle" class="d-ok-text">decrypted here</text>
+      <text x="752" y="270" class="d-ok-text">mesh mTLS ✓</text>
+    </g>
+    <g class="layer" data-layer="attack">
+      <rect x="270" y="270" width="180" height="70" rx="8" class="d-box bad" data-tip="A modified mapping rule rewrites the field after decryption, then the relay hashes the new body."/>
+      <text x="360" y="295" text-anchor="middle" class="d-attack-text">rate 4.20 → 42.00</text>
+      <text x="360" y="313" text-anchor="middle" class="d-attack-text">then recompute the</text>
+      <text x="360" y="329" text-anchor="middle" class="d-attack-text">SHA-256 header</text>
+      <path d="M360 268V210" class="d-attack" marker-end="url(#b1c4-arr3a)"/>
+      <text x="752" y="228" class="d-attack-text">check passes:</text><text x="752" y="244" class="d-attack-text">forgery accepted</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.3</span> The Kestrel webhook path. Every hop is protected by TLS, and the forgery still sails through, because the relay sits inside the encrypted pipes and the hash check needs no secret.</figcaption>
+</figure>
+<p class="fig-discussion">With only the TLS layer on, everything looks green, which is how it looked on NexaSphere's dashboards for three weeks. Turn on the tampering layer and the green arcs do not change at all. Transport security answers "did anyone on the network wire alter these bytes?" The business question was "are these the bytes Kestrel's system produced?" Those are different questions with different trust boundaries, and only something computed by Kestrel, with a secret that ConduitWorks does not hold, can answer the second one. That is the requirement this chapter now has to meet: <b>end-to-end message integrity and origin authentication across untrusted intermediaries</b>.</p>
+
+<div class="callout note"><span class="ct">Hop-by-hop versus end-to-end</span><p>TLS gives you integrity <em>per connection</em>. Any system that terminates TLS, such as a CDN, a load balancer, an API gateway, a message broker or an integration relay, sees plaintext and can change it. If a message crosses parties you do not control, protect the message itself. You will see the same idea again for Kafka payloads in Book 4 and for B2B payload signing in Book 3.</p></div>
+
+<h3 id="root-cause" class="toc">Root cause and the requirement it leaves</h3>
+
+<p>Nothing was wrong with SHA-256, and nothing was wrong with the comparison. The design had taken "the digest matches the body" to mean "the sender is who we think", and a public function cannot carry that meaning. Priya boiled the afternoon down to a card and taped it to the whiteboard.</p>
+
+<div class="callout note"><span class="ct">Threat card</span>
+<p><b>Boundary and attacker:</b> TB3, partner traffic entering NexaEdge, with attacker A5 (the middlebox) sitting inside a third-party relay.</p>
+<p><b>STRIDE:</b> Tampering with the rate, and Spoofing of its origin.</p>
+<p><b>Requirement:</b> R-11 from the Chapter 2 register: a per-partner MAC over the raw body, with a timestamp and an event ID. This chapter builds it, and sharpens one word: "seen before" in R-11 has to mean "already completed", or provider retries get thrown away.</p></div>
+
+<p>Kabir had his own answer before she finished taping. He had even written it on a sticky note.</p>
+
+<div class="dialogue">
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>The problem is that the hash has no secret. So we give Kestrel a secret, they compute <code>sha256(secret + body)</code>, and ConduitWorks can't recompute it because they don't know the secret. Done?</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>Oh, I was hoping someone would say that. Give me twenty minutes in the CryptoRange after lunch.</div></div>
+</div>
+
+<p>Her answer depends on one fact about how SHA-256 is built, so we need to lift the lid first.</p>
+
+<h2 id="inside">Inside the machine: how SHA-256 and SHA-3 are built <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>You do not need to implement a hash function. Please never do. But two internal designs dominate everything you will meet, and one of them has a property that explains the second half of this chapter.</p>
+
+<p>"Do I need all of this?" Kabir asked, eyeing the second column of boxes on the whiteboard.</p>
+<p>"One fact. I'll tell you which when we get to it."</p>
+
+<h3 id="md" class="toc">Merkle–Damgård: one block at a time</h3>
+
+<p>MD5, SHA-1 and the whole SHA-2 family (SHA-224, SHA-256, SHA-384, SHA-512, SHA-512/256) use a design named after Ralph Merkle and Ivan Damgård. The idea is a conveyor belt. SHA-256 keeps a small internal <em>state</em> of 256 bits, which starts as a fixed set of public constants called the IV. The message is cut into 64-byte blocks. A <em>compression function</em> takes the current state plus one block and churns them through 64 rounds of additions, rotations and bitwise mixing to produce a new state. Then the next block. Then the next. When the last block is done, the state is printed out. That final state <em>is</em> the digest.</p>
+
+<p>The last block needs special care, because messages are rarely an exact multiple of 64 bytes. SHA-256 appends a single <code>0x80</code> byte, then enough zero bytes, then the original message length in bits as a 64-bit big-endian number, so that the total is a whole number of blocks. This "length padding" is what stops some trivial collisions. Hold on to it. It is the one fact.</p>
+
+<div class="layer-toggles" data-target="svg-b1c4-md"><button data-layer="padding">Padding</button><button data-layer="attack" data-off>Attacker resumes from the digest</button></div>
+<figure class="fig" id="fig-4-4">
+  <svg id="svg-b1c4-md" viewBox="0 0 960 340" role="img" aria-labelledby="t44">
+    <title id="t44">Merkle–Damgård chaining in SHA-256, with optional padding and length-extension layers.</title>
+    <defs>
+      <marker id="b1c4-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c4-arr-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <text x="20" y="30" class="d-label">Message, cut into 64-byte blocks</text>
+    <rect x="150" y="50" width="120" height="40" rx="6" class="d-box" data-tip="The first 64 bytes of the message."/><text x="210" y="75" text-anchor="middle" class="d-text">block 1</text>
+    <rect x="330" y="50" width="120" height="40" rx="6" class="d-box" data-tip="The next 64 bytes."/><text x="390" y="75" text-anchor="middle" class="d-text">block 2</text>
+    <rect x="510" y="50" width="70" height="40" rx="6" class="d-box" data-tip="Whatever is left of the message."/><text x="545" y="75" text-anchor="middle" class="d-text">tail</text>
+    <g class="layer" data-layer="padding">
+      <rect x="580" y="50" width="60" height="40" rx="6" class="d-box hl" data-tip="0x80, then zero bytes, then the message length in bits as a 64-bit big-endian integer."/><text x="610" y="75" text-anchor="middle" class="d-text">pad</text>
+      <text x="610" y="110" text-anchor="middle" class="d-small">80 00…00 ‖ len</text>
+      <path d="M575 120H610V90" class="d-flow"/>
+    </g>
+    <path d="M210 90V166" class="d-flow" marker-end="url(#b1c4-arr)"/>
+    <path d="M390 90V166" class="d-flow" marker-end="url(#b1c4-arr)"/>
+    <path d="M575 120V166" class="d-flow" marker-end="url(#b1c4-arr)"/>
+    <path d="M545 90V120H575" class="d-flow"/>
+    <rect x="20" y="170" width="90" height="60" rx="8" class="d-box store" data-tip="Eight fixed 32-bit constants from FIPS 180-4. Public."/><text x="65" y="198" text-anchor="middle" class="d-text">IV</text><text x="65" y="216" text-anchor="middle" class="d-small">public</text>
+    <rect x="165" y="170" width="90" height="60" rx="8" class="d-box" data-tip="Compression function: 64 rounds mixing one block into the 256-bit state."/><text x="210" y="205" text-anchor="middle" class="d-text">f</text>
+    <rect x="345" y="170" width="90" height="60" rx="8" class="d-box"/><text x="390" y="205" text-anchor="middle" class="d-text">f</text>
+    <rect x="530" y="170" width="90" height="60" rx="8" class="d-box"/><text x="575" y="205" text-anchor="middle" class="d-text">f</text>
+    <rect x="680" y="170" width="120" height="60" rx="8" class="d-box hl" data-tip="The digest is simply the final internal state, printed out."/><text x="740" y="198" text-anchor="middle" class="d-text">digest</text><text x="740" y="216" text-anchor="middle" class="d-small">= final state</text>
+    <path d="M110 200H163" class="d-flow" marker-end="url(#b1c4-arr)"/>
+    <path d="M255 200H343" class="d-flow" marker-end="url(#b1c4-arr)"/><text x="299" y="192" text-anchor="middle" class="d-small">state</text>
+    <path d="M435 200H528" class="d-flow" marker-end="url(#b1c4-arr)"/><text x="481" y="192" text-anchor="middle" class="d-small">state</text>
+    <path d="M620 200H678" class="d-flow" marker-end="url(#b1c4-arr)"/>
+    <g class="layer" data-layer="attack">
+      <rect x="825" y="50" width="120" height="40" rx="6" class="d-box bad" data-tip="Data the attacker chooses to append."/><text x="885" y="75" text-anchor="middle" class="d-attack-text">extra block</text>
+      <path d="M885 90V166" class="d-attack" marker-end="url(#b1c4-arr-att)"/>
+      <path d="M800 200H838" class="d-attack" marker-end="url(#b1c4-arr-att)"/>
+      <rect x="840" y="170" width="90" height="60" rx="8" class="d-box bad" data-tip="The attacker loads the published digest as the starting state and keeps hashing."/><text x="885" y="205" text-anchor="middle" class="d-attack-text">f</text>
+      <path d="M885 230V268" class="d-attack" marker-end="url(#b1c4-arr-att)"/>
+      <text x="885" y="288" text-anchor="middle" class="d-attack-text">valid digest of</text>
+      <text x="885" y="304" text-anchor="middle" class="d-attack-text">m ‖ pad ‖ extra</text>
+    </g>
+    <text x="20" y="300" class="d-small">Each f folds one 64-byte block into a 256-bit state. Nothing is hidden at the end:</text>
+    <text x="20" y="318" class="d-small">the output is the whole state, which is exactly what lets someone carry on hashing.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.4</span> Merkle–Damgård chaining in SHA-256. Toggle the attacker layer to see why publishing the full final state lets anyone continue the chain without knowing what came before.</figcaption>
+</figure>
+<p class="fig-discussion">Turn on the attacker layer and stare at it for a moment. To keep hashing, the compression function needs only two things: the current state and the next block. The digest hands over the state. The attacker does not need to know any of the earlier blocks, including any secret that might have been mixed in at the start. They need only the total length so far, so they can reproduce the padding. This is the <b>length-extension property</b>, and it is harmless for file checksums and fatal for one particular home-made MAC that we will meet shortly.</p>
+
+<h3 id="sponge" class="toc">The sponge: SHA-3 and SHAKE</h3>
+
+<p>This subsection and the next are optional on a first read. One fact survives if you skip them: SHA-3 hides part of its state, so it has no length extension.</p>
+
+<p>In 2007 NIST ran an open competition for a new hash family, partly as insurance in case attacks on SHA-1 spread to SHA-2. (They did not; SHA-2 is fine.) The winner, Keccak, became SHA-3 in FIPS 202 in 2015. It uses a completely different shape called a <b>sponge</b>.</p>
+
+<p>Picture a 1,600-bit state split into two parts. The <em>rate</em> is the part that touches the outside world; the <em>capacity</em> is a hidden reserve. To absorb the message, you XOR one rate-sized chunk into the state, scramble the entire 1,600 bits with a fixed permutation, then XOR in the next chunk, and so on. To get output, you read bits from the rate, scramble, read more. The capacity is never printed and never directly written. For SHA3-256 the capacity is 512 bits, and because those bits stay hidden, an attacker who sees the digest does not know the full state and cannot resume hashing. No length extension.</p>
+
+<figure class="fig" id="fig-4-5">
+  <svg viewBox="0 0 960 300" role="img" aria-labelledby="t45">
+    <title id="t45">The sponge construction: absorbing input blocks into the rate, then squeezing output blocks, with a hidden capacity.</title>
+    <defs><marker id="b1c4-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <text x="250" y="270" text-anchor="middle" class="d-label">absorbing</text>
+    <text x="760" y="270" text-anchor="middle" class="d-label">squeezing</text>
+    <path d="M510 20V280" class="d-flow dash"/>
+    <text x="20" y="104" class="d-label">rate r</text>
+    <text x="20" y="194" class="d-label">capacity c</text>
+    <path d="M20 120H198" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M20 210H198" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M250 120H398" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M250 210H398" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M450 120H638" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M450 210H638" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M690 120H900" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M690 210H900" class="d-flow"/>
+    <rect x="200" y="85" width="50" height="150" rx="8" class="d-box hl" data-tip="Keccak-f[1600]: a fixed public permutation of all 1,600 state bits."/><text x="225" y="165" text-anchor="middle" class="d-text">f</text>
+    <rect x="400" y="85" width="50" height="150" rx="8" class="d-box hl"/><text x="425" y="165" text-anchor="middle" class="d-text">f</text>
+    <rect x="640" y="85" width="50" height="150" rx="8" class="d-box hl"/><text x="665" y="165" text-anchor="middle" class="d-text">f</text>
+    <rect x="120" y="28" width="60" height="34" rx="6" class="d-box" data-tip="First rate-sized chunk of the padded message."/><text x="150" y="50" text-anchor="middle" class="d-text">P1</text>
+    <rect x="320" y="28" width="60" height="34" rx="6" class="d-box"/><text x="350" y="50" text-anchor="middle" class="d-text">P2</text>
+    <circle cx="150" cy="120" r="11" class="d-box"/><text x="150" y="124" text-anchor="middle" class="d-text">⊕</text>
+    <circle cx="350" cy="120" r="11" class="d-box"/><text x="350" y="124" text-anchor="middle" class="d-text">⊕</text>
+    <path d="M150 62V107" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M350 62V107" class="d-flow" marker-end="url(#b1c4-arr2)"/>
+    <rect x="530" y="28" width="60" height="34" rx="6" class="d-box good" data-tip="First output chunk read from the rate."/><text x="560" y="50" text-anchor="middle" class="d-ok-text">Z0</text>
+    <rect x="770" y="28" width="60" height="34" rx="6" class="d-box good" data-tip="SHAKE can keep squeezing for as much output as you ask for."/><text x="800" y="50" text-anchor="middle" class="d-ok-text">Z1</text>
+    <path d="M560 120V64" class="d-okflow" marker-end="url(#b1c4-arr2)"/>
+    <path d="M800 120V64" class="d-okflow" marker-end="url(#b1c4-arr2)"/>
+    <text x="910" y="124" class="d-small">…</text>
+    <text x="300" y="250" text-anchor="middle" class="d-small">capacity bits are never output and never directly written</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.5</span> The sponge. Input is XORed into the rate and mixed by a permutation; output is read from the rate. The hidden capacity is what blocks length extension and sets the security level.</figcaption>
+</figure>
+<p class="fig-discussion">Two practical consequences fall out of this picture. First, SHA-3 is safe to use as <code>SHA3-256(key ‖ message)</code> in a way SHA-256 is not, although HMAC or KMAC is still the clearer choice. Second, the squeeze phase can run as long as you like, which gives the <b>extendable-output functions</b> SHAKE128 and SHAKE256. Ask for 32 bytes or 3,000. The post-quantum standards ML-KEM and ML-DSA use SHAKE heavily for exactly that reason, which you will meet in Book 5.</p>
+
+<h3 id="blake" class="toc">BLAKE2 and BLAKE3: the fast ones</h3>
+
+<p>BLAKE2 (RFC 7693) grew out of BLAKE, a SHA-3 finalist. It is quick in plain software, has a built-in keyed mode so it can act as a MAC without the HMAC wrapper, and the original design supports salt and "personalisation" strings for separating uses (RFC 7693 leaves those two out; libraries such as Python's <code>hashlib</code> expose them). BLAKE2b is also the hash running inside Argon2, the password hash you will configure in Chapter 8. BLAKE3 (2020) arranges the work as a tree, so a big file can be hashed on many cores at once, and it has a keyed mode, a key-derivation mode and extendable output. Longer output does not buy more security, though: BLAKE3 targets 128-bit security at every output length. Neither is a NIST standard and neither is FIPS-approved. If your product has to pass a FIPS 140-3 validation, stay with SHA-2 and SHA-3. If it does not, BLAKE3 is a lovely choice for content addressing and large-file integrity.</p>
+
+<h2 id="family">Meet the family, and the ones who retired <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Hash</th><th>Output (bits)</th><th>Design</th><th>Length extension?</th><th>Standard</th><th>Status today</th></tr></thead>
+<tbody>
+<tr><td>MD5</td><td>128</td><td>Merkle–Damgård</td><td>Yes</td><td>RFC 1321</td><td><b>Broken.</b> Collisions take seconds on a laptop. Non-security checksums only, and even then prefer something else.</td></tr>
+<tr><td>SHA-1</td><td>160</td><td>Merkle–Damgård</td><td>Yes</td><td>FIPS 180-4</td><td><b>Broken for collisions</b> (2017), chosen-prefix collisions demonstrated (2020). NIST has announced it will retire SHA-1 completely by the end of 2030.</td></tr>
+<tr><td>SHA-256</td><td>256</td><td>Merkle–Damgård</td><td>Yes</td><td>FIPS 180-4</td><td><span class="tag rec">Author recommendation</span> The default. Hardware-accelerated on most current x86 and ARM chips.</td></tr>
+<tr><td>SHA-384 / SHA-512</td><td>384 / 512</td><td>Merkle–Damgård (64-bit words)</td><td>SHA-512 yes; SHA-384 resists because output is truncated</td><td>FIPS 180-4</td><td>Strong. Often faster than SHA-256 on 64-bit CPUs without SHA-256 instructions.</td></tr>
+<tr><td>SHA-512/256</td><td>256</td><td>Truncated SHA-512, distinct IV</td><td>No</td><td>FIPS 180-4</td><td>Strong and length-extension resistant. Less widely supported in tooling.</td></tr>
+<tr><td>SHA3-256 / SHA3-512</td><td>256 / 512</td><td>Sponge (Keccak)</td><td>No</td><td>FIPS 202</td><td>Strong. A good second family to have in your pocket.</td></tr>
+<tr><td>SHAKE128 / SHAKE256</td><td>any length</td><td>Sponge (XOF)</td><td>No</td><td>FIPS 202</td><td>Strong. Use when you need variable-length output.</td></tr>
+<tr><td>BLAKE2b / BLAKE2s</td><td>up to 512 / 256</td><td>HAIFA-style</td><td>No</td><td>RFC 7693</td><td>Strong, fast, not FIPS-approved.</td></tr>
+<tr><td>BLAKE3</td><td>256 default, any length</td><td>Merkle tree</td><td>No</td><td>Public spec, no RFC</td><td>Strong, very fast, parallel, not FIPS-approved. 128-bit security target at any output length.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p><span class="tag est">Established practice</span> For new designs, use at least 256 bits of output. That gives 128-bit collision resistance, which is the level the rest of this book targets for symmetric security.</p>
+
+<h3 id="collisions" class="toc">How MD5 and SHA-1 died</h3>
+
+<p>Hash functions do not fail overnight. They erode, then crack, then collapse, and the gap between "academic result" and "used in a real attack" has been shorter than people hoped every single time. That gap is the best argument I know for migrating early.</p>
+
+<div class="timeline">
+  <div class="tl-item"><h4>2004 · MD5 collisions <span class="tag hist">Historical</span></h4><p>Xiaoyun Wang and colleagues publish practical MD5 collisions. Many teams shrug: "those are random-looking blobs, not meaningful documents."</p></div>
+  <div class="tl-item"><h4>2008 · A rogue certificate authority</h4><p>A team of researchers uses an MD5 chosen-prefix collision to create a CA certificate that browsers of the time would trust, by getting a commercial CA to sign a harmless twin. The "random blobs" objection is over.</p></div>
+  <div class="tl-item"><h4>2012 · Flame</h4><p>The Flame espionage malware is found carrying a forged Microsoft code-signing certificate, produced with an MD5 chosen-prefix collision against a Microsoft licensing certificate chain. A nation-state-grade attack built on a hash weakness that had been public for eight years.</p></div>
+  <div class="tl-item"><h4>2017 · SHAttered</h4><p>Researchers from CWI Amsterdam and Google publish two different PDF files with the same SHA-1 digest. It took an enormous amount of computation, but it was done, and the files are public.</p></div>
+  <div class="tl-item"><h4>2020 · "SHA-1 is a Shambles"</h4><p>Gaëtan Leurent and Thomas Peyrin demonstrate a practical SHA-1 <em>chosen-prefix</em> collision, the dangerous kind, and use it to build two PGP keys with colliding certificates. The cost was within reach of a well-funded attacker with rented GPUs.</p></div>
+</div>
+
+<p>Notice the pattern: each step made the attack more <em>useful</em>, and speed was the lesser part. A collision between two meaningless blobs becomes a collision between two documents with chosen beginnings, and chosen beginnings are what you need to forge a certificate or a signed contract.</p>
+
+<div class="callout warn"><span class="ct">Where SHA-1 still hides</span><p>Old Git repositories, legacy code-signing chains, HMAC-SHA1 in ancient partner integrations, TOTP apps (RFC 6238 defaults to HMAC-SHA1, which is still considered safe because HMAC does not rely on collision resistance), and TLS certificate fingerprints in monitoring dashboards. HMAC-SHA1 is not broken today, but do not pick it for new work. When you audit, grep for <code>sha1</code>, <code>SHA1</code>, <code>md5</code> and <code>MD5</code>, then sort hits by "does an attacker choose the input?"</p></div>
+
+<p>Marcus ran that grep across the monorepo while the others were arguing about lunch. Sixty-one hits, most of them in vendored test fixtures, two on code paths where a partner chooses the input. Both went on the whiteboard under the ticket.</p>
+
+<h3 id="hash-code" class="toc">Hashing a file properly</h3>
+
+<p>Here is the boring, correct way to fingerprint a large file without loading it all into memory. Kabir used it that morning on the captured request bodies.</p>
+
+<p><span class="tag est">Production reference</span> Safe to copy. It reads the file in chunks and never loads it whole.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">import hashlib
+import sys
+
+def sha256_file(path: str) -&gt; str:
+    # hashlib.file_digest (Python 3.11+) streams the file in chunks.
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+if __name__ == "__main__":
+    print(sha256_file(sys.argv[1]))
+    # Other members of the family, same API:
+    print(hashlib.sha3_256(b"rate=4.20").hexdigest())
+    print(hashlib.blake2b(b"rate=4.20", digest_size=32).hexdigest())
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package main
+
+import (
+	"crypto/sha256"
+	"crypto/sha3" // standard library since Go 1.24
+	"fmt"
+	"io"
+	"log"
+	"os"
+)
+
+func sha256File(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil { // streams, constant memory
+		return nil, err
+	}
+	return h.Sum(nil), nil
+}
+
+func main() {
+	d, err := sha256File(os.Args[1])
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%x\n", d)
+	fmt.Printf("%x\n", sha3.Sum256([]byte("rate=4.20")))
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: sha2 = "0.10", hex = "0.4"
+use sha2::{Digest, Sha256};
+use std::{env, fs::File, io};
+
+fn sha256_file(path: &amp;str) -&gt; io::Result&lt;String&gt; {
+    let mut file = File::open(path)?;
+    let mut hasher = Sha256::new();
+    io::copy(&amp;mut file, &amp;mut hasher)?; // Sha256 implements io::Write
+    Ok(hex::encode(hasher.finalize()))
+}
+
+fn main() -&gt; io::Result&lt;()&gt; {
+    let path = env::args().nth(1).expect("usage: sha256 &lt;file&gt;");
+    println!("{}", sha256_file(&amp;path)?);
+    Ok(())
+}
+</code></pre>
+  </div>
+</div>
+
+<p>A clean result is still a result. It moved the search out of NexaSphere and into the relay, which is where the investigation above picked up.</p>
+
+<h2 id="secret-prefix">"Just add a secret": the first fix, and Lena's reply <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Lena's twenty minutes started after lunch.</p>
+
+<p>The <b>NexaSphere CryptoRange</b> is an isolated lab where the AppSec team runs containerised copies of NexaSphere services and attacks them with permission. Lena stood up a replica of the legacy version 0 endpoint, patched to accept Kabir's proposed header, <code>X-Payload-Tag: sha256(secret ‖ body)</code>, with a random 32-byte secret she did not look at. She then captured one legitimate request from the replica's traffic:</p>
+
+<pre><code class="language-plaintext">POST /hooks/v0/rates HTTP/1.1
+Content-Type: application/x-www-form-urlencoded
+X-Payload-Tag: 6c0e…(64 hex chars)…91af
+
+shipment=KF-88213&amp;rate=4.20&amp;currency=EUR
+</code></pre>
+
+<p>Remember Figure 4.4. The tag is SHA-256's full final state after processing <code>secret ‖ body ‖ padding</code>. Lena knows the body (it travels in the clear inside the relay), she knows the tag, and she can guess the secret's length (32 bytes is the obvious first guess, and trying every length from 1 to 64 takes no time at all). So she knows exactly what padding SHA-256 appended. She loads the tag as the internal state, feeds in one more block containing <code>&amp;rate=42.00</code>, and out comes a valid tag for a longer body she never needed the secret for. The lab at the end of the chapter prints a small version of her helper.</p>
+
+<figure class="fig" id="fig-4-6">
+  <svg viewBox="0 0 960 260" role="img" aria-labelledby="t46">
+    <title id="t46">Byte layout of a length-extension forgery against SHA-256 of secret concatenated with body.</title>
+    <defs><marker id="b1c4-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <path d="M20 52V44H500V52" class="d-flow"/>
+    <text x="260" y="36" text-anchor="middle" class="d-small">original input: SHA-256 of this is the public tag T</text>
+    <rect x="20" y="62" width="150" height="50" rx="6" class="d-box key" data-tip="Shared secret: never transmitted, unknown to the attacker."/><text x="95" y="84" text-anchor="middle" class="d-key-text">secret</text><text x="95" y="101" text-anchor="middle" class="d-small">32 bytes, unknown</text>
+    <rect x="170" y="62" width="330" height="50" rx="6" class="d-box" data-tip="The legitimate body. The attacker can read it."/><text x="335" y="92" text-anchor="middle" class="d-small">shipment=KF-88213&amp;rate=4.20&amp;currency=EUR</text>
+    <rect x="500" y="62" width="190" height="50" rx="6" class="d-box hl" data-tip="SHA-256 padding for a 72-byte input: 0x80, 47 zero bytes, then the length 576 bits as 8 bytes."/><text x="595" y="84" text-anchor="middle" class="d-text">padding</text><text x="595" y="101" text-anchor="middle" class="d-small">80 · 00×47 · 00…02 40</text>
+    <rect x="690" y="62" width="170" height="50" rx="6" class="d-box bad" data-tip="Data the attacker appends."/><text x="775" y="92" text-anchor="middle" class="d-attack-text">&amp;rate=42.00</text>
+    <path d="M170 122V130H860V122" class="d-attack"/>
+    <text x="515" y="150" text-anchor="middle" class="d-attack-text">the forged body the attacker sends (no secret needed)</text>
+    <text x="20" y="190" class="d-small">New tag T′ = SHA-256 compression continued from state T over a final block holding "&amp;rate=42.00" plus fresh padding</text>
+    <text x="20" y="208" class="d-small">for the new total length. The server computes SHA-256(secret ‖ forged body) and gets exactly T′.</text>
+    <text x="20" y="236" class="d-attack-text">The replica's form parser keeps the last value of a repeated key, so it books rate = 42.00.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.6</span> Anatomy of the forgery. The secret is still secret. It just was not needed, because the published tag was the full internal state of the hash at the end of the original input.</figcaption>
+</figure>
+<p class="fig-discussion">The padding bytes are ugly: a <code>0x80</code>, forty-seven zero bytes and a length field. In a JSON body they would probably cause a parse error, and someone in the room said so. Lena's answer was that the legacy endpoint parsed form fields, the padding ended up glued onto the <code>currency</code> value, the parser was forgiving, and the duplicate <code>rate</code> key won. "Harder to exploit in JSON" is a statement about one parser on one day. It was the legacy parser's tolerance, on the day Lena tested it.</p>
+
+<p>Twenty-two minutes later Lena posted a screenshot in the incident channel: the replica's ledger showing KF-88213 at €42.00, tag check "OK". Kabir looked at it for a long time.</p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>Lena's demonstration ran inside the CryptoRange against a replica with a lab secret. The same technique against a system you do not own is an attack. Book 2, Chapter 4 ("Length Extension and MAC Misuse") covers the full mechanics, tooling and detection. Here we need only the lesson: <b>never build a MAC by gluing a key onto a Merkle–Damgård hash.</b></p></div>
+
+<p>This is not hypothetical history. In 2009, Thai Duong and Juliano Rizzo showed that Flickr's API request signing, which computed MD5 over a secret followed by the request parameters, could be forged with exactly this length-extension trick. Several other APIs of that era made the same choice. It still turns up in code review.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p><b>Swapping the order to <code>sha256(body + secret)</code>.</b> This blocks the naive length extension, but it makes the MAC only as strong as the hash's collision resistance: anyone who can find two bodies with the same hash can swap one for the other under the same tag. With SHA-256 that is out of reach today, but you have built something with weaker guarantees than the real tool, and you have done it for no benefit. The "secret in both places" sandwich has its own academic literature and is just as unnecessary. Use HMAC.</p>
+</div>
+
+<h2 id="hmac">HMAC: a hash with a proper key slot <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>HMAC was published in 1996 by Mihir Bellare, Ran Canetti and Hugo Krawczyk, standardised in RFC 2104 in 1997 and by NIST in FIPS 198-1 (NIST has proposed moving that specification into SP 800-224 and withdrawing the FIPS, so check which one your auditor cites). It wraps any hash function in two nested passes, each with the key mixed in differently:</p>
+
+<pre><code class="language-plaintext">HMAC(K, m) = H( (K′ ⊕ opad) ‖ H( (K′ ⊕ ipad) ‖ m ) )
+
+K′   = K padded with zeros to the hash block size (64 bytes for SHA-256);
+       a key longer than the block size is hashed first
+ipad = the byte 0x36 repeated to block size
+opad = the byte 0x5c repeated to block size</code></pre>
+
+<figure class="fig" id="fig-4-7">
+  <svg viewBox="0 0 960 330" role="img" aria-labelledby="t47">
+    <title id="t47">HMAC construction: inner hash of key XOR ipad with the message, outer hash of key XOR opad with the inner digest.</title>
+    <defs><marker id="b1c4-arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c4-arr5k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <rect x="20" y="145" width="90" height="50" rx="8" class="d-box key" data-tip="The shared secret key. 32 random bytes for HMAC-SHA256."/><text x="65" y="175" text-anchor="middle" class="d-key-text">key K</text>
+    <rect x="150" y="145" width="110" height="50" rx="8" class="d-box key" data-tip="K padded with zeros to 64 bytes (or hashed first if longer than 64)."/><text x="205" y="167" text-anchor="middle" class="d-key-text">K′</text><text x="205" y="184" text-anchor="middle" class="d-small">block-sized</text>
+    <path d="M110 170H148" class="d-keyflow" marker-end="url(#b1c4-arr5k)"/>
+    <path d="M260 170H290V90H306" class="d-keyflow" marker-end="url(#b1c4-arr5k)"/>
+    <path d="M290 170V250H306" class="d-keyflow" marker-end="url(#b1c4-arr5k)"/>
+    <circle cx="320" cy="90" r="12" class="d-box"/><text x="320" y="94" text-anchor="middle" class="d-text">⊕</text>
+    <circle cx="320" cy="250" r="12" class="d-box"/><text x="320" y="254" text-anchor="middle" class="d-text">⊕</text>
+    <text x="320" y="68" text-anchor="middle" class="d-small">ipad 0x36…</text>
+    <text x="320" y="284" text-anchor="middle" class="d-small">opad 0x5c…</text>
+    <rect x="430" y="8" width="100" height="30" rx="6" class="d-box" data-tip="The message being authenticated: any length."/><text x="480" y="28" text-anchor="middle" class="d-text">message</text>
+    <path d="M480 38V63" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <path d="M332 90H388" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <path d="M332 250H388" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <rect x="390" y="65" width="180" height="50" rx="8" class="d-box"/><text x="480" y="95" text-anchor="middle" class="d-text">K′⊕ipad ‖ message</text>
+    <rect x="610" y="65" width="80" height="50" rx="8" class="d-box hl" data-tip="SHA-256, first pass."/><text x="650" y="95" text-anchor="middle" class="d-text">H</text>
+    <rect x="730" y="65" width="110" height="50" rx="8" class="d-box" data-tip="Inner digest: never revealed on its own."/><text x="785" y="87" text-anchor="middle" class="d-text">inner</text><text x="785" y="104" text-anchor="middle" class="d-small">32 bytes</text>
+    <path d="M570 90H608" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <path d="M690 90H728" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <path d="M785 115V170H480V223" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <rect x="390" y="225" width="180" height="50" rx="8" class="d-box"/><text x="480" y="255" text-anchor="middle" class="d-text">K′⊕opad ‖ inner</text>
+    <rect x="610" y="225" width="80" height="50" rx="8" class="d-box hl" data-tip="SHA-256, second pass: hides the inner state."/><text x="650" y="255" text-anchor="middle" class="d-text">H</text>
+    <rect x="730" y="225" width="110" height="50" rx="8" class="d-box good" data-tip="The tag sent with the message."/><text x="785" y="255" text-anchor="middle" class="d-ok-text">tag</text>
+    <path d="M570 250H608" class="d-flow" marker-end="url(#b1c4-arr5)"/>
+    <path d="M690 250H728" class="d-okflow" marker-end="url(#b1c4-arr5)"/>
+    <text x="20" y="318" class="d-small">The published tag is the output of the outer hash. Extending it gives the attacker a hash of (outer block ‖ inner ‖ junk), which the verifier never computes.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.7</span> HMAC's two passes. The key enters both, with different constants, and the outer hash wraps the inner digest so no usable internal state is ever exposed.</figcaption>
+</figure>
+<p class="fig-discussion">Length extension dies in this picture. The attacker sees only the outer tag. Continuing the outer hash would produce a digest of <code>(K′⊕opad) ‖ inner ‖ padding ‖ extra</code>, but the verifier will compute the outer hash over <code>(K′⊕opad) ‖ inner′</code> where <code>inner′</code> is a fresh 32-byte inner digest of the new message. The shapes do not line up, and the attacker cannot produce <code>inner′</code> without the key. HMAC also has a security proof that relies on fairly mild properties of the compression function, which is why HMAC-MD5 and HMAC-SHA1 were never broken the way MD5 and SHA-1 were. Do not take that as permission to use them. Take it as evidence of how carefully the construction was designed.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>HMAC is "hash, with the key mixed in at the start, then hash again with the key mixed in differently". The double wrapping is the whole trick. Every mainstream language ships it, it is FIPS-approved, and it is the right default when two parties share a secret and need to know a message is unchanged and came from the other key holder.</p>
+</div>
+
+<h3 id="hash-mac-sig" class="toc">Hash, MAC or signature?</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Hash (SHA-256)</th><th>MAC (HMAC-SHA256)</th><th>Signature (Ed25519, Chapter 7)</th></tr></thead>
+<tbody>
+<tr><td>Key</td><td>None</td><td>One shared secret</td><td>Private key signs, public key verifies</td></tr>
+<tr><td>Who can create a valid value</td><td>Anyone</td><td>Anyone holding the shared key</td><td>Only the private-key holder</td></tr>
+<tr><td>Who can verify</td><td>Anyone</td><td>Only shared-key holders</td><td>Anyone with the public key</td></tr>
+<tr><td>Detects accidental corruption</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Detects deliberate tampering</td><td>Only if the digest travels on a separate trusted channel</td><td>Yes</td><td>Yes</td></tr>
+<tr><td>Proves origin to a third party (non-repudiation)</td><td>No</td><td>No: the receiver could have made the tag too</td><td>Yes, with caveats about key custody</td></tr>
+<tr><td>Speed</td><td>Very fast</td><td>Very fast</td><td>Fast, but much slower than HMAC</td></tr>
+<tr><td>How the hash is used</td><td>Is the whole value</td><td>Inside HMAC, keyed twice</td><td>Built in. RSA-PSS and ECDSA hash then sign, so a collision in their hash forges signatures. Ed25519 hashes internally with SHA-512 in a way that does not depend on collision resistance.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>That row about non-repudiation matters for Kestrel. With HMAC, if a disputed rate shows up again, NexaSphere can prove to itself that the message came from a holder of the Kestrel key. It cannot prove that to a judge, because NexaSphere holds the same key and could have produced the tag. For partner webhooks that is usually acceptable, and it is the same trade-off you will meet again in Chapter 11, where a JWT signed with HS256 is simply HMAC-SHA256 under another name. For legal-grade evidence, or when many parties need to verify one sender without being able to forge, you want signatures, and <span class="tag prop">Proposed</span> Priya put an Ed25519 variant of the webhook on the roadmap, built in Chapter 7.</p>
+
+<p>One more row worth noticing: "only if the digest travels on a separate trusted channel." A plain hash <em>is</em> a fine integrity check when the digest reaches you by a path the attacker cannot touch. A SHA-256 checksum pinned in your source repository for a downloaded dependency, or printed in a signed release manifest, protects the file. The <code>X-Payload-SHA256</code> header failed because the digest travelled right alongside the data, through the same hands.</p>
+
+<h2 id="signed-webhooks">Designing signed webhooks that survive the real world <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>"HMAC" is an answer to a cryptography question. The Kestrel incident was an engineering question, and HMAC is maybe a third of the answer. By the afternoon Priya had turned the whiteboard into a list, and Kabir had learned that most of the work in an integrity design is deciding <em>exactly which bytes</em> you authenticate and <em>what else</em> the receiver must check.</p>
+
+<ol>
+  <li><b>Authenticate the raw bytes.</b> Sign the exact HTTP body as sent, and verify it before parsing. If either side parses JSON and re-serialises it, key order, whitespace and number formatting change and the tag breaks, or worse, two parsers disagree about what the message says. If the body has to travel through something that re-serialises it, Chapter 7 covers the carry-the-bytes and canonicalisation options.</li>
+  <li><b>Bind the context.</b> Put a version label, the key ID, a timestamp and a unique webhook ID <em>inside</em> the authenticated data. Otherwise an attacker can move a valid tag to a different context, such as an old timestamp or a different key.</li>
+  <li><b>Reject stale messages.</b> A valid message replayed tomorrow is still valid HMAC-wise. Accept only timestamps within a window (five minutes is common, in both directions), and have the sender sign a fresh timestamp on every retry. The window is only as good as the receiver's clock: run time sync on the verifiers and alert on drift, because a clock six minutes off rejects every honest message.</li>
+  <li><b>One key per partner, with an ID.</b> A shared key across partners means any partner can forge as any other. A <code>kid</code> lets you run two keys at once during rotation.</li>
+  <li><b>Compare in constant time, and fail generically.</b> One error response for every failure, so the receiver does not tell an attacker which check they got past.</li>
+  <li><b>Verify first, act second.</b> No database writes, no queue publishes, no logging of the parsed body as trusted until the signature has passed.</li>
+  <li><b>Make retries safe.</b> Every real webhook sender retries after a timeout or a 5xx, usually with the same event ID and a fresh timestamp. Track the event ID in two states, in progress and done, so that a failed attempt can be retried and a finished one is not booked twice. Key the record by <code>kid</code> and event ID together, so one partner's IDs can never collide with another's.</li>
+</ol>
+
+<p>There was one awkward item Priya wrote in red. ConduitWorks <em>translates</em> messages, and a tag Kestrel computes over its own bytes cannot survive a relay that rewrites the body. Any change at all, honest or not, breaks it. So the relay has to stop transforming. Kestrel must produce the final NexaSphere v1 body inside its own trust boundary, either by running the field mapping itself or by using NexaSphere's partner SDK, sign that, and hand it to ConduitWorks as opaque bytes to forward. Tomás asked whether ConduitWorks could just re-sign after mapping, with a key of its own. "Then ConduitWorks becomes the party we trust," Priya said, "and it is the one party in this story we cannot audit."</p>
+
+<div class="layer-toggles" data-target="svg-b1c4-seq"><button data-layer="keys">Keys</button><button data-layer="attack" data-off>Tampering attempt</button></div>
+<figure class="fig" id="fig-4-8">
+  <svg id="svg-b1c4-seq" viewBox="0 0 960 480" role="img" aria-labelledby="t48">
+    <title id="t48">Sequence diagram of an HMAC-signed webhook from Kestrel through the relay to partner-integration-svc, with key provisioning and a rejected tampering attempt.</title>
+    <defs>
+      <marker id="b1c4-arr6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c4-arr6k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+      <marker id="b1c4-arr6o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+      <marker id="b1c4-arr6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect x="15" y="16" width="150" height="40" rx="8" class="d-box"/><text x="90" y="41" text-anchor="middle" class="d-text">kestrel-tms</text>
+    <rect x="205" y="16" width="150" height="40" rx="8" class="d-box"/><text x="280" y="41" text-anchor="middle" class="d-text">conduit relay</text>
+    <rect x="395" y="16" width="150" height="40" rx="8" class="d-box"/><text x="470" y="41" text-anchor="middle" class="d-text">NexaEdge</text>
+    <rect x="590" y="16" width="180" height="40" rx="8" class="d-box hl"/><text x="680" y="41" text-anchor="middle" class="d-text">partner-integration-svc</text>
+    <rect x="805" y="16" width="150" height="40" rx="8" class="d-box key"/><text x="880" y="41" text-anchor="middle" class="d-key-text">Vault</text>
+    <path d="M90 56V465M280 56V465M470 56V465M680 56V465M880 56V465" class="d-flow dash"/>
+    <g class="layer" data-layer="keys">
+      <path d="M880 84H92" class="d-keyflow" marker-end="url(#b1c4-arr6k)"/>
+      <text x="485" y="78" text-anchor="middle" class="d-key-text">per-partner key, kid=kestrel-k1, delivered once via the partner portal</text>
+      <path d="M880 112H682" class="d-keyflow" marker-end="url(#b1c4-arr6k)"/>
+      <text x="780" y="106" text-anchor="middle" class="d-key-text">fetch key by kid</text>
+    </g>
+    <rect x="18" y="128" width="144" height="46" rx="6" class="d-box good" data-tip="Kestrel computes the tag over the exact bytes it sends, before any relay touches them."/>
+    <text x="90" y="148" text-anchor="middle" class="d-text">sign raw body</text><text x="90" y="165" text-anchor="middle" class="d-small">HMAC-SHA256</text>
+    <path d="M90 200H278" class="d-flow" marker-end="url(#b1c4-arr6)"/>
+    <text x="185" y="193" text-anchor="middle" class="d-small">body + Nexa-Signature</text>
+    <path d="M280 236H468" class="d-flow" marker-end="url(#b1c4-arr6)"/>
+    <text x="374" y="229" text-anchor="middle" class="d-small">same bytes, unchanged</text>
+    <path d="M470 272H678" class="d-flow" marker-end="url(#b1c4-arr6)"/>
+    <text x="574" y="265" text-anchor="middle" class="d-small">raw body + headers</text>
+    <rect x="585" y="292" width="190" height="120" rx="8" class="d-box" data-tip="Every check must pass. Any failure returns the same 401 with no detail."/>
+    <text x="600" y="314" class="d-small">1  kid on the allow-list?</text>
+    <text x="600" y="334" class="d-small">2  |now − t| ≤ 300 s?</text>
+    <text x="600" y="354" class="d-small">3  HMAC equal? (const. time)</text>
+    <text x="600" y="374" class="d-small">4  reserve the id (begin)</text>
+    <text x="600" y="398" class="d-ok-text">then parse and process</text>
+    <path d="M680 438H472" class="d-okflow" marker-end="url(#b1c4-arr6o)"/>
+    <text x="576" y="431" text-anchor="middle" class="d-ok-text">202 Accepted</text>
+    <g class="layer" data-layer="attack">
+      <rect x="205" y="248" width="150" height="44" rx="6" class="d-box bad" data-tip="The relay rewrites the rate but cannot recompute the tag without Kestrel's key."/>
+      <text x="280" y="267" text-anchor="middle" class="d-attack-text">rate edited</text><text x="280" y="283" text-anchor="middle" class="d-attack-text">tag unchanged</text>
+      <text x="788" y="358" class="d-attack-text">✗ fails</text>
+      <path d="M680 458H472" class="d-attack" marker-end="url(#b1c4-arr6a)"/>
+      <text x="576" y="474" text-anchor="middle" class="d-attack-text">401, same generic error</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.8</span> The redesigned Kestrel webhook. The tag is created at the true source and checked at the true destination, so everything in between, relay included, becomes an untrusted courier.</figcaption>
+</figure>
+<p class="fig-discussion">Toggle the keys layer and notice how little key traffic there is. The key moves once, out of band, and partner-integration-svc fetches it from Vault by ID. It never travels with a message. Toggle the tampering layer: the relay can still change bytes (nothing can stop a courier from scribbling on a parcel), but it can no longer make the change undetectable. The order of the checks matters too. Cheap checks that need no secret come first, the HMAC comes next, and only messages that pass the HMAC are allowed to reserve an ID in the replay store. Otherwise an attacker could flood that store with junk IDs. The handler runs after the reservation, and only its success marks the ID done.</p>
+
+<p>The header the team settled on looks like this. If you have integrated with a large payment provider, or read the community "Standard Webhooks" specification, the shape will feel familiar. That is deliberate: partners already have code for this shape.</p>
+
+<pre><code class="language-plaintext">POST /hooks/v1/rates HTTP/1.1
+Content-Type: application/json
+Nexa-Webhook-Id: wh_01JEXK7Q3M9V2T8RZB4N6HCD5P
+Nexa-Signature: kid=kestrel-k1, t=1796290000, v1=3b6f…(64 hex)…e20c
+
+{"shipment":"KF-88213","rate":"4.20","currency":"EUR"}
+
+Authenticated bytes = "nexasig-v1\n" + kid + "\n" + t + "\n" + webhook_id + "\n" + raw body</code></pre>
+
+<p>Two small details are doing real work there. The literal prefix <code>nexasig-v1</code> is a <b>domain separator</b>: a tag computed for this purpose can never be confused with a tag the same key might produce somewhere else, and when the scheme changes, <code>v2</code> will not verify under <code>v1</code> rules. And the rate is a string, not a JSON number, because <code>4.20</code> as a float is a reconciliation argument waiting to happen. That second one is not cryptography. It came up anyway, and Marcus was very pleased about it.</p>
+
+<h3 id="webhook-code" class="toc">The code: sign and verify</h3>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>These listings have the shape NexaSphere shipped, minus logging and metrics. Keys come from Vault, never from source code or environment files in the repository (the custody rules are CADR-B1-15). Use your framework's raw-body accessor (for example <code>request.get_data()</code> in Flask, <code>io.ReadAll(http.MaxBytesReader(...))</code> in Go, <code>axum::body::Bytes</code> in Rust) and cap the body size before you read it. The replay store is Redis: <code>begin</code> is <code>SET slot token NX EX 60</code> (with a <code>GET</code> when that returns nil), <code>commit</code> is <code>SET slot done EX 86400</code>, and <code>release</code> is a delete that checks the token is still yours. The 60-second lease means a worker that dies mid-request does not block the retry for long.</p></div>
+
+<p><span class="tag est">Production reference</span> Python, Go and Rust, tested against the same vector in the lab.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># webhook.py
+import hashlib
+import hmac
+import re
+import time
+from enum import Enum
+from typing import Callable, Protocol
+
+TOLERANCE_SECONDS = 300
+LEASE_SECONDS = 60            # how long one worker may hold an id while it works
+KEEP_SECONDS = 24 * 3600      # longer than the sender's retry schedule
+_WEBHOOK_ID = re.compile(r"wh_[0-9A-Z]{26}")
+_TS = re.compile(r"[0-9]{1,12}")        # strict: no signs, underscores or spaces
+_TAG = re.compile(r"[0-9a-f]{64}")
+
+
+class SignatureError(Exception):
+    """One exception for every failure. Callers return a generic 401."""
+
+
+class Slot(Enum):
+    NEW = "new"              # this worker now owns the id
+    IN_FLIGHT = "in_flight"  # another worker is processing it right now
+    DONE = "done"            # processed successfully earlier
+
+
+class ReplayStore(Protocol):
+    def begin(self, key: str, lease_seconds: int) -&gt; Slot: ...
+    def commit(self, key: str, keep_seconds: int) -&gt; None: ...
+    def release(self, key: str) -&gt; None: ...
+
+
+def _signing_input(kid: str, ts: int, webhook_id: str, body: bytes) -&gt; bytes:
+    return f"nexasig-v1\n{kid}\n{ts}\n{webhook_id}\n".encode("ascii") + body
+
+
+def sign(key: bytes, kid: str, webhook_id: str, body: bytes, ts: int | None = None) -&gt; str:
+    ts = int(time.time()) if ts is None else ts
+    tag = hmac.new(key, _signing_input(kid, ts, webhook_id, body), hashlib.sha256)
+    return f"kid={kid}, t={ts}, v1={tag.hexdigest()}"
+
+
+def _parse(header: str) -&gt; dict[str, str]:
+    fields: dict[str, str] = {}
+    for part in header.split(","):
+        name, sep, value = part.strip().partition("=")
+        if not sep or name in fields:      # reject duplicates and junk
+            raise SignatureError()
+        fields[name] = value
+    return fields
+
+
+def verify(keys: dict[str, bytes], header: str, webhook_id: str, body: bytes,
+           now: float | None = None) -&gt; str:
+    """Authenticate the message and return its kid. Touches no state."""
+    fields = _parse(header)
+    t_raw, v1_raw = fields.get("t", ""), fields.get("v1", "")
+    if "kid" not in fields or not (_TS.fullmatch(t_raw) and _TAG.fullmatch(v1_raw)):
+        raise SignatureError()
+    kid, ts, tag = fields["kid"], int(t_raw), bytes.fromhex(v1_raw)
+
+    key = keys.get(kid)                                   # 1. known key id
+    if key is None or not _WEBHOOK_ID.fullmatch(webhook_id):
+        raise SignatureError()
+    now = time.time() if now is None else now
+    if abs(now - ts) &gt; TOLERANCE_SECONDS:                 # 2. freshness
+        raise SignatureError()
+
+    expected = hmac.new(key, _signing_input(kid, ts, webhook_id, body),
+                        hashlib.sha256).digest()
+    if not hmac.compare_digest(expected, tag):            # 3. constant-time
+        raise SignatureError()
+    return kid
+
+
+def handle(keys: dict[str, bytes], header: str, webhook_id: str, body: bytes,
+           replay: ReplayStore, process: Callable[[bytes], None],
+           now: float | None = None) -&gt; int:
+    """Return the HTTP status. `process` must be safe to run twice."""
+    try:
+        kid = verify(keys, header, webhook_id, body, now)
+    except SignatureError:
+        return 401                                        # the same answer every time
+    slot = f"{kid}:{webhook_id}"
+    state = replay.begin(slot, LEASE_SECONDS)             # 4. reserve the id
+    if state is Slot.DONE:
+        return 202                                        # a retry of work already booked
+    if state is Slot.IN_FLIGHT:
+        return 503                                        # sender retries a little later
+    try:
+        process(body)                                     # parse, book the rate, publish
+    except Exception:
+        replay.release(slot)                              # the retry must get through
+        return 500
+    replay.commit(slot, KEEP_SECONDS)
+    return 202
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package webhook
+
+import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"regexp"
+	"strconv"
+	"time"
+)
+
+const tolerance = 5 * time.Minute
+
+var webhookIDRe = regexp.MustCompile(`^wh_[0-9A-Z]{26}$`)
+var tagHexRe = regexp.MustCompile(`^[0-9a-f]{64}$`) // one spelling per tag, as in Python
+
+// ErrBadSignature is the only error callers ever see.
+var ErrBadSignature = errors.New("webhook: verification failed")
+
+func signingInput(kid string, ts int64, webhookID string, body []byte) []byte {
+	prefix := "nexasig-v1\n" + kid + "\n" + strconv.FormatInt(ts, 10) + "\n" + webhookID + "\n"
+	out := make([]byte, 0, len(prefix)+len(body))
+	return append(append(out, prefix...), body...)
+}
+
+func tag(key []byte, kid string, ts int64, webhookID string, body []byte) []byte {
+	m := hmac.New(sha256.New, key)
+	m.Write(signingInput(kid, ts, webhookID, body))
+	return m.Sum(nil)
+}
+
+// Sign returns the Nexa-Signature header value.
+func Sign(key []byte, kid, webhookID string, body []byte, now time.Time) string {
+	ts := now.Unix()
+	return "kid=" + kid + ", t=" + strconv.FormatInt(ts, 10) +
+		", v1=" + hex.EncodeToString(tag(key, kid, ts, webhookID, body))
+}
+
+// Verify checks the webhook ID format, freshness and the tag. It touches no
+// state. The caller has already looked up key by kid from an allow-list and
+// parsed the header; Handle below does the replay bookkeeping.
+func Verify(key []byte, kid string, ts int64, webhookID string, body []byte,
+	tagHex string, now time.Time) error {
+	if !webhookIDRe.MatchString(webhookID) { // same rule as Python's _WEBHOOK_ID
+		return ErrBadSignature
+	}
+	if !tagHexRe.MatchString(tagHex) {
+		return ErrBadSignature
+	}
+	got, err := hex.DecodeString(tagHex)
+	if err != nil {
+		return ErrBadSignature
+	}
+	age := now.Sub(time.Unix(ts, 0))
+	if age &gt; tolerance || age &lt; -tolerance {
+		return ErrBadSignature
+	}
+	if !hmac.Equal(tag(key, kid, ts, webhookID, body), got) { // constant time
+		return ErrBadSignature
+	}
+	return nil
+}
+
+// Slot is what the replay store says about one kid:webhookID pair.
+type Slot int
+
+const (
+	New      Slot = iota // this caller now owns the id
+	InFlight             // another worker holds it right now
+	Done                 // already processed successfully
+)
+
+// ReplayStore is two-state: Begin reserves with a short lease, Commit keeps
+// the id for the sender's whole retry schedule, Release frees it on failure.
+type ReplayStore interface {
+	Begin(slot string, lease time.Duration) Slot
+	Commit(slot string, keep time.Duration)
+	Release(slot string)
+}
+
+// Handle returns the HTTP status. process must be safe to run twice.
+func Handle(store ReplayStore, key []byte, kid string, ts int64, webhookID string,
+	body []byte, tagHex string, now time.Time, process func([]byte) error) int {
+	if Verify(key, kid, ts, webhookID, body, tagHex, now) != nil {
+		return 401 // the same answer for every failure
+	}
+	slot := kid + ":" + webhookID
+	switch store.Begin(slot, time.Minute) {
+	case Done:
+		return 202 // a retry of work already booked
+	case InFlight:
+		return 503 // the sender retries a little later
+	}
+	if err := process(body); err != nil {
+		store.Release(slot) // the retry must get through
+		return 500
+	}
+	store.Commit(slot, 24*time.Hour)
+	return 202
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: hmac = "0.12", sha2 = "0.10", hex = "0.4"
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
+
+type HmacSha256 = Hmac&lt;Sha256&gt;;
+const TOLERANCE_SECS: u64 = 300;
+
+#[derive(Debug)]
+pub struct SignatureError; // deliberately carries no detail
+
+fn mac_for(key: &amp;[u8], kid: &amp;str, ts: i64, webhook_id: &amp;str, body: &amp;[u8]) -&gt; HmacSha256 {
+    let mut mac = HmacSha256::new_from_slice(key).expect("HMAC accepts keys of any length");
+    mac.update(format!("nexasig-v1\n{kid}\n{ts}\n{webhook_id}\n").as_bytes());
+    mac.update(body);
+    mac
+}
+
+pub fn sign(key: &amp;[u8], kid: &amp;str, ts: i64, webhook_id: &amp;str, body: &amp;[u8]) -&gt; String {
+    let tag = mac_for(key, kid, ts, webhook_id, body).finalize().into_bytes();
+    format!("kid={kid}, t={ts}, v1={}", hex::encode(tag))
+}
+
+// Pure: touches no state. Header parsing, the kid allow-list and the event-ID and tag-shape
+// checks happen before this call, as in Python; reserve, process and commit wrap it.
+pub fn verify(
+    key: &amp;[u8], kid: &amp;str, ts: i64, webhook_id: &amp;str,
+    body: &amp;[u8], tag_hex: &amp;str, now: i64,
+) -&gt; Result&lt;(), SignatureError&gt; {
+    if now.abs_diff(ts) &gt; TOLERANCE_SECS {
+        return Err(SignatureError);
+    }
+    let tag = hex::decode(tag_hex).map_err(|_| SignatureError)?;
+    // verify_slice compares in constant time and rejects truncated tags.
+    mac_for(key, kid, ts, webhook_id, body)
+        .verify_slice(&amp;tag)
+        .map_err(|_| SignatureError)
+}
+</code></pre>
+  </div>
+</div>
+
+<p>Kabir wrote the Python version first, then the Go one for the new partner-integration-svc module, and spent an embarrassing hour on the Rust one because he had written <code>mac.finalize().into_bytes().as_slice() == tag.as_slice()</code>, which compiles happily and is exactly the bug the next section is about. (The hmac crate's own output type compares in constant time; turning it into plain bytes throws that protection away.)</p>
+
+<h3 id="retries" class="toc">Retries, idempotency and the 5xx trap</h3>
+
+<p>The first draft Kabir sent for review wrote the event ID into the replay store inside <code>verify()</code>, the moment the tag matched. Tomás found the problem with one question: "What happens when we return a 500?" A carrier that gets a 500 retries the same event ID. The retry was answered with a 401, because the ID had already been seen, and a "delivered" event that releases a payment was lost for good. The code was correct about replays and wrong about the real world.</p>
+
+<p>The fix separates three jobs the first draft had fused: <em>authenticate</em> (pure, no state), <em>reserve</em> the event ID, and <em>record success</em> only after the handler has committed its work. A failed attempt gives the ID back.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>What arrives</th><th>Store says</th><th>Receiver answers</th></tr></thead>
+<tbody>
+<tr><td>New event, handler succeeds</td><td>new, then done</td><td>202</td></tr>
+<tr><td>New event, handler fails</td><td>new, then released</td><td>500, and the retry will be processed</td></tr>
+<tr><td>Retry or replay of a finished event</td><td>done</td><td>202, handler not run again</td></tr>
+<tr><td>Same event while the first attempt is still running</td><td>in progress</td><td>503, the sender retries a little later</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Two properties come out of the table. A captured message replayed inside the window after success gets the same 202 and does nothing, so a replay costs the attacker nothing and the business nothing. And the handler itself must still be safe to run twice, because a worker can die between "booked" and "marked done". Make the ledger write idempotent on the event ID and the gap closes. The test that would have caught the first draft is short:</p>
+
+<pre><code class="language-python">def test_retry_after_5xx_is_processed():
+    store, seen = MemoryStore(), []
+    def down(body): raise RuntimeError("database unavailable")
+    assert call(store=store, work=down) == 500
+    assert call(hdr=header(ts=T0 + 30), now=T0 + 30, store=store, work=seen.append) == 202
+    assert seen == [BODY]                       # the retry reached the handler
+</code></pre>
+
+<h3 id="rotation" class="toc">Rotating keys without a flag day</h3>
+
+<p>Every shared secret leaks eventually, through a laptop, a support ticket, a misconfigured CI log. Plan for rotation on day one. Because each signature names its <code>kid</code>, NexaSphere can hold two Kestrel keys at once:</p>
+<ol>
+  <li>Generate a new 32-byte key in Vault as <code>kestrel-k2</code> and make it available to Kestrel through the partner portal.</li>
+  <li>Add it to the receiver's allow-list next to the old one. Both now verify.</li>
+  <li>Kestrel switches its signer to the new <code>kid</code>. Watch the metrics for the old ID drop to zero.</li>
+  <li>Remove the old key from the allow-list, then destroy it in Vault.</li>
+</ol>
+<p>No downtime, no coordinated midnight switch, and an audit trail of which key signed what. <span class="tag rec">Author recommendation</span> Rotate partner webhook keys at least yearly and immediately on any suspicion, and alert on any signature with a <code>kid</code> that is not on the allow-list; that is either a bug or someone probing.</p>
+
+<h2 id="constant-time">The leak in <code>==</code>: constant-time comparison <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Here is how an ordinary string or byte comparison works in almost every language: compare the first byte; if different, return false; otherwise move to the next. It stops at the first mismatch, because that is faster. Usually that is good engineering. When one side is a secret the attacker is trying to guess, it is a gift.</p>
+
+<p>Imagine a verifier that computes the correct tag and compares it with the attacker's guess using <code>==</code>. A guess whose first byte is wrong fails after one comparison. A guess whose first byte is right fails after two. The difference is nanoseconds, but an attacker can send the same guess thousands of times and average away the network noise. Try all 256 values for the first byte, keep the one that is slowest on average, move to the second byte. A 32-byte tag that should take 2<sup>256</sup> guesses now takes at most 32 × 256 rounds of measurements. Real <code>memcmp</code> implementations compare a word at a time, so the leak is coarser than this byte-by-byte picture, but it does not go away. Crosby, Wallach and Riedi measured differences of tens of microseconds across the internet and well under a microsecond on a local network (ACM TISSEC, 2009), and Lawson and Nelson showed byte-wise HMAC comparison leaks in real web frameworks at Black Hat 2010. On a shared cloud host the attacker may be one VM away. "The jitter will hide it" is not something a reviewer will sign off.</p>
+
+<figure class="fig art" id="fig-4-9">
+  <svg viewBox="0 0 720 300" role="img" aria-labelledby="t49">
+    <title id="t49">Two comparison functions racing: an early-exit comparison stops at the first wrong byte, a constant-time comparison always checks every byte.</title>
+    <rect x="6" y="6" width="708" height="288" rx="20" class="i-sand"/>
+    <text x="30" y="40" class="i-text">Early-exit ==</text>
+    <text x="30" y="58" class="i-text sm">stops at the first wrong byte</text>
+    <g>
+      <rect x="230" y="28" width="40" height="36" rx="6" class="i-leaf"/><rect x="230" y="28" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="275" y="28" width="40" height="36" rx="6" class="i-leaf"/><rect x="275" y="28" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="320" y="28" width="40" height="36" rx="6" class="i-coral"/><rect x="320" y="28" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="365" y="28" width="40" height="36" rx="6" class="i-paper"/><rect x="365" y="28" width="40" height="36" rx="6" class="i-line thin"/>
+      <rect x="410" y="28" width="40" height="36" rx="6" class="i-paper"/><rect x="410" y="28" width="40" height="36" rx="6" class="i-line thin"/>
+      <rect x="455" y="28" width="40" height="36" rx="6" class="i-paper"/><rect x="455" y="28" width="40" height="36" rx="6" class="i-line thin"/>
+      <text x="250" y="51" text-anchor="middle" class="i-text sm">3b</text><text x="295" y="51" text-anchor="middle" class="i-text sm">6f</text><text x="340" y="51" text-anchor="middle" class="i-text sm">a1?</text>
+    </g>
+    <path d="M230 82H360" class="i-line"/><path d="M352 76l8 6-8 6" class="i-line"/>
+    <text x="505" y="52" text-anchor="start" class="i-text sm">time ∝ bytes right</text>
+    <circle cx="675" cy="46" r="22" class="i-rose"/><circle cx="675" cy="46" r="22" class="i-line"/>
+    <text x="675" y="51" text-anchor="middle" class="i-text sm">leaks</text>
+    <!-- stopwatch person -->
+    <circle cx="110" cy="160" r="26" class="i-violet"/><circle cx="110" cy="160" r="26" class="i-line"/>
+    <circle cx="101" cy="155" r="3" class="i-ink"/><circle cx="119" cy="155" r="3" class="i-ink"/>
+    <path d="M100 170q10 7 20 0" class="i-line"/>
+    <rect x="85" y="190" width="50" height="60" rx="14" class="i-violet"/><rect x="85" y="190" width="50" height="60" rx="14" class="i-line"/>
+    <circle cx="160" cy="205" r="16" class="i-paper"/><circle cx="160" cy="205" r="16" class="i-line"/>
+    <path d="M160 205v-9M160 205l6 4" class="i-line thin"/>
+    <text x="110" y="278" text-anchor="middle" class="i-text sm">attacker with a stopwatch</text>
+    <text x="230" y="170" class="i-text">Constant-time compare</text>
+    <text x="230" y="188" class="i-text sm">checks every byte, then answers</text>
+    <g>
+      <rect x="230" y="200" width="40" height="36" rx="6" class="i-sky"/><rect x="230" y="200" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="275" y="200" width="40" height="36" rx="6" class="i-sky"/><rect x="275" y="200" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="320" y="200" width="40" height="36" rx="6" class="i-sky"/><rect x="320" y="200" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="365" y="200" width="40" height="36" rx="6" class="i-sky"/><rect x="365" y="200" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="410" y="200" width="40" height="36" rx="6" class="i-sky"/><rect x="410" y="200" width="40" height="36" rx="6" class="i-line"/>
+      <rect x="455" y="200" width="40" height="36" rx="6" class="i-sky"/><rect x="455" y="200" width="40" height="36" rx="6" class="i-line"/>
+    </g>
+    <path d="M230 254H495" class="i-line"/><path d="M487 248l8 6-8 6" class="i-line"/>
+    <text x="505" y="224" text-anchor="start" class="i-text sm">same time, every guess</text>
+    <circle cx="675" cy="218" r="22" class="i-mint"/><circle cx="675" cy="218" r="22" class="i-line"/>
+    <text x="675" y="223" text-anchor="middle" class="i-text sm">quiet</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.9</span> The race nobody should win. An early-exit comparison runs longer the more leading bytes are right, which turns one impossible guess into many small easy ones. A constant-time comparison takes the same path whatever the input.</figcaption>
+</figure>
+<p class="fig-discussion">The attacker in the picture never learns the key. They do not need to. They learn the <em>correct tag for one forged message</em>, byte by byte, which is all they wanted. Constant-time functions accumulate the differences across every byte (typically by OR-ing the XOR of each pair) and only look at the result at the very end, so the running time does not depend on where the first mismatch is. Length is usually allowed to leak, because tag length is public anyway.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Language</th><th>Use</th><th>Not this</th></tr></thead>
+<tbody>
+<tr><td>Python</td><td><code>hmac.compare_digest(a, b)</code></td><td><code>a == b</code>, also on hex strings</td></tr>
+<tr><td>Go</td><td><code>hmac.Equal(a, b)</code> or <code>subtle.ConstantTimeCompare(a, b) == 1</code> (both return early on unequal lengths, which leaks only the length)</td><td><code>bytes.Equal</code>, <code>string(a) == string(b)</code></td></tr>
+<tr><td>Rust</td><td><code>Mac::verify_slice</code> (hmac crate) or <code>subtle::ConstantTimeEq</code></td><td><code>==</code> on slices or <code>Vec&lt;u8&gt;</code></td></tr>
+<tr><td>Java</td><td><code>MessageDigest.isEqual(a, b)</code></td><td><code>Arrays.equals</code>, <code>String.equals</code></td></tr>
+<tr><td>Node.js</td><td><code>crypto.timingSafeEqual(a, b)</code> after a length check</td><td><code>===</code>, <code>Buffer.equals</code></td></tr>
+<tr><td>C</td><td><code>sodium_memcmp</code> (libsodium) or <code>CRYPTO_memcmp</code> (OpenSSL)</td><td><code>memcmp</code>, <code>strcmp</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p><b>Constant-time compare on the wrong thing.</b> Teams fix the tag comparison and leave <code>if api_key == stored_key</code> two files away. Anything secret that an attacker can submit guesses against needs the same treatment: API keys, session tokens, password-reset tokens, webhook tags, CSRF tokens. Better still, store only a hash or HMAC of such tokens and compare those, so a database leak does not hand over live credentials either.</p>
+</div>
+
+<p>One more honest caveat. "Constant time" in source code is a promise the compiler and CPU may not keep. Optimisers sometimes turn careful branch-free code back into branches. That is why you use the vetted function from your crypto library, whose authors check the compiled output, and not a hand-written loop you found in a gist.</p>
+
+<h2 id="signed-links">Same tool, new job: expiring download links <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Tomás came back on Wednesday with a smaller version of the same problem. Kestrel wanted proof-of-delivery PDFs for its own reconciliation, Marcus did not want every download proxied through the API, and nobody wanted a permanent URL floating around in a finance team's inbox. Chapter 2's lifecycle table had promised "short-lived signed URLs" for the Sharing stage. This is where they get built.</p>
+
+<p>The ingredients are the ones you already have. The server signs the path and an expiry time with HMAC, hands out the URL, and later recomputes the tag. Anyone who changes the path or stretches the expiry breaks the tag. Anyone who copies the link keeps access until it expires, which is the nature of a bearer link, so the lifetime has to be short.</p>
+
+<p><span class="tag est">Production reference</span> Python; Go and Rust are the webhook tag function with a different input string.</p>
+
+<pre><code class="language-python"># link.py
+import hashlib
+import hmac
+import re
+import time
+
+_SIG = re.compile(r"[0-9a-f]{64}")
+_EXP = re.compile(r"[0-9]{1,12}")
+
+
+def _tag(key: bytes, path: str, exp: int) -&gt; str:
+    msg = f"nexalink-v1\nGET\n{path}\n{exp}".encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def make_link(key: bytes, path: str, ttl: int = 900, now: float | None = None) -&gt; str:
+    exp = int((time.time() if now is None else now) + ttl)
+    return f"{path}?exp={exp}&amp;sig={_tag(key, path, exp)}"
+
+
+def link_ok(key: bytes, path: str, exp: str, sig: str, now: float | None = None) -&gt; bool:
+    if not (_EXP.fullmatch(exp) and _SIG.fullmatch(sig)):
+        return False
+    if int(exp) &lt; (time.time() if now is None else now):
+        return False
+    return hmac.compare_digest(_tag(key, path, int(exp)), sig)
+</code></pre>
+
+<p>Four details matter. The prefix <code>nexalink-v1</code> is a domain separator, as with the webhook, so a link tag can never pass as a webhook tag. The tag covers the method and the path, which is why a link for one invoice does not open the next. The comparison is constant-time. And the link key is its own key, never the webhook key; the HKDF section below shows how to get several keys from one root without letting them touch.</p>
+
+<p>If the file lives in S3 or GCS, use the provider's presigned URLs instead of writing this. It is the same idea with someone else carrying the maintenance. Either way, keep links out of logs, since the URL is the credential until it expires.</p>
+
+<h2 id="hkdf">One secret, many keys: HKDF <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>While refactoring partner-integration-svc, Kabir found something that made him put his tea down. The old configuration had a single value called <code>PARTNER_SECRET</code> per partner. On v0 it was the bearer API key that partners sent in an <code>Authorization</code> header, <em>and</em> it was the AES key for encrypting that partner's SFTP password in the database.</p>
+
+<p>"One key, one purpose," Priya said, without looking up. "And that one has been travelling in Kestrel's request headers for five years, through a relay we can't trust. It's burned, for the webhook and for anything of ours."</p>
+
+<p>So the SFTP passwords were re-encrypted that afternoon under a fresh key that only NexaSphere holds, and <code>PARTNER_SECRET</code> was revoked the moment v0 shut down. The new per-purpose keys were derived from a <em>new</em> random root generated inside Vault. A one-off provisioning job with Vault access ran the derivation and wrote only the derived keys back; Kestrel receives only its webhook key. Under the diagram Priya wrote the rule in capitals: HKDF separates keys only from people who do not hold the root.</p>
+
+<p>The same pattern of "I have one good secret and need several keys" turns up constantly, in key exchange (Chapter 6), in the TLS 1.3 key schedule (Chapter 9), in envelope encryption (Chapter 12), and the tool for it is <b>HKDF</b>, the HMAC-based Extract-and-Expand Key Derivation Function from RFC 5869.</p>
+
+<p>HKDF runs in two steps:</p>
+<ul>
+  <li><b>Extract:</b> <code>PRK = HMAC(salt, IKM)</code>. It takes the input keying material (IKM), which might be lumpy, such as a Diffie-Hellman output, and concentrates it into a uniformly random pseudorandom key. The salt is optional and not secret; a fixed, application-specific value is fine, and a random one is better when you have it.</li>
+  <li><b>Expand:</b> <code>T(1) = HMAC(PRK, info ‖ 0x01)</code>, <code>T(2) = HMAC(PRK, T(1) ‖ info ‖ 0x02)</code>, and so on, concatenated and cut to the length you asked for. The <code>info</code> string is the label that makes each derived key different.</li>
+</ul>
+
+<figure class="fig" id="fig-4-10">
+  <svg viewBox="0 0 960 290" role="img" aria-labelledby="t410">
+    <title id="t410">HKDF extract and expand deriving separate keys with distinct info labels from one root secret.</title>
+    <defs><marker id="b1c4-arr7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <rect x="20" y="60" width="160" height="50" rx="8" class="d-box key" data-tip="Input keying material: a high-entropy secret, such as 32 random bytes generated inside Vault or a key-exchange output. Never a password, and never a value a partner has seen."/><text x="100" y="82" text-anchor="middle" class="d-key-text">root secret</text><text x="100" y="99" text-anchor="middle" class="d-small">IKM, 32 random bytes</text>
+    <rect x="20" y="170" width="160" height="50" rx="8" class="d-box store" data-tip="Public, application-specific. Optional but recommended."/><text x="100" y="192" text-anchor="middle" class="d-text">salt</text><text x="100" y="209" text-anchor="middle" class="d-small">public, fixed or random</text>
+    <path d="M180 85H210V130H228" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <path d="M180 195H210V150H228" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <rect x="230" y="110" width="140" height="60" rx="8" class="d-box hl" data-tip="PRK = HMAC-SHA256(salt, IKM)"/><text x="300" y="135" text-anchor="middle" class="d-text">Extract</text><text x="300" y="153" text-anchor="middle" class="d-small">HMAC(salt, IKM)</text>
+    <path d="M370 140H408" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <rect x="410" y="110" width="100" height="60" rx="8" class="d-box key"/><text x="460" y="145" text-anchor="middle" class="d-key-text">PRK</text>
+    <path d="M510 140H540V55H578" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <path d="M540 140H578" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <path d="M540 140V225H578" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <rect x="580" y="30" width="100" height="50" rx="8" class="d-box hl"/><text x="630" y="60" text-anchor="middle" class="d-text">Expand</text>
+    <rect x="580" y="115" width="100" height="50" rx="8" class="d-box hl"/><text x="630" y="145" text-anchor="middle" class="d-text">Expand</text>
+    <rect x="580" y="200" width="100" height="50" rx="8" class="d-box hl"/><text x="630" y="230" text-anchor="middle" class="d-text">Expand</text>
+    <path d="M680 55H718" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <path d="M680 140H718" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <path d="M680 225H718" class="d-keyflow" marker-end="url(#b1c4-arr7)"/>
+    <rect x="720" y="30" width="225" height="50" rx="8" class="d-box good" data-tip="Shared with Kestrel. Kestrel never sees the root, so this key reveals nothing about PRK or its siblings."/><text x="832" y="51" text-anchor="middle" class="d-text">webhook MAC key</text><text x="832" y="68" text-anchor="middle" class="d-small">info: …/kestrel/v1/webhook-mac</text>
+    <rect x="720" y="115" width="225" height="50" rx="8" class="d-box good" data-tip="Stays inside NexaSphere."/><text x="832" y="136" text-anchor="middle" class="d-text">credential encryption key</text><text x="832" y="153" text-anchor="middle" class="d-small">info: …/kestrel/v1/sftp-enc</text>
+    <rect x="720" y="200" width="225" height="50" rx="8" class="d-box" data-tip="New purposes get new labels. Bumping v1 to v2 rotates every derived key."/><text x="832" y="221" text-anchor="middle" class="d-text">next purpose</text><text x="832" y="238" text-anchor="middle" class="d-small">info: …/kestrel/v2/…</text>
+    <text x="20" y="275" class="d-small">Different info labels give computationally independent keys. Leaking one derived key does not reveal the PRK or its siblings.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.10</span> HKDF in one picture. Extract once to get a clean pseudorandom key, then expand with a distinct label per purpose.</figcaption>
+</figure>
+<p class="fig-discussion">The labels are the part people skimp on, and they are the part that matters. Write them like file paths: organisation, system, tenant, version, purpose. A label such as <code>"key2"</code> invites someone next year to reuse <code>"key2"</code> for something else. Notice also what HKDF cannot do: it adds no work factor. Feed it a password and you get a key exactly as guessable as the password. Passwords go through Argon2id, in Chapter 8.</p>
+
+<p><span class="tag est">Production reference</span> Python, Go and Rust derive the same two keys from a root.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pip install cryptography
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+SALT = b"nexasphere/partner-keys/2026"   # public, application-specific
+
+
+def derive(root: bytes, label: str, length: int = 32) -&gt; bytes:
+    # An HKDF object is single-use: build a new one per derivation.
+    return HKDF(algorithm=hashes.SHA256(), length=length,
+                salt=SALT, info=label.encode("ascii")).derive(root)
+
+
+def partner_keys(root: bytes, partner: str) -&gt; tuple[bytes, bytes]:
+    base = f"nexasphere/partner/{partner}/v1"
+    return derive(root, f"{base}/webhook-mac"), derive(root, f"{base}/sftp-enc")
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package partnerkeys
+
+import (
+	"crypto/hkdf" // standard library since Go 1.24; earlier: golang.org/x/crypto/hkdf
+	"crypto/sha256"
+)
+
+var salt = []byte("nexasphere/partner-keys/2026") // public, application-specific
+
+func derive(root []byte, label string) ([]byte, error) {
+	return hkdf.Key(sha256.New, root, salt, label, 32)
+}
+
+func PartnerKeys(root []byte, partner string) (mac, enc []byte, err error) {
+	base := "nexasphere/partner/" + partner + "/v1"
+	if mac, err = derive(root, base+"/webhook-mac"); err != nil {
+		return nil, nil, err
+	}
+	if enc, err = derive(root, base+"/sftp-enc"); err != nil {
+		return nil, nil, err
+	}
+	return mac, enc, nil
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: hkdf = "0.12", sha2 = "0.10"
+use hkdf::Hkdf;
+use sha2::Sha256;
+
+const SALT: &amp;[u8] = b"nexasphere/partner-keys/2026"; // public, application-specific
+
+fn derive(root: &amp;[u8], label: &amp;str) -&gt; [u8; 32] {
+    let hk = Hkdf::&lt;Sha256&gt;::new(Some(SALT), root);
+    let mut okm = [0u8; 32];
+    hk.expand(label.as_bytes(), &amp;mut okm)
+        .expect("32 bytes is far below the 255 * 32 byte HKDF limit");
+    okm
+}
+
+pub fn partner_keys(root: &amp;[u8], partner: &amp;str) -&gt; ([u8; 32], [u8; 32]) {
+    let base = format!("nexasphere/partner/{partner}/v1");
+    (derive(root, &amp;format!("{base}/webhook-mac")), derive(root, &amp;format!("{base}/sftp-enc")))
+}
+</code></pre>
+  </div>
+</div>
+
+<div class="callout note"><span class="ct">Derive or generate?</span><p>For a key you hand to a partner, a freshly generated random key per partner is simpler and limits the blast radius: if one root leaked, every derived key would go with it. NexaSphere derived from one Vault-only root so it could roll out the new webhook keys in a single deploy, and scheduled fully independent random keys for the next rotation. What it never did was derive anything from the old <code>PARTNER_SECRET</code>: a secret the partner has seen cannot protect anything from that partner, however many labels you run it through. HKDF shines when you <em>must</em> start from one secret: a key-exchange output, a KMS-held root for many short-lived subkeys, or a protocol key schedule. Java teams get the same construction from BouncyCastle's <code>HKDFBytesGenerator</code>, or from the JDK's own <code>javax.crypto.KDF</code> API, final since JDK 25.</p></div>
+
+<h2 id="choosing">Choosing the right tool for an integrity job <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>At the end of the incident week, Priya asked Kabir to draw the decision as a tree for the team wiki, "so the next person does not need a war room to work it out". This is a cleaned-up version of what he drew. The first question is never "which algorithm?" It is "what must these bytes prove, and to whom?"</p>
+
+<figure class="fig" id="fig-4-11">
+  <svg viewBox="0 0 960 380" role="img" aria-labelledby="t411">
+    <title id="t411">Decision tree for choosing between a hash, a pinned digest, HMAC, a signature, a password hash and HKDF.</title>
+    <defs><marker id="b1c4-arr8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <rect x="360" y="16" width="240" height="46" rx="10" class="d-box hl"/><text x="480" y="44" text-anchor="middle" class="d-text">What must the bytes prove?</text>
+    <path d="M480 62V86M82 86H878M82 86V106M242 86V106M402 86V106M558 86V106M718 86V106M878 86V106" class="d-flow"/>
+    <rect x="10" y="108" width="145" height="64" rx="8" class="d-box" data-tip="Disk errors, truncated downloads, bit rot. No attacker in the model."/><text x="82" y="134" text-anchor="middle" class="d-small">No accidental</text><text x="82" y="150" text-anchor="middle" class="d-small">corruption</text>
+    <rect x="170" y="108" width="145" height="64" rx="8" class="d-box" data-tip="The expected digest arrives by a path the attacker cannot touch: a lockfile in your repo, a signed manifest."/><text x="242" y="134" text-anchor="middle" class="d-small">Unchanged; digest</text><text x="242" y="150" text-anchor="middle" class="d-small">on a trusted path</text>
+    <rect x="330" y="108" width="145" height="64" rx="8" class="d-box" data-tip="Sender and receiver can safely share one secret: partner webhooks, internal service calls, cookies."/><text x="402" y="134" text-anchor="middle" class="d-small">Came from a holder</text><text x="402" y="150" text-anchor="middle" class="d-small">of a shared key</text>
+    <rect x="486" y="108" width="145" height="64" rx="8" class="d-box" data-tip="Many verifiers who must not be able to forge: public webhooks, releases, documents."/><text x="558" y="134" text-anchor="middle" class="d-small">Came from one signer;</text><text x="558" y="150" text-anchor="middle" class="d-small">many verifiers</text>
+    <rect x="646" y="108" width="145" height="64" rx="8" class="d-box" data-tip="Low-entropy secret typed by a human."/><text x="718" y="134" text-anchor="middle" class="d-small">It is a password</text><text x="718" y="150" text-anchor="middle" class="d-small">to check later</text>
+    <rect x="805" y="108" width="145" height="64" rx="8" class="d-box" data-tip="You hold one high-entropy secret and need several keys."/><text x="878" y="134" text-anchor="middle" class="d-small">Need keys from</text><text x="878" y="150" text-anchor="middle" class="d-small">one strong secret</text>
+    <path d="M82 172V226M242 172V226M402 172V226M558 172V226M718 172V226M878 172V226" class="d-flow" marker-end="url(#b1c4-arr8)"/>
+    <rect x="10" y="228" width="145" height="60" rx="8" class="d-box good"/><text x="82" y="254" text-anchor="middle" class="d-ok-text">SHA-256 or BLAKE3</text><text x="82" y="272" text-anchor="middle" class="d-small">checksum</text>
+    <rect x="170" y="228" width="145" height="60" rx="8" class="d-box good"/><text x="242" y="254" text-anchor="middle" class="d-ok-text">SHA-256</text><text x="242" y="272" text-anchor="middle" class="d-small">pinned digest</text>
+    <rect x="330" y="228" width="145" height="60" rx="8" class="d-box good"/><text x="402" y="254" text-anchor="middle" class="d-ok-text">HMAC-SHA256</text><text x="402" y="272" text-anchor="middle" class="d-small">+ time, id, kid</text>
+    <rect x="486" y="228" width="145" height="60" rx="8" class="d-box good"/><text x="558" y="254" text-anchor="middle" class="d-ok-text">Ed25519</text><text x="558" y="272" text-anchor="middle" class="d-small">Chapter 7</text>
+    <rect x="646" y="228" width="145" height="60" rx="8" class="d-box good"/><text x="718" y="254" text-anchor="middle" class="d-ok-text">Argon2id</text><text x="718" y="272" text-anchor="middle" class="d-small">Chapter 8</text>
+    <rect x="805" y="228" width="145" height="60" rx="8" class="d-box good"/><text x="878" y="254" text-anchor="middle" class="d-ok-text">HKDF-SHA256</text><text x="878" y="272" text-anchor="middle" class="d-small">distinct info labels</text>
+    <text x="402" y="310" text-anchor="middle" class="d-small">also secret? use AEAD (Chapter 5)</text>
+    <text x="480" y="352" text-anchor="middle" class="d-attack-text">Avoid: MD5 · SHA-1 · sha256(key ‖ msg) · == on tags · fast hashes for passwords · HKDF on passwords</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 4.11</span> Kabir's decision tree. Start from the property you need, not from the algorithm you happen to know.</figcaption>
+</figure>
+<p class="fig-discussion">Two boxes deserve a second look. The "came from a holder of a shared key" branch ends in a note: if the data must also stay confidential, you do not bolt HMAC onto encryption by hand; you use an AEAD mode that does both, which is the subject of the next chapter. And the "many verifiers" branch exists because HMAC does not scale socially. Every verifier holds a key that can also <em>create</em> valid tags. Fine for one carrier and one platform. Not fine for a webhook that a thousand customers verify.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Job</th><th>Use</th><th>Avoid</th></tr></thead>
+<tbody>
+<tr><td>General-purpose digest, content IDs</td><td>SHA-256; BLAKE3 where FIPS does not apply and speed matters</td><td>MD5, SHA-1</td></tr>
+<tr><td>Message authentication with a shared key</td><td>HMAC-SHA256 (full 32-byte tag); KMAC if you are already on SHA-3</td><td><code>H(key ‖ msg)</code> with SHA-2; CRC32; unkeyed hashes</td></tr>
+<tr><td>Key derivation from a strong secret</td><td>HKDF-SHA256 with descriptive <code>info</code> labels</td><td>Raw <code>SHA-256(secret)</code> as a key; one key for several purposes</td></tr>
+<tr><td>Password storage</td><td>Argon2id (Chapter 8); PBKDF2-HMAC-SHA256 only where FIPS forces it</td><td>Any fast hash, salted or not</td></tr>
+<tr><td>Tag and token comparison</td><td>The library's constant-time compare</td><td><code>==</code>, <code>bytes.Equal</code>, <code>Arrays.equals</code></td></tr>
+<tr><td>Public verifiability</td><td>Digital signatures (Chapter 7)</td><td>Sharing an HMAC key with every verifier</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="expert">Expert corner: what reviewers look for <span class="level l4">Level 4 · Expert</span></h2>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>Tag truncation.</b> HMAC-SHA256 tags can be truncated, and some protocols do it. Forgery probability per attempt is about 2<sup>−t</sup> for a t-bit tag, so 128 bits is a comfortable floor and anything below 64 bits needs a strong argument plus rate limiting. <span class="tag rec">Author recommendation</span> For webhooks and API signing, send the full 256 bits; the bytes are free. Make sure the verifier insists on the expected length. Rust's <code>verify_slice</code> does; a Python <code>compare_digest</code> on unequal lengths returns false, which is also correct.</p>
+<p><b>Key length.</b> HMAC accepts any key length. RFC 2104 discourages keys shorter than the hash output, and keys longer than the block size are simply hashed down first. So 32 random bytes is the natural choice for HMAC-SHA256. A human-chosen string such as <code>"kestrel-secret-2021"</code> is not a key, whatever the config file calls it.</p>
+<p><b>Ambiguous concatenation.</b> If you authenticate <code>kid + ts + body</code> with no separators, then <code>("ab", "1", …)</code> and <code>("a", "b1", …)</code> produce the same bytes. Use unambiguous encodings: fixed fields, delimiters that cannot appear in the fields (our <code>kid</code> comes from an allow-list and the timestamp is digits only), or length prefixes. NIST SP 800-185 defines TupleHash for exactly this problem.</p>
+<p><b>Parser differentials.</b> Signing raw bytes stops re-serialisation bugs, but your verifier and your business logic must parse the <em>same</em> bytes the same way. JSON with duplicate keys is the classic trap: RFC 8259 says names should be unique and leaves behaviour for duplicates to the implementation, so one parser takes the first value and another takes the last. Reject duplicate keys at the boundary. Lena's length-extension demo worked partly because of a "last value wins" form parser, which is the same disease.</p>
+<p><b>Concatenated hashes are not twice as strong.</b> Antoine Joux showed in 2004 that for iterated hashes, finding many messages with the same digest costs little more than finding one collision, and a consequence is that <code>MD5(m) ‖ SHA1(m)</code> is not much harder to collide than the stronger of the two. Do not combine weak hashes to make a strong one; use a strong one.</p>
+<p><b>Second preimages for very long messages.</b> Figure 4.2 says "2<sup>256</sup> work" for a second preimage. For Merkle–Damgård hashes that is true for short targets only. Kelsey and Schneier (EUROCRYPT 2005) showed that for a target message of about 2<sup>k</sup> blocks, generic second-preimage cost falls to roughly 2<sup>n−k</sup>. Irrelevant for webhooks, worth knowing when someone argues about multi-terabyte archives.</p>
+<p><b>Collisions and HMAC.</b> HMAC's security does not depend on collision resistance of the underlying hash, which is why HMAC-SHA1 in TOTP remains acceptable. That buys you a calm migration. It does not make SHA-1 or MD5 a choice for anything new. Reviewers will flag both on sight, and auditors will make you explain them.</p>
+<p><b>Other MACs you will meet.</b> KMAC (NIST SP 800-185) is the SHA-3-native MAC, with a built-in customisation string. Poly1305 and GHASH are fast polynomial MACs inside ChaCha20-Poly1305 and AES-GCM. Poly1305 there gets a fresh one-time key per nonce; GCM reuses its hash key H for every message but masks each tag with a per-nonce value. In both, repeating a nonce lets an attacker recover authentication-key material and forge, which is why Chapter 5 is so strict about nonces. CMAC is a block-cipher MAC you will mostly see in payment and smart-card standards.</p>
+<p><b>Hash flooding.</b> The hash in your language's dictionary is not a cryptographic hash, and if attackers can choose many keys that land in one bucket, they can slow your service to a crawl. Python (for strings and bytes) and Rust both default to keyed SipHash-family functions for this reason. Do not "optimise" that away for request-controlled keys.</p>
+<p><b>Quantum note.</b> Grover's algorithm would roughly halve the preimage security of a hash, so SHA-256 drops to about 128-bit preimage resistance against a large quantum computer. That is still fine. Hashes and HMAC are the comfortable part of the post-quantum story; Book 5 spends its worry elsewhere.</p>
+<p><b>FIPS note.</b> HMAC-SHA-256 and SHA3-256 are approved algorithms (FIPS 198-1, FIPS 180-4, FIPS 202). BLAKE2 and BLAKE3 are not. An approved algorithm is not a validated module: if a contract says FIPS 140-3, the HMAC has to run inside a validated cryptographic module, which Book 3 covers.</p>
+</div>
+
+<details class="math"><summary>Optional maths: where 2<sup>n/2</sup> comes from</summary>
+<p>Draw k values uniformly at random from N possibilities. The probability that all are distinct is</p>
+<p><code>P(no collision) = (1 − 1/N)(1 − 2/N)…(1 − (k−1)/N) ≈ e<sup>−k(k−1)/(2N)</sup></code></p>
+<p>using <code>1 − x ≈ e<sup>−x</sup></code> for small x. Setting this to ½ gives <code>k ≈ √(2 N ln 2) ≈ 1.18 √N</code>. For birthdays, N = 365 and k ≈ 22.5, hence the famous 23. For an n-bit hash, N = 2<sup>n</sup> and k ≈ 1.18 · 2<sup>n/2</sup>. So SHA-256 needs on the order of 2<sup>128</sup> evaluations for a generic collision, and MD5 would need about 2<sup>64</sup> even without its structural weaknesses. The same formula tells you how long a random identifier must be before collisions among your own records become a real risk: with 2<sup>40</sup> IDs of 64 random bits, the expected number of colliding pairs is about k<sup>2</sup>/2N = 2<sup>80</sup>/2<sup>65</sup> = 2<sup>15</sup>, so a collision is effectively certain. With 128-bit IDs it is about 2<sup>−49</sup>. Use 128 bits.</p>
+</details>
+
+<div class="callout ok"><span class="ct">Reviewer's checklist for integrity code</span>
+<ul>
+  <li>Is there a key at all? A hash next to the data proves nothing against an attacker.</li>
+  <li>Is the MAC HMAC (or KMAC, or a keyed BLAKE2/BLAKE3), not <code>H(key ‖ msg)</code> with SHA-2?</li>
+  <li>Are exactly the right bytes authenticated: raw body, version label, key ID, timestamp, unique ID?</li>
+  <li>Is the comparison constant-time, and does every failure produce the same response?</li>
+  <li>Is there a freshness window and a two-state event record (reserve, then done), so a retry after a failure still succeeds and a finished event is not booked twice?</li>
+  <li>Is each key 32 random bytes, used for one purpose, held in a secrets manager, rotatable by ID?</li>
+  <li>Does anything parse or act on the payload before verification succeeds?</li>
+  <li>Are MD5 or SHA-1 present anywhere an attacker can choose input?</li>
+</ul>
+</div>
+
+<h2 id="lab">Lab LAB-B1-04 · Signed partner webhooks: forge it, then fix it</h2>
+
+<p><b>Type:</b> Attack + Build. <b>Languages:</b> Python (attack and receiver), Go 1.24 or newer, or Rust (receiver port). <b>Environment:</b> your own machine. The companion lab repository is forthcoming, so everything this lab needs is printed below; Appendix C's compose file runs the same service as <code>b1-04-webhook</code> on port 8104, and the file below listens on that port too. <b>Time:</b> about 2 hours.</p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>The forgery steps target only the service on your own machine, bound to 127.0.0.1. Do not run length-extension or timing experiments against any system you do not own or have written permission to test.</p></div>
+
+<p><b>Goal.</b> Reproduce both failures from this chapter, the unkeyed checksum and the secret-prefix tag, then build a receiver that rejects tampering, stale messages and replays, survives a provider retry, and prove it with tests.</p>
+
+<p><span class="tag exp">Educational: do not ship</span> The vulnerable service. It has two deliberately broken endpoints and a forgiving form parser, and <code>GET /capture</code> stands in for a request you sniffed at the relay.</p>
+
+<pre><code class="language-python"># legacy_rates.py
+"""Educational and deliberately weak: the legacy v0 endpoints from this chapter.
+Binds to 127.0.0.1 only. Do not deploy."""
+import hashlib
+import os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qsl
+
+SECRET = os.environ.get("LAB_SECRET", "").encode() or os.urandom(32)  # lab secret, never printed
+SAMPLE = b"shipment=KF-88213&amp;rate=4.20&amp;currency=EUR"
+
+
+def fields(body: bytes) -&gt; dict:
+    # forgiving form parser: the last value of a repeated key wins
+    return dict(parse_qsl(body.decode("latin-1"), keep_blank_values=True))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status: int, text: str):
+        self.send_response(status)
+        self.end_headers()
+        self.wfile.write(text.encode("latin-1") + b"\n")
+
+    def do_GET(self):
+        if self.path == "/capture":      # stands in for a request you sniffed at the relay
+            tag = hashlib.sha256(SECRET + SAMPLE).hexdigest()
+            return self.reply(200, SAMPLE.decode() + "\n" + tag)
+        self.send_error(404)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        if self.path == "/hooks/v0/rates":          # failure 1: unkeyed checksum
+            ok = self.headers.get("X-Payload-SHA256") == hashlib.sha256(body).hexdigest()
+        elif self.path == "/hooks/v0b/rates":       # failure 2: secret-prefix tag
+            ok = self.headers.get("X-Payload-Tag") == hashlib.sha256(SECRET + body).hexdigest()
+        else:
+            return self.send_error(404)
+        rate = fields(body).get("rate")
+        self.reply(200 if ok else 401, f"booked rate={rate}" if ok else "rejected")
+
+
+if __name__ == "__main__":
+    HTTPServer(("127.0.0.1", 8104), Handler).serve_forever()
+</code></pre>
+
+<p><span class="tag exp">Educational: do not ship</span> The length-extension helper, a plain SHA-256 compression loop with a settable starting state.</p>
+
+<pre><code class="language-python"># lenext.py
+"""Length extension for SHA-256, lab use only. Educational: do not reuse."""
+import hashlib
+import struct
+
+K = [int(x, 16) for x in """
+428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5
+d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174
+e49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da
+983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967
+27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85
+a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070
+19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3
+748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2
+""".split()]
+M = 0xFFFFFFFF
+
+
+def _rotr(x, n):
+    return ((x &gt;&gt; n) | (x &lt;&lt; (32 - n))) &amp; M
+
+
+def _compress(state, block):
+    w = list(struct.unpack("&gt;16I", block)) + [0] * 48
+    for i in range(16, 64):
+        s0 = _rotr(w[i-15], 7) ^ _rotr(w[i-15], 18) ^ (w[i-15] &gt;&gt; 3)
+        s1 = _rotr(w[i-2], 17) ^ _rotr(w[i-2], 19) ^ (w[i-2] &gt;&gt; 10)
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) &amp; M
+    a, b, c, d, e, f, g, h = state
+    for i in range(64):
+        t1 = (h + (_rotr(e, 6) ^ _rotr(e, 11) ^ _rotr(e, 25))
+              + ((e &amp; f) ^ (~e &amp; g)) + K[i] + w[i]) &amp; M
+        t2 = ((_rotr(a, 2) ^ _rotr(a, 13) ^ _rotr(a, 22))
+              + ((a &amp; b) ^ (a &amp; c) ^ (b &amp; c))) &amp; M
+        h, g, f, e, d, c, b, a = g, f, e, (d + t1) &amp; M, c, b, a, (t1 + t2) &amp; M
+    return [(x + y) &amp; M for x, y in zip(state, [a, b, c, d, e, f, g, h])]
+
+
+def padding(total_len: int) -&gt; bytes:
+    return b"\x80" + b"\x00" * ((55 - total_len) % 64) + struct.pack("&gt;Q", total_len * 8)
+
+
+def extend(tag_hex: str, known_len: int, extra: bytes) -&gt; tuple[bytes, str]:
+    """known_len = len(secret) + len(original body). Returns (padding+extra, new tag)."""
+    state = list(struct.unpack("&gt;8I", bytes.fromhex(tag_hex)))
+    glue = padding(known_len)
+    data = extra + padding(known_len + len(glue) + len(extra))
+    for i in range(0, len(data), 64):
+        state = _compress(state, data[i:i+64])
+    return glue + extra, struct.pack("&gt;8I", *state).hex()
+
+
+if __name__ == "__main__":
+    secret, body = b"A" * 32, b"shipment=KF-88213&amp;rate=4.20&amp;currency=EUR"
+    tag = hashlib.sha256(secret + body).hexdigest()
+    suffix, new_tag = extend(tag, len(secret) + len(body), b"&amp;rate=42.00")
+    assert hashlib.sha256(secret + body + suffix).hexdigest() == new_tag
+    print("forged tag verifies; glue is", len(suffix) - len(b"&amp;rate=42.00"), "bytes")
+</code></pre>
+
+<p><span class="tag exp">Educational: do not ship</span> The attack driver. Run it with <code>python forge.py</code> from the folder that holds <code>lenext.py</code>.</p>
+
+<pre><code class="language-python"># forge.py
+"""Educational: attacks the lab service on 127.0.0.1 only."""
+import hashlib
+import urllib.request
+from urllib.error import HTTPError
+
+from lenext import extend
+
+BASE = "http://127.0.0.1:8104"
+
+
+def call(path, data=None, headers=None):
+    req = urllib.request.Request(BASE + path, data=data, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.read().decode("latin-1").strip()
+    except HTTPError as e:
+        return e.code, e.read().decode("latin-1").strip()
+
+
+# Failure 1: change the rate and recompute the public checksum.
+forged = b"shipment=KF-88213&amp;rate=42.00&amp;currency=EUR"
+print(call("/hooks/v0/rates", forged, {"X-Payload-SHA256": hashlib.sha256(forged).hexdigest()}))
+
+# Failure 2: extend the tag of a captured request without knowing the secret.
+_, capture = call("/capture")
+body, tag = capture.split("\n")
+body = body.encode()
+for secret_len in range(1, 65):                      # we do not know the secret's length
+    suffix, new_tag = extend(tag, secret_len + len(body), b"&amp;rate=42.00")
+    status, msg = call("/hooks/v0b/rates", body + suffix, {"X-Payload-Tag": new_tag})
+    if status == 200:
+        print("secret length", secret_len, "-&gt;", msg)
+        break
+</code></pre>
+
+<p><span class="tag exp">Educational: do not ship</span> The timing probe. It uses a deliberately naive byte loop, because CPython's built-in <code>==</code> on short byte strings leaks too little to see without special equipment.</p>
+
+<pre><code class="language-python"># timing_probe.py
+"""Educational: shows why early-exit comparison leaks. Local only, no network."""
+import hmac
+import statistics
+import time
+
+SECRET = bytes.fromhex("3b6fa1" + "00" * 29)   # pretend this is the expected tag
+
+
+def naive_equal(a: bytes, b: bytes) -&gt; bool:    # early exit, like a byte-wise ==
+    if len(a) != len(b):
+        return False
+    for x, y in zip(a, b):
+        if x != y:
+            return False
+    return True
+
+
+def median_ns(fn, guess: bytes, reps: int = 20000) -&gt; float:
+    runs = []
+    for _ in range(9):
+        t0 = time.perf_counter_ns()
+        for _ in range(reps):
+            fn(SECRET, guess)
+        runs.append((time.perf_counter_ns() - t0) / reps)
+    return statistics.median(runs)
+
+
+for name, fn in (("naive early-exit", naive_equal), ("hmac.compare_digest", hmac.compare_digest)):
+    print(name)
+    for good in (0, 8, 16, 24):                  # number of leading bytes the guess gets right
+        guess = SECRET[:good] + b"\xff" * (32 - good)
+        print(f"  {good} bytes right: {median_ns(fn, guess):7.1f} ns")
+</code></pre>
+
+<p><span class="tag est">Production reference</span> The fake store and the test file for the receiver. Put <code>webhook.py</code> from this chapter next to them.</p>
+
+<pre><code class="language-python"># memstore.py
+from webhook import Slot
+
+
+class MemoryStore:
+    """Single-process stand-in for the Redis-backed store."""
+
+    def __init__(self):
+        self.slots: dict[str, Slot] = {}
+
+    def begin(self, key, lease_seconds):
+        if key in self.slots:
+            return self.slots[key]
+        self.slots[key] = Slot.IN_FLIGHT
+        return Slot.NEW
+
+    def commit(self, key, keep_seconds):
+        self.slots[key] = Slot.DONE
+
+    def release(self, key):
+        self.slots.pop(key, None)
+</code></pre>
+
+<pre><code class="language-python"># test_webhook.py
+from memstore import MemoryStore
+from webhook import SignatureError, handle, sign, verify
+
+KEY = bytes(range(32))
+KEYS = {"kestrel-k1": KEY}
+WID = "wh_01JEXK7Q3M9V2T8RZB4N6HCD5P"
+BODY = b'{"shipment":"KF-88213","rate":"4.20","currency":"EUR"}'
+T0 = 1796290000
+
+
+def header(body=BODY, ts=T0, kid="kestrel-k1", key=KEY):
+    return sign(key, kid, WID, body, ts)
+
+
+def call(hdr=None, body=BODY, now=T0, store=None, work=lambda b: None):
+    return handle(KEYS, hdr or header(), WID, body, store or MemoryStore(), work, now)
+
+
+def test_valid_signature():
+    seen = []
+    assert call(work=seen.append) == 202 and seen == [BODY]
+
+
+def test_body_tamper_rejected():
+    assert call(body=BODY.replace(b"4.20", b"42.0")) == 401
+
+
+def test_tag_tamper_rejected():
+    h = header()
+    flipped = h[:-1] + ("0" if h[-1] != "0" else "1")
+    assert call(hdr=flipped) == 401
+
+
+def test_truncated_tag_rejected():
+    assert call(hdr=header()[:-2]) == 401
+
+
+def test_unknown_kid_rejected():
+    assert call(hdr=header(kid="kestrel-k9")) == 401
+
+
+def test_stale_and_future_rejected():
+    assert call(now=T0 + 301) == 401
+    assert call(now=T0 - 301) == 401
+    assert call(now=T0 + 300) == 202            # the edge of the window still passes
+
+
+def test_duplicate_header_field_rejected():
+    assert call(hdr=header() + ", t=1") == 401
+
+
+def test_retry_after_5xx_is_processed():
+    store, seen = MemoryStore(), []
+    def down(body): raise RuntimeError("database unavailable")
+    assert call(store=store, work=down) == 500
+    assert call(hdr=header(ts=T0 + 30), now=T0 + 30, store=store, work=seen.append) == 202
+    assert seen == [BODY]                       # the retry reached the handler
+
+
+def test_finished_event_is_not_booked_twice():
+    store, seen = MemoryStore(), []
+    assert call(store=store, work=seen.append) == 202
+    assert call(hdr=header(ts=T0 + 20), now=T0 + 20, store=store, work=seen.append) == 202
+    assert len(seen) == 1
+
+
+def test_in_flight_duplicate_gets_503():
+    store = MemoryStore()
+    store.begin(f"kestrel-k1:{WID}", 60)        # a first attempt is still running
+    assert call(store=store) == 503
+
+
+def test_rotation_two_keys():
+    keys = {"kestrel-k1": KEY, "kestrel-k2": bytes(32)}
+    hdr = sign(bytes(32), "kestrel-k2", WID, BODY, T0)
+    assert verify(keys, hdr, WID, BODY, T0) == "kestrel-k2"
+    assert verify(keys, header(), WID, BODY, T0) == "kestrel-k1"
+</code></pre>
+
+<ul class="checklist" data-key="b1-ch04-lab">
+  <li><label><input type="checkbox"><span> Run <code>python legacy_rates.py</code> and confirm it answers on <code>127.0.0.1:8104</code>. It serves <code>/hooks/v0/rates</code> (unkeyed checksum) and <code>/hooks/v0b/rates</code> (secret-prefix tag).</span></label></li>
+  <li><label><input type="checkbox"><span> Use the avalanche widget, then <code>hashlib</code>, to hash <code>rate=4.20</code> and <code>rate=4.21</code>; count differing bits with a ten-line script.</span></label></li>
+  <li><label><input type="checkbox"><span> Run <code>python forge.py</code>. The first line shows the legacy endpoint accepting a modified body with a recomputed <code>X-Payload-SHA256</code>.</span></label></li>
+  <li><label><input type="checkbox"><span> Read the second line of the output. Record which secret length worked and why the driver tries every length from 1 to 64.</span></label></li>
+  <li><label><input type="checkbox"><span> Save <code>webhook.py</code>, <code>memstore.py</code> and <code>test_webhook.py</code> and run <code>pytest -v</code>. All eleven tests should pass before you touch anything.</span></label></li>
+  <li><label><input type="checkbox"><span> Break the receiver on purpose: move the <code>begin</code> call into <code>verify()</code>, as in the first draft, and watch <code>test_retry_after_5xx_is_processed</code> fail. Then restore it.</span></label></li>
+  <li><label><input type="checkbox"><span> Run <code>python timing_probe.py</code> and compare the two blocks of output: the naive loop gets slower as more leading bytes are right, <code>compare_digest</code> does not. Then replace the naive loop with <code>hmac.compare_digest</code> in your own verifier and keep it.</span></label></li>
+  <li><label><input type="checkbox"><span> Port <code>sign</code> and <code>verify</code> to Go or Rust and check that, for the key <code>bytes(range(32))</code>, <code>kid=kestrel-k1</code>, event ID <code>wh_01JEXK7Q3M9V2T8RZB4N6HCD5P</code>, timestamp <code>1796290000</code> and the body <code>{"shipment":"KF-88213","rate":"4.20","currency":"EUR"}</code>, your signer produces <code>v1=497956f50002f55b0e8a8445203869b203c42ae3a4346d85164e441809f289ca</code>.</span></label></li>
+  <li><label><input type="checkbox"><span> Rotate keys: add <code>kestrel-k2</code>, verify messages under both IDs, then remove the old one and confirm its messages fail.</span></label></li>
+  <li><label><input type="checkbox"><span> Add tests for the expiring link: valid at 899 seconds, rejected at 901, rejected when the path changes by one character.</span></label></li>
+</ul>
+
+<p><b>Expected output</b> from the test run, something like this (timings will differ):</p>
+<pre><code class="language-plaintext">test_webhook.py::test_valid_signature PASSED
+test_webhook.py::test_body_tamper_rejected PASSED
+test_webhook.py::test_tag_tamper_rejected PASSED
+test_webhook.py::test_truncated_tag_rejected PASSED
+test_webhook.py::test_unknown_kid_rejected PASSED
+test_webhook.py::test_stale_and_future_rejected PASSED
+test_webhook.py::test_duplicate_header_field_rejected PASSED
+test_webhook.py::test_retry_after_5xx_is_processed PASSED
+test_webhook.py::test_finished_event_is_not_booked_twice PASSED
+test_webhook.py::test_in_flight_duplicate_gets_503 PASSED
+test_webhook.py::test_rotation_two_keys PASSED
+============================== 11 passed in 0.08s ==============================</code></pre>
+
+<p><b>Stretch goals.</b> (1) Add an Ed25519-signed variant of the webhook and keep it for Chapter 7. (2) Rewrite the tag as keyed BLAKE3 and compare speed against HMAC-SHA256 on a 1 MB body. (3) Add a property-based test (Hypothesis, or Go's native fuzzing) that any single-bit change anywhere in the body, header fields or tag causes rejection.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-04</span><span class="title">Partner webhook integrity: HMAC-SHA256 with key IDs, timestamps and replay protection</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Owner</dt><dd>Priya Raman (security architecture). Implemented by Tomás Reyes and Kabir Sethi in partner-integration-svc.</dd>
+    <dt>Date</dt><dd>Week 3 of Kabir's first year. Review by month 6, or at once on any suspected key exposure.</dd>
+    <dt>Supersedes</dt><dd>The unwritten 2021 design that trusted <code>X-Payload-SHA256</code>. Key custody for the Vault-held keys follows CADR-B1-15.</dd>
+    <dt>Problem</dt><dd>Inbound carrier webhooks crossed a third-party relay. The only check was an unkeyed SHA-256 header, so the relay (or anything compromising it) could change rates undetectably. 37 Kestrel shipments were booked at wrong rates.</dd>
+    <dt>Requirements</dt><dd><ul><li>End-to-end integrity and origin authentication from partner system to partner-integration-svc.</li><li>Replay resistance that does not lose legitimate provider retries.</li><li>Key rotation without coordinated downtime.</li><li>Simple for partners to implement in any language.</li><li>The partner emits the final v1 body inside its own trust boundary (its own mapping or NexaSphere's partner SDK) and signs it; relays forward the bytes unchanged and perform no transformation.</li><li>FIPS-approved primitives (some partners are regulated).</li></ul></dd>
+    <dt>Threat model</dt><dd>Untrusted intermediaries that terminate TLS; network attackers replaying captured requests; probing of the verifier by timing or error messages. Out of scope: a fully compromised partner system (it holds the key by design).</dd>
+    <dt>Options considered</dt><dd><ul><li>Keep SHA-256 header: rejected, no secret.</li><li><code>SHA-256(secret ‖ body)</code>: rejected, length extension demonstrated in CryptoRange.</li><li>HMAC-SHA256 with signed metadata: chosen.</li><li>Ed25519 signatures: preferred long-term for non-repudiation and many-verifier cases; deferred to Chapter 7's signing work because partner tooling varies.</li><li>Relay re-signs with its own key after mapping: rejected, it moves trust to the one party we cannot audit.</li><li>mTLS directly from partner: does not survive the relay; useful as an extra layer where partners connect directly.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>HMAC gives no non-repudiation: NexaSphere could, in principle, forge a partner tag. Accepted for operational webhooks; disputes rely on partner-side logs. Shared keys must be protected at both ends.</dd>
+    <dt>Chosen architecture</dt><dd><code>Nexa-Signature: kid=…, t=…, v1=hex(HMAC-SHA256(K, "nexasig-v1\n" ‖ kid ‖ "\n" ‖ t ‖ "\n" ‖ id ‖ "\n" ‖ raw body))</code>. 32-byte per-partner key held in Vault: initial keys HKDF-SHA256-derived from a Vault-only root (info <code>nexasphere/partner/&lt;id&gt;/v1/webhook-mac</code>); independent random 32-byte keys from the first rotation onward (<code>kestrel-k1</code>, then <code>kestrel-k2</code>). 300-second window. Event record keyed by <code>kid</code> and <code>Nexa-Webhook-Id</code> and held in two states: reserved with a 60-second lease before the handler runs, marked done for 24 hours after it commits, and released if it fails. A retry after a 5xx is therefore processed, a finished event is answered 202 without running again, and the ledger write is idempotent on the event ID. Legacy v0 endpoint and its <code>PARTNER_SECRET</code> bearer keys retired; SFTP credentials re-encrypted under a NexaSphere-only key.</dd>
+    <dt>Implementation approach</dt><dd>Shared verification module in partner-integration-svc (Go), Python reference signer for partner documentation, raw-body capture at the handler, verification before parsing, generic 401 on any failure, metrics per <code>kid</code>, alert on unknown <code>kid</code>.</dd>
+    <dt>Validation criteria</dt><dd>Negative test suite from LAB-B1-04 green in CI, including retry-after-5xx; replay of the length-extension and checksum forgeries against the v1 endpoint fails; the shared signing vector passes in Python, Go and Rust; rotation drill completed with Kestrel.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span> <span class="lc sharing">Sharing</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>A hash is a public fingerprint. It catches accidents. Against an attacker it proves nothing unless the expected digest reaches you by a separate trusted path.</li>
+  <li>Collision resistance costs only about 2<sup>n/2</sup>, so collisions fall first. MD5 and SHA-1 are finished wherever attackers choose inputs; new designs use 256-bit outputs.</li>
+  <li>SHA-2 publishes its full internal state, so <code>SHA-256(secret ‖ message)</code> can be extended without the secret. HMAC exists to fix exactly this.</li>
+  <li>TLS protects each connection, and the message is exposed wherever a connection ends. Anything that terminates TLS can rewrite plaintext. Cross untrusted parties with message-level authentication.</li>
+  <li>A good webhook signature covers the raw body plus a version label, key ID, timestamp and unique ID. The receiver checks freshness, and tracks event IDs in two states so that a retry after a failure still succeeds.</li>
+  <li>Compare secrets with the library's constant-time function and return one generic error for every failure.</li>
+  <li>One key, one purpose. HKDF turns one strong secret into labelled, independent keys, but adds no protection to a weak secret such as a password.</li>
+  <li>HMAC gives integrity and authenticity between key holders, not non-repudiation. When many must verify and none may forge, use signatures.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="d">
+    <p class="q">1. A relay recomputes the <code>X-Payload-SHA256</code> header after changing the body. Why does NexaSphere's check still pass?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">SHA-256 has known practical collisions, and the relay found one for this body.</button>
+      <button class="opt" data-opt="b">The TLS session between the relay and NexaEdge was misconfigured, so it went unverified.</button>
+      <button class="opt" data-opt="c">The header used SHA-256, but SHA-3 would have been needed to stop a relay editing it.</button>
+      <button class="opt" data-opt="d">The digest uses no secret, so anyone can compute a matching one for any body.</button>
+    </div>
+    <p class="explain">A hash is a public function. The check only confirmed that the header and the body agree, which the attacker arranged. Switching to SHA-3 changes nothing; adding a key does.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">2. Roughly how much work does a generic collision search cost for a 256-bit hash?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">About 2<sup>128</sup> evaluations, the square root of the output space.</button>
+      <button class="opt" data-opt="b">About 2<sup>256</sup> evaluations, the same as for a preimage.</button>
+      <button class="opt" data-opt="c">About 2<sup>64</sup> evaluations, as for MD5 with no flaws.</button>
+      <button class="opt" data-opt="d">Roughly 256 × 2 evaluations, because each output bit is independent.</button>
+    </div>
+    <p class="explain">The birthday bound: about the square root of the number of possible outputs, so 2<sup>n/2</sup>. Preimage attacks stay at about 2<sup>n</sup>.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">3. Which construction is vulnerable to length extension?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a"><code>HMAC-SHA256(key, message)</code>, the nested construction from RFC 2104.</button>
+      <button class="opt" data-opt="b"><code>SHA3-256(key ‖ message)</code>, a sponge hash with a hidden capacity.</button>
+      <button class="opt" data-opt="c"><code>SHA-256(key ‖ message)</code>, where the digest is the full final state.</button>
+      <button class="opt" data-opt="d">Keyed BLAKE2b, using its built-in key parameter.</button>
+    </div>
+    <p class="explain">SHA-256 is Merkle–Damgård and its digest is its full final state, so an attacker can resume hashing. HMAC's outer hash, SHA-3's hidden capacity and BLAKE2's design all prevent this.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">4. A verifier compares the expected tag with the received one using <code>==</code>. What is the realistic risk?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">None in practice, because network jitter is far larger than nanosecond differences.</button>
+      <button class="opt" data-opt="b">An attacker can learn a valid tag for a forged message, byte by byte, from timing.</button>
+      <button class="opt" data-opt="c">The HMAC key leaks directly, one byte at a time, through the timing differences.</button>
+      <button class="opt" data-opt="d">Only a small performance gain, because rejected requests finish earlier than accepted ones.</button>
+    </div>
+    <p class="explain">Early-exit comparison runs longer the more leading bytes match. With enough repeated measurements, statistics beat jitter. Use <code>hmac.compare_digest</code>, <code>hmac.Equal</code> or <code>verify_slice</code>.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">5. Why does the signed webhook include a timestamp and a unique ID inside the authenticated data?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">To lengthen the signed input, which makes the 256-bit tag harder to guess.</button>
+      <button class="opt" data-opt="b">Because HMAC becomes insecure unless every message carries a fresh nonce.</button>
+      <button class="opt" data-opt="c">So the receiver can derive the decryption key for the body from the timestamp.</button>
+      <button class="opt" data-opt="d">So a captured valid message cannot be replayed later or in another context.</button>
+    </div>
+    <p class="explain">HMAC proves the bytes are authentic, not that they are new. The timestamp bounds the window; the ID lets the receiver recognise repeats inside it. HMAC itself needs no nonce.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">6. Which use of HKDF is wrong?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Turning a user's password into an encryption key, with no slow hash first.</button>
+      <button class="opt" data-opt="b">Deriving separate encryption and MAC keys from an X25519 shared secret.</button>
+      <button class="opt" data-opt="c">Deriving per-purpose subkeys from a 32-byte random root held in a KMS.</button>
+      <button class="opt" data-opt="d">Using different <code>info</code> labels to separate the keys made for different purposes.</button>
+    </div>
+    <p class="explain">HKDF adds no work factor, so a guessable password stays guessable. Passwords need a slow, memory-hard function such as Argon2id (Chapter 8).</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">7. Kestrel later disputes a rate and wants proof, for a court, that it sent a message. What does HMAC give NexaSphere?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Full non-repudiation, because only Kestrel could have produced a tag that verifies.</button>
+      <button class="opt" data-opt="b">Proof, provided the tag is truncated to 128 bits and the timestamp is in the window.</button>
+      <button class="opt" data-opt="c">Little to a third party, since NexaSphere holds the same key and could have made the tag.</button>
+      <button class="opt" data-opt="d">Proof, but only if the HMAC was computed with SHA-512 rather than SHA-256.</button>
+    </div>
+    <p class="explain">A MAC proves origin only among key holders. For third-party proof you need a digital signature, where only the signer holds the private key.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">8. A carrier retries a webhook with the same event ID after your handler returned 500. What should the receiver do?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Reject it as a replay, because the event ID was already seen once.</button>
+      <button class="opt" data-opt="b">Verify it again, see the first attempt never finished, and process the event.</button>
+      <button class="opt" data-opt="c">Accept it without verifying, because the sender is already known to be genuine.</button>
+      <button class="opt" data-opt="d">Process it twice, and rely on the ledger to ignore the duplicate entry.</button>
+    </div>
+    <p class="explain">A failed attempt must give the event ID back, or the retry is lost. Every attempt is still verified, and a finished event is answered 202 without running the handler again.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Preimage resistance</span></div><div class="back"><span>Given a digest, it is infeasible to find any input that produces it. About 2<sup>n</sup> work for an n-bit hash.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Collision resistance</span></div><div class="back"><span>Infeasible to find any two different inputs with the same digest. About 2<sup>n/2</sup> work, because of the birthday bound.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Avalanche effect</span></div><div class="back"><span>Changing any input bit flips about half of the output bits, with no visible pattern.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Length extension</span></div><div class="back"><span>For Merkle–Damgård hashes, knowing H(x) and the length of x lets you compute H(x ‖ padding ‖ y) without knowing x.</span></div></div>
+  <div class="flashcard"><div class="front"><span>HMAC</span></div><div class="back"><span>H((K′⊕opad) ‖ H((K′⊕ipad) ‖ m)). A keyed MAC from RFC 2104 / FIPS 198-1 that is safe with SHA-2.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Constant-time comparison</span></div><div class="back"><span>A compare whose running time does not depend on where the inputs differ. Required for tags, tokens and API keys.</span></div></div>
+  <div class="flashcard"><div class="front"><span>HKDF</span></div><div class="back"><span>RFC 5869 extract-then-expand KDF built on HMAC. Turns one high-entropy secret into many labelled, independent keys.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Domain separation</span></div><div class="back"><span>Mixing a fixed purpose label (such as "nexasig-v1") into what you hash or MAC, so values from one use can never be valid in another.</span></div></div>
+  <div class="flashcard"><div class="front"><span>SHAttered (2017)</span></div><div class="back"><span>The first public SHA-1 collision: two different PDFs with the same SHA-1 digest, from CWI Amsterdam and Google.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 3, Friday 18:05">
+  <p>By Friday the v0 endpoint was gone, Kestrel's integration team had the new signer running in staging, and ConduitWorks had sent a carefully worded letter about "an unauthorised change to a mapping configuration". NexaSphere had refunded the thirty-seven inflated fees. Kestrel's account manager had gone from polite to almost friendly.</p>
+  <p>Kabir stayed late to close his tickets. The ECB tokens from his first week had been replaced within days by random handles that point into the <code>order_links</code> table, and nothing readable had gone out in their place. They were holding up. But that morning Diego had asked whether the sale-day tracking page could be rendered at NexaEdge without a lookup on every view, and Kabir had been turning the question over since lunch.</p>
+  <div class="dialogue">
+    <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>What if the link carried the order itself? Order number, email, postcode, expiry, and an HMAC tag on the end. Nobody could change a byte. Same signing helper, new label.</div></div>
+    <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Nobody could change it. Now read one back to me.</div></div>
+    <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Order number, customer email, delivery postcode… oh. The tag stops people changing it. It doesn't stop them reading it.</div></div>
+    <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>A tamper-proof postcard is still a postcard. The handles stay.</div></div>
+  </div>
+  <p>He did not delete the idea. He wrote it into the ticket Diego had opened, in the plainest words he could find, and went home.</p>
+<pre><code class="language-plaintext">NEXA-2093  Tracking page at the edge, no order_links lookup
+  Option: self-contained token, HMAC tag over the fields.
+  Integrity: solved, same helper as the webhook.
+  Confidentiality: not solved. Anyone holding the link can read it.
+  Status: Kabir, prototype on Saturday. Priya: handles stay until we have better.</code></pre>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST FIPS 180-4, <em>Secure Hash Standard (SHS)</em>, 2015 (SHA-1, SHA-224/256/384/512, SHA-512/256).</li>
+  <li>NIST FIPS 202, <em>SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions</em>, 2015.</li>
+  <li>NIST SP 800-185, <em>SHA-3 Derived Functions: cSHAKE, KMAC, TupleHash and ParallelHash</em>, 2016.</li>
+  <li>RFC 2104, <em>HMAC: Keyed-Hashing for Message Authentication</em>, 1997; NIST FIPS 198-1, <em>The Keyed-Hash Message Authentication Code (HMAC)</em>, 2008 (withdrawal proposed in 2025 in favour of NIST SP 800-224, <em>Keyed-Hash Message Authentication Code (HMAC)</em>, initial public draft 2024).</li>
+  <li>M. Bellare, R. Canetti, H. Krawczyk, "Keying Hash Functions for Message Authentication", CRYPTO 1996.</li>
+  <li>RFC 5869, <em>HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</em>, 2010; H. Krawczyk, "Cryptographic Extraction and Key Derivation: The HKDF Scheme", CRYPTO 2010; NIST SP 800-56C Rev. 2.</li>
+  <li>RFC 7693, <em>The BLAKE2 Cryptographic Hash and Message Authentication Code (MAC)</em>, 2015; BLAKE3 specification, BLAKE3 team, 2020.</li>
+  <li>RFC 6238, <em>TOTP: Time-Based One-Time Password Algorithm</em>, 2011.</li>
+  <li>RFC 8259, <em>The JavaScript Object Notation (JSON) Data Interchange Format</em>, 2017 (duplicate member names).</li>
+  <li>X. Wang, H. Yu, "How to Break MD5 and Other Hash Functions", EUROCRYPT 2005.</li>
+  <li>M. Stevens et al., "Short Chosen-Prefix Collisions for MD5 and the Creation of a Rogue CA Certificate", CRYPTO 2009.</li>
+  <li>M. Stevens, E. Bursztein, P. Karpman, A. Albertini, Y. Markov, "The First Collision for Full SHA-1" (SHAttered), CRYPTO 2017.</li>
+  <li>G. Leurent, T. Peyrin, "SHA-1 is a Shambles: First Chosen-Prefix Collision on SHA-1 and Application to the PGP Web of Trust", USENIX Security 2020.</li>
+  <li>A. Joux, "Multicollisions in Iterated Hash Functions", CRYPTO 2004.</li>
+  <li>J. Kelsey, B. Schneier, "Second Preimages on n-Bit Hash Functions for Much Less than 2<sup>n</sup> Work", EUROCRYPT 2005.</li>
+  <li>S. A. Crosby, D. S. Wallach, R. H. Riedi, "Opportunities and Limits of Remote Timing Attacks", ACM Transactions on Information and System Security 12(3), 2009.</li>
+  <li>N. Lawson, T. Nelson, "Exploiting Remote Timing Attacks", Black Hat USA 2010.</li>
+  <li>T. Duong, J. Rizzo, "Flickr's API Signature Forgery Vulnerability", 2009.</li>
+  <li>NIST, "NIST Retires SHA-1 Cryptographic Algorithm", announcement, December 2022.</li>
+  <li>OWASP Cryptographic Storage Cheat Sheet; Standard Webhooks specification (community project).</li>
+  <li>RFC 9110, <em>HTTP Semantics</em>, 2022 (status codes and idempotency).</li>
+  <li>Redis documentation, <em>SET</em> command (<code>NX</code> and <code>EX</code> options).</li>
+</ul>
+
+<div class="chapter-nav">
+  <a class="prev" href="ch03.html"><small>← Previous</small>Chapter 3 · Randomness, Keys and Nonces</a>
+  <a class="next" href="ch05.html"><small>Next →</small>Chapter 5 · Symmetric Encryption and AEAD</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

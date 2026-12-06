@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" role="img" aria-labelledby="t d" font-family="Inter,Segoe UI,Arial,sans-serif">
+<title id="t">ACME DNS-01 challenge flow</title>
+<desc id="d">ACME client proves domain control by publishing a TXT record that the CA verifies before issuing the certificate.</desc>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#334155"/></marker></defs>
+<rect width="880" height="560" rx="12" fill="#ffffff" stroke="#e2e8f0"/>
+<text x="440" y="34" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">ACME DNS-01: Proving Domain Control via DNS</text>
+<g font-size="13" font-weight="600" text-anchor="middle">
+<rect x="60" y="56" width="170" height="44" rx="8" fill="#dbeafe" stroke="#2563eb"/><text x="145" y="83" fill="#1e3a8a">ACME Client</text>
+<rect x="355" y="56" width="170" height="44" rx="8" fill="#ede9fe" stroke="#7c3aed"/><text x="440" y="83" fill="#4c1d95">Let's Encrypt (CA)</text>
+<rect x="650" y="56" width="170" height="44" rx="8" fill="#dcfce7" stroke="#16a34a"/><text x="735" y="83" fill="#14532d">DNS Nameserver</text>
+</g>
+<g stroke="#cbd5e1" stroke-dasharray="5 5"><line x1="145" y1="100" x2="145" y2="540"/><line x1="440" y1="100" x2="440" y2="540"/><line x1="735" y1="100" x2="735" y2="540"/></g>
+<g stroke="#334155" stroke-width="1.6" fill="none" marker-end="url(#a)">
+<line x1="147" y1="128" x2="438" y2="128"/><line x1="438" y1="162" x2="147" y2="162" stroke-dasharray="6 4"/>
+<line x1="147" y1="236" x2="733" y2="236"/><line x1="147" y1="272" x2="438" y2="272"/>
+<line x1="442" y1="316" x2="733" y2="316"/><line x1="733" y1="352" x2="442" y2="352" stroke-dasharray="6 4"/>
+<line x1="438" y1="392" x2="147" y2="392" stroke-dasharray="6 4"/><line x1="147" y1="440" x2="438" y2="440"/><line x1="438" y1="480" x2="147" y2="480" stroke-dasharray="6 4"/>
+</g>
+<path d="M147 190 h40 v22 h-38" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#a)"/>
+<g font-size="12.5" fill="#0f172a">
+<text x="155" y="120"><tspan font-weight="700">1</tspan> Create order (*.example.com)</text>
+<text x="155" y="154"><tspan font-weight="700">2</tspan> Send DNS-01 challenge (token)</text>
+<text x="195" y="205"><tspan font-weight="700">3</tspan> SHA256(token + key thumbprint)</text>
+<text x="155" y="228"><tspan font-weight="700">4</tspan> Publish TXT _acme-challenge.example.com</text>
+<text x="155" y="264"><tspan font-weight="700">5</tspan> Ready for validation</text>
+<text x="450" y="308"><tspan font-weight="700">6</tspan> Query TXT record</text>
+<text x="450" y="344"><tspan font-weight="700">7</tspan> Return TXT record</text>
+<text x="155" y="384"><tspan font-weight="700">8</tspan> Authorization valid</text>
+<text x="155" y="432"><tspan font-weight="700">9</tspan> Submit CSR</text>
+<text x="155" y="472"><tspan font-weight="700">10</tspan> Signed X.509 certificate issued</text>
+</g>
+<rect x="470" y="496" width="390" height="34" rx="8" fill="#fef9c3" stroke="#ca8a04"/><text x="665" y="517" text-anchor="middle" font-size="12" fill="#713f12">Only challenge type that supports wildcard certificates</text>
+</svg>

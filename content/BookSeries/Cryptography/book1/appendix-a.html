@@ -1,0 +1,1362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App A · Algorithm Quick Reference</title>
+<meta name="description" content="Appendix A of Cryptography for Modern Developers: decision trees and use-this, avoid-this tables for randomness, hashing, MACs, KDFs, AEAD, key exchange, signatures, password hashing, TLS and tokens, with FIPS 140-3, CNSA 2.0 and post-quantum overlays.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Appendix A · Back matter</div>
+  <h1>Algorithm Selection Quick Reference</h1>
+  <p class="epigraph">SEC-2417 · "Algorithm card v1" · owner K. Sethi · reviewer P. Raman · due before kickoff · status: front written, back not started</p>
+  <div class="opener-meta"><span>≈ 45 min read, then keep it open</span><span>Levels 1 → 4</span><span>Practice exercise A</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <rect x="50" y="24" width="150" height="160" rx="12"/>
+    <rect x="70" y="50" width="110" height="22" rx="6"/>
+    <rect x="70" y="86" width="110" height="22" rx="6"/>
+    <rect x="70" y="122" width="110" height="22" rx="6"/>
+    <circle cx="125" cy="24" r="10"/>
+    <path d="M200 150 l30 -30 l12 12 l-30 30 z"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday 18:05">
+  <svg class="scene-art" viewBox="0 0 220 150" role="img" aria-label="A blank card pinned to a corkboard next to a cup of tea">
+    <rect x="10" y="10" width="200" height="120" rx="10" class="i-sand"/>
+    <rect x="40" y="24" width="96" height="92" rx="4" class="i-paper"/>
+    <rect x="40" y="24" width="96" height="92" rx="4" class="i-line thin"/>
+    <circle cx="88" cy="26" r="6" class="i-coral"/>
+    <rect x="50" y="42" width="76" height="10" rx="3" class="i-leaf"/>
+    <rect x="50" y="60" width="76" height="10" rx="3" class="i-sun"/>
+    <rect x="50" y="78" width="76" height="10" rx="3" class="i-rose"/>
+    <text x="88" y="106" text-anchor="middle" class="i-text sm">THE CARD</text>
+    <rect x="152" y="72" width="38" height="42" rx="6" class="i-sky"/>
+    <path d="M190 82 q14 6 0 20" class="i-line"/>
+    <path d="M162 64 q4 -8 0 -14 M176 64 q4 -8 0 -14" class="i-line thin"/>
+    <path d="M5 132 h210 l-12 10 h-186 z" class="i-violet"/>
+  </svg>
+  <p class="dropcap">Lena had left Grace's office twenty minutes earlier, still grinning, and the team had drifted into the meeting room next door, where someone had already written "Operation Glass Lantern" in red at the top of the whiteboard and a start date underneath: a Monday, 09:00, seventeen days out. Grace had approved the engagement. Lena wanted the CryptoRange replicas rebuilt from scratch before then. Everybody else had gone home to think about which of their services Lena would take apart first.</p>
+  <p>Kabir had not gone home. Priya came back in with two cups of masala chai, put one in front of him, and slid a single A4 sheet across the table. It was blank except for a title in her neat capitals: ALGORITHM SELECTION. ONE PAGE.</p>
+  <div class="dialogue">
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Fourteen chapters of decisions, and every one ended in "use this, not that". In just over two weeks Lena's team starts filing findings, and each will say the service used X where it should have used Y. I want Y written down in one place before they begin.</div></div>
+    <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>One page? The password section alone has five parameter sets.</div></div>
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Then the page has a front and a back. The front is for the developer at the keyboard: what to pick. The back is for the reviewer: what to refuse, and why. Anything longer goes on a wiki page nobody opens.</div></div>
+    <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>(from the doorway, coat on) Make it so I can read it with one eye open. And put the FIPS stuff somewhere I can ignore it until a bank asks.</div></div>
+    <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Green for default, amber for "allowed with a reason", red for "never in new code"?</div></div>
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Now you are thinking like a reviewer. Drink your chai. We start with the question people forget to ask.</div></div>
+  </div>
+</div>
+
+<p>This appendix is the card Kabir built that evening, expanded with the reasons behind every row. You can use it two ways. Read it once from top to bottom, and it works as a review of the whole book, climbing from "what kind of tool do I need?" to usage limits and deprecation dates. Or keep it open beside your editor and jump straight to the table you need. The tables are opinionated. Where a row is my recommendation rather than a settled standard, it carries the <span class="tag rec">Author recommendation</span> tag, and where it reflects broad consensus it carries <span class="tag est">Established practice</span>. A choice that is still on the standards track is marked <span class="tag prop">Proposed</span>, and one that is not yet widely deployed is marked <span class="tag exp">Experimental</span>. NexaSphere, its people and its incidents are fictional; the algorithms, standards and parameters are real and were checked against the documents listed at the end.</p>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Turn a requirement ("partners must know this file came from us") into the right family of primitive before thinking about any algorithm name.</li>
+  <li>Pick a default algorithm and parameters for randomness, hashing, MACs, key derivation, encryption, key exchange, signatures, password storage, TLS and tokens in under a minute.</li>
+  <li>Recognise the "avoid" list on sight in a pull request, and explain to the author why each item is there.</li>
+  <li>Adjust the defaults when a FIPS 140-3 boundary, a CNSA 2.0 requirement or a constrained device changes the answer.</li>
+  <li>Map one primitive across its many names (Python, Go, Rust, JOSE, TLS) without getting lost.</li>
+  <li>Apply usage limits, key lifetimes and the published deprecation calendar so that today's green row does not quietly turn red in production.</li>
+</ul>
+
+<h2 id="how-to-read">Traffic lights on a laminated card <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Kabir started by drawing three coloured stripes down the left margin of the sheet. Green, amber, red. It is the oldest trick in the safety-signage book, and it works because it answers the only question a tired engineer really has: "Can I use this, and do I need to tell anyone?"</p>
+
+<ul>
+  <li><b>Green: the default.</b> Use it without asking. If your design uses the green row, the reviewer should not need a paragraph of justification. Most of the time, this is the only row you need.</li>
+  <li><b>Amber: acceptable with a written reason.</b> These choices are secure when used properly, but they carry a cost: a compliance constraint, an interoperability need, a sharper edge to cut yourself on. The reason goes in the pull request description or, for anything architectural, in a decision record.</li>
+  <li><b>Red: avoid in new code.</b> Broken, obsolete, or so easy to misuse that the safe uses are not worth the risk. Red items still exist in the wild, so you will meet them in legacy systems and in interop with old partners. When you do, wrap them in a shim with a migration ticket attached, and never let them leak into fresh code.</li>
+</ul>
+
+<figure class="fig art" id="fig-a-1">
+  <svg viewBox="0 0 760 340" role="img" aria-labelledby="tA-1"><title id="tA-1">A laminated card with green, amber and red rows pinned above a developer's keyboard</title>
+    <rect x="10" y="10" width="740" height="320" rx="18" class="i-sand"/>
+    <!-- corkboard -->
+    <rect x="40" y="30" width="420" height="270" rx="12" class="i-violet"/>
+    <rect x="70" y="50" width="360" height="232" rx="8" class="i-paper"/>
+    <rect x="70" y="50" width="360" height="232" rx="8" class="i-line"/>
+    <circle cx="250" cy="52" r="9" class="i-coral"/>
+    <text x="250" y="84" text-anchor="middle" class="i-text lg">Pick an algorithm</text>
+    <rect x="92" y="100" width="316" height="44" rx="8" class="i-leaf"/>
+    <text x="110" y="120" class="i-text">GREEN · default</text>
+    <text x="110" y="136" class="i-text sm">use it, no essay needed</text>
+    <rect x="92" y="154" width="316" height="44" rx="8" class="i-sun"/>
+    <text x="110" y="174" class="i-text">AMBER · with a reason</text>
+    <text x="110" y="190" class="i-text sm">FIPS, interop, constrained device</text>
+    <rect x="92" y="208" width="316" height="44" rx="8" class="i-rose"/>
+    <text x="110" y="228" class="i-text">RED · never in new code</text>
+    <text x="110" y="244" class="i-text sm">shim it, ticket it, retire it</text>
+    <text x="250" y="272" text-anchor="middle" class="i-text sm">front: what to pick · back: what to refuse</text>
+    <!-- desk, laptop, mug -->
+    <path d="M480 250 h250 v20 h-250 z" class="i-ink"/>
+    <rect x="510" y="150" width="160" height="100" rx="8" class="i-ink"/>
+    <rect x="520" y="160" width="140" height="80" rx="4" class="i-sky"/>
+    <rect x="530" y="172" width="70" height="8" rx="3" class="i-paper"/>
+    <rect x="530" y="188" width="110" height="8" rx="3" class="i-mint"/>
+    <rect x="530" y="204" width="90" height="8" rx="3" class="i-paper"/>
+    <rect x="530" y="220" width="60" height="8" rx="3" class="i-leaf"/>
+    <rect x="690" y="206" width="34" height="44" rx="6" class="i-coral"/>
+    <path d="M724 216 q14 6 0 20" class="i-line"/>
+    <path d="M700 198 q4 -8 0 -14 M712 198 q4 -8 0 -14" class="i-line thin"/>
+    <!-- eye line from laptop to card -->
+    <path d="M520 150 Q 480 110 430 120" class="i-line thin" stroke-dasharray="5 4"/>
+    <text x="600" y="100" text-anchor="middle" class="i-text sm">glance up, decide,</text>
+    <text x="600" y="116" text-anchor="middle" class="i-text sm">get back to work</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.1</span> The card. Three colours answer the only two questions a developer has at the keyboard: can I use this, and do I owe anyone an explanation?</figcaption>
+</figure>
+<p class="fig-discussion">The design choice that matters here is the back of the card. Defaults help the person writing code; a refusal list helps the person reading it. Most crypto bugs that reach production were approved by a reviewer who did not know a choice was red. A short, visible list of things to refuse is cheaper than any training course, and it gives junior reviewers permission to block a pull request from someone senior. I once approved a payments design whose document said "AES-256" in bold; the code underneath used ECB, and nobody on that review had a list telling them to check the mode.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>Think of a hospital pharmacy shelf. Some medicines are over the counter: take them as directed. Some need a prescription: they work well, but a qualified person must write down why. Some have been withdrawn from sale, and if you find a box in a cupboard, you do not take it because "it worked for my uncle". Green, amber and red map onto those three shelves closely, including the part where the withdrawn box was entirely legal when it was bought.</p>
+</div>
+
+<p>A card like this is only as good as its date. Parameter floors rise, new standards land, old ones get withdrawn. Every table below reflects the published standards in late 2026; the Level 4 calendar shows which rows are scheduled to move.</p>
+
+<h2 id="goal-first">Name the goal before the algorithm <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya took the marker and wrote one line above Kabir's stripes: "What must be true even if an attacker tries?" Then she waited.</p>
+
+<p>"That's the question people forget," she said. "They arrive asking 'AES or ChaCha?' before they have decided whether they need secrecy at all. Half of what Lena finds will be the right algorithm doing the wrong job: a hash where a MAC was needed, encryption where a signature was needed."</p>
+
+<p>The fix is to translate the requirement into a <b>security goal</b> first, and only then into a family of primitives. There are only a handful of goals, and each one points to one family first. Figure A.2 puts them on a shelf of labelled jars.</p>
+
+<figure class="fig art" id="fig-a-2">
+  <svg viewBox="0 0 760 380" role="img" aria-labelledby="tA-2"><title id="tA-2">Eight labelled jars on a shelf, each pairing a security goal with a primitive family</title>
+    <rect x="10" y="10" width="740" height="360" rx="18" class="i-sand"/>
+    <text x="380" y="40" text-anchor="middle" class="i-text lg">Pick the jar by the goal, not by the label you've heard of</text>
+    <!-- shelves -->
+    <rect x="30" y="186" width="700" height="12" rx="4" class="i-ink"/>
+    <rect x="30" y="346" width="700" height="12" rx="4" class="i-ink"/>
+    <!-- top row jars -->
+    <g>
+      <rect x="44" y="70" width="152" height="116" rx="16" class="i-sky"/><rect x="60" y="56" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="120" y="104" text-anchor="middle" class="i-text">Keep it secret</text>
+      <text x="120" y="124" text-anchor="middle" class="i-text sm">and tamper-evident</text>
+      <rect x="62" y="140" width="116" height="30" rx="8" class="i-paper"/><text x="120" y="160" text-anchor="middle" class="i-text sm">AEAD</text>
+    </g>
+    <g>
+      <rect x="216" y="70" width="152" height="116" rx="16" class="i-mint"/><rect x="232" y="56" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="292" y="104" text-anchor="middle" class="i-text">Spot changes</text>
+      <text x="292" y="124" text-anchor="middle" class="i-text sm">between key holders</text>
+      <rect x="234" y="140" width="116" height="30" rx="8" class="i-paper"/><text x="292" y="160" text-anchor="middle" class="i-text sm">MAC (HMAC)</text>
+    </g>
+    <g>
+      <rect x="388" y="70" width="152" height="116" rx="16" class="i-violet"/><rect x="404" y="56" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="464" y="104" text-anchor="middle" class="i-text">Prove who sent it</text>
+      <text x="464" y="124" text-anchor="middle" class="i-text sm">to anyone</text>
+      <rect x="406" y="140" width="116" height="30" rx="8" class="i-paper"/><text x="464" y="160" text-anchor="middle" class="i-text sm">Signature</text>
+    </g>
+    <g>
+      <rect x="560" y="70" width="152" height="116" rx="16" class="i-sun"/><rect x="576" y="56" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="636" y="104" text-anchor="middle" class="i-text">Agree a key</text>
+      <text x="636" y="124" text-anchor="middle" class="i-text sm">with a stranger</text>
+      <rect x="578" y="140" width="116" height="30" rx="8" class="i-paper"/><text x="636" y="160" text-anchor="middle" class="i-text sm">KEM / ECDH</text>
+    </g>
+    <!-- bottom row jars -->
+    <g>
+      <rect x="44" y="230" width="152" height="116" rx="16" class="i-coral"/><rect x="60" y="216" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="120" y="264" text-anchor="middle" class="i-text">Store a password</text>
+      <text x="120" y="284" text-anchor="middle" class="i-text sm">so leaks cost a lot</text>
+      <rect x="62" y="300" width="116" height="30" rx="8" class="i-paper"/><text x="120" y="320" text-anchor="middle" class="i-text sm">Password hash</text>
+    </g>
+    <g>
+      <rect x="216" y="230" width="152" height="116" rx="16" class="i-leaf"/><rect x="232" y="216" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="292" y="264" text-anchor="middle" class="i-text">Fingerprint data</text>
+      <text x="292" y="284" text-anchor="middle" class="i-text sm">no secret involved</text>
+      <rect x="234" y="300" width="116" height="30" rx="8" class="i-paper"/><text x="292" y="320" text-anchor="middle" class="i-text sm">Hash</text>
+    </g>
+    <g>
+      <rect x="388" y="230" width="152" height="116" rx="16" class="i-rose"/><rect x="404" y="216" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="464" y="264" text-anchor="middle" class="i-text">Many keys</text>
+      <text x="464" y="284" text-anchor="middle" class="i-text sm">from one secret</text>
+      <rect x="406" y="300" width="116" height="30" rx="8" class="i-paper"/><text x="464" y="320" text-anchor="middle" class="i-text sm">KDF (HKDF)</text>
+    </g>
+    <g>
+      <rect x="560" y="230" width="152" height="116" rx="16" class="i-paper"/><rect x="560" y="230" width="152" height="116" rx="16" class="i-line"/><rect x="576" y="216" width="120" height="18" rx="6" class="i-ink"/>
+      <text x="636" y="264" text-anchor="middle" class="i-text">Unguessable value</text>
+      <text x="636" y="284" text-anchor="middle" class="i-text sm">keys, nonces, tokens</text>
+      <rect x="578" y="300" width="116" height="30" rx="8" class="i-sky"/><text x="636" y="320" text-anchor="middle" class="i-text sm">OS CSPRNG</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.2</span> The goal shelf. Eight goals, eight families. Each family has a green default in the tables that follow; the algorithm name is the last decision, not the first.</figcaption>
+</figure>
+<p class="fig-discussion">Two jars cause most of the confusion. "Spot changes between key holders" and "prove who sent it to anyone" both give integrity, but a MAC only convinces someone who also holds the key, and anyone holding that key could have produced the tag. A signature convinces anyone with the public key, and only the private-key holder could have made it. Chapter 4's partner webhooks were a MAC job because both sides already shared a secret. Chapter 7's refund approvals were a signature job because six services that only needed to verify refunds all held <code>REFUND_HMAC_KEY</code>, so every verifier could also mint approvals; the auditor, who must never forge one, was a second reason.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Before you type an algorithm name, finish this sentence: "Even if an attacker can ___, they must not be able to ___." Fill the first blank with what they can do (read the network, steal the database, call the API a million times). Fill the second with the goal (read the order, change the price, pretend to be the carrier, guess the password). The second blank picks the jar.</p>
+</div>
+
+<div class="plain"><span class="bt">Five words the card uses without stopping</span>
+<p><b>CSPRNG</b>: the operating system's unpredictable random generator (<code>secrets</code>, <code>crypto/rand</code>, <code>OsRng</code>), the only source the card allows for keys, nonces, salts and tokens. <b>Nonce</b>: a number used once per key; repeat it and most AEAD modes fall apart. <b>KEM</b> (key encapsulation mechanism): a way for a sender to create a shared key that only the holder of a private key can recover; ML-KEM is the post-quantum one. <b>FIPS 140-3 boundary</b>: the line around code that must run inside a government-validated crypto module, where only NIST-approved algorithms are on the menu. <b>CNSA 2.0</b>: the NSA's algorithm list, with deadlines, for US national security systems.</p>
+</div>
+
+<p>Here is how the jars map onto the incidents in this book, which doubles as a quick index if you want to reread the full story behind a row:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Requirement heard in a meeting</th><th>Goal</th><th>Family</th><th>Where the book builds it</th></tr></thead>
+  <tbody>
+    <tr><td>"Customers must not read or edit each other's order links."</td><td>Confidentiality + integrity</td><td>AEAD</td><td><a href="ch01.html">Ch 1</a> (the ECB bug, patched first with opaque lookup tokens), <a href="ch05.html">Ch 5</a> (sealed tokens, for when a token must carry its own data)</td></tr>
+    <tr><td>"Promo codes must not be guessable."</td><td>Unpredictability</td><td>OS CSPRNG</td><td><a href="ch03.html">Ch 3</a></td></tr>
+    <tr><td>"Nobody may change the price in a carrier webhook."</td><td>Integrity between two key holders</td><td>MAC</td><td><a href="ch04.html">Ch 4</a></td></tr>
+    <tr><td>"Talk privately to a carrier we share no secret with."</td><td>Key establishment</td><td>Key exchange / KEM, then AEAD</td><td><a href="ch06.html">Ch 6</a></td></tr>
+    <tr><td>"Auditors must verify refund approvals but never forge one."</td><td>Public verifiability</td><td>Signature</td><td><a href="ch07.html">Ch 7</a></td></tr>
+    <tr><td>"A stolen user table must not give away passwords."</td><td>Slow offline guessing</td><td>Password hash</td><td><a href="ch08.html">Ch 8</a></td></tr>
+    <tr><td>"Partners must know they reached us, not an impostor."</td><td>Channel security + server authentication</td><td>TLS 1.3 with certificate validation</td><td><a href="ch09.html">Ch 9</a>, <a href="ch10.html">Ch 10</a></td></tr>
+    <tr><td>"APIs must accept only tokens we issued, for this audience."</td><td>Token integrity + claims</td><td>Signature (JWS) or opaque token</td><td><a href="ch11.html">Ch 11</a></td></tr>
+    <tr><td>"Support staff must not see full dates of birth."</td><td>Field confidentiality with key separation</td><td>AEAD + envelope keys</td><td><a href="ch12.html">Ch 12</a></td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Picking the family by what the data <i>looks</i> like rather than what must stay true. "It's a password, so hash it" is right for login passwords that you only need to check. It is wrong for an API secret that your service must later send to a partner: you cannot send a hash, so that secret belongs in a secrets manager, encrypted, not hashed.</p>
+</div>
+
+<h2 id="master-tree">The master decision tree <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>By half past six the sheet had a tree on it. Kabir had tried three layouts. The first was a flowchart with twenty diamonds and looked like the wiring diagram of a washing machine. The second was a long table that nobody would read. The third, the one that survived, has two levels of decision: the goal, then the default. Everything else (compliance, constrained hardware, the quantum future) is an overlay you switch on only when it applies to you.</p>
+
+<p>"Overlays, not branches," Priya said, tapping the third version. "Put FIPS in the main tree and every developer has to answer a compliance question before encrypting a cookie. Most will never be inside a boundary. The ones who are can switch the layer on."</p>
+
+<p>Use the buttons above Figure A.3 to switch each overlay on and off. The red list starts hidden on purpose: learn the defaults first, then learn what to refuse.</p>
+<div class="layer-toggles" data-target="svg-b1aa-tree"><button data-layer="fips">FIPS 140-3 boundary</button><button data-layer="pq">Post-quantum note</button><button data-layer="traps" data-off>Red list (traps)</button></div>
+<figure class="fig" id="fig-a-3">
+  <svg id="svg-b1aa-tree" viewBox="0 0 960 500" role="img" aria-labelledby="tA-3"><title id="tA-3">Master decision tree from security goal to default algorithm, with FIPS, post-quantum and red-list overlays</title>
+    <defs><marker id="b1aa-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <rect x="250" y="16" width="460" height="52" rx="10" class="d-box hl" data-tip="Start here every time: name the goal before any algorithm."/>
+    <text x="480" y="38" text-anchor="middle" class="d-text">What must stay true even if an attacker tries?</text>
+    <text x="480" y="56" text-anchor="middle" class="d-small">finish the sentence, then follow one branch</text>
+    <text x="72" y="176" class="d-label">Green default</text>
+    <path d="M480 68 L66 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="12" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Confidentiality and integrity together: Chapter 5"/>
+    <rect x="12" y="104" width="8" height="50" rx="3" class="i-sky"/>
+    <text x="69" y="125" text-anchor="middle" class="d-small">Secret + intact</text>
+    <text x="69" y="143" text-anchor="middle" class="d-text">AEAD</text>
+    <path d="M66 154 L66 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="12" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="66" y="214" text-anchor="middle" class="d-text">AES-256-GCM</text>
+    <text x="66" y="232" text-anchor="middle" class="d-small">or XChaCha20</text>
+    <path d="M480 68 L186 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="132" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Integrity between parties who share a key: Chapter 4"/>
+    <rect x="132" y="104" width="8" height="50" rx="3" class="i-mint"/>
+    <text x="189" y="125" text-anchor="middle" class="d-small">Shared-key check</text>
+    <text x="189" y="143" text-anchor="middle" class="d-text">MAC</text>
+    <path d="M186 154 L186 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="132" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="186" y="214" text-anchor="middle" class="d-text">HMAC-SHA-256</text>
+    <text x="186" y="232" text-anchor="middle" class="d-small">constant-time eq</text>
+    <path d="M480 68 L306 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="252" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Anyone can verify, only the key holder can sign: Chapter 7"/>
+    <rect x="252" y="104" width="8" height="50" rx="3" class="i-violet"/>
+    <text x="309" y="125" text-anchor="middle" class="d-small">Public proof</text>
+    <text x="309" y="143" text-anchor="middle" class="d-text">Signature</text>
+    <path d="M306 154 L306 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="252" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="306" y="214" text-anchor="middle" class="d-text">Ed25519</text>
+    <text x="306" y="232" text-anchor="middle" class="d-small">alt: ECDSA P-256</text>
+    <path d="M480 68 L426 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="372" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Establish a shared key with a party you share nothing with: Chapter 6"/>
+    <rect x="372" y="104" width="8" height="50" rx="3" class="i-sun"/>
+    <text x="429" y="125" text-anchor="middle" class="d-small">Agree a key</text>
+    <text x="429" y="143" text-anchor="middle" class="d-text">KEM / ECDH</text>
+    <path d="M426 154 L426 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="372" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="426" y="214" text-anchor="middle" class="d-text">X25519 + HKDF</text>
+    <text x="426" y="232" text-anchor="middle" class="d-small">HPKE for files</text>
+    <path d="M480 68 L546 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="492" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Make offline guessing expensive after a breach: Chapter 8"/>
+    <rect x="492" y="104" width="8" height="50" rx="3" class="i-coral"/>
+    <text x="549" y="125" text-anchor="middle" class="d-small">Store password</text>
+    <text x="549" y="143" text-anchor="middle" class="d-text">Password hash</text>
+    <path d="M546 154 L546 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="492" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="546" y="214" text-anchor="middle" class="d-text">Argon2id</text>
+    <text x="546" y="232" text-anchor="middle" class="d-small">m 19+ MiB, t 2+</text>
+    <path d="M480 68 L666 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="612" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Public fingerprint of data, no secret: Chapter 4"/>
+    <rect x="612" y="104" width="8" height="50" rx="3" class="i-leaf"/>
+    <text x="669" y="125" text-anchor="middle" class="d-small">Fingerprint</text>
+    <text x="669" y="143" text-anchor="middle" class="d-text">Hash</text>
+    <path d="M666 154 L666 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="612" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="666" y="214" text-anchor="middle" class="d-text">SHA-256</text>
+    <text x="666" y="232" text-anchor="middle" class="d-small">or SHA3-256</text>
+    <path d="M480 68 L786 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="732" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Derive independent keys from one secret: Chapters 3 and 4"/>
+    <rect x="732" y="104" width="8" height="50" rx="3" class="i-rose"/>
+    <text x="789" y="125" text-anchor="middle" class="d-small">Many keys</text>
+    <text x="789" y="143" text-anchor="middle" class="d-text">KDF</text>
+    <path d="M786 154 L786 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="732" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="786" y="214" text-anchor="middle" class="d-text">HKDF-SHA-256</text>
+    <text x="786" y="232" text-anchor="middle" class="d-small">info = purpose</text>
+    <path d="M480 68 L906 102" class="d-flow" marker-end="url(#b1aa-arr)"/>
+    <rect x="852" y="104" width="108" height="50" rx="8" class="d-box" data-tip="Keys, nonces, salts and tokens from the operating system: Chapter 3"/>
+    <rect x="852" y="104" width="8" height="50" rx="3" class="i-paper"/>
+    <text x="909" y="125" text-anchor="middle" class="d-small">Unguessable</text>
+    <text x="909" y="143" text-anchor="middle" class="d-text">CSPRNG</text>
+    <path d="M906 154 L906 188" class="d-okflow" marker-end="url(#b1aa-arr)"/>
+    <rect x="852" y="190" width="108" height="56" rx="8" class="d-box good" data-tip="Green default for this goal"/>
+    <text x="906" y="214" text-anchor="middle" class="d-text">OS CSPRNG</text>
+    <text x="906" y="232" text-anchor="middle" class="d-small">secrets, OsRng</text>
+    <g class="layer" data-layer="fips">
+      <text x="12" y="274" class="d-label">Inside a FIPS 140-3 boundary</text>
+      <rect x="12" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="66" y="300" text-anchor="middle" class="d-key-text">AES-GCM / CCM</text><text x="66" y="316" text-anchor="middle" class="d-small">module makes IV</text>
+      <rect x="132" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="186" y="300" text-anchor="middle" class="d-key-text">HMAC-SHA-256</text><text x="186" y="316" text-anchor="middle" class="d-small">KMAC also ok</text>
+      <rect x="252" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="306" y="300" text-anchor="middle" class="d-key-text">ECDSA P-256 or</text><text x="306" y="316" text-anchor="middle" class="d-small">Ed25519 (186-5)</text>
+      <rect x="372" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="426" y="300" text-anchor="middle" class="d-key-text">ECDH P-256</text><text x="426" y="316" text-anchor="middle" class="d-small">SP 800-56A</text>
+      <rect x="492" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="546" y="300" text-anchor="middle" class="d-key-text">PBKDF2-SHA-256</text><text x="546" y="316" text-anchor="middle" class="d-small">600,000+ iter</text>
+      <rect x="612" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="666" y="300" text-anchor="middle" class="d-key-text">SHA-2 / SHA-3</text><text x="666" y="316" text-anchor="middle" class="d-small">BLAKE: not FIPS</text>
+      <rect x="732" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="786" y="300" text-anchor="middle" class="d-key-text">HKDF via</text><text x="786" y="316" text-anchor="middle" class="d-small">SP 800-56C</text>
+      <rect x="852" y="280" width="108" height="46" rx="8" class="d-box key"/><text x="906" y="300" text-anchor="middle" class="d-key-text">SP 800-90A</text><text x="906" y="316" text-anchor="middle" class="d-small">DRBG in module</text>
+    </g>
+    <g class="layer" data-layer="pq">
+      <text x="12" y="354" class="d-label">Post-quantum note</text>
+      <rect x="12" y="360" width="108" height="46" rx="8" class="d-box"/><text x="66" y="380" text-anchor="middle" class="d-text">256-bit key</text><text x="66" y="396" text-anchor="middle" class="d-small">already ample</text>
+      <rect x="132" y="360" width="108" height="46" rx="8" class="d-box"/><text x="186" y="380" text-anchor="middle" class="d-text">no change</text><text x="186" y="396" text-anchor="middle" class="d-small">use 256-bit keys</text>
+      <rect x="252" y="360" width="108" height="46" rx="8" class="d-box"/><text x="306" y="380" text-anchor="middle" class="d-text">ML-DSA</text><text x="306" y="396" text-anchor="middle" class="d-small">SLH-DSA, hybrid</text>
+      <rect x="372" y="360" width="108" height="46" rx="8" class="d-box"/><text x="426" y="380" text-anchor="middle" class="d-text">Hybrid ML-KEM</text><text x="426" y="396" text-anchor="middle" class="d-small">in TLS today</text>
+      <rect x="492" y="360" width="108" height="46" rx="8" class="d-box"/><text x="546" y="380" text-anchor="middle" class="d-text">no change</text><text x="546" y="396" text-anchor="middle" class="d-small">tune for GPUs</text>
+      <rect x="612" y="360" width="108" height="46" rx="8" class="d-box"/><text x="666" y="380" text-anchor="middle" class="d-text">SHA-2 is fine</text><text x="666" y="396" text-anchor="middle" class="d-small">no action</text>
+      <rect x="732" y="360" width="108" height="46" rx="8" class="d-box"/><text x="786" y="388" text-anchor="middle" class="d-text">no change</text>
+      <rect x="852" y="360" width="108" height="46" rx="8" class="d-box"/><text x="906" y="388" text-anchor="middle" class="d-text">no change</text>
+    </g>
+    <g class="layer" data-layer="traps">
+      <text x="12" y="434" class="d-label">Red list: refuse in review</text>
+      <rect x="12" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="66" y="460" text-anchor="middle" class="d-attack-text">ECB, fixed IV</text><text x="66" y="476" text-anchor="middle" class="d-attack-text">CBC, no MAC</text>
+      <rect x="132" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="186" y="460" text-anchor="middle" class="d-attack-text">== on tags</text><text x="186" y="476" text-anchor="middle" class="d-attack-text">hash(key||msg)</text>
+      <rect x="252" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="306" y="460" text-anchor="middle" class="d-attack-text">RSA v1.5 (new)</text><text x="306" y="476" text-anchor="middle" class="d-attack-text">DSA, SHA-1</text>
+      <rect x="372" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="426" y="460" text-anchor="middle" class="d-attack-text">static RSA kex</text><text x="426" y="476" text-anchor="middle" class="d-attack-text">RSA for bulk</text>
+      <rect x="492" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="546" y="460" text-anchor="middle" class="d-attack-text">SHA-256, MD5</text><text x="546" y="476" text-anchor="middle" class="d-attack-text">no salt</text>
+      <rect x="612" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="666" y="460" text-anchor="middle" class="d-attack-text">MD5, SHA-1</text><text x="666" y="476" text-anchor="middle" class="d-attack-text">hash as a MAC</text>
+      <rect x="732" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="786" y="460" text-anchor="middle" class="d-attack-text">truncate hash</text><text x="786" y="476" text-anchor="middle" class="d-attack-text">1 key, 2 jobs</text>
+      <rect x="852" y="440" width="108" height="46" rx="8" class="d-box bad"/><text x="906" y="460" text-anchor="middle" class="d-attack-text">math/rand</text><text x="906" y="476" text-anchor="middle" class="d-attack-text">UUID as secret</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.3</span> The master decision tree. Name the goal, follow one branch to the green default, then switch on the overlay that applies to your system: a FIPS 140-3 boundary, the post-quantum outlook, or the red list a reviewer refuses on sight.</figcaption>
+</figure>
+<p class="fig-discussion">There is no box for "encryption, general". Every branch ends in a construction that does one job. The FIPS layer starts switched on: inside a validated boundary you lose ChaCha20, BLAKE and Argon2id, gain some paperwork, and pick up one rule that surprises people, which is that the module and not your code must generate the GCM IV. The shape of the tree does not move. The post-quantum row mostly says "no change", because symmetric primitives with 256-bit keys and SHA-2 already have comfortable margins. Only the two public-key jars, key agreement and signatures, need a migration plan. Finally switch on the red list. Every red box in that row is a finding Lena's team has filed against a CryptoRange replica in this book, which is why the row exists.</p>
+
+<p>The tables that follow are the back of the card, one per family. Most have the same three columns. When two green options are listed, the first is the one I would pick if you gave me no other information.</p>
+
+<h3 id="t-random" class="toc">Randomness</h3>
+
+<p>Every other row depends on this one. Chapter 3's promo codes fell to a student, a non-cryptographic generator and one afternoon. <span class="tag est">Established practice</span></p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>The operating system CSPRNG through your language's front door: Python <code>secrets</code> / <code>os.urandom</code>; Go <code>crypto/rand</code> (including <code>rand.Text()</code> for tokens since Go 1.24); Rust <code>getrandom</code> or <code>rand::rngs::OsRng</code>. 32 bytes for symmetric keys, at least 16 bytes (128 bits) for tokens and salts.</td>
+      <td>A userspace deterministic generator (an SP 800-90A Rev. 1 <code>HMAC_DRBG</code> or <code>CTR_DRBG</code>) inside a validated module, when a FIPS boundary requires it. Hardware RNGs feeding the kernel pool, never used raw.</td>
+      <td>Python <code>random</code>, Go <code>math/rand</code>, JavaScript <code>Math.random</code>, Mersenne Twister anywhere, seeds from time or PIDs, UUIDs used as secrets, <code>Dual_EC_DRBG</code> (withdrawn from SP 800-90A in 2015), custom "entropy mixing".</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Two quiet traps hide in the amber column. Embedded devices with no hardware entropy source can boot with nearly identical state, so a NexaLocker that generates its device key on first boot needs its secure element's generator, not the Linux pool on a fresh flash image. And virtual machines restored from a snapshot can replay generator state; modern kernels and hypervisors handle this better than they used to, but long-lived keys should still be generated after the clone, not baked into the image.</p>
+
+<h3 id="t-hash" class="toc">Hash functions</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>SHA-256 (FIPS 180-4) for fingerprints, content addressing, signatures and HMAC. SHA-384 or SHA-512 where a profile asks for more margin (CNSA 2.0 requires SHA-384 or SHA-512). SHA3-256 (FIPS 202) is equally sound.</td>
+      <td>BLAKE2b (RFC 7693) or BLAKE3 when speed matters and FIPS does not apply; SHAKE128/256 when you need variable-length output; SHA-512/256 on 64-bit platforms without SHA-256 instructions, where it can be faster (CPUs with SHA-NI or ARMv8 SHA extensions erase that edge).</td>
+      <td>MD5 and SHA-1 for anything security-relevant (Flame used an MD5 collision in 2012; SHAttered produced a SHA-1 collision in 2017); <code>hash(secret ‖ message)</code> as a MAC; any plain or salted fast hash for passwords; truncating below 256 bits where collisions matter.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>A hash has no key, so it proves nothing about who produced the data. It only proves that two pieces of data are the same, which is useful precisely when you got the hash over a channel you already trust: a digest pinned in a lock file, printed on a release page served over HTTPS, or embedded in a signed manifest.</p>
+
+<h3 id="t-mac" class="toc">MACs and key derivation</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th></th><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><b>MAC</b></td>
+      <td>HMAC-SHA-256 (RFC 2104, FIPS 198-1), 32-byte random key, full 32-byte tag (never truncate below 16 bytes), verified with a constant-time comparison: <code>hmac.compare_digest</code>, Go <code>hmac.Equal</code>, Rust <code>Mac::verify_slice</code>.</td>
+      <td>KMAC256 (SP 800-185) in SHA-3 stacks; keyed BLAKE2b or BLAKE3 outside FIPS; AES-CMAC (SP 800-38B) on hardware that only has AES.</td>
+      <td><code>==</code> or <code>bytes.Equal</code> on tags; <code>SHA-256(key ‖ msg)</code> (length extension); CBC-MAC over variable-length messages; HMAC-MD5 or HMAC-SHA-1 in new designs; one key reused as both encryption and MAC key.</td>
+    </tr>
+    <tr>
+      <td><b>KDF</b></td>
+      <td>HKDF-SHA-256 (RFC 5869) to turn one high-entropy secret (an ECDH output, a master key) into several independent keys; the <code>info</code> string names the purpose, for example <code>b"nexashop/order-token/v2/enc"</code>.</td>
+      <td>SP 800-108 KDF in counter mode when a FIPS module offers that and not HKDF; the two-step KDF of SP 800-56C Rev. 2 after key agreement (HKDF is one instance of it).</td>
+      <td>HKDF on passwords (they need the password-hash row); deriving keys by truncating or XORing hashes; the same <code>info</code> label for two purposes; homemade "key stretching" loops.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Using HKDF to "strengthen" a short secret. HKDF assumes its input already has plenty of entropy; all it can do is spread that entropy across the output. A six-digit PIN through HKDF is still one of a million values, and an attacker can try all of them in well under a second. Low-entropy inputs go to the password-hash row, which is slow on purpose.</p>
+</div>
+
+<h3 id="t-aead" class="toc">Symmetric encryption (AEAD)</h3>
+
+<p>This is the row Chapter 1's ECB order tokens needed. NexaShop's first patch skipped encryption altogether and swapped in opaque random lookup tokens (see the Tokens table below). Chapter 5 built the row for the other case, a token that must carry its own data with no database lookup: an AEAD (authenticated encryption with associated data), one call that encrypts, authenticates the ciphertext, and also authenticates context you do not encrypt, such as the token's purpose and format version. <span class="tag est">Established practice</span></p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>AES-256-GCM (SP 800-38D) with a 96-bit random nonce and at most 2<sup>32</sup> messages per key (inside a FIPS module, the module generates the IV). XChaCha20-Poly1305 (192-bit random nonce) when many writers encrypt at high volume under one key and nobody can keep a counter <span class="tag rec">Author recommendation</span>: it was never published as an RFC (the IRTF CFRG draft expired in 2020), though libsodium and Go's <code>x/crypto</code> implement it widely. ChaCha20-Poly1305 (RFC 8439) on devices without AES hardware.</td>
+      <td>AES-128-GCM (sound; 256 preferred for long-lived data and post-quantum margin). AES-GCM-SIV (RFC 8452) for nonce-misuse resistance, not NIST-approved at the time of writing. AES-SIV (RFC 5297) when deterministic encryption is unavoidable; it leaks equality and has no FIPS-approved form, so a blind index (Chapter 12) is usually the better design. AES-CCM on BLE, Thread and Matter radios. AES-KW / KWP (RFC 3394 / 5649, SP 800-38F) to wrap keys. AES-CBC + HMAC (encrypt-then-MAC) only for legacy formats such as JWE <code>A256CBC-HS512</code>. AES-XTS for disk sectors only.</td>
+      <td>ECB in any form; CBC or CTR without a MAC; MAC-then-encrypt; a fixed, counter-reset or reused nonce; decrypting before verifying; RC4, DES, 3DES (disallowed for encryption after 2023 by SP 800-131A Rev. 2), Blowfish; "AES" without a named mode (some APIs silently default to ECB).</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>The AEAD row has more amber options than any other, because AEAD is where real systems run into real constraints: a radio chip that only does CCM, a key-wrapping format fixed by a KMS vendor, a deterministic lookup requirement. Figure A.4 is the small tree Kabir drew in the corner of the card for those cases.</p>
+
+<figure class="fig" id="fig-a-4">
+  <svg viewBox="0 0 960 456" role="img" aria-labelledby="tA-4"><title id="tA-4">Decision tree for choosing an AEAD mode based on what is protected, nonce management, AES hardware and FIPS requirements</title>
+    <defs>
+      <marker id="b1ab-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1ab-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <!-- Q1 -->
+    <rect x="350" y="16" width="260" height="46" rx="23" class="d-box hl" data-tip="Start with the object, not the cipher"/>
+    <text x="480" y="44" text-anchor="middle" class="d-text">What are you encrypting?</text>
+    <!-- side answers -->
+    <path d="M350 39 L222 39" class="d-flow" marker-end="url(#b1ab-arr)"/><text x="286" y="32" text-anchor="middle" class="d-small">disk sectors</text>
+    <rect x="30" y="16" width="190" height="46" rx="8" class="d-box key" data-tip="Full-disk encryption works on fixed-size sectors with no room for a tag. Leave it to the OS or cloud volume encryption."/>
+    <text x="125" y="36" text-anchor="middle" class="d-key-text">AES-XTS</text><text x="125" y="52" text-anchor="middle" class="d-small">let the OS / volume do it</text>
+    <path d="M610 39 L738 39" class="d-flow" marker-end="url(#b1ab-arr)"/><text x="674" y="32" text-anchor="middle" class="d-small">another key</text>
+    <rect x="740" y="16" width="190" height="46" rx="8" class="d-box key" data-tip="Wrapping a data key under a key-encryption key: use the KMS wrap call, or AES-KWP when you must do it locally."/>
+    <text x="835" y="36" text-anchor="middle" class="d-key-text">KMS wrap / AES-KWP</text><text x="835" y="52" text-anchor="middle" class="d-small">RFC 5649, SP 800-38F</text>
+    <!-- to Q2 -->
+    <path d="M480 62 L480 118" class="d-flow" marker-end="url(#b1ab-arr)"/><text x="490" y="94" class="d-small">messages, fields, tokens, files</text>
+    <rect x="320" y="120" width="320" height="50" rx="25" class="d-box hl" data-tip="Unique per key: a counter you can persist, or random 96-bit nonces under the 2^32 message budget"/>
+    <text x="480" y="142" text-anchor="middle" class="d-text">Can you keep nonces unique per key?</text>
+    <text x="480" y="158" text-anchor="middle" class="d-small">counter, or random within 2^32 messages</text>
+    <path d="M320 145 L288 145" class="d-flow dash" marker-end="url(#b1ab-arr)"/><text x="304" y="137" text-anchor="middle" class="d-small">or</text>
+    <rect x="40" y="122" width="244" height="44" rx="8" class="d-box key" data-tip="AES-GCM-SIV (RFC 8452) survives an accidental nonce repeat far better than GCM. It is not NIST-approved at the time of writing."/>
+    <text x="162" y="140" text-anchor="middle" class="d-small">worried about accidental reuse?</text>
+    <text x="162" y="157" text-anchor="middle" class="d-small">AES-GCM-SIV (not NIST-approved)</text>
+    <!-- determinism side -->
+    <path d="M640 145 L738 145" class="d-flow dash" marker-end="url(#b1ab-arr)"/><text x="690" y="138" text-anchor="middle" class="d-small">need same in,</text><text x="690" y="164" text-anchor="middle" class="d-small">same out?</text>
+    <rect x="740" y="120" width="190" height="50" rx="8" class="d-box key" data-tip="Deterministic encryption reveals equality and has no FIPS-approved mode. Use only when a lookup needs it, and prefer a blind index (Chapter 12). AES-GCM-SIV is a different tool: nonce-misuse resistance, not determinism."/>
+    <text x="835" y="141" text-anchor="middle" class="d-key-text">AES-SIV (RFC 5297)</text><text x="835" y="158" text-anchor="middle" class="d-small">deterministic; not FIPS</text>
+    <!-- Q3 yes -->
+    <path d="M420 170 L270 228" class="d-okflow" marker-end="url(#b1ab-ok)"/><text x="318" y="194" class="d-ok-text">yes</text>
+    <rect x="120" y="230" width="280" height="46" rx="23" class="d-box hl" data-tip="AES-NI on x86, ARMv8 crypto extensions on most phones and servers"/>
+    <text x="260" y="258" text-anchor="middle" class="d-text">AES hardware on every client?</text>
+    <path d="M200 276 L140 338" class="d-okflow" marker-end="url(#b1ab-ok)"/><text x="150" y="304" class="d-ok-text">yes</text>
+    <path d="M320 276 L380 338" class="d-okflow" marker-end="url(#b1ab-ok)"/><text x="364" y="304" class="d-small">no</text>
+    <rect x="30" y="340" width="210" height="64" rx="8" class="d-box good" data-tip="The default: fast, hardware-accelerated, FIPS-approved, everywhere"/>
+    <text x="135" y="364" text-anchor="middle" class="d-text">AES-256-GCM</text><text x="135" y="382" text-anchor="middle" class="d-small">96-bit nonce, 16-byte tag</text><text x="135" y="396" text-anchor="middle" class="d-small">green default</text>
+    <rect x="270" y="340" width="210" height="64" rx="8" class="d-box good" data-tip="Constant-time in software, fast on phones and microcontrollers without AES instructions"/>
+    <text x="375" y="364" text-anchor="middle" class="d-text">ChaCha20-Poly1305</text><text x="375" y="382" text-anchor="middle" class="d-small">RFC 8439, 96-bit nonce</text><text x="375" y="396" text-anchor="middle" class="d-small">green, not FIPS</text>
+    <!-- Q4 no -->
+    <path d="M540 170 L690 228" class="d-flow" marker-end="url(#b1ab-arr)"/><text x="630" y="194" class="d-small">no / not sure</text>
+    <rect x="560" y="230" width="280" height="46" rx="23" class="d-box hl" data-tip="Is the code inside a FIPS 140-3 validated boundary?"/>
+    <text x="700" y="258" text-anchor="middle" class="d-text">Must it be FIPS-approved?</text>
+    <path d="M640 276 L590 338" class="d-okflow" marker-end="url(#b1ab-ok)"/><text x="594" y="304" class="d-small">no</text>
+    <path d="M760 276 L820 338" class="d-flow" marker-end="url(#b1ab-arr)"/><text x="806" y="304" class="d-small">yes</text>
+    <rect x="500" y="340" width="200" height="64" rx="8" class="d-box good" data-tip="A 192-bit random nonce makes collisions negligible even at enormous volume"/>
+    <text x="600" y="364" text-anchor="middle" class="d-text">XChaCha20-Poly1305</text><text x="600" y="382" text-anchor="middle" class="d-small">192-bit random nonce</text><text x="600" y="396" text-anchor="middle" class="d-small">green, not FIPS</text>
+    <rect x="720" y="340" width="220" height="64" rx="8" class="d-box key" data-tip="Inside a FIPS 140-3 module the module generates the GCM IV (SP 800-38D). The 2^32 random-IV cap per key still applies: count messages and rotate keys before a key nears it."/>
+    <text x="830" y="364" text-anchor="middle" class="d-key-text">AES-256-GCM, FIPS</text><text x="830" y="382" text-anchor="middle" class="d-small">IV generated by the module</text><text x="830" y="396" text-anchor="middle" class="d-small">amber: count msgs per key</text>
+    <text x="480" y="430" text-anchor="middle" class="d-small">Every data leaf: one API call that encrypts and authenticates;</text>
+    <text x="480" y="444" text-anchor="middle" class="d-small">bind context as associated data; verify before using a single byte.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.4</span> Choosing an AEAD. The object decides first (sectors, keys, or data). For data, nonce management decides the family; hardware and FIPS decide the member.</figcaption>
+</figure>
+<p class="fig-discussion">The middle question carries most of the weight, and it is harder than it sounds. A single service with a counter in a database can keep nonces unique. Forty pods encrypting order events with one shared key, each choosing random 96-bit nonces, can too, until the fleet crosses about four billion messages under that key, at which point the chance of a repeat stops being negligible. A repeated GCM nonce leaks the XOR of two plaintexts and lets an attacker forge tags (Chapter 5's nonce-reuse widget showed the first half). The right-hand branch exists for those fleets: a 192-bit nonce that makes collisions absurd or, where FIPS rules out XChaCha20, a module-generated IV with a message count per key and rotation well before the budget.</p>
+
+<h3 id="t-kex" class="toc">Key exchange and public-key encryption</h3>
+
+<p>When Tomás needed to talk to a carrier NexaSphere shared no secret with (Chapter 6), the answer was never "encrypt the file with RSA". Public-key operations are slow, size-limited and fussy about padding. Their job is to agree or transport a <i>symmetric</i> key; an AEAD does the bulk work. That combination has a name, hybrid encryption, and a modern standard packaging it, HPKE.</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Live channels: TLS 1.3, which offers hybrid <code>X25519MLKEM768</code> (RFC 10024) and plain X25519 by default in current stacks. Custom protocols: X25519 (RFC 7748) followed by HKDF, or an established framework such as Noise. Messages and files to a recipient's public key: HPKE (RFC 9180) with DHKEM(X25519, HKDF-SHA256), HKDF-SHA256 and an AEAD.</td>
+      <td>ECDH on P-256 (SP 800-56A Rev. 3) inside a FIPS boundary; HPKE with DHKEM(P-256, HKDF-SHA256) when the recipient's private key must live in a cloud KMS or HSM, because KMS ECDH covers the NIST curves and cannot hold an X25519 key (stock HPKE libraries then need a small KMS-aware adapter for the DH step); P-384 for CNSA 1.0-era profiles; RSA-OAEP with SHA-256 and a 3072-bit key (RFC 8017) when the recipient only has an RSA key; ML-KEM-768 (FIPS 203) outside TLS <span class="tag exp">Experimental</span>, preferably as an X25519 + ML-KEM hybrid until tooling matures; ML-KEM-1024 where CNSA 2.0 applies.</td>
+      <td>Static RSA key exchange (<code>TLS_RSA_*</code> suites, no forward secrecy); RSA PKCS#1 v1.5 encryption (Bleichenbacher 1998, ROBOT 2017, and timing variants reported as recently as 2023); textbook RSA; encrypting data directly with RSA; finite-field DH below 2048 bits or with home-made groups (Logjam, 2015); unauthenticated DH; reusing an ephemeral key.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="t-sig" class="toc">Digital signatures</h3>
+
+<p>Chapter 7 chose Ed25519 for NexaSphere's own artefacts and ECDSA P-256 wherever a certificate or an HSM sets the terms. <span class="tag est">Established practice</span></p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Ed25519 (RFC 8032, approved in FIPS 186-5): small keys, fast, deterministic, no per-signature randomness to get wrong. ECDSA P-256 with SHA-256 where certificates, the WebPKI or an HSM require it, using the library's signing call, which handles the nonce for you.</td>
+      <td>RSA-PSS with a 3072-bit key for verifiers that only speak RSA; existing RSA PKCS#1 v1.5 signatures such as <code>RS256</code> (not broken, but not for new designs); ECDSA P-384 for CNSA 1.0 profiles; Ed448; ML-DSA (FIPS 204) and SLH-DSA (FIPS 205) in hybrid pilots; LMS / XMSS (SP 800-208) for firmware, only with HSM-managed state.</td>
+      <td>DSA (FIPS 186-5 no longer approves it for new signatures); RSA below 2048 bits; SHA-1 or MD5 inside signatures; ECDSA with a home-made or reused nonce (the 2010 PS3 key recovery); "signing" by calling a raw RSA private-key encrypt; verifying a signature after you have already acted on the data.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p class="small muted">Expert footnote: deterministic signatures (Ed25519, RFC 6979 ECDSA) remove the nonce-reuse bug but open a different door. An attacker who can induce a fault while the same message is signed twice can compare a good and a faulty signature and recover the key. Devices exposed to glitching should prefer "hedged" signing, which mixes fresh randomness into the deterministic nonce, or verify each signature before releasing it.</p>
+
+<p>Figure A.5 puts the two public-key jars side by side, because developers mix them up more than any others. The left half answers "how do we end up with a shared key?" and the right half answers "how does a stranger know this came from us?".</p>
+
+<div class="layer-toggles" data-target="svg-b1ac-pk"><button data-layer="fips" data-off>FIPS 140-3 swaps</button><button data-layer="pq">Post-quantum path</button></div>
+<figure class="fig" id="fig-a-5">
+  <svg id="svg-b1ac-pk" viewBox="0 0 960 470" role="img" aria-labelledby="tA-5"><title id="tA-5">Two decision trees: key agreement and public-key encryption on the left, digital signatures on the right</title>
+    <defs>
+      <marker id="b1ac-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1ac-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect x="10" y="10" width="455" height="450" rx="12" class="d-zone"/><text x="26" y="32" class="d-label">Agree or transport a key</text>
+    <rect x="495" y="10" width="455" height="450" rx="12" class="d-zone"/><text x="511" y="32" class="d-label">Prove origin to anyone</text>
+    <!-- left tree -->
+    <rect x="110" y="46" width="255" height="46" rx="23" class="d-box hl" data-tip="A conversation with both parties online, or a message someone opens later?"/>
+    <text x="237" y="74" text-anchor="middle" class="d-text">Live session or stored message?</text>
+    <path d="M170 92 L110 146" class="d-flow" marker-end="url(#b1ac-arr)"/><text x="104" y="122" class="d-small">live</text>
+    <path d="M305 92 L365 146" class="d-flow" marker-end="url(#b1ac-arr)"/><text x="350" y="122" class="d-small">stored</text>
+    <rect x="25" y="148" width="190" height="46" rx="23" class="d-box hl" data-tip="If TLS fits, it already does authenticated key exchange for you"/>
+    <text x="120" y="176" text-anchor="middle" class="d-text">Can TLS 1.3 carry it?</text>
+    <path d="M80 194 L70 246" class="d-okflow" marker-end="url(#b1ac-ok)"/><text x="50" y="224" class="d-ok-text">yes</text>
+    <path d="M160 194 L180 246" class="d-flow" marker-end="url(#b1ac-arr)"/><text x="186" y="224" class="d-small">no</text>
+    <rect x="22" y="248" width="120" height="60" rx="8" class="d-box good" data-tip="Let the TLS stack negotiate X25519MLKEM768 or X25519; your job is certificate validation"/>
+    <text x="82" y="272" text-anchor="middle" class="d-text">TLS 1.3</text><text x="82" y="290" text-anchor="middle" class="d-small">verify certs</text>
+    <rect x="152" y="248" width="135" height="60" rx="8" class="d-box good" data-tip="Ephemeral X25519 on both sides, authenticate the transcript, derive keys with HKDF. Prefer an existing framework such as Noise."/>
+    <text x="220" y="272" text-anchor="middle" class="d-text">X25519 + HKDF</text><text x="220" y="290" text-anchor="middle" class="d-small">or Noise framework</text>
+    <rect x="300" y="148" width="150" height="60" rx="8" class="d-box good" data-tip="HPKE base mode encrypts to a public key; add a signature or use auth mode if the recipient must know the sender. If the recipient key must sit in a cloud KMS, use DHKEM(P-256): KMS ECDH covers NIST curves, not X25519."/>
+    <text x="375" y="172" text-anchor="middle" class="d-text">HPKE</text><text x="375" y="190" text-anchor="middle" class="d-small">RFC 9180; P-256 if KMS</text>
+    <path d="M375 208 L375 246" class="d-flow dash" marker-end="url(#b1ac-arr)"/>
+    <rect x="300" y="248" width="150" height="60" rx="8" class="d-box" data-tip="HPKE hides content; it does not prove who sent it in base mode. Sign the plaintext or ciphertext with Ed25519."/>
+    <text x="375" y="272" text-anchor="middle" class="d-text">+ Ed25519 sig</text><text x="375" y="290" text-anchor="middle" class="d-small">if origin matters</text>
+    <g class="layer" data-layer="fips">
+      <rect x="22" y="324" width="428" height="50" rx="8" class="d-box key"/>
+      <text x="236" y="345" text-anchor="middle" class="d-key-text">FIPS: ECDH P-256 (SP 800-56A) + SP 800-56C KDF</text>
+      <text x="236" y="363" text-anchor="middle" class="d-small">RSA-OAEP-SHA-256 (3072) only if the recipient holds RSA</text>
+    </g>
+    <g class="layer" data-layer="pq">
+      <rect x="22" y="388" width="428" height="56" rx="8" class="d-box"/>
+      <text x="236" y="410" text-anchor="middle" class="d-text">PQ: X25519MLKEM768 in TLS now</text>
+      <text x="236" y="428" text-anchor="middle" class="d-small">stored data: hybrid KEM (X25519 + ML-KEM) as HPKE gains it</text>
+    </g>
+    <!-- right tree -->
+    <rect x="590" y="46" width="270" height="46" rx="23" class="d-box hl" data-tip="X.509 certificates, the browser WebPKI and many HSMs constrain the algorithm"/>
+    <text x="725" y="74" text-anchor="middle" class="d-text">Must X.509 or an HSM accept it?</text>
+    <path d="M650 92 L600 146" class="d-flow" marker-end="url(#b1ac-arr)"/><text x="594" y="122" class="d-small">yes</text>
+    <path d="M800 92 L850 146" class="d-okflow" marker-end="url(#b1ac-ok)"/><text x="834" y="122" class="d-ok-text">no</text>
+    <rect x="510" y="148" width="190" height="60" rx="8" class="d-box good" data-tip="Universal in certificates and HSMs; the library generates the per-signature nonce"/>
+    <text x="605" y="172" text-anchor="middle" class="d-text">ECDSA P-256</text><text x="605" y="190" text-anchor="middle" class="d-small">SHA-256; RSA-PSS if forced</text>
+    <rect x="740" y="148" width="195" height="46" rx="23" class="d-box hl" data-tip="Firmware, root keys and archives that must verify for a decade or more"/>
+    <text x="837" y="176" text-anchor="middle" class="d-text">Verified for 10+ years?</text>
+    <path d="M800 194 L760 246" class="d-okflow" marker-end="url(#b1ac-ok)"/><text x="758" y="224" class="d-ok-text">no</text>
+    <path d="M880 194 L900 246" class="d-flow" marker-end="url(#b1ac-arr)"/><text x="898" y="224" class="d-small">yes</text>
+    <rect x="660" y="248" width="150" height="60" rx="8" class="d-box good" data-tip="The book's default: webhooks, manifests, approvals, JWS"/>
+    <text x="735" y="272" text-anchor="middle" class="d-text">Ed25519</text><text x="735" y="290" text-anchor="middle" class="d-small">RFC 8032</text>
+    <rect x="820" y="248" width="120" height="60" rx="8" class="d-box key" data-tip="Sign classically today and plan dual signatures with a post-quantum scheme"/>
+    <text x="880" y="272" text-anchor="middle" class="d-key-text">Ed25519 now</text><text x="880" y="290" text-anchor="middle" class="d-small">+ PQ plan</text>
+    <g class="layer" data-layer="fips">
+      <rect x="510" y="324" width="425" height="50" rx="8" class="d-box key"/>
+      <text x="722" y="345" text-anchor="middle" class="d-key-text">FIPS: ECDSA P-256 / RSA-PSS; Ed25519 via FIPS 186-5</text>
+      <text x="722" y="363" text-anchor="middle" class="d-small">only if your validated module actually includes it</text>
+    </g>
+    <g class="layer" data-layer="pq">
+      <rect x="510" y="388" width="425" height="56" rx="8" class="d-box"/>
+      <text x="722" y="410" text-anchor="middle" class="d-text">PQ: ML-DSA (FIPS 204) online, SLH-DSA (205)</text>
+      <text x="722" y="428" text-anchor="middle" class="d-small">or LMS/XMSS (SP 800-208) for firmware with managed state</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.5</span> The two public-key jars. Left: end up with a shared symmetric key, then hand the data to an AEAD. Right: produce something anyone with the public key can check. Toggle the FIPS and post-quantum layers to see where each path changes.</figcaption>
+</figure>
+<p class="fig-discussion">The dashed arrow from HPKE down to "+ Ed25519 sig" is there because HPKE in its base mode answers "only Bob can read this" and says nothing about who wrote it. Chapter 6 tripped over this when Lena sealed a refund notice to the public key of Kestrel's ingest replica, which sits in a registry twenty people can read, and it opened cleanly: anyone can encrypt to a public key. Confidentiality and origin are separate jars, and a design that needs both needs two operations (or HPKE's authenticated mode, which brings its own subtleties). One more wrinkle sits on the left: if the recipient's private key has to live in a cloud KMS, X25519 is off the table, so those recipients get DHKEM(P-256) and an adapter that calls the KMS for the DH step. Then look at the PQ layer: the left half already has a deployed answer in TLS, while the right half is still a plan. That asymmetry is why Book 5 treats "harvest now, decrypt later" as urgent for key exchange and treats signatures as a migration you schedule.</p>
+
+<h3 id="t-passwords" class="toc">Password storage</h3>
+
+<p>Chapter 8 began with Lena cracking a copy of the staging user table overnight in CryptoRange, because it held unsalted SHA-256. The fix is a function that is slow and memory-hungry on purpose, so that every guess costs an attacker real hardware time. The parameters matter more here than anywhere else on the card, so this table carries numbers. <span class="tag est">Established practice</span></p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Algorithm</th><th>Colour</th><th>Minimum parameters (OWASP Password Storage Cheat Sheet)</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><b>Argon2id</b> (RFC 9106)</td><td>Green</td><td>m = 19 MiB (19,456 KiB), t = 2, p = 1. Equivalent trade-offs: 46 MiB / t = 1; 12 MiB / t = 3; 9 MiB / t = 4; 7 MiB / t = 5.</td><td>RFC 9106's own recommendations are heavier (2 GiB / t = 1 / p = 4, or 64 MiB / t = 3 / p = 4 when memory is tight). Go higher than the floor if your login budget allows. 16-byte random salt per user.</td></tr>
+    <tr><td><b>scrypt</b></td><td>Amber</td><td>N = 2<sup>17</sup>, r = 8, p = 1 (about 128 MiB).</td><td>Sound and memory-hard; Argon2id is easier to tune. Some older notes quote N = 2<sup>14</sup> or 2<sup>15</sup> with p = 1, which is below this floor.</td></tr>
+    <tr><td><b>bcrypt</b></td><td>Amber (legacy)</td><td>Cost 10 or more.</td><td>Truncates (or, in some libraries such as Go's, rejects) input beyond 72 bytes, and is not memory-hard. Keep existing hashes, migrate on login.</td></tr>
+    <tr><td><b>PBKDF2</b> (SP 800-132)</td><td>Amber (FIPS)</td><td>HMAC-SHA-256 with 600,000 iterations, or HMAC-SHA-512 with 210,000.</td><td>The choice when a FIPS boundary rules out Argon2id. Not memory-hard, so GPUs love it; compensate with iterations.</td></tr>
+    <tr><td>SHA-256, SHA-1, MD5, salted or not; "encrypted passwords"</td><td>Red</td><td>No setting makes these acceptable.</td><td>A fast hash is a gift to GPUs. Reversible encryption means one stolen key reveals every password.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Two more rows sit beside the table on Kabir's card. A <b>pepper</b> is a secret key held in a KMS or HSM and never in the database. Apply it to the Argon2id <i>output</i>: the service hashes the password inside its own process, then asks the KMS to wrap (encrypt) or MAC that hash, and stores the result. The plaintext password never leaves the process, so the KMS cannot see it, and a KMS outage blocks only the last step. Sending the password itself to the KMS to be HMAC-ed would hand every plaintext password to another system and put a network call on every login. <span class="tag rec">Author recommendation</span> A pepper buys protection when only the database leaks, and nothing when the service itself is compromised. The second row is the strongest password policy of all, which is having fewer passwords: passkeys (WebAuthn, a W3C Recommendation at Level 3 since August 2026) remove the shared secret from the server entirely, which is why NexaID now offers them first.</p>
+
+<h3 id="t-tls" class="toc">TLS</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>TLS 1.3 (RFC 8446). Suites <code>TLS_AES_128_GCM_SHA256</code>, <code>TLS_AES_256_GCM_SHA384</code>, <code>TLS_CHACHA20_POLY1305_SHA256</code>. Groups <code>X25519MLKEM768</code> (RFC 10024), <code>X25519</code>, <code>secp256r1</code>. Certificate chain <i>and</i> hostname verification always on, with the right trust anchors per environment. HSTS on browser-facing hosts.</td>
+      <td>TLS 1.2 with ECDHE and AEAD suites only, for clients that cannot do 1.3 (RFC 9325). Mutual TLS for workload identity (authorisation is still a separate check). 0-RTT only for idempotent requests. Certificate pinning only with backup pins and a rotation plan.</td>
+      <td>SSL 3.0, TLS 1.0 and 1.1 (deprecated by RFC 8996); <code>TLS_RSA_*</code>, CBC, RC4, 3DES, EXPORT, NULL and anonymous suites; <code>InsecureSkipVerify: true</code>, <code>verify=False</code>, trust-all managers in any environment; hostname checks off; unrotated session-ticket keys.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="t-tokens" class="toc">Tokens and JOSE</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Green: use</th><th>Amber: with a reason</th><th>Red: avoid</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Opaque random tokens (128+ bits from the CSPRNG, stored hashed on the server) for sessions, resets and remember-me. For self-contained API tokens: JWS signed with Ed25519 (named <code>EdDSA</code> in libraries older than RFC 9864) or <code>ES256</code>, verified against an algorithm allow-list fixed by the verifier, with <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>nbf</code> checked, short lifetimes, an explicit <code>typ</code> the verifier checks (RFC 8725 §3.11), and keys rotated through JWKS with <code>kid</code>.</td>
+      <td><code>RS256</code> or <code>PS256</code> for interop with existing identity providers. <code>HS256</code> only when issuer and verifier are the same service, with a random 256-bit key. JWE (for example <code>ECDH-ES+A256KW</code> with <code>A256GCM</code>) when claims must be confidential. PASETO v4 where both ends support it. Sender-constrained tokens (DPoP, RFC 9449, or mTLS-bound, RFC 8705) for high-value APIs, so a stolen token is useless without its key.</td>
+      <td><code>alg: none</code>; letting the token header choose the algorithm; one key accepted for both HMAC and RSA (algorithm confusion); fetching keys from <code>jku</code> or <code>x5u</code> in the token; human-chosen HMAC secrets; long-lived JWTs with no revocation story; personal data in unencrypted claims.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p class="small muted">A note on names: RFC 9864 (October 2025) registers "fully specified" JOSE and COSE identifiers (for example <code>Ed25519</code> rather than the generic <code>EdDSA</code>, which it deprecates). Check which names your libraries accept before you pin an allow-list, and allow exactly what you issue.</p>
+
+<h2 id="strength">Key sizes on one ladder <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>At seven, Marcus came back for his forgotten charger and stopped behind Kabir's chair. "Why does the card say AES-256 and Ed25519 in the same breath? Isn't 25519 a smaller number?"</p>
+
+<p>It is a fair question, and the answer is that key length means different things for different families. The useful unit is <b>security strength</b>: roughly, the base-2 logarithm of the work the best known attack needs. A 128-bit strength means about 2<sup>128</sup> operations, which is far beyond any computer we know how to build. A symmetric key gets close to its full length in strength, because the best attack is trying keys. An RSA modulus gets far less, because factoring has clever shortcuts. Elliptic curves sit in between: about half the key size. NIST SP 800-57 Part 1 publishes the comparison, and Figure A.6 draws it as a ladder.</p>
+<div class="layer-toggles" data-target="svg-b1ad-ladder"><button data-layer="quantum" data-off>Large quantum computer</button></div>
+<figure class="fig" id="fig-a-6">
+  <svg id="svg-b1ad-ladder" viewBox="0 0 960 420" role="img" aria-labelledby="tA-6"><title id="tA-6">Security strength ladder comparing symmetric keys, hash outputs, RSA moduli and elliptic-curve sizes, with a quantum overlay</title>
+    <text x="80" y="40" text-anchor="middle" class="d-label">Strength (bits)</text>
+    <text x="225" y="40" text-anchor="middle" class="d-label">Symmetric</text>
+    <text x="395" y="40" text-anchor="middle" class="d-label">Hash (collisions)</text>
+    <text x="565" y="40" text-anchor="middle" class="d-label">RSA / finite-field DH</text>
+    <text x="735" y="40" text-anchor="middle" class="d-label">Elliptic curve</text>
+    <text x="885" y="40" text-anchor="middle" class="d-label">Status</text>
+    <rect x="20" y="56" width="120" height="52" rx="8" class="i-rose" data-tip="Below 112 bits is disallowed by SP 800-131A Rev. 2"/>
+    <text x="80" y="87" text-anchor="middle" class="i-text">80 or less</text>
+    <rect x="150" y="56" width="150" height="52" rx="8" class="d-box bad"/><text x="225" y="87" text-anchor="middle" class="d-text">2TDEA</text>
+    <rect x="320" y="56" width="150" height="52" rx="8" class="d-box bad"/><text x="395" y="87" text-anchor="middle" class="d-text">SHA-1 (broken)</text>
+    <rect x="490" y="56" width="150" height="52" rx="8" class="d-box bad"/><text x="565" y="87" text-anchor="middle" class="d-text">RSA-1024</text>
+    <rect x="660" y="56" width="150" height="52" rx="8" class="d-box bad"/><text x="735" y="87" text-anchor="middle" class="d-text">under 224 bits</text>
+    <text x="885" y="87" text-anchor="middle" class="d-attack-text">disallowed</text>
+    <rect x="20" y="120" width="120" height="52" rx="8" class="i-sun" data-tip="112-bit strength: the current minimum. NIST IR 8547 (final, October 2026) deprecates quantum-vulnerable public-key algorithms after 2030."/>
+    <text x="80" y="151" text-anchor="middle" class="i-text">112</text>
+    <rect x="150" y="120" width="150" height="52" rx="8" class="d-box"/><text x="225" y="151" text-anchor="middle" class="d-text">3TDEA</text>
+    <rect x="320" y="120" width="150" height="52" rx="8" class="d-box"/><text x="395" y="151" text-anchor="middle" class="d-text">SHA-224</text>
+    <rect x="490" y="120" width="150" height="52" rx="8" class="d-box"/><text x="565" y="151" text-anchor="middle" class="d-text">RSA-2048</text>
+    <rect x="660" y="120" width="150" height="52" rx="8" class="d-box"/><text x="735" y="151" text-anchor="middle" class="d-text">P-224</text>
+    <text x="885" y="151" text-anchor="middle" class="d-key-text">legacy floor</text>
+    <rect x="20" y="184" width="120" height="52" rx="8" class="i-leaf" data-tip="128-bit strength: the book&#x27;s floor for new designs"/>
+    <text x="80" y="215" text-anchor="middle" class="i-text">128</text>
+    <rect x="150" y="184" width="150" height="52" rx="8" class="d-box"/><text x="225" y="215" text-anchor="middle" class="d-text">AES-128</text>
+    <rect x="320" y="184" width="150" height="52" rx="8" class="d-box"/><text x="395" y="215" text-anchor="middle" class="d-text">SHA-256</text>
+    <rect x="490" y="184" width="150" height="52" rx="8" class="d-box"/><text x="565" y="215" text-anchor="middle" class="d-text">RSA-3072</text>
+    <rect x="660" y="184" width="150" height="52" rx="8" class="d-box"/><text x="735" y="215" text-anchor="middle" class="d-text">P-256, X25519</text>
+    <text x="885" y="215" text-anchor="middle" class="d-ok-text">default floor</text>
+    <rect x="20" y="248" width="120" height="52" rx="8" class="i-mint" data-tip="192-bit strength: CNSA-style profiles"/>
+    <text x="80" y="279" text-anchor="middle" class="i-text">192</text>
+    <rect x="150" y="248" width="150" height="52" rx="8" class="d-box"/><text x="225" y="279" text-anchor="middle" class="d-text">AES-192</text>
+    <rect x="320" y="248" width="150" height="52" rx="8" class="d-box"/><text x="395" y="279" text-anchor="middle" class="d-text">SHA-384</text>
+    <rect x="490" y="248" width="150" height="52" rx="8" class="d-box"/><text x="565" y="279" text-anchor="middle" class="d-text">RSA-7680</text>
+    <rect x="660" y="248" width="150" height="52" rx="8" class="d-box"/><text x="735" y="279" text-anchor="middle" class="d-text">P-384</text>
+    <text x="885" y="279" text-anchor="middle" class="d-ok-text">acceptable</text>
+    <rect x="20" y="312" width="120" height="52" rx="8" class="i-sky" data-tip="256-bit strength: maximum margin"/>
+    <text x="80" y="343" text-anchor="middle" class="i-text">256</text>
+    <rect x="150" y="312" width="150" height="52" rx="8" class="d-box"/><text x="225" y="343" text-anchor="middle" class="d-text">AES-256</text>
+    <rect x="320" y="312" width="150" height="52" rx="8" class="d-box"/><text x="395" y="343" text-anchor="middle" class="d-text">SHA-512</text>
+    <rect x="490" y="312" width="150" height="52" rx="8" class="d-box"/><text x="565" y="343" text-anchor="middle" class="d-text">RSA-15360</text>
+    <rect x="660" y="312" width="150" height="52" rx="8" class="d-box"/><text x="735" y="343" text-anchor="middle" class="d-text">P-521</text>
+    <text x="885" y="343" text-anchor="middle" class="d-ok-text">acceptable</text>
+    <path d="M150 50 L150 380" class="d-flow dash"/>
+    <g class="layer" data-layer="quantum">
+      <path d="M495 62 L635 102 M665 62 L805 102" class="d-attack"/>
+      <path d="M495 126 L635 166 M665 126 L805 166" class="d-attack"/>
+      <path d="M495 190 L635 230 M665 190 L805 230" class="d-attack"/>
+      <path d="M495 254 L635 294 M665 254 L805 294" class="d-attack"/>
+      <path d="M495 318 L635 358 M665 318 L805 358" class="d-attack"/>
+      <rect x="490" y="378" width="320" height="34" rx="8" class="d-box bad" data-tip="Shor's algorithm solves factoring and discrete logarithms in polynomial time on a large fault-tolerant quantum computer"/>
+      <text x="650" y="400" text-anchor="middle" class="d-attack-text">Shor: every row here falls, whatever the size</text>
+      <rect x="150" y="378" width="320" height="34" rx="8" class="d-box good" data-tip="Grover gives at most a square-root speed-up on key search, and it parallelises badly"/>
+      <text x="310" y="400" text-anchor="middle" class="d-ok-text">Grover: prefer 256-bit keys; SHA-2 stays fine</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.6</span> The security-strength ladder, after NIST SP 800-57 Part 1 Rev. 5. Each row lists sizes that cost an attacker roughly the same classical work. Toggle the quantum layer to see which columns survive a large quantum computer.</figcaption>
+</figure>
+<p class="fig-discussion">AES-128, SHA-256 (for collision resistance), RSA-3072 and P-256 sit on one rung and all cost an attacker about 2<sup>128</sup> classical operations, which is why the card treats them as peers and why "Ed25519 with AES-256" is not a mismatch Marcus should worry about: Curve25519 sits on the 128-bit rung, and AES-256 sits higher because symmetric margin is cheap. Now switch on the quantum layer. The two public-key columns are struck through on every rung, because Shor's algorithm does not care how big the modulus is. The symmetric and hash columns survive, with a nudge towards 256-bit keys. Book 5 spends a whole volume on what that picture says in a glance, and most of it is about the public-key columns.</p>
+
+<p>Two practical floors fall out of the ladder. <span class="tag rec">Author recommendation</span> For new designs, use at least the 128-bit rung everywhere. For RSA that means 3072-bit keys for anything long-lived; 2048 is still allowed and still common, but NIST IR 8547, finalised in October 2026, deprecates quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035, at every key size. Keys you generate today may still be in service then.</p>
+
+<h2 id="as-code">Putting the card into code <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>A card on a corkboard is advice. A card in a library is policy. Chapter 13 ended with NexaSphere's thin internal crypto layer, <code>nexacrypt</code>, which exposes purpose-named functions and hides algorithm choices behind them. Around eight that evening Kabir checked that every green row on the card had exactly one function in that layer, and nothing else did. The sketch below shows the shape in all three languages: random keys, HKDF purpose separation, a versioned AEAD envelope, HMAC verification, Ed25519 signing and Argon2id password hashing.</p>
+
+<div class="callout edu"><span class="ct">Educational code, not for production</span>
+<p>These listings show the green rows wired together with current library APIs. A production layer adds key IDs and a keyring for rotation, stores password-hash parameters alongside the hash (the PHC string format does this for you), plumbs keys from a KMS rather than generating them in-process, and carries known-answer and negative tests (Chapter 14).</p>
+</div>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+<div class="tab-panel">
+<p class="small muted"><b>Educational listing · Python.</b> Not for production: no keyring, keys generated in-process, and the GCM nonce is drawn by this code rather than by a validated module.</p>
+<pre><code class="language-python">"""nexacrypt/defaults.py: the card's green rows as functions (sketch).
+
+Requires: cryptography (pyca) and argon2-cffi.
+"""
+import hashlib
+import hmac
+import os
+import secrets
+
+from argon2 import PasswordHasher
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+VERSION = b"\x01"  # format byte: lets a future card change the algorithm
+
+
+def new_key() -&gt; bytes:
+    return secrets.token_bytes(32)                      # OS CSPRNG, 256-bit key
+
+
+def derive(master: bytes, purpose: bytes) -&gt; bytes:
+    # One master secret, many independent keys; the purpose label is the info string.
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=purpose).derive(master)
+
+
+def seal(key: bytes, plaintext: bytes, context: bytes) -&gt; bytes:
+    nonce = os.urandom(12)                              # 96-bit random nonce, fresh every call
+    ct = AESGCM(key).encrypt(nonce, plaintext, VERSION + context)
+    return VERSION + nonce + ct
+
+
+def open_sealed(key: bytes, blob: bytes, context: bytes) -&gt; bytes:
+    if len(blob) &lt; 1 + 12 + 16 or blob[:1] != VERSION:
+        raise ValueError("cannot open")                 # one generic error, no detail
+    nonce, ct = blob[1:13], blob[13:]
+    try:
+        return AESGCM(key).decrypt(nonce, ct, VERSION + context)
+    except InvalidTag:
+        raise ValueError("cannot open") from None       # same error as above: no oracle
+
+
+def mac_ok(key: bytes, msg: bytes, tag: bytes) -&gt; bool:
+    expected = hmac.new(key, msg, hashlib.sha256).digest()
+    return hmac.compare_digest(expected, tag)           # constant-time comparison
+
+
+if __name__ == "__main__":                              # demo only; nothing runs on import
+    signing_key = Ed25519PrivateKey.generate()
+    signature = signing_key.sign(b"manifest v42")
+    signing_key.public_key().verify(signature, b"manifest v42")  # raises InvalidSignature
+
+    hasher = PasswordHasher()   # argon2-cffi default: Argon2id, t=3, m=64 MiB, p=4 (RFC 9106 low-memory)
+    stored = hasher.hash("correct horse battery staple")
+    hasher.verify(stored, "correct horse battery staple")       # raises VerifyMismatchError
+    if hasher.check_needs_rehash(stored):
+        pass                    # parameters raised since this hash was made: rehash on next login</code></pre>
+</div>
+<div class="tab-panel">
+<p class="small muted"><b>Educational listing · Go.</b> Not for production: no keyring and in-process keys. Build with Go 1.24 or newer; the comment in <code>newGCM</code> says what changes under a FIPS 140-3 module.</p>
+<pre><code class="language-go">// Package nexacrypt: the card's green rows as functions (sketch). Go 1.24+.
+package nexacrypt
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/ed25519"
+	"crypto/hkdf"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"errors"
+
+	"golang.org/x/crypto/argon2"
+)
+
+const version byte = 1
+
+var errOpen = errors.New("nexacrypt: cannot open")
+
+func NewKey() []byte {
+	k := make([]byte, 32)
+	_, _ = rand.Read(k) // since Go 1.24, Read never returns an error; it crashes instead of failing open
+	return k
+}
+
+func Derive(master []byte, purpose string) ([]byte, error) {
+	return hkdf.Key(sha256.New, master, nil, purpose, 32)
+}
+
+func newGCM(key []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	// Inside a FIPS 140-3 module the module must generate the IV. With
+	// GODEBUG=fips140=only the standard library refuses caller-chosen nonces;
+	// cipher.NewGCMWithRandomNonce (Go 1.24+) picks the nonce itself and
+	// prepends it to the ciphertext, so the blob layout changes.
+	return cipher.NewGCM(block)
+}
+
+func Seal(key, plaintext, context []byte) ([]byte, error) {
+	aead, err := newGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	n := aead.NonceSize()
+	out := make([]byte, 1+n, 1+n+len(plaintext)+aead.Overhead())
+	out[0] = version
+	rand.Read(out[1:]) // fresh 96-bit nonce
+	ad := append([]byte{version}, context...)
+	return aead.Seal(out, out[1:1+n], plaintext, ad), nil
+}
+
+func Open(key, blob, context []byte) ([]byte, error) {
+	aead, err := newGCM(key)
+	if err != nil {
+		return nil, err
+	}
+	n := aead.NonceSize()
+	if len(blob) &lt; 1+n+aead.Overhead() || blob[0] != version {
+		return nil, errOpen
+	}
+	ad := append([]byte{version}, context...)
+	pt, err := aead.Open(nil, blob[1:1+n], blob[1+n:], ad)
+	if err != nil {
+		return nil, errOpen
+	}
+	return pt, nil
+}
+
+func MACOK(key, msg, tag []byte) bool {
+	m := hmac.New(sha256.New, key)
+	m.Write(msg)
+	return hmac.Equal(m.Sum(nil), tag) // constant-time
+}
+
+func SignAndVerify(msg []byte) bool {
+	pub, priv, err := ed25519.GenerateKey(nil) // nil reader means crypto/rand
+	if err != nil {
+		return false
+	}
+	sig := ed25519.Sign(priv, msg)
+	return ed25519.Verify(pub, msg, sig)
+}
+
+// HashPassword uses the OWASP floor (t=2, m=19 MiB, p=1). Store salt and
+// parameters with the hash, for example as a PHC string.
+func HashPassword(pw []byte) (salt, hash []byte) {
+	salt = make([]byte, 16)
+	rand.Read(salt)
+	hash = argon2.IDKey(pw, salt, 2, 19*1024, 1, 32)
+	return salt, hash
+}</code></pre>
+</div>
+<div class="tab-panel">
+<p class="small muted"><b>Educational listing · Rust.</b> Not for production: no keyring, in-process keys, and the nonce is chosen here, which a FIPS-validated module would not accept.</p>
+<pre><code class="language-rust">// nexacrypt: the card's green rows as functions (sketch).
+// Cargo.toml: aes-gcm = "0.10", hkdf = "0.12", hmac = "0.12", sha2 = "0.10",
+//   ed25519-dalek = { version = "2", features = ["rand_core"] }, argon2 = "0.5",
+//   rand_core = { version = "0.6", features = ["getrandom"] }
+use aes_gcm::aead::{Aead, AeadCore, KeyInit, Payload};
+use aes_gcm::{Aes256Gcm, Key, Nonce};
+use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::Argon2;
+use ed25519_dalek::{Signer, SigningKey, Verifier};
+use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
+use rand_core::OsRng;
+use sha2::Sha256;
+
+const VERSION: u8 = 1;
+
+pub fn derive(master: &amp;[u8], purpose: &amp;[u8]) -&gt; [u8; 32] {
+    let mut okm = [0u8; 32];
+    Hkdf::&lt;Sha256&gt;::new(None, master)
+        .expand(purpose, &amp;mut okm)
+        .expect("32 bytes is a valid HKDF-SHA256 output length");
+    okm
+}
+
+pub fn seal(key: &amp;[u8; 32], plaintext: &amp;[u8], context: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, aes_gcm::Error&gt; {
+    let cipher = Aes256Gcm::new(Key::&lt;Aes256Gcm&gt;::from_slice(key));
+    let nonce = Aes256Gcm::generate_nonce(&amp;mut OsRng); // 96-bit random nonce
+    let mut aad = vec![VERSION];
+    aad.extend_from_slice(context);
+    let ct = cipher.encrypt(&amp;nonce, Payload { msg: plaintext, aad: &amp;aad })?;
+    let mut out = vec![VERSION];
+    out.extend_from_slice(&amp;nonce);
+    out.extend_from_slice(&amp;ct);
+    Ok(out)
+}
+
+pub fn open(key: &amp;[u8; 32], blob: &amp;[u8], context: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, aes_gcm::Error&gt; {
+    if blob.len() &lt; 1 + 12 + 16 || blob[0] != VERSION {
+        return Err(aes_gcm::Error);
+    }
+    let cipher = Aes256Gcm::new(Key::&lt;Aes256Gcm&gt;::from_slice(key));
+    let mut aad = vec![VERSION];
+    aad.extend_from_slice(context);
+    cipher.decrypt(Nonce::from_slice(&amp;blob[1..13]), Payload { msg: &amp;blob[13..], aad: &amp;aad })
+}
+
+pub fn mac_ok(key: &amp;[u8], msg: &amp;[u8], tag: &amp;[u8]) -&gt; bool {
+    // Fully qualified: KeyInit (from aes_gcm::aead) and Mac both define new_from_slice (E0034 otherwise).
+    let mut m = &lt;Hmac&lt;Sha256&gt; as Mac&gt;::new_from_slice(key).expect("HMAC accepts any key length");
+    m.update(msg);
+    m.verify_slice(tag).is_ok() // constant-time comparison inside the crate
+}
+
+pub fn sign_and_hash_demo() -&gt; Result&lt;(), String&gt; {
+    let signing_key = SigningKey::generate(&amp;mut OsRng);
+    let sig = signing_key.sign(b"manifest v42");
+    signing_key
+        .verifying_key()
+        .verify(b"manifest v42", &amp;sig)
+        .map_err(|e| e.to_string())?;
+
+    let salt = SaltString::generate(&amp;mut OsRng);
+    let argon2 = Argon2::default(); // Argon2id v1.3, m=19 MiB, t=2, p=1
+    let phc = argon2
+        .hash_password(b"correct horse battery staple", &amp;salt)
+        .map_err(|e| e.to_string())?
+        .to_string(); // PHC string: algorithm, parameters, salt and hash together
+    let parsed = PasswordHash::new(&amp;phc).map_err(|e| e.to_string())?;
+    argon2
+        .verify_password(b"correct horse battery staple", &amp;parsed)
+        .map_err(|e| e.to_string())
+}</code></pre>
+</div>
+</div>
+
+<p>Three details in those listings are the card speaking through the code. The version byte at the front of every sealed blob is the hook for the next card: when the default changes, new blobs get a new version and old ones still open. The version byte is also fed into the associated data, so an attacker cannot relabel a blob as a different format. And each library's password defaults differ: argon2-cffi ships the RFC 9106 low-memory profile, the Rust <code>argon2</code> crate ships the OWASP floor, and Go's <code>argon2.IDKey</code> has no defaults at all, which is the kind of thing a reviewer should check rather than assume. A fourth detail matters only in a FIPS build: all three listings draw the GCM nonce themselves, which a validated module does not accept. Chapter 12 shows the module-generated variant.</p>
+
+<h3 id="names" class="toc">One primitive, many names</h3>
+
+<p>Kabir's most-used part of the card turned out to be the smallest table on the back. The same algorithm wears a different label in every layer of the stack, and a surprising number of review comments are really "these two names are the same thing" or "these two names only look the same".</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Primitive</th><th>Python (pyca / stdlib)</th><th>Go</th><th>Rust crate</th><th>JOSE</th><th>TLS 1.3 name</th><th>OpenSSL name</th></tr></thead>
+  <tbody>
+    <tr><td>AES-256-GCM</td><td><code>AESGCM</code> with a 32-byte key</td><td><code>cipher.NewGCM</code> over <code>aes.NewCipher</code> (<code>NewGCMWithRandomNonce</code> in a FIPS build)</td><td><code>aes-gcm</code> <code>Aes256Gcm</code></td><td><code>A256GCM</code></td><td><code>TLS_AES_256_GCM_SHA384</code></td><td><code>aes-256-gcm</code></td></tr>
+    <tr><td>ChaCha20-Poly1305</td><td><code>ChaCha20Poly1305</code></td><td><code>x/crypto/chacha20poly1305.New</code></td><td><code>chacha20poly1305</code></td><td>none standard</td><td><code>TLS_CHACHA20_POLY1305_SHA256</code></td><td><code>chacha20-poly1305</code></td></tr>
+    <tr><td>XChaCha20-Poly1305</td><td>not in pyca; PyNaCl (libsodium)</td><td><code>chacha20poly1305.NewX</code></td><td><code>XChaCha20Poly1305</code></td><td>none standard</td><td>n/a</td><td>n/a</td></tr>
+    <tr><td>HMAC-SHA-256</td><td><code>hmac.new(k, m, hashlib.sha256)</code></td><td><code>hmac.New(sha256.New, k)</code></td><td><code>hmac</code> <code>Hmac&lt;Sha256&gt;</code></td><td><code>HS256</code></td><td>(inside HKDF)</td><td><code>HMAC</code> with <code>SHA256</code></td></tr>
+    <tr><td>HKDF-SHA-256</td><td><code>HKDF(hashes.SHA256(), …)</code></td><td><code>crypto/hkdf</code> (1.24+)</td><td><code>hkdf</code> <code>Hkdf&lt;Sha256&gt;</code></td><td>n/a (JOSE ECDH-ES uses Concat KDF, RFC 7518 §4.6.2)</td><td>key schedule</td><td><code>HKDF</code></td></tr>
+    <tr><td>X25519</td><td><code>X25519PrivateKey</code></td><td><code>ecdh.X25519()</code></td><td><code>x25519-dalek</code></td><td><code>ECDH-ES</code>, <code>crv: X25519</code></td><td>group <code>x25519</code></td><td><code>X25519</code></td></tr>
+    <tr><td>Hybrid KEM</td><td>via linked OpenSSL (3.5+)</td><td><code>tls.X25519MLKEM768</code> (1.24+)</td><td>rustls (recent releases)</td><td>drafts only</td><td>group <code>X25519MLKEM768</code></td><td><code>X25519MLKEM768</code> (3.5+)</td></tr>
+    <tr><td>Ed25519</td><td><code>Ed25519PrivateKey</code></td><td><code>crypto/ed25519</code></td><td><code>ed25519-dalek</code> <code>SigningKey</code></td><td><code>EdDSA</code> (<code>Ed25519</code> under RFC 9864)</td><td>sig <code>ed25519</code></td><td><code>ED25519</code></td></tr>
+    <tr><td>ECDSA P-256</td><td><code>ec.ECDSA(hashes.SHA256())</code> on <code>SECP256R1</code></td><td><code>ecdsa.SignASN1</code>, <code>elliptic.P256()</code></td><td><code>p256</code> <code>ecdsa</code></td><td><code>ES256</code></td><td>sig <code>ecdsa_secp256r1_sha256</code></td><td><code>prime256v1</code></td></tr>
+    <tr><td>RSA-PSS</td><td><code>padding.PSS</code></td><td><code>rsa.SignPSS</code></td><td><code>rsa</code> <code>pss</code></td><td><code>PS256</code></td><td>sig <code>rsa_pss_rsae_sha256</code></td><td><code>RSA-PSS</code></td></tr>
+    <tr><td>Argon2id</td><td><code>argon2.PasswordHasher</code> (argon2-cffi)</td><td><code>x/crypto/argon2.IDKey</code></td><td><code>argon2</code> <code>Argon2</code></td><td>n/a</td><td>n/a</td><td><code>ARGON2ID</code> (3.2+)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>Outside application code</b> the card becomes a setting: Ed25519 for SSH keys, WireGuard or IKEv2 with AES-256-GCM for VPNs, and OS or cloud volume encryption (AES-XTS) for disks.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Reading <code>ES256</code> and <code>RS256</code> as two flavours of the same thing because the names differ by a letter. One is ECDSA on P-256; the other is RSA with PKCS#1 v1.5 padding. A verifier that accepts "whatever the header says" between those two, or between <code>RS256</code> and <code>HS256</code>, is the algorithm-confusion bug Kabir found in his own code in Chapter 11.</p>
+</div>
+
+<h3 id="overlays" class="toc">Compliance and hardware overlays</h3>
+
+<p>Marcus wanted the FIPS material somewhere he could ignore it until a bank asked. Here it is. If none of these columns apply to you, skip this table with a clear conscience.</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Goal</th><th>Default</th><th>Inside a FIPS 140-3 boundary</th><th>CNSA 2.0 (US national security systems)</th><th>Constrained device</th></tr></thead>
+  <tbody>
+    <tr><td>Encrypt</td><td>AES-256-GCM</td><td>AES-GCM with the IV generated inside the module; no ChaCha20</td><td>AES-256 only</td><td>ChaCha20-Poly1305, or AES-CCM where the radio requires it</td></tr>
+    <tr><td>Hash</td><td>SHA-256</td><td>SHA-2, SHA-3</td><td>SHA-384 or SHA-512</td><td>SHA-256 (often in hardware)</td></tr>
+    <tr><td>MAC / KDF</td><td>HMAC-SHA-256, HKDF</td><td>HMAC; KDFs per SP 800-56C / 800-108</td><td>SHA-384-based</td><td>HMAC-SHA-256, or AES-CMAC on AES-only silicon</td></tr>
+    <tr><td>Key agreement</td><td>X25519; hybrid in TLS</td><td>ECDH P-256 / P-384; ML-KEM in validated modules</td><td>ML-KEM-1024</td><td>X25519 in software, or the secure element's ECDH P-256</td></tr>
+    <tr><td>Signatures</td><td>Ed25519</td><td>ECDSA, RSA-PSS; Ed25519 where the module includes it</td><td>ML-DSA-87; LMS / XMSS for software and firmware</td><td>Verify only on device; ECDSA P-256 if the secure element lacks Ed25519</td></tr>
+    <tr><td>Passwords</td><td>Argon2id</td><td>PBKDF2-HMAC-SHA-256, 600,000+ iterations</td><td>not specified; follow the FIPS column</td><td>Do it on the server, not the device</td></tr>
+    <tr><td>TLS</td><td>1.3, hybrid group offered</td><td>Approved suites per SP 800-52 Rev. 2</td><td>1.3 with AES-256 and ML-KEM-1024 as products support it</td><td>1.3 with ChaCha20, or DTLS / EDHOC where TCP is too heavy</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>"FIPS-approved algorithm" and "FIPS-validated module" are different claims. AES-GCM is an approved algorithm; your code is only in a FIPS posture if it calls AES-GCM through a module with a current CMVP certificate, running in its approved mode. Two details trip people up. Under FIPS 140-3 the module is expected to generate the GCM IV itself, so a helper that draws its own nonce needs the module-generated variant. And deterministic encryption (AES-SIV) and AES-GCM-SIV are not approved modes, so a design that needs them cannot claim a FIPS posture. Ask the compliance owner which module and which certificate, and write that into the decision record. Book 3 covers validation in depth.</p>
+</div>
+
+<h3 id="walkthrough" class="toc">Walking the card for a real request</h3>
+
+<p>At nine, Samir sent Kabir a message that turned out to be a good test of the card: "NexaGo needs to unlock a NexaLocker over Bluetooth. A captured unlock message must not work twice, and must not work on a different locker. What do I use?" Click through the steps to see how the card answers it.</p>
+
+<div class="tabs stepper">
+<div class="tab-buttons"><button>1 · Goal</button><button>2 · Jar</button><button>3 · Default</button><button>4 · Overlay</button><button>5 · Red list</button><button>6 · Write it down</button></div>
+<div class="tab-panel">
+<p><b>Finish the sentence.</b> "Even if an attacker can record and replay Bluetooth traffic, and can pull the firmware off a locker they bought second-hand, they must not be able to open any locker they were not granted." Note what is <i>not</i> in the sentence: secrecy of the unlock message. Nobody cares if they can read "open locker 17"; they care if they can cause it.</p>
+</div>
+<div class="tab-panel">
+<p><b>Pick the jar.</b> The locker must check that the backend authorised this unlock. A MAC would need a shared key on every locker, and anyone who extracted it from one locker could forge unlocks for the whole fleet. A signature lets every locker hold only a public key, which is useless to steal. Jar: signature, plus fresh randomness to stop replay.</p>
+</div>
+<div class="tab-panel">
+<p><b>Read the green row.</b> <code>orders-svc</code> signs an unlock grant with Ed25519 through <code>nexacrypt</code>. The grant contains the locker ID, the customer's booking ID, an expiry a few minutes out, and a challenge: 16 random bytes the locker generated from its secure element and sent to the app moments earlier. The locker verifies the signature, the locker ID, the expiry and its own challenge, then forgets the challenge.</p>
+</div>
+<div class="tab-panel">
+<p><b>Switch on the overlay.</b> NexaLocker's secure element verifies ECDSA P-256 in hardware but not Ed25519. The constrained-device column says: use ECDSA P-256 for this one signer, with signing done in the backend's HSM-backed key, and record why. Samir's question still lands in the signature jar. The overlay swapped one curve for another and added a line to the decision record.</p>
+</div>
+<div class="tab-panel">
+<p><b>Check the back of the card.</b> No fleet-wide HMAC key in firmware. No timestamp-only freshness (locker clocks drift and can be reset). Challenge from the secure element's generator, not <code>rand()</code> in the application firmware. The locker verifies before it actuates anything. Verification code uses the vendor's library call, not a hand-written curve routine.</p>
+</div>
+<div class="tab-panel">
+<p><b>Record the decision.</b> A short decision record: requirement, threat (replay, cross-locker reuse, firmware extraction), choice (ECDSA P-256 signed grants bound to a locker challenge), validation (replayed and cross-locker grants rejected in CryptoRange; known-answer tests on device), and a review date. Samir had it up for review before Kabir left the building. Book 4 returns to NexaLocker identity and firmware signing in full.</p>
+</div>
+</div>
+
+<h2 id="limits">Usage limits, lifetimes and the calendar <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>The front of the card says what to pick. An expert also asks "for how long?" A green algorithm can turn unsafe without any new attack, simply by being used too much under one key, or kept too long after the standards moved on. Lena's favourite findings are of this kind, because they pass every unit test and only show up at scale.</p>
+
+<h3 id="usage-limits" class="toc">How much can one key carry?</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Construction</th><th>Limit that matters</th><th>Source</th><th>What NexaSphere does</th></tr></thead>
+  <tbody>
+    <tr><td>AES-GCM, random 96-bit nonces</td><td>At most 2<sup>32</sup> encryptions per key; at most 2<sup>39</sup> − 256 bits (about 64 GiB) per message</td><td>NIST SP 800-38D §5.2.1.1 and §8.3</td><td>Per-key counters in <code>nexacrypt</code>; rotate at a quarter of the budget</td></tr>
+    <tr><td>AES-GCM inside TLS 1.3</td><td>About 2<sup>24.5</sup> full-size records per traffic key, then KeyUpdate</td><td>RFC 8446 §5.5</td><td>Handled by the TLS stack; do not disable KeyUpdate</td></tr>
+    <tr><td>ChaCha20-Poly1305</td><td>About 256 GiB per message; random 96-bit nonces share GCM's birthday problem</td><td>RFC 8439 §2.8</td><td>Counter nonces, or switch to XChaCha20</td></tr>
+    <tr><td>XChaCha20-Poly1305</td><td>Random 192-bit nonces stay below a 2<sup>−32</sup> collision chance up to roughly 2<sup>80</sup> messages</td><td>birthday bound; libsodium documentation</td><td>Default for high-volume event encryption outside FIPS scope</td></tr>
+    <tr><td>ECDSA</td><td>Every signature needs a fresh, unbiased secret nonce; a few biased bits across many signatures can leak the key</td><td>FIPS 186-5; RFC 6979 for deterministic nonces</td><td>Library signing only; deterministic or hedged nonces</td></tr>
+    <tr><td>Signing and encryption keys</td><td>Cryptoperiods: for example 1 to 3 years for a private signature key; up to about 2 years of use for a symmetric data-encryption key</td><td>NIST SP 800-57 Part 1 Rev. 5, Table 1</td><td>Rotation dates recorded in the crypto inventory</td></tr>
+  </tbody>
+</table>
+</div>
+
+<details class="math"><summary>Optional maths: where the 2<sup>32</sup> comes from</summary>
+<p>If you choose <i>q</i> nonces uniformly at random from a space of 2<sup><i>n</i></sup> values, the probability that any two collide is approximately <i>q</i><sup>2</sup> / 2<sup><i>n</i>+1</sup> (the birthday bound). For GCM, <i>n</i> = 96. At <i>q</i> = 2<sup>32</sup> messages, the collision probability is about 2<sup>64</sup> / 2<sup>97</sup> = 2<sup>−33</sup>, which is why NIST draws the line there: the risk stays below roughly one in eight billion. Double the messages and the risk quadruples. For XChaCha20, <i>n</i> = 192, and the same 2<sup>−32</sup> risk is reached only around <i>q</i> ≈ 2<sup>80</sup>.</p>
+<p>The same arithmetic explains why a 128-bit hash gives only 64-bit collision resistance and why the card says SHA-256 gives "128 bits" in the collision column of Figure A.6: collisions are a birthday problem on the output size. <a href="appendix-b.html">Appendix B</a> develops the probability gently, with Kabir and Priya and a lot of café napkins.</p>
+</details>
+
+<h3 id="calendar" class="toc">The calendar</h3>
+
+<p>The final thing Kabir added, at Priya's insistence, was a strip of dates along the bottom of the back of the card. Dates move. NIST's transition report sat in draft for almost two years before it was finalised in October 2026, and the next revision will move something else. But a reviewer who knows that SHA-1 is being retired, or that NIST has set a date for disallowing RSA and elliptic-curve public-key algorithms, will ask the right question when a design document says "valid until 2040".</p>
+<div class="layer-toggles" data-target="svg-b1ae-cal"><button data-layer="nist">NIST and IETF milestones</button><button data-layer="cnsa">CNSA 2.0 milestones</button><button data-layer="today">This card</button></div>
+<figure class="fig" id="fig-a-7">
+  <svg id="svg-b1ae-cal" viewBox="0 0 960 420" role="img" aria-labelledby="tA-7"><title id="tA-7">Timeline from 2014 to 2036 of algorithm deprecations and post-quantum milestones from NIST, IETF and CNSA 2.0</title>
+    <line x1="40" y1="230" x2="920" y2="230" class="d-flow"/>
+    <line x1="40" y1="224" x2="40" y2="236" class="d-flow"/><text x="40" y="252" text-anchor="middle" class="d-small">2014</text>
+    <line x1="120" y1="224" x2="120" y2="236" class="d-flow"/><text x="120" y="252" text-anchor="middle" class="d-small">2016</text>
+    <line x1="200" y1="224" x2="200" y2="236" class="d-flow"/><text x="200" y="252" text-anchor="middle" class="d-small">2018</text>
+    <line x1="280" y1="224" x2="280" y2="236" class="d-flow"/><text x="280" y="252" text-anchor="middle" class="d-small">2020</text>
+    <line x1="360" y1="224" x2="360" y2="236" class="d-flow"/><text x="360" y="252" text-anchor="middle" class="d-small">2022</text>
+    <line x1="440" y1="224" x2="440" y2="236" class="d-flow"/><text x="440" y="252" text-anchor="middle" class="d-small">2024</text>
+    <line x1="520" y1="224" x2="520" y2="236" class="d-flow"/><text x="520" y="252" text-anchor="middle" class="d-small">2026</text>
+    <line x1="600" y1="224" x2="600" y2="236" class="d-flow"/><text x="600" y="252" text-anchor="middle" class="d-small">2028</text>
+    <line x1="680" y1="224" x2="680" y2="236" class="d-flow"/><text x="680" y="252" text-anchor="middle" class="d-small">2030</text>
+    <line x1="760" y1="224" x2="760" y2="236" class="d-flow"/><text x="760" y="252" text-anchor="middle" class="d-small">2032</text>
+    <line x1="840" y1="224" x2="840" y2="236" class="d-flow"/><text x="840" y="252" text-anchor="middle" class="d-small">2034</text>
+    <line x1="920" y1="224" x2="920" y2="236" class="d-flow"/><text x="920" y="252" text-anchor="middle" class="d-small">2036</text>
+    <g class="layer" data-layer="nist">
+      <text x="40" y="30" class="d-label">NIST and IETF</text>
+      <line x1="80" y1="92" x2="80" y2="222" class="d-flow dash"/>
+      <circle cx="80" cy="230" r="8" class="i-rose" data-tip="2015: SP 800-90A Rev. 1 removes the Dual_EC_DRBG generator."/>
+      <text x="80" y="70" text-anchor="middle" class="d-text">Dual_EC removed</text>
+      <text x="80" y="86" text-anchor="middle" class="d-small">SP 800-90A Rev. 1</text>
+      <line x1="160" y1="147" x2="160" y2="222" class="d-flow dash"/>
+      <circle cx="160" cy="230" r="8" class="i-coral" data-tip="2017: SHAttered publishes the first full SHA-1 collision."/>
+      <text x="160" y="125" text-anchor="middle" class="d-text">SHA-1 collision</text>
+      <text x="160" y="141" text-anchor="middle" class="d-small">SHAttered</text>
+      <line x1="320" y1="92" x2="320" y2="222" class="d-flow dash"/>
+      <circle cx="320" cy="230" r="8" class="i-sun" data-tip="2021: RFC 8996 formally deprecates TLS 1.0 and 1.1."/>
+      <text x="320" y="70" text-anchor="middle" class="d-text">TLS 1.0 / 1.1 deprecated</text>
+      <text x="320" y="86" text-anchor="middle" class="d-small">RFC 8996</text>
+      <line x1="400" y1="197" x2="400" y2="222" class="d-flow dash"/>
+      <circle cx="400" cy="230" r="8" class="i-violet" data-tip="2023: FIPS 186-5 approves EdDSA and drops DSA signing; 3DES encryption is no longer allowed after this year."/>
+      <text x="392" y="175" text-anchor="end" class="d-text">FIPS 186-5: EdDSA in,</text>
+      <text x="392" y="191" text-anchor="end" class="d-small">DSA signing out; 3DES enc. ends</text>
+      <line x1="440" y1="197" x2="440" y2="222" class="d-flow dash"/>
+      <circle cx="440" cy="230" r="8" class="i-sky" data-tip="2024: NIST publishes ML-KEM, ML-DSA and SLH-DSA in August; the IR 8547 transition draft follows in November."/>
+      <text x="448" y="175" text-anchor="start" class="d-text">FIPS 203-205</text>
+      <text x="448" y="191" text-anchor="start" class="d-small">IR 8547 draft (Nov)</text>
+      <line x1="680" y1="92" x2="680" y2="222" class="d-flow dash"/>
+      <circle cx="680" cy="230" r="8" class="i-coral" data-tip="2030: NIST retires SHA-1, and IR 8547 deprecates quantum-vulnerable public-key algorithms."/>
+      <text x="680" y="70" text-anchor="middle" class="d-text">SHA-1 retired by NIST</text>
+      <text x="680" y="86" text-anchor="middle" class="d-small">RSA/ECC deprecated (IR 8547)</text>
+      <line x1="880" y1="147" x2="880" y2="222" class="d-flow dash"/>
+      <circle cx="880" cy="230" r="8" class="i-rose" data-tip="2035: IR 8547 disallows quantum-vulnerable public-key algorithms."/>
+      <text x="860" y="125" text-anchor="middle" class="d-text">Quantum-vulnerable PK</text>
+      <text x="860" y="141" text-anchor="middle" class="d-small">disallowed (IR 8547)</text>
+    </g>
+    <g class="layer" data-layer="cnsa">
+      <text x="40" y="410" class="d-label">CNSA 2.0 (NSA)</text>
+      <line x1="360" y1="238" x2="360" y2="264" class="d-keyflow"/>
+      <rect x="354" y="224" width="12" height="12" rx="2" class="i-mint" data-tip="September 2022: the NSA publishes the CNSA 2.0 algorithm suite."/>
+      <text x="360" y="280" text-anchor="middle" class="d-key-text">CNSA 2.0 published</text>
+      <text x="360" y="296" text-anchor="middle" class="d-small">NSA, September 2022</text>
+      <line x1="480" y1="238" x2="480" y2="314" class="d-keyflow"/>
+      <rect x="474" y="224" width="12" height="12" rx="2" class="i-mint" data-tip="2025: CNSA 2.0 asks software signing, browsers and cloud services to support and prefer post-quantum algorithms."/>
+      <text x="466" y="330" text-anchor="middle" class="d-key-text">Support and prefer PQ:</text>
+      <text x="466" y="346" text-anchor="middle" class="d-small">signing, browsers, cloud</text>
+      <line x1="680" y1="238" x2="680" y2="264" class="d-keyflow"/>
+      <rect x="674" y="224" width="12" height="12" rx="2" class="i-mint" data-tip="2030: CNSA 2.0 requires post-quantum algorithms exclusively for firmware signing and networking equipment."/>
+      <text x="680" y="280" text-anchor="middle" class="d-key-text">Exclusive: firmware</text>
+      <text x="680" y="296" text-anchor="middle" class="d-small">signing, network gear</text>
+      <line x1="800" y1="238" x2="800" y2="314" class="d-keyflow"/>
+      <rect x="794" y="224" width="12" height="12" rx="2" class="i-mint" data-tip="2033: browsers, servers, cloud services and operating systems must use post-quantum algorithms exclusively."/>
+      <text x="800" y="330" text-anchor="middle" class="d-key-text">Exclusive: browsers,</text>
+      <text x="800" y="346" text-anchor="middle" class="d-small">servers, cloud, OS</text>
+      <line x1="880" y1="238" x2="880" y2="364" class="d-keyflow"/>
+      <rect x="874" y="224" width="12" height="12" rx="2" class="i-mint" data-tip="2035: the target year for all US national security systems to be quantum-resistant."/>
+      <text x="860" y="380" text-anchor="middle" class="d-key-text">NSS quantum-resistant</text>
+      <text x="860" y="396" text-anchor="middle" class="d-small">target year</text>
+    </g>
+    <g class="layer" data-layer="today">
+      <line x1="592" y1="40" x2="592" y2="400" class="d-okflow" stroke-dasharray="6 4"/>
+      <rect x="522" y="196" width="140" height="22" rx="11" class="d-box good"/><text x="592" y="211" text-anchor="middle" class="d-ok-text">this card: late 2026</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure A.7</span> The deprecation calendar. Above the line: NIST and IETF milestones, including the NIST IR 8547 dates (final since October 2026). Below: the CNSA 2.0 "exclusively use" deadlines for US national security systems, which many vendors treat as a leading indicator.</figcaption>
+</figure>
+<p class="fig-discussion">Toggle the layers one at a time. With only the NIST and IETF row on, the pattern is a slow, steady retirement of anything with a known weakness: a backdoored generator, a collided hash, old TLS versions, DSA and 3DES. With the CNSA 2.0 row on, a second pattern appears, a staircase of "exclusively use" deadlines that ends in 2035. The two staircases meet at the same year. The green line marks this card, late 2026. Everything to the right of it is a reason to put a review date on your own copy.</p>
+
+<div class="expert"><span class="bt">Expert corner · what reviewers look for</span>
+<p>When Kabir led the review in Chapter 14, he did not read every line looking for "bad crypto". He searched for the back of the card. These are the patterns he grepped for first, in roughly the order they pay off:</p>
+<ul>
+  <li><b>Raw constructors outside the crypto layer:</b> <code>AES.new(</code>, <code>Cipher.getInstance("AES</code>, <code>cipher.NewCBCEncrypter</code>, <code>MODE_ECB</code>, <code>NewCTR</code>. Each hit is either inside <code>nexacrypt</code> or a finding.</li>
+  <li><b>Nonces that are not fresh:</b> a literal byte array next to <code>Seal</code> or <code>encrypt</code>, a nonce derived from a timestamp or a row ID, a counter that resets on restart.</li>
+  <li><b>Non-cryptographic randomness near secrets:</b> <code>import random</code>, <code>math/rand</code>, <code>Math.random</code>, <code>uuid4()</code> used as a token.</li>
+  <li><b>Fast hashes near passwords:</b> <code>sha256(password</code>, <code>md5(</code>, <code>hashlib.sha1(</code>.</li>
+  <li><b>Comparisons on secrets:</b> <code>==</code>, <code>bytes.Equal</code> or <code>Arrays.equals</code> on tags, tokens or API keys.</li>
+  <li><b>Verification switched off:</b> <code>InsecureSkipVerify</code>, <code>verify=False</code>, <code>CERT_NONE</code>, <code>danger_accept_invalid_certs</code>, <code>options={"verify_signature": False}</code>.</li>
+  <li><b>Algorithm chosen by the input:</b> a JWT decode with no <code>algorithms=</code> list, a <code>kid</code> used as a file path or URL.</li>
+  <li><b>Ciphertexts with no version or key ID:</b> without them nobody can tell which key or format opens a blob, so rotation stalls.</li>
+  <li><b>Keys sitting where they should not:</b> a PEM block or an access-key-shaped string in repository history, a key baked into a container image layer, an <code>.env</code> file attached to a ticket. Rotate first and clean up afterwards, because deleting a commit does not un-leak anything (CADR-B1-15, service key custody, and the secret-scanning step in Chapter 14's CI).</li>
+</ul>
+<p>Most of these patterns map onto a red box in Figure A.3. Chapter 14's Semgrep rules turn the code patterns into CI failures. One habit belongs on the same shelf: keep key material out of logs, error messages, core dumps and crash reports, and zeroise it where the language lets you (Rust's <code>zeroize</code> crate does; Python cannot promise it).</p>
+</div>
+
+<p>The card deliberately has no row for format-preserving or homomorphic encryption, multi-party computation or zero-knowledge proofs. They are specialist territory where the green row is "talk to a cryptographer first"; Book 3 covers tokenization and format-preserving encryption for payment data.</p>
+
+<h2 id="lab">Practice exercise A: make the card your own</h2>
+
+<dl class="kv">
+  <dt>Exercise</dt><dd>Practice exercise A (supports every lab in this book)</dd>
+  <dt>Type</dt><dd>Audit + Build</dd>
+  <dt>Languages</dt><dd>Python 3.12+, Go 1.24+, Rust 1.80+ (choose at least one); Semgrep</dd>
+  <dt>Environment</dt><dd>Your own repository, or one of the small vulnerable services from <a href="appendix-c.html">Appendix C</a> (the companion lab repository is forthcoming; the inline listings and the compose file in the appendix are enough)</dd>
+  <dt>Time</dt><dd>60 to 90 minutes</dd>
+</dl>
+
+<p><b>Goal.</b> Turn this appendix into a one-page card for your own team, check a real codebase against it, and wire at least one red row into CI so the card enforces itself.</p>
+
+<p><b>Setup.</b> Check out the repository you want to audit, or start one of the CryptoRange-lite services from the <a href="appendix-c.html">Appendix C</a> compose file. Install Semgrep (<code>pip install semgrep</code>). Have the tables in this appendix open.</p>
+
+<div class="checklist-meter"></div>
+<ul class="checklist" data-key="b1-appA-lab">
+  <li><label><input type="checkbox"> <span>Write your team's front side: one green default per goal from Figure A.2, with parameters. Change any row your constraints force, and write the reason beside it.</span></label></li>
+  <li><label><input type="checkbox"> <span>Decide which overlay applies (none, FIPS 140-3, CNSA 2.0, constrained devices) and record who owns that decision.</span></label></li>
+  <li><label><input type="checkbox"> <span>Write the back side: at least ten red patterns, each with the grep or Semgrep pattern that finds it.</span></label></li>
+  <li><label><input type="checkbox"> <span>Run the patterns against the repository and classify every hit as fine (inside the crypto layer), legacy shim with a ticket, or finding.</span></label></li>
+  <li><label><input type="checkbox"> <span>Build or adapt the <code>seal</code> / <code>open</code> functions from this appendix in your language, and write a negative test that flips one byte of the ciphertext, the nonce and the context, and expects failure each time.</span></label></li>
+  <li><label><input type="checkbox"> <span>Check your password-hashing library's actual defaults against the password table and record the parameters you will use.</span></label></li>
+  <li><label><input type="checkbox"> <span>Run a secret scanner over the repository history and list every key, token or password it finds. Each one gets rotated, not just deleted (CADR-B1-15).</span></label></li>
+  <li><label><input type="checkbox"> <span>Add one red-row rule (for example, <code>==</code> on a MAC, or a JWT decode with no algorithm list) to CI as a blocking check.</span></label></li>
+  <li><label><input type="checkbox"> <span>Put a review date on the card, no more than twelve months out, and add the calendar dates from Figure A.7 that affect your systems.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> A one-page card (two sides) in your repository's docs folder, a short findings list with every hit classified, a passing negative test suite for your AEAD wrapper, and a CI run that fails on a deliberately introduced red pattern and passes once you remove it.</p>
+
+<p><b>Stretch goals.</b> Add a crypto-inventory entry for every green row in use (algorithm, library, owner, rotation period), in the CycloneDX CBOM format that Book 5 builds on. Measure Argon2id verification latency on your production hardware at two parameter sets and pick the heavier one your login budget allows. Write the decision record for your overlay choice.</p>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Name the goal first ("even if an attacker can X, they must not be able to Y"). The goal picks the family; the algorithm is the last decision.</li>
+  <li>Green defaults: OS CSPRNG, SHA-256, HMAC-SHA-256, HKDF-SHA-256, AES-256-GCM (XChaCha20-Poly1305 for high-volume random nonces), X25519 or HPKE, Ed25519, Argon2id, TLS 1.3 with verification on.</li>
+  <li>A MAC convinces only key holders; a signature convinces anyone. HPKE base mode hides content but proves nothing about the sender.</li>
+  <li>Compliance and hardware are overlays. A FIPS boundary swaps ChaCha20, BLAKE and Argon2id for AES-GCM, SHA-2 and PBKDF2, and the module generates the GCM IV; the decision structure stays the same.</li>
+  <li>Compare security strength rather than raw key length: AES-128, RSA-3072 and P-256 sit on the same 128-bit rung, and Shor removes the whole public-key column.</li>
+  <li>Every green row has a usage budget. Random 96-bit GCM nonces allow 2<sup>32</sup> messages per key; count them or move to 192-bit nonces.</li>
+  <li>Version every ciphertext and token format, and bind the version as associated data, so the next card can change the default without breaking old data.</li>
+  <li>The back of the card (the red list) is as valuable as the front, because it lets any reviewer block a known-bad pattern with confidence.</li>
+  <li>Date the card. Milestones on the calendar get revised, and the recommendations will move; schedule the review instead of waiting for an incident.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="c">
+    <p class="q">1. NexaPartner Hub must let an external auditor confirm that payout files came from NexaSphere, without the auditor being able to create such files. Which family fits?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">HMAC-SHA-256 with a key shared with the auditor</button>
+      <button class="opt" data-opt="b">AES-256-GCM, because its tag provides integrity</button>
+      <button class="opt" data-opt="c">An Ed25519 signature, checked with a published public key</button>
+      <button class="opt" data-opt="d">A SHA-256 digest published beside each payout file</button>
+    </div>
+    <p class="explain">Public verifiability without the ability to forge is the signature jar. Anyone holding an HMAC key or an AEAD key could also create valid tags, and a bare hash proves nothing about who produced the file.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">2. Forty pods encrypt order events under one shared AES-256-GCM key with random 96-bit nonces, at about 50 million events a day. What does the card say?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Rotate keys on a message counter before 2<sup>32</sup> messages, or move to XChaCha20-Poly1305.</button>
+      <button class="opt" data-opt="b">Nothing to do: random 96-bit nonces never repeat in practice, so any volume is safe.</button>
+      <button class="opt" data-opt="c">Switch to AES-CBC, which is not hurt by a repeated IV the way GCM is.</button>
+      <button class="opt" data-opt="d">Shrink the nonce to 64 bits to save space and bandwidth on every event.</button>
+    </div>
+    <p class="explain">2<sup>32</sup> is about 4.3 billion; at 50 million a day the budget runs out in roughly 86 days. Past it, the chance of a repeated nonce stops being negligible, and a repeat leaks plaintext XORs and enables forgeries. Per-key counters with rotation, or 192-bit random nonces, fix it.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">3. A service runs inside a FIPS 140-3 validated boundary and stores user passwords. Which row applies?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Argon2id at the OWASP floor, with a 16-byte random salt</button>
+      <button class="opt" data-opt="b">SHA-256 with a long per-user salt, stored with the hash</button>
+      <button class="opt" data-opt="c">bcrypt at cost 12, tuned to about 250 ms per login</button>
+      <button class="opt" data-opt="d">PBKDF2-HMAC-SHA-256, 600,000+ iterations, random salt</button>
+    </div>
+    <p class="explain">Argon2id, scrypt and bcrypt are not NIST-approved, so a FIPS boundary pushes you to PBKDF2 (SP 800-132). OWASP's current floor is 600,000 iterations for HMAC-SHA-256. A salted fast hash is never acceptable.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">4. Which pair sits on the same security-strength rung in NIST SP 800-57?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">RSA-2048 and AES-256</button>
+      <button class="opt" data-opt="b">RSA-3072 and ECDSA P-256</button>
+      <button class="opt" data-opt="c">P-256 and AES-256</button>
+      <button class="opt" data-opt="d">RSA-4096 and P-521</button>
+    </div>
+    <p class="explain">RSA-3072, P-256 and AES-128 all provide about 128-bit security. RSA-2048 is 112-bit; AES-256 and P-521 are on the 256-bit rung; RSA-4096 is between the 128- and 192-bit rungs.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">5. A partner sends you a file encrypted to your public key with HPKE base mode, and you act on its "refund approved" instruction. What is missing?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Nothing: only the holder of your private key can decrypt it, so it must be genuine.</button>
+      <button class="opt" data-opt="b">A larger key, because short public keys let attackers forge the sender.</button>
+      <button class="opt" data-opt="c">Origin authentication: anyone can encrypt to your public key, so it needs a signature too.</button>
+      <button class="opt" data-opt="d">Compression before encryption, which hides the message length from observers.</button>
+    </div>
+    <p class="explain">Encryption to a public key gives confidentiality toward the recipient. It says nothing about the sender, so add a signature (or use HPKE's authenticated mode). Chapter 6's forged refund message exploited this gap.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">6. A pull request verifies JWTs with <code>jwt.decode(token, key)</code> and no algorithm list. Which back-of-card item does it hit?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Non-cryptographic randomness feeding a secret</button>
+      <button class="opt" data-opt="b">A nonce reused across two tokens under one key</button>
+      <button class="opt" data-opt="c">Nothing: libraries always pick the safest algorithm</button>
+      <button class="opt" data-opt="d">Algorithm chosen by the input (<code>alg: none</code>, RS/HS confusion)</button>
+    </div>
+    <p class="explain">The verifier, not the token, must decide which algorithms are acceptable (RFC 8725). Pin an allow-list such as <code>["EdDSA"]</code> or <code>["ES256"]</code>, and check <code>iss</code>, <code>aud</code> and <code>exp</code>.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">7. Which statement about post-quantum readiness matches Figure A.6 and the overlays?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Every algorithm on the card, symmetric ones included, must be replaced before 2030.</button>
+      <button class="opt" data-opt="b">RSA, ECDH, ECDSA and EdDSA need replacing; AES-256 and SHA-2 keep their margins.</button>
+      <button class="opt" data-opt="c">Doubling the RSA key size makes RSA safe against a large quantum computer.</button>
+      <button class="opt" data-opt="d">Only hash functions are affected, since quantum search breaks collision resistance.</button>
+    </div>
+    <p class="explain">Shor's algorithm breaks factoring and discrete logarithms at any practical size. Grover offers at most a square-root speed-up on symmetric search, so 256-bit keys keep a comfortable margin. Hybrid key exchange (<code>X25519MLKEM768</code>) is already deployed in TLS.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Green row: symmetric encryption</span></div><div class="back"><span>AES-256-GCM, 96-bit random nonce, at most 2<sup>32</sup> messages per key. XChaCha20-Poly1305 for high-volume random nonces; ChaCha20-Poly1305 without AES hardware.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Green row: password storage</span></div><div class="back"><span>Argon2id, at least m = 19 MiB, t = 2, p = 1 (OWASP), 16-byte salt, parameters stored with the hash. PBKDF2-HMAC-SHA-256 with 600,000+ iterations inside FIPS.</span></div></div>
+  <div class="flashcard"><div class="front"><span>MAC versus signature</span></div><div class="back"><span>A MAC convinces only parties who hold the shared key (any of whom could forge). A signature convinces anyone with the public key; only the private-key holder can produce it.</span></div></div>
+  <div class="flashcard"><div class="front"><span>HKDF's job</span></div><div class="back"><span>Turn one high-entropy secret into several independent keys, separated by the <code>info</code> purpose label. It does not strengthen low-entropy inputs such as passwords or PINs.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Security strength of P-256</span></div><div class="back"><span>About 128 bits: the same rung as AES-128 and RSA-3072 in NIST SP 800-57 Part 1.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Red list: five instant refusals</span></div><div class="back"><span>ECB or unauthenticated CBC/CTR; reused or fixed nonces; fast hashes for passwords; <code>==</code> on MACs; certificate verification disabled.</span></div></div>
+  <div class="flashcard"><div class="front"><span>FIPS-approved versus FIPS-validated</span></div><div class="back"><span>Approved: the algorithm appears in a NIST standard. Validated: your code calls it through a module with a current CMVP certificate, in approved mode. You need both.</span></div></div>
+  <div class="flashcard"><div class="front"><span>GCM nonces inside FIPS</span></div><div class="back"><span>The validated module generates the IV, not your helper. In Go that means <code>NewGCMWithRandomNonce</code>. The 2<sup>32</sup> random-IV cap per key still applies.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Where does the pepper go?</span></div><div class="back"><span>Hash the password in-process with Argon2id, then have the KMS wrap or MAC the hash. The plaintext password never reaches the KMS.</span></div></div>
+  <div class="flashcard"><div class="front"><span>CNSA 2.0 public-key choices</span></div><div class="back"><span>ML-KEM-1024 for key establishment, ML-DSA-87 for signatures, LMS or XMSS for software and firmware signing; AES-256 and SHA-384/512 for the symmetric side.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday 22:10">
+  <p>By ten the card had both sides filled in and Priya had gone home with the proof. Kabir was waiting for the lift with the printout folded in his bag when Lena came out of the meeting room, CryptoRange laptop under one arm, and read the red list over his shoulder.</p>
+  <div class="dialogue">
+    <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>You've written my target list for me. Very kind. One question while we wait. If two AES-GCM messages share a nonce, how do I get the authentication key out? Not the slogan. The algebra.</div></div>
+    <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Something about XOR. The keystream cancels, so…</div></div>
+    <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>That's the half everybody knows. See you at kickoff.</div></div>
+  </div>
+  <p>In the lift he looked at the strength ladder again. He had written down that a 256-bit curve gives "128-bit security" and that Shor's algorithm strikes out the whole public-key column however big the key gets. He believed both. He could not have explained either. He had taken the ladder on trust, after four hours of telling everyone else not to.</p>
+  <p>At 22:31 he messaged Priya: <em>Can you teach me the maths? Just enough. I promise not to implement any of it.</em> Her reply was a pin on a map, Filter &amp; Fold, 100 Feet Road, and a time: 08:45. Bring a notebook. Leave the laptop.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management: Part 1 – General</i>, 2020 (security strengths, Table 2; cryptoperiods, Table 1).</li>
+  <li>NIST SP 800-131A Rev. 2, <i>Transitioning the Use of Cryptographic Algorithms and Key Lengths</i>, 2019 (3DES and sub-112-bit disallowance).</li>
+  <li>NIST IR 8547, <i>Transition to Post-Quantum Cryptography Standards</i>, final, 27 October 2026 (initial public draft November 2024): quantum-vulnerable public-key algorithms deprecated after 2030 and disallowed after 2035, whatever the key size.</li>
+  <li>NIST SP 800-38D, <i>Galois/Counter Mode (GCM) and GMAC</i>, 2007 (length limits §5.2.1.1, IV constructions and the 2<sup>32</sup> bound §8.3); SP 800-38F (key wrap); SP 800-38B (CMAC).</li>
+  <li>NIST FIPS 180-4 (SHA-2), FIPS 202 (SHA-3), FIPS 198-1 (HMAC), FIPS 186-5 (digital signatures, including EdDSA, 2023), FIPS 197 (AES), FIPS 203 / 204 / 205 (ML-KEM, ML-DSA, SLH-DSA, August 2024), FIPS 140-3.</li>
+  <li>NIST SP 800-90A Rev. 1 (DRBGs, 2015), SP 800-56A Rev. 3 and SP 800-56C Rev. 2 (key establishment and derivation), SP 800-108 (KDFs), SP 800-132 (PBKDF2), SP 800-185 (KMAC), SP 800-208 (LMS and XMSS), SP 800-52 Rev. 2 (TLS guidelines).</li>
+  <li>NIST, "NIST Retires SHA-1 Cryptographic Algorithm", announcement of December 2022 (retirement by 31 December 2030).</li>
+  <li>NSA, <i>Commercial National Security Algorithm Suite 2.0</i> (CNSA 2.0) cybersecurity advisory and FAQ, September 2022, with later updates.</li>
+  <li>IETF RFC 2104 (HMAC), RFC 5869 (HKDF), RFC 7748 (X25519), RFC 8017 (PKCS #1 v2.2), RFC 8032 (EdDSA), RFC 8439 (ChaCha20-Poly1305), RFC 8452 (AES-GCM-SIV), RFC 5297 (AES-SIV), RFC 3394 and RFC 5649 (AES key wrap), RFC 7693 (BLAKE2), RFC 9106 (Argon2), RFC 9180 (HPKE), RFC 9864 (fully specified JOSE and COSE algorithms); IRTF CFRG Internet-Draft draft-irtf-cfrg-xchacha-03 (XChaCha20-Poly1305; expired in 2020, never an RFC).</li>
+  <li>IETF RFC 8446 (TLS 1.3), RFC 8996 (deprecating TLS 1.0 and 1.1), RFC 9325 (BCP 195, secure use of TLS), RFC 8725 (JWT best current practices), RFC 7515–7519 (JOSE), RFC 6979 (deterministic ECDSA); RFC 10024 (hybrid ECDHE-ML-KEM key agreement for TLS 1.3, 2026).</li>
+  <li>OWASP <i>Password Storage Cheat Sheet</i> and <i>Cryptographic Storage Cheat Sheet</i> (current versions); OWASP ASVS 5.0 (2025), cryptography chapter.</li>
+  <li>Stevens et al., "The first collision for full SHA-1" (SHAttered), CRYPTO 2017; Bleichenbacher, CRYPTO 1998; Böck, Somorovsky and Young, "Return Of Bleichenbacher's Oracle Threat (ROBOT)", USENIX Security 2018; Adrian et al., "Imperfect Forward Secrecy" (Logjam), CCS 2015.</li>
+  <li>Library documentation: pyca/cryptography, argon2-cffi, Go <code>crypto/*</code> and <code>golang.org/x/crypto</code> (Go 1.24 release notes for <code>crypto/hkdf</code>, <code>crypto/mlkem</code>, <code>rand.Text</code>), RustCrypto <code>aes-gcm</code>, <code>chacha20poly1305</code>, <code>hkdf</code>, <code>hmac</code>, <code>argon2</code>, <code>ed25519-dalek</code>, rustls, libsodium.</li>
+  <li>W3C, <i>Web Authentication: An API for accessing Public Key Credentials, Level 3</i>, Recommendation, August 2026.</li>
+  <li>Amazon Web Services, AWS KMS Developer Guide, <i>DeriveSharedSecret</i> and supported key specs (ECDH on NIST curves only); Go documentation, "FIPS 140-3 Compliance" and the <code>crypto/cipher</code> package (<code>NewGCMWithRandomNonce</code>).</li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/19-developer-crypto-checklist.md</em></li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/02_algorithms.md</em></li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/07_pqc.md</em></li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch14.html"><small>← Previous</small>Chapter 14 · Testing and Reviewing Cryptographic Code</a>
+  <a class="next" href="appendix-b.html"><small>Next →</small>Appendix B · The Friendly Mathematics</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

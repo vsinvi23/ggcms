@@ -1,0 +1,1527 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 10 — Certificates and PKI</title>
+<meta name="description" content="Chapter 10 of Cryptography for Modern Developers: X.509 certificates, chains, path validation, hostname checks, revocation, Certificate Transparency and ACME automation, told through a Black Friday certificate outage at NexaSphere.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener">
+  <div class="ch-label">Chapter 10 · Part III · Protocols for Applications</div>
+  <h1>Certificates and PKI Essentials</h1>
+  <p class="epigraph">"Reminder 4 of 4: *.nexashop.example expires in 1 day. Renew now to avoid service interruption." <br>— subject line of the last reminder, shared mailbox. Unopened.</p>
+  <div class="opener-meta"><span>≈ 65 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-10</span><span>CADR-B1-10</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><rect x="30" y="40" width="120" height="90" rx="8" fill="none" stroke-width="8"/><path d="M50 70 H120 M50 90 H105" fill="none" stroke-width="7"/><circle cx="140" cy="135" r="26" stroke-width="0"/><path d="M128 158 L120 190 L140 178 L160 190 L152 158" stroke-width="0"/></svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · 23:52 IST · the night before Black Friday">
+<p class="dropcap">The sale was due to go live at midnight. For most of the evening the war-room screens on the fourth floor had looked like a pre-flight checklist: orders-per-second idling at the usual Thursday rate, the NexaShop homepage holding at 140 milliseconds, somebody's playlist of old Bollywood hits leaking out of a laptop speaker. Kabir Sethi had volunteered to sit in, partly because Diego Alvarez had promised there would be samosas, and partly because his carrier client from last month was in production and he wanted to watch it take real traffic.</p>
+<p>At 23:52 the orders graph fell off a cliff. Not a slope. A cliff. Eight minutes before the busiest night of the year had even started.</p>
+<p>The NexaGo crash-free rate stayed at 100%, which was the strange part. The app was not crashing. It simply could not talk to anything. In the NexaEdge logs the same line scrolled past thousands of times a second, and Diego read it aloud in the flat voice SREs use when they already know the answer:</p>
+<pre><code class="language-bash">2026-11-26T18:22:03Z nexaedge-7f9c tls: client 49.37.x.x alert: certificate_expired (45)
+2026-11-26T18:22:03Z nexaedge-7f9c tls: client 106.51.x.x alert: certificate_expired (45)</code></pre>
+<p>Kabir opened the storefront on his own phone. Instead of the countdown banner, the browser showed a full red page: <em>Your connection is not private. NET::ERR_CERT_DATE_INVALID.</em></p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who diego">DA</div><div class="say"><b class="name">Diego</b>It's the wildcard on NexaEdge, <code>*.nexashop.example</code>. Everything else in the cluster renews itself. This one has been expired for about ninety seconds.</div></div>
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>That one was bought by hand, thirteen months ago. The person who bought it left the company months back and the renewal reminders went to a shared mailbox nobody reads. I'm guessing.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b><em>(reading from his terminal, because Priya had told him to)</em> <code>notAfter</code> is 18:21:59 UTC. That's 23:51:59 our time. It died four seconds before the first error.</div></div>
+  <div class="line"><div class="who diego">DA</div><div class="say"><b class="name">Diego</b>And Marcus isn't guessing. I'm looking at the mailbox. Four reminders. Unopened.</div></div>
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>The partner callbacks are failing too. Someone on partner-integration is asking if they can set <code>verify=False</code> on the client "just until morning".</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b><em>(putting down her tea)</em> No. Tell them no, kindly, and tell them why: if we switch checking off tonight, nobody will switch it back on. Diego, issue a new certificate through the ACME account we registered for staging, pointed at the production directory. Kabir, watch everything he does. Tomorrow you explain it back to me.</div></div>
+</div>
+
+<p>Diego had a fresh certificate issued by 00:21 and deployed to NexaEdge by 00:28. Browsers recovered at once. The orders graph climbed back, steeper than before, as everyone who had been staring at an error page hit refresh. Somebody cheered.</p>
+<p>At 00:36 the cheering stopped. Older NexaGo builds on Android, and the Java client that one of NexaSphere's largest carriers used for shipment callbacks, were still failing. The carrier's on-call engineer pasted their error into the shared channel:</p>
+<pre><code class="language-bash">javax.net.ssl.SSLHandshakeException: PKIX path building failed:
+  sun.security.provider.certpath.SunCertPathBuilderException:
+  unable to find valid certification path to requested target</code></pre>
+<p>Diego stared at the deploy diff for ten long seconds, muttered something in Spanish, and changed one line: <code>cert.pem</code> became <code>fullchain.pem</code>. At 00:58 every client was green. Sixty-six minutes, straddling the opening of the sale, were gone, and none of it had anything to do with the strength of the cryptography. AES-GCM had been fine. X25519 had been fine. TLS 1.3 had done what <a href="ch09.html">Chapter 9</a> said it would do: it had refused to talk to a server it could not trust.</p>
+<p>The next afternoon Priya booked the small whiteboard room, put a pot of masala chai on the table, and wrote one question at the top of the board: <strong>"How did your phone decide not to trust us?"</strong></p>
+
+<div class="callout note"><span class="ct">Threat card · the NexaEdge certificate</span>
+<ul>
+  <li><strong>Asset and boundary.</strong> The claim "this server is NexaShop" and the private key behind it, at TB1 (internet to edge) and TB3 (partner callbacks) on Chapter 2's data-flow diagram.</li>
+  <li><strong>Who, and how (STRIDE).</strong> A1 Café Listener and A5 Middlebox spoofing the server, if any client has verification switched off or the key leaks. Plus plain loss of availability, which needs no attacker at all.</li>
+  <li><strong>What this chapter has to deliver.</strong> A certificate lifecycle with no human in it, clients that verify against a trust anchor they chose, and an alarm for the day either one breaks.</li>
+</ul></div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain, without jargon, what problem a certificate solves and why the whole web leans on a few dozen trusted organisations.</li>
+  <li>Read an X.509 certificate field by field and say which fields actually matter for security decisions.</li>
+  <li>Walk through certificate path validation the way a TLS library does, and predict the error message for each kind of broken chain.</li>
+  <li>Apply the hostname and wildcard rules of RFC 9525 correctly, including the cases that surprise people.</li>
+  <li>Describe how revocation really behaves today (CRLs, OCSP, stapling, short-lived certificates) and how Certificate Transparency catches mis-issuance.</li>
+  <li>Automate issuance and renewal with ACME, monitor expiry from code in Python, Go and Rust, and design a small internal PKI that will not page anyone at midnight.</li>
+</ul>
+
+<h2 id="whose-key">Whose key is this? <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Kabir arrived with a notebook and a confession. "I thought I understood certificates after Chapter 9. The server sends one, the client checks it, done. Last night I realised I don't know what 'checks it' means."</p>
+<p>"Good," Priya said. "That sentence is the whole chapter." The marker squeaked. "Start with the problem. <a href="ch06.html">Chapter 6</a> said public keys can be published, and that's fine. Now your phone connects to <code>api.nexashop.example</code> over café Wi-Fi and a key arrives. How does it know that is <em>our</em> key, and not the key of the person two tables away running a fake access point?"</p>
+<p>Kabir thought about it. "It could... remember the key from last time?"</p>
+<p>"That's called trust on first use. SSH does it. It works until the first use is the one that gets attacked, and it falls apart when a server legitimately changes its key every sixty days. Try again."</p>
+<p>"Someone it already trusts tells it which key is ours."</p>
+<p>"Yes. That someone is a <strong>certificate authority</strong>, a CA. What it hands over is a <strong>certificate</strong>: a small signed document saying 'the public key below belongs to <code>api.nexashop.example</code>, valid from this date to that date'."</p>
+<p>Your phone ships with a list of CAs it trusts, the <strong>trust store</strong>. Check the CA's signature against a key in that list and you know who you are talking to without trusting the network at all. Kabir wrote "trust store" in the margin and drew a box around it.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A certificate binds a public key to a name, and a trusted third party vouches for that binding with a signature. Public-key cryptography (Chapters 6 and 7) solved the problem of sharing secrets with strangers. It left a smaller problem behind: being sure a public key really belongs to who it claims. <strong>Public Key Infrastructure (PKI)</strong> is the set of people, rules, software and certificates that solves that smaller problem.</p>
+</div>
+
+<p>There is a nice piece of arithmetic hiding here. If a thousand services each had to exchange a key with every other service by hand, that is 1000 × 999 / 2 = 499,500 relationships to manage. If they all trust one CA instead, the number of relationships is a thousand: each service gets one certificate, and each relying party holds one CA key. A <strong>relying party</strong> is whoever looks at a certificate and decides whether to act on it: your browser, the NexaGo app, the carrier's Java client.</p>
+
+<div class="analogy"><span class="bt">Analogy · passports and embassies</span>
+<p>When you land in Frankfurt, the border officer has never met you. You hand over a passport. The officer does not phone your mother to confirm your face. They check that the passport was issued by a government they recognise, that its security features are intact, that it has not expired, that the photo matches the person standing there, and, at better-run borders, that the passport number is not on a list of reported stolen documents.</p>
+<p>Now map it. The passport is the certificate. The photo page is the subject name and public key. The issuing government is the CA. The officer's list of recognised governments is the trust store. The stolen-documents list is revocation. And the officer asking you a question only the real holder could answer is the TLS handshake proving possession of the private key (Chapter 9's <code>CertificateVerify</code> message).</p>
+<p>The analogy also teaches the limit. A valid passport does not mean you are allowed in: the officer still decides whether to admit you. A valid certificate proves <em>who</em> you are talking to. It says nothing about whether that party should be allowed to do what it is asking. Keep authentication and authorisation in separate boxes.</p>
+</div>
+
+<figure class="fig art" id="fig-10-1">
+<svg viewBox="0 0 900 360" role="img" aria-labelledby="t10-1"><title id="t10-1">Passport and border officer mapped to certificate and relying party</title>
+  <rect x="10" y="10" width="880" height="340" rx="22" class="i-sand"/>
+  <!-- embassy building -->
+  <rect x="40" y="120" width="190" height="170" rx="6" class="i-paper"/>
+  <rect x="40" y="120" width="190" height="170" rx="6" class="i-line"/>
+  <path d="M30 122 L135 60 L240 122 Z" class="i-violet"/>
+  <path d="M30 122 L135 60 L240 122 Z" class="i-line"/>
+  <rect x="62" y="150" width="22" height="110" class="i-sky"/><rect x="102" y="150" width="22" height="110" class="i-sky"/><rect x="146" y="150" width="22" height="110" class="i-sky"/><rect x="186" y="150" width="22" height="110" class="i-sky"/>
+  <text x="135" y="310" text-anchor="middle" class="i-text">Issuing authority</text>
+  <text x="135" y="328" text-anchor="middle" class="i-text sm">(the CA)</text>
+  <!-- arrow to passport -->
+  <path d="M245 200 C290 170 320 170 350 190" class="i-line"/>
+  <path d="M342 180 L352 191 L338 195" class="i-line"/>
+  <text x="298" y="160" text-anchor="middle" class="i-text sm">signs</text>
+  <!-- passport -->
+  <rect x="360" y="110" width="170" height="200" rx="12" class="i-rose"/>
+  <rect x="360" y="110" width="170" height="200" rx="12" class="i-line"/>
+  <rect x="378" y="130" width="134" height="160" rx="6" class="i-paper"/>
+  <circle cx="415" cy="175" r="22" class="i-sun"/><circle cx="415" cy="175" r="22" class="i-line thin"/>
+  <path d="M398 215 Q415 196 432 215" class="i-line thin"/>
+  <text x="474" y="168" text-anchor="middle" class="i-text sm">name</text>
+  <text x="474" y="186" text-anchor="middle" class="i-text sm">pub key</text>
+  <text x="445" y="240" text-anchor="middle" class="i-text sm">valid until</text>
+  <text x="445" y="256" text-anchor="middle" class="i-text sm">26 Nov 2026</text>
+  <circle cx="490" cy="278" r="14" class="i-coral"/>
+  <text x="445" y="330" text-anchor="middle" class="i-text">Passport</text>
+  <text x="445" y="346" text-anchor="middle" class="i-text sm">(the certificate)</text>
+  <!-- border desk and officer -->
+  <rect x="620" y="220" width="230" height="70" rx="8" class="i-mint"/>
+  <rect x="620" y="220" width="230" height="70" rx="8" class="i-line"/>
+  <circle cx="735" cy="150" r="34" class="i-sun"/><circle cx="735" cy="150" r="34" class="i-line"/>
+  <rect x="705" y="182" width="60" height="40" rx="12" class="i-sky"/><rect x="705" y="182" width="60" height="40" rx="12" class="i-line"/>
+  <circle cx="723" cy="146" r="3" class="i-ink"/><circle cx="747" cy="146" r="3" class="i-ink"/>
+  <path d="M725 162 Q735 168 745 162" class="i-line thin"/>
+  <!-- checklist -->
+  <rect x="640" y="24" width="200" height="92" rx="10" class="i-paper"/><rect x="640" y="24" width="200" height="92" rx="10" class="i-line thin"/>
+  <text x="740" y="44" text-anchor="middle" class="i-text sm">✓ known issuer?</text>
+  <text x="740" y="62" text-anchor="middle" class="i-text sm">✓ not expired?</text>
+  <text x="740" y="80" text-anchor="middle" class="i-text sm">✓ face matches?</text>
+  <text x="740" y="98" text-anchor="middle" class="i-text sm">✓ not reported stolen?</text>
+  <path d="M540 210 C570 200 590 210 615 240" class="i-line"/>
+  <text x="735" y="312" text-anchor="middle" class="i-text">Border officer</text>
+  <text x="735" y="330" text-anchor="middle" class="i-text sm">(the relying party: your phone)</text>
+</svg>
+<figcaption><span class="fig-num">Figure 10.1</span> The passport model. An authority you already trust vouches for a binding between a name and a key; the officer checks the voucher, not the traveller's word.</figcaption>
+</figure>
+<p class="fig-discussion">The officer's checklist is the same one your TLS library runs, in roughly the same order. Known issuer is the trust store lookup. Not expired is the validity window that broke NexaShop at midnight. Face matches is hostname verification plus proof that the server holds the private key. Not reported stolen is revocation, and later in this chapter you will see why that last line is the one real-world officers most often skip. Notice what the officer never does: ask the network. Everything is decided from the document and the officer's own list.</p>
+
+<h3 id="chain-intuition" class="toc">Why there is a chain, not a single signature</h3>
+<p>"So the CA signs our certificate with its key," Kabir said. "And that key lives... where? On a server somewhere?"</p>
+<p>Priya capped the marker. "'On a server' is the one answer I was hoping you wouldn't give. That key is the <strong>root</strong>, the one your phone trusts directly. If it leaks, an attacker can mint a certificate for any website on earth and every device that trusts the root will believe it. So it sits in a hardware security module, in a safe, in a room with two locks, switched on a few times a year."</p>
+<p>"Then who signs the daily certificates?"</p>
+<p>"An <strong>intermediate CA</strong>. The root signs a certificate for the intermediate once, saying 'this key may issue certificates on my behalf'. The intermediate signs the thousands issued every day. If it is compromised, the root revokes it and signs a replacement, and the root never leaves the safe."</p>
+<p>"And who checks that the person asking really runs the domain?" Kabir asked.</p>
+<p>"Sometimes the CA itself, sometimes a separate <strong>registration authority</strong>, an RA. It vets the request and tells the CA to sign. It holds no signing key, which is the point: the people talking to customers are not the people holding the stamp."</p>
+<p>That's the <strong>chain of trust</strong>: leaf certificate (ours, also called the end-entity certificate), signed by an intermediate, signed by a root that sits in the trust store. NexaSphere's own internal PKI, which you will meet properly in Book 3, works the same way: <strong>NexaSphere Root CA G1</strong> lives offline in the Frankfurt DC and is used only to sign issuing CAs.</p>
+
+<figure class="fig art" id="fig-10-2">
+<svg viewBox="0 0 900 330" role="img" aria-labelledby="t10-2"><title id="t10-2">Chain of trust: a root in a safe, an issuing desk, and the leaves it signs</title>
+  <rect x="10" y="10" width="880" height="310" rx="22" class="i-paper"/>
+  <!-- safe with root -->
+  <rect x="40" y="80" width="200" height="190" rx="14" class="i-violet"/>
+  <rect x="40" y="80" width="200" height="190" rx="14" class="i-line"/>
+  <circle cx="210" cy="175" r="12" class="i-sun"/><circle cx="210" cy="175" r="12" class="i-line thin"/>
+  <rect x="70" y="120" width="110" height="110" rx="10" class="i-paper"/>
+  <circle cx="125" cy="165" r="30" class="i-rose"/><circle cx="125" cy="165" r="30" class="i-line"/>
+  <text x="125" y="170" text-anchor="middle" class="i-text sm">ROOT</text>
+  <text x="125" y="218" text-anchor="middle" class="i-text sm">offline</text>
+  <text x="140" y="296" text-anchor="middle" class="i-text">Root CA in the safe</text>
+  <!-- arrow -->
+  <path d="M250 175 L325 175" class="i-line"/><path d="M316 167 L327 175 L316 183" class="i-line"/>
+  <text x="288" y="160" text-anchor="middle" class="i-text sm">signs once</text>
+  <!-- intermediate desk -->
+  <rect x="340" y="100" width="210" height="150" rx="14" class="i-sky"/>
+  <rect x="340" y="100" width="210" height="150" rx="14" class="i-line"/>
+  <rect x="362" y="122" width="166" height="106" rx="8" class="i-paper"/>
+  <circle cx="445" cy="160" r="26" class="i-coral"/><circle cx="445" cy="160" r="26" class="i-line"/>
+  <text x="445" y="165" text-anchor="middle" class="i-text sm">ISSUING</text>
+  <text x="445" y="212" text-anchor="middle" class="i-text sm">online, rate-limited</text>
+  <text x="445" y="276" text-anchor="middle" class="i-text">Intermediate CA</text>
+  <!-- arrow -->
+  <path d="M560 175 L635 175" class="i-line"/><path d="M626 167 L637 175 L626 183" class="i-line"/>
+  <text x="598" y="160" text-anchor="middle" class="i-text sm">signs daily</text>
+  <!-- leaf parcels -->
+  <rect x="650" y="70" width="210" height="62" rx="10" class="i-mint"/><rect x="650" y="70" width="210" height="62" rx="10" class="i-line"/>
+  <text x="755" y="106" text-anchor="middle" class="i-text sm">api.nexashop.example</text>
+  <rect x="650" y="146" width="210" height="62" rx="10" class="i-leaf"/><rect x="650" y="146" width="210" height="62" rx="10" class="i-line"/>
+  <text x="755" y="182" text-anchor="middle" class="i-text sm">partners.nexasphere.example</text>
+  <rect x="650" y="222" width="210" height="62" rx="10" class="i-sun"/><rect x="650" y="222" width="210" height="62" rx="10" class="i-line"/>
+  <text x="755" y="258" text-anchor="middle" class="i-text sm">orders-svc (internal)</text>
+  <text x="755" y="306" text-anchor="middle" class="i-text">Leaf certificates</text>
+  <!-- phone trust store -->
+  <rect x="45" y="22" width="190" height="40" rx="10" class="i-sand"/><rect x="45" y="22" width="190" height="40" rx="10" class="i-line thin"/>
+  <text x="140" y="47" text-anchor="middle" class="i-text sm">copy lives in trust stores</text>
+</svg>
+<figcaption><span class="fig-num">Figure 10.2</span> Three certificates, two signatures. The root signs the intermediate once and goes back in the safe; the intermediate does the daily signing; leaves are what servers present.</figcaption>
+</figure>
+<p class="fig-discussion">Your phone has two signatures to check: the intermediate's on the leaf, and the root's on the intermediate. The root's own certificate is self-signed, which proves nothing by itself; it is trusted only because a copy was placed in the trust store ahead of time by the operating system or browser vendor. That is why last night's first fix half-worked. Browsers on laptops fetched the missing intermediate or had it cached. The carrier's Java client and older Android builds did neither, so they could not build the middle link and gave up. A server must send the leaf and every intermediate. It should not send the root, because the client has to have its own copy anyway.</p>
+
+<h2 id="anatomy">Anatomy of an X.509 certificate <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya pulled up the expired certificate on the big screen. Diego had saved a copy as <code>edge-expired.pem</code> for the post-incident review. It looked like this:</p>
+<pre><code class="language-bash">-----BEGIN CERTIFICATE-----
+MIIEJDCCAwygAwIBAgIQB3k1vWm1Qb6kq0m2r5pZ7DANBgkqhkiG9w0BAQsFADBV
+...twenty-odd more lines of base64...
+-----END CERTIFICATE-----</code></pre>
+<p>"That," said Kabir, "is not a document. That is line noise."</p>
+<p>"It's a document in a very old envelope." Priya typed a command.</p>
+<pre><code class="language-bash">$ openssl x509 -in edge-expired.pem -noout -text
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            07:79:35:bd:69:b5:41:be:a4:ab:49:b6:af:9a:59:ec
+        Signature Algorithm: sha256WithRSAEncryption
+        Issuer: C=US, O=Example Public CA, CN=Example TLS RSA CA 2023
+        Validity
+            Not Before: Oct 25 00:00:00 2025 GMT
+            Not After : Nov 26 18:21:59 2026 GMT
+        Subject: C=IN, L=Bengaluru, O=NexaSphere, CN=*.nexashop.example
+        Subject Public Key Info:
+            Public Key Algorithm: rsaEncryption
+                Public-Key: (2048 bit)
+        X509v3 extensions:
+            X509v3 Subject Alternative Name:
+                DNS:*.nexashop.example, DNS:nexashop.example
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment
+            X509v3 Extended Key Usage:
+                TLS Web Server Authentication
+            Authority Information Access:
+                CA Issuers - URI:http://cacerts.example-ca.example/tlsrsa2023.crt
+            X509v3 CRL Distribution Points:
+                Full Name:
+                  URI:http://crl.example-ca.example/tlsrsa2023.crl
+            CT Precertificate SCTs:
+                Signed Certificate Timestamp: ... (2 entries)
+    Signature Algorithm: sha256WithRSAEncryption
+         5e:2a:91:...</code></pre>
+<p>The issuer here is invented, because I do not want to put words in a real CA's mouth, but the shape is what you will see on any public website. One thing is missing on purpose: there is no OCSP URL, only a CRL distribution point. Since ballot SC-063 a public CA may leave OCSP out, and the revocation section explains why that matters less than it sounds. Let's take the rest apart.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A certificate is a short structured form. It names a subject, quotes a public key, gives a date range, says what the key may be used for, and carries the issuer's signature over all of that. Everything below is a closer look at the blanks in that form.</p>
+</div>
+
+<h3 id="envelope" class="toc">The envelope: ASN.1, DER and PEM in five minutes</h3>
+<p>If you are reading for the story, skim this subsection; nothing later depends on the byte layout. A certificate is defined in a schema language called <strong>ASN.1</strong> (Abstract Syntax Notation One), a 1980s telecom standard that describes data structures independently of any programming language. To put an ASN.1 structure on the wire, you encode it with <strong>DER</strong> (Distinguished Encoding Rules), a binary tag-length-value format with exactly one valid encoding for each value. That "exactly one" matters: signatures are computed over bytes, so two parties must produce identical bytes from the same certificate. <strong>PEM</strong> is just DER, base64-encoded, wrapped at 64 characters and placed between <code>-----BEGIN CERTIFICATE-----</code> lines so it survives email and copy-paste. A <code>.crt</code> or <code>.cer</code> file may be either DER or PEM; the extension tells you nothing reliable. Open it and look.</p>
+<p>You will also meet <strong>PKCS#12</strong> (<code>.p12</code>, <code>.pfx</code>), a password-protected bundle that holds a private key together with its certificate chain, popular with Java and Windows. And <code>fullchain.pem</code>, which is not a standard at all, just a convention: the leaf followed by its intermediates, concatenated, in order. It was the file NexaEdge should have been pointed at.</p>
+
+<h3 id="fields" class="toc">The fields, and which ones you should care about</h3>
+<p>Every X.509 version 3 certificate (RFC 5280) has three top-level parts: the <strong>TBSCertificate</strong> ("to be signed": all the content), the <strong>signatureAlgorithm</strong>, and the <strong>signatureValue</strong>, which is the CA's signature over the DER bytes of the TBSCertificate. Everything interesting lives in the TBS part.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Field</th><th>What it says</th><th>What a developer should know</th></tr></thead>
+<tbody>
+<tr><td>Version</td><td>v3 (encoded as the integer 2)</td><td>Extensions only exist in v3. Anything older is a museum piece.</td></tr>
+<tr><td>Serial number</td><td>A number unique within this CA</td><td>Public CAs must include at least 64 bits of randomness here. Revocation lists identify certificates by issuer plus serial.</td></tr>
+<tr><td>Signature algorithm</td><td>How the CA signed (for example <code>ecdsa-with-SHA384</code>)</td><td>Reject MD5 and SHA-1 signatures on anything except a root you trust directly. The self-signature on a root is not checked for security.</td></tr>
+<tr><td>Issuer</td><td>The CA's distinguished name</td><td>Used to find the parent certificate during path building, together with the Authority Key Identifier.</td></tr>
+<tr><td>Validity</td><td><code>notBefore</code> and <code>notAfter</code></td><td>Both inclusive. Both in UTC. A clock that is wrong by a day breaks TLS in both directions.</td></tr>
+<tr><td>Subject</td><td>A distinguished name such as <code>CN=*.nexashop.example, O=NexaSphere</code></td><td>Do not use the Common Name (CN) for hostname checks. Modern clients ignore it.</td></tr>
+<tr><td>SubjectPublicKeyInfo (SPKI)</td><td>The public key and its algorithm</td><td>This is the thing being vouched for. Pins, when you use them, are hashes of these bytes.</td></tr>
+</tbody></table></div>
+
+<p>Then come the <strong>extensions</strong>, and this is where security decisions are actually made. Each extension carries a <em>critical</em> flag. If a relying party meets a critical extension it doesn't understand, it must reject the certificate. Non-critical extensions it doesn't understand can be ignored.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Extension</th><th>Purpose</th><th>Typical leaf value</th></tr></thead>
+<tbody>
+<tr><td>Subject Alternative Name (SAN)</td><td>The names this certificate is valid for: DNS names, IP addresses, email addresses, URIs</td><td><code>DNS:api.nexashop.example</code>. The only place hostname matching looks.</td></tr>
+<tr><td>Basic Constraints</td><td>Is this a CA? If so, how many CA levels may sit beneath it (<code>pathLenConstraint</code>)?</td><td><code>CA:FALSE</code>, critical</td></tr>
+<tr><td>Key Usage (KU)</td><td>Low-level operations the key may perform: digitalSignature, keyEncipherment, keyCertSign, cRLSign, keyAgreement</td><td>digitalSignature for an ECDSA or Ed25519 TLS key; CAs need keyCertSign</td></tr>
+<tr><td>Extended Key Usage (EKU)</td><td>Application purpose: <code>serverAuth</code> (1.3.6.1.5.5.7.3.1), <code>clientAuth</code> (…3.2), <code>codeSigning</code>, <code>emailProtection</code></td><td><code>serverAuth</code> only, for a public TLS server</td></tr>
+<tr><td>Authority / Subject Key Identifier (AKI / SKI)</td><td>Hashes that link a certificate to its issuer's key</td><td>Present; makes path building fast and unambiguous</td></tr>
+<tr><td>Authority Information Access (AIA)</td><td>Where to download the issuer's certificate ("CA Issuers") and, where the CA still runs one, the OCSP responder URL</td><td>A URL; some clients use it to repair a missing intermediate</td></tr>
+<tr><td>CRL Distribution Points</td><td>Where the CA publishes its revocation list</td><td>A URL</td></tr>
+<tr><td>Name Constraints</td><td>On a CA certificate: the namespaces it may issue for</td><td>Absent on leaves; very useful on private intermediates</td></tr>
+<tr><td>Embedded SCTs</td><td>Signed promises from Certificate Transparency logs</td><td>Two or more for publicly trusted TLS certificates</td></tr>
+</tbody></table></div>
+
+<p>One detail about Key Usage trips people up. In the TLS 1.3 world, the server's key never encrypts anything. It only signs the handshake transcript in <code>CertificateVerify</code>. So <code>keyEncipherment</code> is a leftover from the days of RSA key transport in TLS 1.2 and earlier, which Chapter 9 explained is gone. You will still see it on RSA certificates for compatibility. On an ECDSA certificate it makes no sense at all.</p>
+
+<figure class="fig" id="fig-10-3">
+<svg viewBox="0 0 960 470" role="img" aria-labelledby="t10-3"><title id="t10-3">Structure of an X.509 v3 certificate</title>
+  <defs><marker id="b1c10-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+  <rect x="20" y="20" width="600" height="430" rx="12" class="d-zone"/>
+  <text x="40" y="44" class="d-label">Certificate (DER, then base64 = PEM)</text>
+  <rect x="40" y="58" width="560" height="300" rx="10" class="d-box hl"/>
+  <text x="60" y="82" class="d-label">TBSCertificate · the bytes that get signed</text>
+  <rect x="60" y="94" width="160" height="40" rx="6" class="d-box" data-tip="Unique per CA. Public CAs must include at least 64 random bits."/><text x="140" y="119" text-anchor="middle" class="d-text">serialNumber</text>
+  <rect x="236" y="94" width="160" height="40" rx="6" class="d-box" data-tip="The CA's name. Used with the AKI to find the parent during path building."/><text x="316" y="119" text-anchor="middle" class="d-text">issuer</text>
+  <rect x="412" y="94" width="168" height="40" rx="6" class="d-box bad" data-tip="notBefore / notAfter, UTC, inclusive. NexaShop's notAfter was 18:21:59 UTC."/><text x="496" y="119" text-anchor="middle" class="d-text">validity</text>
+  <rect x="60" y="146" width="250" height="40" rx="6" class="d-box" data-tip="A distinguished name. The CN inside it is ignored for hostname checks."/><text x="185" y="171" text-anchor="middle" class="d-text">subject (DN)</text>
+  <rect x="326" y="146" width="254" height="40" rx="6" class="d-box key" data-tip="The public key being vouched for. SPKI pins hash exactly these bytes."/><text x="453" y="171" text-anchor="middle" class="d-key-text">subjectPublicKeyInfo</text>
+  <rect x="60" y="198" width="520" height="146" rx="8" class="d-box store"/>
+  <text x="76" y="218" class="d-label">extensions (v3)</text>
+  <rect x="76" y="228" width="150" height="34" rx="6" class="d-box good" data-tip="dNSName / iPAddress / URI entries. The only source of names for hostname matching (RFC 9525)."/><text x="151" y="250" text-anchor="middle" class="d-text">SAN</text>
+  <rect x="240" y="228" width="150" height="34" rx="6" class="d-box" data-tip="CA:TRUE or FALSE, plus an optional path length limit. Critical."/><text x="315" y="250" text-anchor="middle" class="d-text">basicConstraints</text>
+  <rect x="404" y="228" width="160" height="34" rx="6" class="d-box" data-tip="Low-level permitted operations: digitalSignature, keyCertSign, cRLSign..."/><text x="484" y="250" text-anchor="middle" class="d-text">keyUsage</text>
+  <rect x="76" y="272" width="150" height="34" rx="6" class="d-box" data-tip="Application purpose: serverAuth, clientAuth, codeSigning..."/><text x="151" y="294" text-anchor="middle" class="d-text">extKeyUsage</text>
+  <rect x="240" y="272" width="150" height="34" rx="6" class="d-box" data-tip="Authority and Subject Key Identifiers link child to parent."/><text x="315" y="294" text-anchor="middle" class="d-text">AKI / SKI</text>
+  <rect x="404" y="272" width="160" height="34" rx="6" class="d-box" data-tip="CA Issuers URL (fetch the parent) and CRL Distribution Points."/><text x="484" y="294" text-anchor="middle" class="d-text">AIA / CRL DP</text>
+  <rect x="76" y="314" width="488" height="24" rx="6" class="d-box" data-tip="Signed Certificate Timestamps from Certificate Transparency logs."/><text x="320" y="331" text-anchor="middle" class="d-small">embedded SCTs · name constraints (CA only) · policies</text>
+  <rect x="40" y="372" width="270" height="62" rx="10" class="d-box"/><text x="175" y="398" text-anchor="middle" class="d-text">signatureAlgorithm</text><text x="175" y="418" text-anchor="middle" class="d-small">e.g. ecdsa-with-SHA384</text>
+  <rect x="326" y="372" width="274" height="62" rx="10" class="d-box key" data-tip="The issuer's signature over the DER bytes of TBSCertificate."/><text x="463" y="398" text-anchor="middle" class="d-key-text">signatureValue</text><text x="463" y="418" text-anchor="middle" class="d-small">made with the issuer's private key</text>
+  <!-- issuer side -->
+  <rect x="680" y="160" width="250" height="120" rx="10" class="d-box key"/>
+  <text x="805" y="190" text-anchor="middle" class="d-text">Issuing CA</text>
+  <text x="805" y="212" text-anchor="middle" class="d-small">private key (in an HSM)</text>
+  <text x="805" y="240" text-anchor="middle" class="d-key-text">Sign( DER(TBS) )</text>
+  <text x="805" y="262" text-anchor="middle" class="d-small">relying party verifies with</text>
+  <text x="805" y="276" text-anchor="middle" class="d-small">the issuer's public key</text>
+  <path d="M600 200 C640 200 650 210 676 214" class="d-keyflow" marker-end="url(#b1c10-arr3)"/>
+  <path d="M760 284 C760 360 700 400 604 403" class="d-keyflow" marker-end="url(#b1c10-arr3)"/>
+  <text x="790" y="350" text-anchor="middle" class="d-key-text">produces</text>
+</svg>
+<figcaption><span class="fig-num">Figure 10.3</span> An X.509 v3 certificate. The CA signs the DER encoding of the TBSCertificate; everything a relying party relies on lives inside those signed bytes. Hover, focus or tap the boxes for notes.</figcaption>
+</figure>
+<p class="fig-discussion">The picture explains a rule that sounds arbitrary until you see it: no field outside the TBS block can be trusted, and nothing inside it can be changed without breaking the signature. That is why a certificate can travel over a hostile network in plaintext, as it did in TLS 1.2, without anyone being able to edit the SAN list or stretch the <code>notAfter</code> date. It is also why the validity box is drawn in red. The CA cannot extend a certificate after the fact. Renewing means issuing a new certificate, with new signed bytes, and in good practice with a new key as well.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Parsing a certificate and reading fields is not the same as validating it. I have reviewed code that loaded a client certificate, read the subject CN, looked it up in a user table and logged the user in, without ever checking who signed the certificate. Anyone who can run <code>openssl req -x509</code> could log in as anyone. A certificate you have not validated is just a string that somebody typed.</p>
+</div>
+
+<h3 id="validation-levels" class="toc">DV, OV, EV, wildcard, multi-domain</h3>
+<p>Certificate "kinds" split along two separate axes, and mixing them up causes confused purchasing decisions.</p>
+<p>The first axis is how much the CA checked before signing. <strong>Domain Validated (DV)</strong> certificates prove only that the requester controls the domain, and the check is automated, often taking seconds. <strong>Organization Validated (OV)</strong> adds checks that a legal entity exists. <strong>Extended Validation (EV)</strong> adds stricter identity vetting. Here is the part older material gets wrong: modern Chrome, Firefox and Safari no longer show a special green bar or company name for EV, so users get no visible signal. The cryptography is identical across all three. For APIs and most websites, DV issued by automation is the right answer, and it is what the rest of this chapter assumes.</p>
+<p>The second axis is how many names the certificate covers. A single-name certificate covers one name. A multi-domain (SAN) certificate lists several unrelated names. A <strong>wildcard</strong> such as <code>*.nexashop.example</code> covers exactly one label in the leftmost position, which we'll make precise in a moment. The expired NexaShop certificate was a wildcard, and that turned out to be part of the problem: the same key was installed on NexaEdge, on two marketing microsites and on a forgotten staging box. One expiry date, four outages. One stolen key, four impersonation targets.</p>
+
+<h2 id="path-validation">How a client decides: path validation <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya wiped half the board. "Now the real answer to my question. When NexaEdge sent its certificate, your phone ran an algorithm. RFC 5280 calls it <strong>certification path validation</strong>."</p>
+<p>Libraries split the work in two. <em>Path building</em> finds a chain from the leaf to something in the trust store. <em>Path validation</em> checks every link of that chain against a list of rules. A third job sits on top: does the leaf actually name the host you meant to reach?</p>
+<p>Kabir wrote "BUILD → VALIDATE → NAME" in large letters and underlined it twice. Step through it below. Each tab is one stage, and each ends with the error you would see if that stage fails.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>1 · Build</button><button>2 · Signatures</button><button>3 · Dates</button><button>4 · Constraints</button><button>5 · Purpose</button><button>6 · Name</button><button>7 · Revocation</button><button>8 · Possession</button></div>
+  <div class="tab-panel">
+    <p><strong>Build a candidate path.</strong> Start with the leaf. Look at its issuer name and Authority Key Identifier. Search the certificates the server sent (the "untrusted" intermediates), then any local cache, and, in some clients, download from the AIA "CA Issuers" URL. Repeat until you reach a certificate whose key is in the trust store. There may be several possible paths if CAs have cross-signed each other; good libraries try alternatives instead of giving up at the first dead end.</p>
+    <p>Fails as: OpenSSL <code>unable to get local issuer certificate (20)</code>; Java <code>PKIX path building failed</code>; Android <code>Trust anchor for certification path not found</code>. This was NexaShop's second outage.</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Verify every signature.</strong> For each link, verify the child's signatureValue over its TBS bytes with the parent's public key. Reject algorithms the policy forbids (MD5 and SHA-1 signatures, RSA keys under 2048 bits). The trust anchor's own self-signature is not a security check; the anchor is trusted because of where it came from, not because it signed itself.</p>
+    <p>Fails as: <code>certificate signature failure (7)</code> or a policy error such as "SHA-1 signature not permitted".</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Check validity windows.</strong> For every certificate in the path, <code>notBefore ≤ now ≤ notAfter</code>, using the client's clock. Every certificate, not only the leaf: an expired intermediate breaks every leaf beneath it, and an expired root used to break old devices that could not find an alternative path.</p>
+    <p>Fails as: <code>certificate has expired (10)</code>, <code>certificate is not yet valid (9)</code>, Chrome's <code>NET::ERR_CERT_DATE_INVALID</code>. This was NexaShop's first outage.</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Check CA constraints.</strong> Every certificate that signed another must say <code>CA:TRUE</code> in Basic Constraints and carry <code>keyCertSign</code> in Key Usage. Honour <code>pathLenConstraint</code>: an issuing CA with <code>pathlen:0</code> may sign leaves but not further CAs. Honour Name Constraints: if an intermediate is restricted to <code>.nexasphere.example</code>, a leaf beneath it for <code>bank.example</code> is invalid even with perfect signatures. And reject any critical extension the library doesn't understand.</p>
+    <p>Fails as: <code>invalid CA certificate (24)</code>, <code>path length constraint exceeded (25)</code>, <code>permitted subtree violation (47)</code>.</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Check the purpose.</strong> A TLS server certificate must allow <code>serverAuth</code> in its Extended Key Usage (absence of EKU is treated permissively by some libraries and rejected by others; don't rely on it). A client certificate in mutual TLS must allow <code>clientAuth</code>. A code-signing certificate must not be accepted as a web server just because its chain is good.</p>
+    <p>Fails as: <code>unsupported certificate purpose (26)</code>; Go <code>x509: certificate specifies an incompatible key usage</code>.</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Match the name.</strong> Compare the hostname the application intended to reach with the SAN entries of the leaf, following RFC 9525. The Common Name is ignored. This step belongs to the application layer in some APIs, which is why it gets forgotten: OpenSSL's raw API, Java's bare <code>SSLSocket</code> and several older HTTP clients validate the chain and then leave the name check to you. In Java the fix is one line before the handshake: <code>SSLParameters p = socket.getSSLParameters(); p.setEndpointIdentificationAlgorithm("HTTPS"); socket.setSSLParameters(p);</code></p>
+    <p>Fails as: <code>hostname mismatch (62)</code>; Go <code>x509: certificate is valid for a.example, not b.example</code>; Python <code>Hostname mismatch, certificate is not valid for 'b.example'</code>.</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Check revocation, if policy requires it.</strong> Ask whether the CA has withdrawn any certificate in the path before its expiry: by consulting a CRL, an OCSP response (ideally stapled by the server), or a browser-maintained revocation set. In practice this step is the softest of all, and the section on revocation explains why.</p>
+    <p>Fails as: <code>certificate revoked (23)</code>; Chrome <code>NET::ERR_CERT_REVOKED</code>.</p>
+  </div>
+  <div class="tab-panel">
+    <p><strong>Prove possession.</strong> Everything so far proves the certificate is genuine. It does not prove the server holds the matching private key: certificates are public, and anyone can replay ours. In TLS 1.3 the server signs the whole handshake transcript in <code>CertificateVerify</code>, and the client verifies that signature with the leaf's public key. Only now does the client know it is talking to the key holder named in the certificate.</p>
+    <p>Fails as: <code>decrypt_error</code> alert, <code>bad signature</code>.</p>
+  </div>
+</div>
+
+<p>The stage order above is conceptual. Real libraries interleave the stages: OpenSSL checks the hostname before signatures and dates, and Go checks the leaf's dates and name before it builds chains. Stage 3 and stage 1 were NexaShop's whole Black Friday. Stage 8 is the one that protects you against the café attacker, and it is the reason a stolen <em>certificate</em> is harmless while a stolen <em>private key</em> is an emergency.</p>
+
+<div class="layer-toggles" data-target="svg-b1c10-path"><button data-layer="aia">AIA repair</button><button data-layer="attacks" data-off>Show the attacker</button><button data-layer="checks">Checks per link</button></div>
+<figure class="fig" id="fig-10-4">
+<svg id="svg-b1c10-path" viewBox="0 0 960 480" role="img" aria-labelledby="t10-4"><title id="t10-4">Path building and validation from leaf to trust anchor, with an attacker's forged certificate</title>
+  <defs>
+    <marker id="b1c10-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c10-arr4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    <marker id="b1c10-arr4o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+  </defs>
+  <rect x="20" y="20" width="300" height="440" rx="12" class="d-zone"/><text x="40" y="44" class="d-label">Sent by server (untrusted input)</text>
+  <rect x="640" y="20" width="300" height="440" rx="12" class="d-zone"/><text x="660" y="44" class="d-label">Client device (trusted)</text>
+  <line x1="480" y1="30" x2="480" y2="372" class="d-boundary"/><line x1="480" y1="442" x2="480" y2="455" class="d-boundary"/><text x="488" y="452" class="d-attack-text">network</text>
+  <rect x="50" y="300" width="240" height="70" rx="10" class="d-box hl" data-tip="CN/SAN api.nexashop.example, CA:FALSE, EKU serverAuth."/><text x="170" y="330" text-anchor="middle" class="d-text">Leaf: api.nexashop.example</text><text x="170" y="350" text-anchor="middle" class="d-small">issuer = Issuing CA 1</text>
+  <rect x="50" y="170" width="240" height="70" rx="10" class="d-box" data-tip="CA:TRUE, pathlen 0, keyCertSign. Must be sent by the server."/><text x="170" y="200" text-anchor="middle" class="d-text">Intermediate: Issuing CA 1</text><text x="170" y="220" text-anchor="middle" class="d-small">issuer = Root CA</text>
+  <rect x="670" y="80" width="240" height="70" rx="10" class="d-box good" data-tip="Self-signed. Trusted because the OS vendor put it here, not because of its signature."/><text x="790" y="110" text-anchor="middle" class="d-ok-text">Trust anchor: Root CA</text><text x="790" y="130" text-anchor="middle" class="d-small">in the trust store</text>
+  <rect x="670" y="300" width="240" height="70" rx="10" class="d-box" data-tip="The name the application intended to reach, from the URL, not from the certificate."/><text x="790" y="330" text-anchor="middle" class="d-text">Intended host</text><text x="790" y="350" text-anchor="middle" class="d-small">api.nexashop.example</text>
+  <path d="M170 296 L170 244" class="d-okflow" marker-end="url(#b1c10-arr4o)"/>
+  <path d="M290 195 C450 160 520 120 666 114" class="d-okflow" marker-end="url(#b1c10-arr4o)"/>
+  <path d="M294 335 L666 335" class="d-flow dash" marker-end="url(#b1c10-arr4)"/>
+  <text x="472" y="326" text-anchor="end" class="d-small">SAN must match (RFC 9525)</text>
+  <g class="layer" data-layer="checks">
+    <text x="180" y="272" class="d-ok-text">sig ✓ dates ✓ EKU ✓</text>
+    <text x="50" y="160" class="d-ok-text">sig ✓ CA:TRUE ✓ pathlen ✓</text>
+    <text x="680" y="176" class="d-small">anchor: no signature check</text>
+  </g>
+  <g class="layer" data-layer="aia">
+    <rect x="360" y="380" width="220" height="56" rx="8" class="d-box store" data-tip="Some clients fetch a missing intermediate from the AIA URL. Many mobile, Java and embedded clients do not."/><text x="470" y="404" text-anchor="middle" class="d-text">AIA "CA Issuers" URL</text><text x="470" y="422" text-anchor="middle" class="d-small">fetch missing parent (some clients)</text>
+    <path d="M360 408 C300 408 300 260 296 240" class="d-flow dash" marker-end="url(#b1c10-arr4)"/>
+  </g>
+  <g class="layer" data-layer="attacks">
+    <rect x="340" y="60" width="270" height="62" rx="10" class="d-box bad" data-tip="Self-signed or signed by a CA the client does not trust. Path building finds no anchor."/><text x="475" y="86" text-anchor="middle" class="d-attack-text">Café attacker's certificate</text><text x="475" y="106" text-anchor="middle" class="d-small">CN=api.nexashop.example, self-signed</text>
+    <path d="M610 92 C640 92 650 100 666 104" class="d-attack" marker-end="url(#b1c10-arr4a)"/>
+    <text x="490" y="53" class="d-attack-text">no path to anchor ✗</text>
+    <text x="470" y="134" text-anchor="end" class="d-attack-text">verify=False accepts it</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 10.4</span> Building and validating a path. The server's certificates are untrusted input; only the trust anchor and the intended hostname come from the client's side of the boundary. Toggle the attacker to see what verification stops, and AIA to see the repair some clients attempt.</figcaption>
+</figure>
+<p class="fig-discussion">The red dashed line is the most important line in the chapter. Everything to its left arrived over the network and could have been written by an attacker. The two inputs that make validation meaningful, the trust anchor and the hostname you intended, sit to its right, on the device. Turn on the attacker layer: their certificate can say anything it likes in its subject, but no path leads from it to the anchor, so validation fails. Now read the red note beneath it. Setting <code>verify=False</code>, <code>InsecureSkipVerify: true</code> or a trust-all <code>TrustManager</code> deletes the right-hand side of this picture. The encryption still happens. You are just encrypting to whoever answered.</p>
+
+<h3 id="chain-sim" class="toc">Try it: the chain doctor</h3>
+<p>Kabir wanted to break things on purpose, which Priya considered a healthy instinct in a developer. The small simulator below runs the checks in one plausible order (the order of the stepper above, which follows RFC 5280's description rather than any one library). Tick a fault, and it reports the first check that fails with an OpenSSL-style error. It's a teaching model, not a real validator, but every message it shows is one you will meet in the wild.</p>
+
+<div class="card" id="chain-doctor">
+  <p class="small"><b>Break the NexaShop chain:</b></p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin:0">
+    <label class="small"><input type="checkbox" data-fault="nointer"> Server sends leaf only (no intermediate)</label>
+    <label class="small"><input type="checkbox" data-fault="unknownroot"> Root not in the client's trust store</label>
+    <label class="small"><input type="checkbox" data-fault="badsig"> Leaf bytes edited after signing</label>
+    <label class="small"><input type="checkbox" data-fault="expired"> Leaf <code>notAfter</code> in the past</label>
+    <label class="small"><input type="checkbox" data-fault="interexpired"> Intermediate expired</label>
+    <label class="small"><input type="checkbox" data-fault="notca"> Intermediate says <code>CA:FALSE</code></label>
+    <label class="small"><input type="checkbox" data-fault="eku"> Leaf EKU is <code>clientAuth</code> only</label>
+    <label class="small"><input type="checkbox" data-fault="host"> User typed <code>shop.nexasphere.example</code></label>
+    <label class="small"><input type="checkbox" data-fault="revoked"> Leaf revoked (and client checks)</label>
+  </div>
+  <pre class="cd-out" style="white-space:pre-wrap;margin-top:.8rem"></pre>
+</div>
+<script>
+(function () {
+  var box = document.getElementById("chain-doctor"); if (!box) return;
+  var out = box.querySelector(".cd-out");
+  var steps = [
+    ["build", ["nointer", "unknownroot"]],
+    ["signature", ["badsig"]],
+    ["dates", ["expired", "interexpired"]],
+    ["constraints", ["notca"]],
+    ["purpose", ["eku"]],
+    ["hostname", ["host"]],
+    ["revocation", ["revoked"]]
+  ];
+  var msgs = {
+    nointer: "verify error:num=20:unable to get local issuer certificate\n(Java: PKIX path building failed. Some browsers repair this via AIA; many apps cannot.)",
+    unknownroot: "verify error:num=20:unable to get local issuer certificate\n(The intermediate names a root this device does not have. If the server also sent that root, OpenSSL says num=19: self-signed certificate in certificate chain.)",
+    badsig: "verify error:num=7:certificate signature failure",
+    expired: "verify error:num=10:certificate has expired\n(Chrome: NET::ERR_CERT_DATE_INVALID. This was 23:52 on Black Friday eve.)",
+    interexpired: "verify error:num=10:certificate has expired (depth=1, the intermediate)\nEvery leaf under this CA fails at once.",
+    notca: "verify error:num=24:invalid CA certificate",
+    eku: "verify error:num=26:unsupported certificate purpose",
+    host: "verify error:num=62:hostname mismatch\n(Go: x509: certificate is valid for *.nexashop.example, nexashop.example, not shop.nexasphere.example)",
+    revoked: "verify error:num=23:certificate revoked"
+  };
+  function run() {
+    var on = {};
+    box.querySelectorAll("input[data-fault]").forEach(function (c) { on[c.dataset.fault] = c.checked; });
+    var lines = [];
+    for (var i = 0; i < steps.length; i++) {
+      var hit = steps[i][1].filter(function (f) { return on[f]; })[0];
+      if (hit) {
+        lines.push("✗ " + steps[i][0] + "\n" + msgs[hit]);
+        out.style.color = "var(--bad)";
+        out.textContent = lines.join("\n") + "\n\nThis model stops at the first failure. Real libraries order the checks differently, so another client may report a different fault first.";
+        return;
+      }
+      lines.push("✓ " + steps[i][0]);
+    }
+    lines.push("✓ CertificateVerify signature over the transcript\n\nVerify return code: 0 (ok). Connection trusted.");
+    out.style.color = "var(--ok)";
+    out.textContent = lines.join("\n");
+  }
+  box.querySelectorAll("input[data-fault]").forEach(function (c) { c.addEventListener("change", run); });
+  run();
+})();
+</script>
+
+<p>Try ticking "expired" and "host" together. The simulator shows only the date error. Which error you see first depends on the library. Go reports the expiry; OpenSSL reports <code>hostname mismatch (62)</code> first, because it checks names before signatures and dates. Either way, fixing the first error often reveals a second one hiding behind it, as the missing intermediate hid behind the expired certificate on Black Friday.</p>
+
+<div class="callout warn"><span class="ct">Whose clock?</span>
+<p>Stage 3 compares the certificate's dates with the verifier's own clock, and nothing in the handshake tells the client what time it really is. A phone set a year in the past sees every fresh certificate as not yet valid. A container that boots with a dead real-time clock and reaches NTP a few seconds late fails its first connections the same way. Servers hit the mirror image when they validate client certificates. Keep time sync healthy on every host (NTP, with NTS, RFC 8915, where you can get it), alert on clock offset next to certificate expiry, and remember that a clock an attacker can move is a way to bring an expired, stolen certificate back to life.</p></div>
+
+<h2 id="hostnames">Names: SAN, wildcards and RFC 9525 <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>"The hostname part sounds trivial," Kabir said. "Compare two strings."</p>
+<p>"It's the part with the most CVEs," Priya replied. "String comparison is where security goes to die."</p>
+<p>The current rules are in <strong>RFC 9525</strong> (2023), which replaced RFC 6125. In plain terms:</p>
+<ul>
+  <li>Look only at the SAN extension. If the certificate has no SAN of the right type, do not fall back to the subject Common Name. Browsers stopped honouring CN around 2017; a few legacy libraries still fall back, which is a bug, not a feature.</li>
+  <li>Compare DNS names case-insensitively, label by label. Internationalised names are compared in their ASCII (<code>xn--</code>) form.</li>
+  <li>A wildcard is allowed only as the entire leftmost label: <code>*.nexashop.example</code>. It matches exactly one label. So it covers <code>api.nexashop.example</code> but not <code>nexashop.example</code> itself, and not <code>eu.api.nexashop.example</code>.</li>
+  <li>Partial wildcards like <code>f*.nexashop.example</code> or <code>*api.nexashop.example</code> must not match.</li>
+  <li>An IP address is matched only against <code>iPAddress</code> SAN entries, as bytes, never against a DNS name that happens to look like <code>10.0.0.5</code>. A wildcard never matches an IP.</li>
+</ul>
+<p>Publicly trusted CAs apply extra rules on top (no wildcard directly under a public suffix such as <code>*.co.uk</code>), but those are issuance rules; the client's job is the list above.</p>
+
+<div class="card" id="host-matcher">
+  <p class="small"><b>Wildcard tester.</b> Type a SAN entry and the hostname a client is trying to reach.</p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:0">
+    <label class="small"><b>SAN dNSName</b> <input class="hm-san" value="*.nexashop.example" style="width:100%;font:500 .9rem var(--font-mono);padding:.4rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></label>
+    <label class="small"><b>Requested host</b> <input class="hm-host" value="eu.api.nexashop.example" style="width:100%;font:500 .9rem var(--font-mono);padding:.4rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></label>
+  </div>
+  <p class="hm-out" style="font-family:var(--font-ui);font-weight:700;margin:.8rem 0 0"></p>
+</div>
+<script>
+(function () {
+  var box = document.getElementById("host-matcher"); if (!box) return;
+  var san = box.querySelector(".hm-san"), host = box.querySelector(".hm-host"), out = box.querySelector(".hm-out");
+  function norm(s) { s = s.trim().toLowerCase(); return s.endsWith(".") ? s.slice(0, -1) : s; }
+  function isIP(s) { return /^\d{1,3}(\.\d{1,3}){3}$/.test(s) || s.indexOf(":") >= 0; }
+  function verdict() {
+    var p = norm(san.value), h = norm(host.value);
+    if (!p || !h) return [false, "Enter both values."];
+    if (isIP(h)) return [false, "The requested host is an IP address: it must match an iPAddress SAN entry, never a dNSName or a wildcard."];
+    var pl = p.split("."), hl = h.split(".");
+    var star = p.indexOf("*");
+    if (star >= 0) {
+      if (pl[0] !== "*" || p.indexOf("*", star + 1) >= 0 || star !== 0) return [false, "Invalid wildcard: only a complete leftmost label \"*\" is allowed (RFC 9525). Partial wildcards never match."];
+      if (pl.length < 3) return [false, "A wildcard this broad would be refused by any public CA, and should be refused by your client."];
+      if (hl.length !== pl.length) return [false, "No match: \"*\" stands for exactly one label. " + (hl.length < pl.length ? "It does not cover the bare parent name." : "It does not cover deeper subdomains.")];
+      for (var i = 1; i < pl.length; i++) if (pl[i] !== hl[i]) return [false, "No match: label \"" + hl[i] + "\" differs from \"" + pl[i] + "\"."];
+      return [true, "Match: \"*\" covers the single label \"" + hl[0] + "\"."];
+    }
+    return p === h ? [true, "Exact match (case-insensitive)."] : [false, "No match: exact names must be equal, label for label."];
+  }
+  function run() { var v = verdict(); out.textContent = (v[0] ? "✓ " : "✗ ") + v[1]; out.style.color = v[0] ? "var(--ok)" : "var(--bad)"; }
+  san.addEventListener("input", run); host.addEventListener("input", run); run();
+})();
+</script>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"It's an internal IP, so we skip the hostname check." Diego admitted to having shipped this exact line in a previous job. The trouble is that chain validation alone only proves the certificate was issued by some CA you trust. If you trust a private CA that issues certificates to every service in the company, then without a name check any one of those services, or anyone who steals any one of their keys, can impersonate all the others. Name verification is what turns "a certificate from my CA" into "the certificate for <em>this</em> service".</p>
+</div>
+
+<h2 id="revocation">Revocation: the stolen-passport list nobody checks <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>The next morning Lena Kowalski wandered into the whiteboard room with a coffee and a question that sounded innocent. "Suppose the wildcard key had leaked instead of expiring. It was sitting on that staging box with world-readable permissions, after all. What would we have done?"</p>
+<p>"Revoke it," Kabir said, pleased to know the word.</p>
+<p>"And then what happens on a phone in Patna that's talking to my fake server?"</p>
+<p>Kabir opened his mouth and closed it again. Lena grinned. "Exactly. Let's find out."</p>
+
+<p>Revocation means the CA declares a certificate dead before its <code>notAfter</code> date, usually because the private key was compromised, the domain changed hands, or the certificate was mis-issued. The hard part is not declaring it. The hard part is getting every relying party on earth to notice. There have been four main attempts.</p>
+
+<p><strong>Certificate Revocation Lists (CRLs, RFC 5280).</strong> The CA periodically publishes a signed list of revoked serial numbers, with a <code>nextUpdate</code> time. Clients download it from the URL in the certificate's CRL Distribution Points extension. Simple, cacheable, privacy-friendly (the CA can't see which sites you visit). The drawbacks: lists for big CAs grow large, and a client only learns of a revocation at its next download.</p>
+<p><strong>OCSP, the Online Certificate Status Protocol (RFC 6960).</strong> The client asks the CA's responder about one certificate and gets back a signed "good", "revoked" or "unknown", valid for a few days. Fresher, smaller, and worse in three other ways: it adds a network round trip to the connection, it tells the CA which sites every user visits, and it creates a dependency on a responder that can go down.</p>
+<p>That last weakness produced the decision that undermines the whole scheme. If the responder doesn't answer, should the browser block the site? Browsers decided no, because CA outages would otherwise take down large parts of the web. This is called <strong>soft-fail</strong>. And an attacker who is already sitting in the network path (the only attacker for whom revocation matters) can simply drop the OCSP request. The passport officer phones the stolen-documents hotline, the line is busy, and the officer waves the traveller through.</p>
+<p><strong>OCSP stapling (RFC 6066, the <code>status_request</code> extension).</strong> The server fetches its own OCSP response every few hours and "staples" it into the handshake. No extra round trip, no privacy leak. The <strong>Must-Staple</strong> certificate extension (RFC 7633) lets a certificate demand a staple so clients can hard-fail without one. It was a good idea that very few sites deployed, because a server that fails to refresh its staple takes itself offline. Let's Encrypt stopped issuing Must-Staple certificates in 2025, months before it switched off OCSP altogether.</p>
+<p><strong>Browser-pushed revocation sets.</strong> Browsers gave up asking at connection time and started pushing compressed revocation data to clients with their regular updates. The two main schemes are not equivalent. Mozilla's CRLite is built to cover essentially every revocation of publicly logged certificates in a compact filter. Chrome's CRLSets are a size-limited, curated list that makes no promise to include any particular revocation. Safari has no pushed set I would rely on. All of them work offline and leak nothing, and all of them are browser features: the NexaGo app, the carrier's Java client and your Go microservice get none of it.</p>
+
+<figure class="fig" id="fig-10-5">
+<svg viewBox="0 0 960 430" role="img" aria-labelledby="t10-5"><title id="t10-5">Four approaches to revocation compared</title>
+  <defs><marker id="b1c10-arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="b1c10-arr5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+  <text x="30" y="34" class="d-label">Who talks to whom, and when</text>
+  <!-- lane 1 CRL -->
+  <rect x="20" y="50" width="920" height="80" rx="10" class="d-zone"/>
+  <text x="40" y="74" class="d-label">CRL</text>
+  <rect x="120" y="66" width="130" height="48" rx="8" class="d-box"/><text x="185" y="95" text-anchor="middle" class="d-text">Client</text>
+  <rect x="420" y="66" width="170" height="48" rx="8" class="d-box store" data-tip="Signed list of revoked serials with a nextUpdate time. Clients cache it."/><text x="505" y="88" text-anchor="middle" class="d-text">CA's CRL file</text><text x="505" y="104" text-anchor="middle" class="d-small">fetched every few hours/days</text>
+  <path d="M250 90 L416 90" class="d-flow" marker-end="url(#b1c10-arr5)"/>
+  <text x="680" y="84" class="d-small">fresh as last download</text>
+  <text x="680" y="100" class="d-small">private · can be large</text>
+  <!-- lane 2 OCSP -->
+  <rect x="20" y="142" width="920" height="80" rx="10" class="d-zone"/>
+  <text x="40" y="166" class="d-label">OCSP</text>
+  <rect x="120" y="158" width="130" height="48" rx="8" class="d-box"/><text x="185" y="187" text-anchor="middle" class="d-text">Client</text>
+  <rect x="420" y="158" width="170" height="48" rx="8" class="d-box" data-tip="Per-certificate signed status. The CA learns which sites each user visits."/><text x="505" y="187" text-anchor="middle" class="d-text">OCSP responder</text>
+  <path d="M250 182 L416 182" class="d-flow" marker-end="url(#b1c10-arr5)"/>
+  <path d="M300 160 L360 204 M360 160 L300 204" class="d-attack"/>
+  <text x="300" y="156" class="d-attack-text">attacker drops it</text>
+  <text x="680" y="180" class="d-small">extra round trip · privacy leak</text>
+  <text x="680" y="196" class="d-attack-text">soft-fail: no answer = accept</text>
+  <!-- lane 3 stapling -->
+  <rect x="20" y="234" width="920" height="80" rx="10" class="d-zone"/>
+  <text x="40" y="258" class="d-label">Stapling</text>
+  <rect x="120" y="250" width="130" height="48" rx="8" class="d-box"/><text x="185" y="279" text-anchor="middle" class="d-text">Client</text>
+  <rect x="300" y="250" width="150" height="48" rx="8" class="d-box hl" data-tip="Server attaches its own recent signed OCSP response to the handshake."/><text x="375" y="279" text-anchor="middle" class="d-text">NexaEdge</text>
+  <rect x="520" y="250" width="140" height="48" rx="8" class="d-box"/><text x="590" y="279" text-anchor="middle" class="d-text">Responder</text>
+  <path d="M296 274 L254 274" class="d-flow" marker-end="url(#b1c10-arr5)"/>
+  <path d="M454 274 L516 274" class="d-flow dash" marker-end="url(#b1c10-arr5)"/>
+  <text x="485" y="244" text-anchor="middle" class="d-small">every few hours</text>
+  <text x="690" y="272" class="d-small">no client round trip · private</text>
+  <text x="690" y="288" class="d-small">optional unless Must-Staple</text>
+  <!-- lane 4 short-lived -->
+  <rect x="20" y="326" width="920" height="84" rx="10" class="d-zone"/>
+  <text x="40" y="350" class="d-label">Short-</text><text x="40" y="366" class="d-label">lived</text>
+  <rect x="120" y="344" width="130" height="48" rx="8" class="d-box"/><text x="185" y="373" text-anchor="middle" class="d-text">Client</text>
+  <rect x="300" y="344" width="310" height="48" rx="8" class="d-box good" data-tip="If a certificate lives for days, a compromised one dies soon without anyone asking."/><text x="455" y="366" text-anchor="middle" class="d-ok-text">certificate lives days, not years</text><text x="455" y="384" text-anchor="middle" class="d-small">checks only notAfter, nothing else to ask</text>
+  <text x="680" y="366" class="d-small">no network dependency at all</text>
+  <text x="680" y="382" class="d-small">needs reliable automation</text>
+</svg>
+<figcaption><span class="fig-num">Figure 10.5</span> Four answers to "has this certificate been withdrawn?". Moving down the figure, the client asks fewer questions at connection time, until the bottom lane, where the question disappears because the certificate expires before revocation would have mattered.</figcaption>
+</figure>
+<p class="fig-discussion">The lanes double as a history: the industry started at the top and has been sliding toward the bottom for fifteen years. The red cross in the OCSP lane is the reason. Revocation exists to defend against an attacker holding a stolen key, and that attacker is usually in a position to block revocation traffic. Stapling repairs the latency and privacy problems but, without Must-Staple, a client can't tell a stripped staple from a server that never offered one. The bottom lane avoids the argument altogether. If a certificate is valid for six days, the window an attacker gets from a stolen key is at most six days, whether or not any client checks anything. For workloads NexaSphere controls end to end, that is where the design is heading.</p>
+
+<p>The current state of play, at the time of writing, is moving fast. CA/Browser Forum ballot SC-063 made OCSP optional for publicly trusted CAs and CRLs mandatory, and at least one very large public CA, Let's Encrypt, shut down its OCSP service during 2025 in favour of CRLs. Meanwhile ballot SC-081 is shrinking the maximum lifetime of public TLS certificates in steps: 200 days for certificates issued from 15 March 2026, 100 days from 15 March 2027, and 47 days from 15 March 2029. The NexaShop wildcard was one of the last generation of 397-day certificates. Check your own CA's current policy before you write code that depends on an OCSP URL being present in a certificate.</p>
+
+<div class="callout warn"><span class="ct">What this means for your code</span><p><span class="tag rec">Author recommendation</span> For public HTTPS clients, use your platform's default verifier and accept its revocation behaviour; don't build your own OCSP checker. For internal services, prefer short-lived certificates over revocation checking. If you genuinely need revocation for a long-lived certificate (a partner's mTLS client certificate valid for a year, say), check a CRL you fetch and cache yourself, alert when it goes stale, and decide in writing whether a stale CRL means fail-open or fail-closed.</p></div>
+
+<p>Lena's answer to her own question, then: if the NexaShop wildcard key had leaked, NexaSphere would have revoked it, and what happened next depends on who was asking. Firefox's CRLite would very likely have carried the revocation to its desktop users within about a day. Chrome's CRLSets might or might not have included it. Safari, the NexaGo app, the carrier's Java client and our own Go services would have gone on trusting the stolen key until the day it expired. That is the strongest argument in this chapter for short lifetimes and one key per service.</p>
+
+<h2 id="ct">Certificate Transparency: catching the CA itself <span class="level l2">Level 2 · Mechanics</span></h2>
+<p>There's a nastier question underneath revocation. What if the CA is the problem? What if a CA, through a breach or a careless employee, issues a certificate for <code>api.nexashop.example</code> to somebody who isn't NexaSphere? Path validation would pass. The signature is genuine. The CA really did sign it.</p>
+<p>That isn't hypothetical. In 2011 the Dutch CA DigiNotar was breached <span class="tag hist">Historical</span> and fraudulent certificates, including one for <code>*.google.com</code>, were used to intercept users in Iran. DigiNotar was removed from every trust store and went bankrupt within weeks. The lasting result was <strong>Certificate Transparency (CT)</strong>, designed at Google and specified in RFC 6962 (with version 2.0 in RFC 9162).</p>
+<p>The idea is simple enough to explain with a noticeboard. Every certificate a public CA issues must be posted to several public, append-only logs before browsers will accept it. Each log returns a <strong>Signed Certificate Timestamp (SCT)</strong>, a signed promise to include the certificate within a fixed time. The CA embeds those SCTs in the certificate. Browsers that enforce CT, which includes Chrome and Safari, refuse publicly trusted certificates without enough valid SCTs. The logs are built as <strong>Merkle trees</strong>: every entry is hashed, pairs of hashes are hashed together, and so on up to a single root hash that the log signs. Change or remove one entry and the root changes, so anyone holding an old signed root can check that a log hasn't removed or rewritten anything.</p>
+<p>The security benefit doesn't come from the logs. It comes from <strong>monitors</strong>: anyone can watch the logs for certificates issued for their own domains. If a certificate for <code>nexashop.example</code> appears that NexaSphere never requested, the security team learns about it within hours, can get it revoked, and can raise the alarm about the CA.</p>
+
+<figure class="fig" id="fig-10-6">
+<svg viewBox="0 0 960 360" role="img" aria-labelledby="t10-6"><title id="t10-6">Certificate Transparency issuance and monitoring flow</title>
+  <defs><marker id="b1c10-arr6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="b1c10-arr6o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+  <marker id="b1c10-arr6a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+  <rect x="40" y="60" width="170" height="70" rx="10" class="d-box hl"/><text x="125" y="90" text-anchor="middle" class="d-text">Public CA</text><text x="125" y="110" text-anchor="middle" class="d-small">builds precertificate</text>
+  <rect x="330" y="30" width="230" height="140" rx="12" class="d-zone"/><text x="348" y="52" class="d-label">CT logs (append-only)</text>
+  <rect x="350" y="64" width="190" height="40" rx="8" class="d-box store" data-tip="Merkle tree log. Signed tree heads let anyone check consistency."/><text x="445" y="89" text-anchor="middle" class="d-text">Log A</text>
+  <rect x="350" y="114" width="190" height="40" rx="8" class="d-box store"/><text x="445" y="139" text-anchor="middle" class="d-text">Log B (different operator)</text>
+  <path d="M210 90 L346 84" class="d-flow" marker-end="url(#b1c10-arr6)"/>
+  <path d="M346 134 C280 140 240 120 214 112" class="d-okflow" marker-end="url(#b1c10-arr6o)"/>
+  <text x="270" y="160" text-anchor="middle" class="d-ok-text">SCTs back</text>
+  <rect x="40" y="220" width="170" height="70" rx="10" class="d-box good" data-tip="Final certificate with SCTs embedded in an extension."/><text x="125" y="250" text-anchor="middle" class="d-text">Final certificate</text><text x="125" y="270" text-anchor="middle" class="d-small">SCTs embedded</text>
+  <path d="M125 134 L125 216" class="d-flow" marker-end="url(#b1c10-arr6)"/>
+  <rect x="330" y="230" width="190" height="60" rx="10" class="d-box"/><text x="425" y="256" text-anchor="middle" class="d-text">Browser (relying party)</text><text x="425" y="274" text-anchor="middle" class="d-small">rejects if too few valid SCTs</text>
+  <path d="M210 255 L326 258" class="d-flow" marker-end="url(#b1c10-arr6)"/>
+  <rect x="680" y="60" width="240" height="80" rx="10" class="d-box key" data-tip="NexaSphere's monitor watches every log for names under nexashop.example and nexasphere.example."/><text x="800" y="90" text-anchor="middle" class="d-text">NexaSphere CT monitor</text><text x="800" y="110" text-anchor="middle" class="d-small">watches for our domains</text><text x="800" y="126" text-anchor="middle" class="d-small">diffs against our inventory</text>
+  <path d="M560 100 L676 100" class="d-flow dash" marker-end="url(#b1c10-arr6)"/>
+  <rect x="680" y="220" width="240" height="80" rx="10" class="d-box bad"/><text x="800" y="248" text-anchor="middle" class="d-attack-text">Unknown cert for</text><text x="800" y="266" text-anchor="middle" class="d-attack-text">api.nexashop.example</text><text x="800" y="286" text-anchor="middle" class="d-small">alert → revoke → report CA</text>
+  <path d="M800 144 L800 216" class="d-attack" marker-end="url(#b1c10-arr6a)"/>
+</svg>
+<figcaption><span class="fig-num">Figure 10.6</span> Certificate Transparency. Logs make issuance public; browsers demand proof of logging; monitors turn public issuance into an alarm for the domain owner.</figcaption>
+</figure>
+<p class="fig-discussion">CT does not stop a bad certificate from being issued. It makes issuance <em>visible</em>, and visibility changes incentives: a CA cannot mis-issue in secret, and a domain owner who watches can react within hours instead of never. The weak point is on the right side of the figure. A monitor that nobody reads is worth nothing, and the same is true of a monitor that alerts on every legitimate renewal, which with 47-day certificates will be a lot of renewals. NexaSphere's monitor compares what it sees against the certificate inventory that the ACME automation keeps, so only certificates the automation did not request raise an alert. Free public search services such as crt.sh let you try this by hand today; search your own company's domain and you may be surprised what turns up.</p>
+
+<p>CT is the detective control. The preventive one is a DNS record called <strong>CAA</strong> (Certification Authority Authorization, RFC 8659). Before issuing, every public CA must look up CAA records for the name and refuse if it is not listed. RFC 8657 adds parameters that bind issuance to one ACME account and one validation method. After Black Friday, NexaSphere's zone carries:</p>
+<pre><code class="language-bash">nexashop.example. CAA 0 issue "letsencrypt.org; accounturi=https://acme-v02.api.letsencrypt.org/acme/acct/&lt;id&gt;; validationmethods=dns-01"
+nexashop.example. CAA 0 issuewild ";"
+nexashop.example. CAA 0 iodef "mailto:pki-oncall@nexasphere.example"</code></pre>
+<p>The first line says: only that CA, only for that ACME account, only via dns-01. The second forbids wildcard issuance by anyone, which enforces the "no shared wildcards" rule in DNS rather than in a wiki. The third tells a CA where to report a request it refused. CAA limits who may issue, and CT shows who did.</p>
+
+<div class="expert"><span class="bt">Expert corner · CT for private PKI</span>
+<p>CT is a WebPKI mechanism. Private CAs, such as NexaSphere's internal issuing CAs, do not submit to public logs, and you would not want internal hostnames published to the world. The equivalent control inside a company is an issuance audit log: every certificate the internal CA signs is recorded in an append-only store with the requesting identity, and a job reconciles that log against the inventory. Book 3 builds this for NexaSphere's enterprise PKI.</p>
+</div>
+
+<h2 id="engineering">Building it right: certificates in code <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>The following week Priya handed Kabir three tickets from the post-incident review. The first: replace every <code>verify=False</code> and <code>InsecureSkipVerify</code> in the repository with something that verifies against the right trust store. The second: build an expiry monitor that would have caught Black Friday weeks early. The third, which he would share with Diego: get NexaEdge's public certificates onto ACME automation. "And while you're at it," Priya added, "learn how to make a certificate from scratch. Nobody understands a lock until they've cut a key."</p>
+
+<h3 id="mini-ca" class="toc">Cutting a key: a two-tier PKI in sixty lines</h3>
+<p>The code below builds a miniature two-tier version of NexaSphere's internal hierarchy (two CA levels, three certificates): a root, an issuing CA constrained to sign only leaves (<code>pathlen:0</code>), and a seven-day leaf for <code>api.nexashop.example</code>. It uses pyca/cryptography (version 43 or later for the verifier used further down). Read it slowly, because every extension maps to a check from the stepper above.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>This creates CA keys in process memory and would happily write them to disk. Real CA keys are generated inside an HSM or a managed CA service and never leave it. NexaSphere's production root, NexaSphere Root CA G1, is offline in Frankfurt, and its issuing CAs sit behind NexaKMS. Use this for the lab, for tests, and to learn.</p></div>
+
+<pre><code class="language-python">import datetime as dt
+import os
+from cryptography import x509
+from cryptography.x509.oid import NameOID, ExtendedKeyUsageOID
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+UTC = dt.timezone.utc
+
+def name(cn: str) -&gt; x509.Name:
+    return x509.Name([
+        x509.NameAttribute(NameOID.ORGANIZATION_NAME, "NexaSphere Lab"),
+        x509.NameAttribute(NameOID.COMMON_NAME, cn),
+    ])
+
+def ku(*, sign=False, cert_sign=False):
+    return x509.KeyUsage(digital_signature=sign, content_commitment=False,
+                         key_encipherment=False, data_encipherment=False,
+                         key_agreement=False, key_cert_sign=cert_sign,
+                         crl_sign=cert_sign, encipher_only=False, decipher_only=False)
+
+def make_ca(cn, parent_cert, parent_key, days, path_len):
+    key = ec.generate_private_key(ec.SECP384R1())
+    now = dt.datetime.now(UTC)
+    issuer = parent_cert.subject if parent_cert else name(cn)
+    b = (x509.CertificateBuilder()
+         .subject_name(name(cn)).issuer_name(issuer)
+         .public_key(key.public_key())
+         .serial_number(x509.random_serial_number())
+         .not_valid_before(now - dt.timedelta(minutes=5))      # tolerate clock skew
+         .not_valid_after(now + dt.timedelta(days=days))
+         .add_extension(x509.BasicConstraints(ca=True, path_length=path_len), critical=True)
+         .add_extension(ku(cert_sign=True), critical=True)
+         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False))
+    if parent_cert:
+        b = b.add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+            parent_cert.public_key()), critical=False)
+    return b.sign(parent_key or key, hashes.SHA384()), key
+
+def make_leaf(dns_names, ca_cert, ca_key, days=7, age_days=0):
+    # age_days backdates the whole certificate, so you can test an expiry monitor without waiting
+    key = ec.generate_private_key(ec.SECP256R1())
+    start = dt.datetime.now(UTC) - dt.timedelta(days=age_days, minutes=5)   # minutes: clock skew
+    cert = (x509.CertificateBuilder()
+            .subject_name(name(dns_names[0])).issuer_name(ca_cert.subject)
+            .public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(start)
+            .not_valid_after(start + dt.timedelta(days=days))
+            .add_extension(x509.SubjectAlternativeName(
+                [x509.DNSName(n) for n in dns_names]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+            .add_extension(ku(sign=True), critical=True)
+            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False)
+            .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False)
+            .add_extension(x509.AuthorityKeyIdentifier.from_issuer_public_key(
+                ca_cert.public_key()), critical=False)
+            .sign(ca_key, hashes.SHA384()))  # P-384 issuer key signs with SHA-384 (CA/B BRs)
+    return cert, key
+
+root, root_key = make_ca("NexaSphere Lab Root CA", None, None, days=3650, path_len=1)
+issuing, issuing_key = make_ca("NexaSphere Lab Issuing CA 1", root, root_key, days=730, path_len=0)
+leaf, leaf_key = make_leaf(["api.nexashop.example"], issuing, issuing_key)
+
+for fn, c in [("root.pem", root), ("issuing.pem", issuing), ("leaf.pem", leaf)]:
+    with open(fn, "wb") as f:
+        f.write(c.public_bytes(serialization.Encoding.PEM))
+with open("fullchain.pem", "wb") as f:                     # what a server should present
+    f.write(leaf.public_bytes(serialization.Encoding.PEM) +
+            issuing.public_bytes(serialization.Encoding.PEM))
+fd = os.open("leaf.key", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # lab key: owner-only
+with os.fdopen(fd, "wb") as f:
+    f.write(leaf_key.private_bytes(serialization.Encoding.PEM,
+                                   serialization.PrivateFormat.PKCS8,
+                                   serialization.NoEncryption()))</code></pre>
+
+<p>Three choices in there deserve a sentence each. <code>x509.random_serial_number()</code> returns a random 159-bit integer, comfortably above the 64 bits of entropy public CAs must include. The five-minute backdating of <code>notBefore</code> exists because a freshly started container with a clock thirty seconds behind would otherwise reject a certificate issued "in the future". The <code>age_days</code> argument is the same trick at a larger scale; the lab uses it to age a certificate until the monitor complains. The script also writes <code>leaf.key</code> with owner-only permissions, because the lab has to serve the leaf. And the leaf key is P-256 while the CA keys are P-384: these lab leaves rotate weekly and are used in every handshake, so speed matters; CA keys live for years, so margin matters more. The hash follows the signing key, not the key being signed, so the P-384 issuer signs everything with SHA-384.</p>
+
+<h3 id="verify-code" class="toc">Verifying a chain in code</h3>
+<p>Kabir's first instinct was to write the validation himself: walk the chain, verify each signature, compare dates. Priya stopped him before he had typed the function name. "Path validation has two decades of CVEs behind it. Use the verifier your library ships. Your job is to give it the right <em>inputs</em>: the right trust anchors, the right intended name, the right purpose."</p>
+
+<p class="small"><span class="tag est">Production reference</span> You never write the validation. You choose the trust anchors, the intended name and the purpose, and the library does the rest.</p>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>OpenSSL CLI</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pyca/cryptography &gt;= 43: a real RFC 5280 / CA/B-style path validator
+from cryptography import x509
+from cryptography.x509.verification import PolicyBuilder, Store, VerificationError
+
+def load(path: str) -&gt; list[x509.Certificate]:
+    with open(path, "rb") as f:
+        return x509.load_pem_x509_certificates(f.read())
+
+def verify_server_chain(leaf_path, intermediates_path, roots_path, hostname):
+    verifier = (PolicyBuilder()
+                .store(Store(load(roots_path)))          # trust anchors: OUR choice
+                .max_chain_depth(4)
+                .build_server_verifier(x509.DNSName(hostname)))  # serverAuth + SAN match
+    leaf = load(leaf_path)[0]
+    return verifier.verify(leaf, load(intermediates_path))      # raises on any failure
+
+try:
+    chain = verify_server_chain("leaf.pem", "issuing.pem", "root.pem", "api.nexashop.example")
+    for depth, cert in enumerate(chain):
+        print(depth, cert.subject.rfc4514_string(), cert.not_valid_after_utc.date())
+except VerificationError as e:
+    print("REJECTED:", e)</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// imports: crypto/x509. Standard library only. Verify checks signatures, dates, CA constraints,
+// name constraints, EKU and (because DNSName is set) the hostname.
+func verifyServerChain(leaf *x509.Certificate, intermediates, roots []*x509.Certificate,
+	host string) ([][]*x509.Certificate, error) {
+
+	rootPool := x509.NewCertPool()
+	for _, c := range roots {
+		rootPool.AddCert(c)
+	}
+	interPool := x509.NewCertPool()
+	for _, c := range intermediates {
+		interPool.AddCert(c)
+	}
+	return leaf.Verify(x509.VerifyOptions{
+		DNSName:       host,
+		Roots:         rootPool,  // nil would mean "system roots": decide deliberately
+		Intermediates: interPool,
+		KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	})
+}
+// Wrong host: "x509: certificate is valid for api.nexashop.example, not www.nexashop.example"</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-bash"># Inspect what a live server actually sends (note -servername for SNI)
+openssl s_client -connect api.nexashop.example:443 -servername api.nexashop.example \
+  -showcerts &lt;/dev/null | grep -E "^ ?[0-9] s:|Verify return code"
+
+# Verify a chain locally, including the hostname
+openssl verify -CAfile root.pem -untrusted issuing.pem \
+  -verify_hostname api.nexashop.example leaf.pem
+# leaf.pem: OK
+
+# Reproduce Black Friday's second outage: leave out the intermediate
+openssl verify -CAfile root.pem leaf.pem
+# error 20 at 0 depth lookup: unable to get local issuer certificate</code></pre>
+  </div>
+</div>
+
+<h3 id="no-skip" class="toc">Replacing <code>verify=False</code> with the right trust store</h3>
+<p>Every <code>verify=False</code> Kabir found had the same back-story: an internal service with a certificate from NexaSphere's private CA, a client that only trusted public roots, a failed handshake, and a developer under deadline. The fix in every case is the same. Do not turn verification off. Tell the client which anchor to trust. <span class="tag rec">Author recommendation</span> For internal calls, trust <em>only</em> the internal root, which is stricter than the public store and therefore safer: a certificate bought from any public CA in the world can't impersonate an internal service.</p>
+
+<p class="small"><span class="tag est">Production reference</span> Each client trusts the internal root and nothing else; hostname checking stays on in all three.</p>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">import ssl
+import urllib.request
+
+# cafile= means ONLY this anchor is trusted (default system roots are not loaded).
+ctx = ssl.create_default_context(cafile="/etc/nexasphere/pki/root-g1.pem")
+ctx.minimum_version = ssl.TLSVersion.TLSv1_3     # internal traffic: TLS 1.3 only
+
+url = "https://orders-svc.internal.nexasphere.example:8443/healthz"
+with urllib.request.urlopen(url, context=ctx, timeout=5) as resp:
+    print(resp.status)
+
+# With requests / httpx the equivalent is verify="/etc/nexasphere/pki/root-g1.pem",
+# never verify=False.</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// imports: crypto/tls, crypto/x509, errors, net/http, os, time
+func internalClient(rootPEMPath string) (*http.Client, error) {
+	pemBytes, err := os.ReadFile(rootPEMPath)
+	if err != nil {
+		return nil, err
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(pemBytes) {
+		return nil, errors.New("no certificates found in " + rootPEMPath)
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone() // keep proxy, HTTP/2, timeouts
+	tr.TLSClientConfig = &amp;tls.Config{
+		RootCAs:    pool,             // only the internal root
+		MinVersion: tls.VersionTLS13, // hostname comes from the request URL
+	}
+	return &amp;http.Client{Timeout: 10 * time.Second, Transport: tr}, nil
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: rustls = "0.23"
+use std::{io::{Read, Write}, net::TcpStream, sync::Arc};
+use rustls::pki_types::{pem::PemObject, CertificateDer, ServerName};
+use rustls::{ClientConfig, ClientConnection, RootCertStore, StreamOwned};
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let mut roots = RootCertStore::empty();
+    for cert in CertificateDer::pem_file_iter("/etc/nexasphere/pki/root-g1.pem")? {
+        roots.add(cert?)?;                       // only the internal root
+    }
+    let config = ClientConfig::builder()
+        .with_root_certificates(roots)
+        .with_no_client_auth();                  // chain + hostname are always verified
+
+    let host = "orders-svc.internal.nexasphere.example";
+    let conn = ClientConnection::new(Arc::new(config), ServerName::try_from(host)?)?;
+    let sock = TcpStream::connect((host, 8443))?;
+    let mut tls = StreamOwned::new(conn, sock);
+    tls.write_all(b"GET /healthz HTTP/1.1\r\nHost: orders-svc.internal.nexasphere.example\r\nConnection: close\r\n\r\n")?;
+    let mut body = Vec::new();
+    let _ = tls.read_to_end(&amp;mut body);
+    println!("{}", String::from_utf8_lossy(&amp;body).lines().next().unwrap_or(""));
+    Ok(())
+}</code></pre>
+  </div>
+</div>
+
+<p>For local development, the honest equivalent is a development CA that exists only on developers' machines (tools such as <code>mkcert</code> do this in one command) or a dev issuing CA in the lab environment. The client code doesn't change between environments; only the path to the root file does. So "we need <code>verify=False</code> for local" is never true.</p>
+
+<div class="callout danger"><span class="ct">Review rule</span><p>NexaSphere's CI now fails any change that adds <code>verify=False</code>, <code>InsecureSkipVerify: true</code>, <code>CERT_NONE</code>, <code>check_hostname = False</code>, <code>danger_accept_invalid_certs</code> or a trust-all <code>X509TrustManager</code> outside files explicitly tagged as tests, using the Semgrep rules Kabir wrote in Chapter 9 alongside gosec G402 and Bandit B501.</p></div>
+
+<h3 id="mtls" class="toc">Certificates for clients: mutual TLS with partners</h3>
+<p>Tomás Reyes had been listening from the doorway. "While you're in there: the carrier callbacks. Today they authenticate with an API key in a header. I'd like the big carriers on mutual TLS within two quarters."</p>
+<p>In mutual TLS (mTLS) the server also asks the client for a certificate, and the client proves possession of its key in the handshake. The rules from this chapter apply in mirror image, with two additions that people forget. First, client certificates should come from a <strong>private CA dedicated to that purpose</strong>, never the public WebPKI: if you trusted public roots for client authentication, anyone who could get a publicly trusted certificate for any domain could have connected. Public CAs have since been removing <code>clientAuth</code> from TLS certificates (see the Expert corner), but that was never the protection to rely on. Second, a verified certificate tells you <em>who</em> connected, not what they may do. You still map the identity in the SAN to a specific partner and authorise from there. For partners that is a DNS name; for internal workloads it is usually a URI SAN holding a <strong>SPIFFE ID</strong>, a standard URI naming format for workloads (trust domain, then a path), such as <code>spiffe://nexasphere.example/ns/orders/sa/orders-svc</code>, and you authorise that exact ID, not the whole trust domain. Java servers have their own trap: <code>setWantClientAuth(true)</code> only <em>requests</em> a certificate and carries on without one; <code>setNeedClientAuth(true)</code> requires it.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>The mTLS configuration, the certificate reloader and the expiry monitors in this part of the chapter are production-shaped reference code. Add your own logging, metrics and tests, and check every threshold against the certificate lifetimes you actually run before you ship them.</p></div>
+<p class="small"><span class="tag est">Production reference</span> Server-side mutual TLS for partners: dedicated client CA, then an explicit allow-list of partner identities.</p>
+<pre><code class="language-go">// imports: crypto/tls, crypto/x509, errors, fmt
+func partnerTLSConfig(clientCAPEM []byte, r *certReloader) (*tls.Config, error) {
+	clientCAs := x509.NewCertPool()
+	if !clientCAs.AppendCertsFromPEM(clientCAPEM) { // partner CA only, not public roots
+		return nil, errors.New("no client CA certificates parsed")
+	}
+	allowed := map[string]bool{"blueline.carriers.nexasphere.example": true}
+	return &amp;tls.Config{
+		MinVersion:     tls.VersionTLS13,
+		GetCertificate: r.GetCertificate,          // hot-reloadable server cert, see below
+		ClientAuth:     tls.RequireAndVerifyClientCert, // chain + clientAuth EKU checked
+		ClientCAs:      clientCAs,
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			// Runs after chain verification: now decide WHICH partner this is.
+			for _, name := range cs.PeerCertificates[0].DNSNames {
+				if allowed[name] {
+					return nil
+				}
+			}
+			return fmt.Errorf("client certificate %v is not an allowed partner",
+				cs.PeerCertificates[0].DNSNames)
+		},
+	}, nil
+}</code></pre>
+<p>Separate client CAs per environment, too. A dev client certificate that is accepted by production is the kind of finding that sounds minor in a report and turns out to be a breach in practice. Book 4 takes mTLS much further with SPIFFE identities and a service mesh; here, the point is that every rule you learned for servers applies to clients as well.</p>
+
+<h2 id="lifecycle">The lifecycle, and why humans should not be in it <span class="level l3">Level 3 · Engineering</span></h2>
+<p>Grace Liu, NexaSphere's CISO, read the post-incident report two days later and sent back a single line: "Why do we have a certificate that a human has to remember?" It was the right question. The cryptography never failed on Black Friday. The <em>lifecycle</em> did.</p>
+
+<figure class="fig art" id="fig-10-7">
+<svg viewBox="0 0 900 380" role="img" aria-labelledby="t10-7"><title id="t10-7">Certificate lifecycle wheel with the Black Friday failure point</title>
+  <rect x="10" y="10" width="880" height="360" rx="22" class="i-sand"/>
+  <circle cx="330" cy="190" r="140" class="i-paper"/><circle cx="330" cy="190" r="140" class="i-line"/>
+  <circle cx="330" cy="190" r="58" class="i-sun"/><circle cx="330" cy="190" r="58" class="i-line"/>
+  <text x="330" y="186" text-anchor="middle" class="i-text">one</text>
+  <text x="330" y="204" text-anchor="middle" class="i-text">certificate</text>
+  <circle cx="330" cy="50" r="30" class="i-mint"/><circle cx="330" cy="50" r="30" class="i-line"/><text x="330" y="55" text-anchor="middle" class="i-text sm">keygen</text>
+  <circle cx="451" cy="120" r="30" class="i-sky"/><circle cx="451" cy="120" r="30" class="i-line"/><text x="451" y="125" text-anchor="middle" class="i-text sm">CSR</text>
+  <circle cx="451" cy="260" r="30" class="i-violet"/><circle cx="451" cy="260" r="30" class="i-line"/><text x="451" y="265" text-anchor="middle" class="i-text sm">issue</text>
+  <circle cx="330" cy="330" r="30" class="i-leaf"/><circle cx="330" cy="330" r="30" class="i-line"/><text x="330" y="335" text-anchor="middle" class="i-text sm">deploy</text>
+  <circle cx="209" cy="260" r="30" class="i-mint"/><circle cx="209" cy="260" r="30" class="i-line"/><text x="209" y="265" text-anchor="middle" class="i-text sm">monitor</text>
+  <circle cx="209" cy="120" r="32" class="i-coral"/><circle cx="209" cy="120" r="32" class="i-line"/><text x="209" y="125" text-anchor="middle" class="i-text sm">renew</text>
+  <path d="M362 54 C410 64 436 84 446 92" class="i-line"/>
+  <path d="M462 150 C470 190 468 220 460 232" class="i-line"/>
+  <path d="M430 284 C400 316 372 326 360 328" class="i-line"/>
+  <path d="M300 330 C262 318 236 300 224 286" class="i-line"/>
+  <path d="M200 230 C192 196 194 168 200 152" class="i-line"/>
+  <path d="M232 98 C260 66 286 54 300 52" class="i-line"/>
+  <!-- broken link: renew -->
+  <path d="M160 84 L130 60 M150 96 L118 82" class="i-line"/>
+  <rect x="40" y="24" width="150" height="46" rx="10" class="i-rose"/><rect x="40" y="24" width="150" height="46" rx="10" class="i-line thin"/>
+  <text x="115" y="44" text-anchor="middle" class="i-text sm">human + calendar</text>
+  <text x="115" y="60" text-anchor="middle" class="i-text sm">+ unread mailbox</text>
+  <!-- robot arm -->
+  <rect x="620" y="70" width="230" height="250" rx="18" class="i-paper"/><rect x="620" y="70" width="230" height="250" rx="18" class="i-line"/>
+  <rect x="690" y="100" width="90" height="70" rx="14" class="i-sky"/><rect x="690" y="100" width="90" height="70" rx="14" class="i-line"/>
+  <circle cx="715" cy="132" r="9" class="i-paper"/><circle cx="755" cy="132" r="9" class="i-paper"/><circle cx="715" cy="132" r="4" class="i-ink"/><circle cx="755" cy="132" r="4" class="i-ink"/>
+  <path d="M720 155 Q735 163 750 155" class="i-line thin"/>
+  <rect x="700" y="176" width="70" height="60" rx="10" class="i-violet"/><rect x="700" y="176" width="70" height="60" rx="10" class="i-line"/>
+  <text x="735" y="211" text-anchor="middle" class="i-text sm">ACME</text>
+  <text x="735" y="262" text-anchor="middle" class="i-text">renews at 2/3</text>
+  <text x="735" y="282" text-anchor="middle" class="i-text sm">of lifetime, every time,</text>
+  <text x="735" y="298" text-anchor="middle" class="i-text sm">and pages if it can't</text>
+  <path d="M600 190 C560 170 540 150 500 132" class="i-line"/>
+  <path d="M508 124 L498 131 L510 138" class="i-line"/>
+</svg>
+<figcaption><span class="fig-num">Figure 10.7</span> The certificate lifecycle as a wheel. Black Friday broke at "renew", where the process depended on one person and an inbox. Automation replaces that link and, just as important, raises its hand when it fails.</figcaption>
+</figure>
+<p class="fig-discussion">Every arrow on this wheel is a place where a certificate project can fail. When I teach this, students list every failure point: wrong SAN baked in at CSR time, a missing intermediate at deploy time, a renewal that fails silently, a process that never reloads the new file. The striking thing about the NexaShop outage is how ordinary the broken link was: a calendar reminder sent to an inbox nobody read. The robot on the right is not magic either: it fails sometimes, for instance when a DNS API rate-limits it. The difference is that it fails loudly and early, weeks before expiry, during office hours, rather than silently until the final second.</p>
+
+<h3 id="root-cause" class="toc">Root cause</h3>
+<p>The post-mortem wrote the causes down in the order they bit. None of them is cryptographic.</p>
+<ol>
+  <li>Renewal depended on one person's memory, and then on a shared mailbox nobody read.</li>
+  <li>One certificate and one key served four systems, so one expiry became four outages, and one theft would have become four impersonations.</li>
+  <li>The existing expiry alerts read cert-manager's inventory, and a hand-bought certificate was never in it.</li>
+  <li>The emergency deploy shipped the leaf without its intermediate, and nobody had tested it with a strict client.</li>
+</ol>
+<p>The design that answers all four is the CADR at the end of the chapter. The sections between here and there build its pieces.</p>
+
+<h3 id="acme" class="toc">ACME: how a robot proves it owns a domain</h3>
+<p>Several enrollment protocols exist for asking a CA for a certificate automatically: ACME for web servers, EST (RFC 7030) and SCEP (RFC 8894) mostly for devices and enterprise endpoints, and CMP (RFC 9810) in telecom and industrial PKIs. For anything that speaks HTTPS, ACME is the one to know.</p>
+<p>ACME, the Automatic Certificate Management Environment (RFC 8555), is the protocol that made free, automated DV certificates normal. It came out of Let's Encrypt and is now spoken by most public CAs and by internal CA products such as HashiCorp Vault's PKI engine and Smallstep's step-ca; cloud private CAs such as AWS Private CA and Google CAS are usually driven through their own APIs or cert-manager issuer plugins rather than ACME. (<strong>cert-manager</strong> is the Kubernetes add-on that requests and renews certificates and stores them as Secrets; NexaSphere's setup comes below.)</p>
+<p>The client holds an <strong>account key</strong>. Every request is a JWS (a signed JSON object; Chapter 11 covers JOSE properly) signed with that key, so the CA always knows which account is speaking. To get a certificate the client creates an <em>order</em> for some names. For each name the CA returns <em>challenges</em>, and the client proves control by completing one:</p>
+<ul>
+  <li><strong>http-01</strong>: serve a token at <code>http://&lt;name&gt;/.well-known/acme-challenge/&lt;token&gt;</code> on port 80. Simple, but the CA must reach every server behind the name, and it cannot issue wildcards.</li>
+  <li><strong>dns-01</strong>: publish a TXT record at <code>_acme-challenge.&lt;name&gt;</code> containing a hash of the token and account key. Works for wildcards and for servers that aren't reachable from the internet. The price is that your automation needs credentials to edit DNS, and those credentials are now powerful secrets.</li>
+  <li><strong>tls-alpn-01</strong>: answer a special TLS handshake on port 443 with a self-signed challenge certificate. Useful for TLS-terminating proxies that own port 443.</li>
+</ul>
+<p>Once the challenges are valid, the client sends a CSR to the order's finalize URL and downloads the certificate chain. A <strong>CSR</strong> (certificate signing request, PKCS #10, RFC 2986) is a small self-signed structure: the new public key plus the requested names, signed with the new private key to prove possession. The key is generated where it will be used, and only the CSR travels. By hand:</p>
+<p class="small"><span class="tag est">Production reference</span> A CSR generated where the key will live; only the request leaves the machine.</p>
+<pre><code class="language-bash">openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -keyout api.key -subj "/CN=api.nexashop.example" \
+  -addext "subjectAltName=DNS:api.nexashop.example" -out api.csr</code></pre>
+<p>In Python, pyca's <code>x509.CertificateSigningRequestBuilder</code> does the same. A CA treats everything in a CSR as a request, not a fact: it decides the final names, lifetime and extensions from its own policy.</p>
+
+<figure class="fig" id="fig-10-8">
+<svg viewBox="0 0 960 470" role="img" aria-labelledby="t10-8"><title id="t10-8">ACME dns-01 issuance sequence</title>
+  <defs><marker id="b1c10-arr8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="b1c10-arr8k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+  <marker id="b1c10-arr8o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+  <rect x="60" y="20" width="180" height="44" rx="8" class="d-box hl" data-tip="cert-manager in the NexaEdge cluster, after Black Friday. Holds the ACME account key."/><text x="150" y="47" text-anchor="middle" class="d-text">ACME client</text>
+  <rect x="390" y="20" width="180" height="44" rx="8" class="d-box" data-tip="Public CA's ACME endpoint."/><text x="480" y="47" text-anchor="middle" class="d-text">ACME server (CA)</text>
+  <rect x="720" y="20" width="180" height="44" rx="8" class="d-box store" data-tip="Authoritative DNS for nexashop.example. Write access is a powerful secret."/><text x="810" y="47" text-anchor="middle" class="d-text">DNS provider</text>
+  <line x1="150" y1="64" x2="150" y2="450" class="d-flow dash"/><line x1="480" y1="64" x2="480" y2="450" class="d-flow dash"/><line x1="810" y1="64" x2="810" y2="450" class="d-flow dash"/>
+  <path d="M150 96 L476 96" class="d-keyflow" marker-end="url(#b1c10-arr8k)"/><text x="313" y="90" text-anchor="middle" class="d-key-text">1 newOrder api.nexashop.example (JWS)</text>
+  <path d="M480 128 L154 128" class="d-flow" marker-end="url(#b1c10-arr8)"/><text x="313" y="122" text-anchor="middle" class="d-small">2 authorization + dns-01 token</text>
+  <path d="M150 164 L806 164" class="d-flow" marker-end="url(#b1c10-arr8)"/><text x="560" y="158" text-anchor="middle" class="d-small">3 TXT _acme-challenge.api.nexashop.example = b64url(SHA-256(keyAuthorization))</text>
+  <path d="M150 200 L476 200" class="d-keyflow" marker-end="url(#b1c10-arr8k)"/><text x="313" y="194" text-anchor="middle" class="d-key-text">4 "ready" (JWS)</text>
+  <path d="M480 236 L806 236" class="d-flow" marker-end="url(#b1c10-arr8)"/><text x="645" y="230" text-anchor="middle" class="d-small">5 CA looks up TXT (from several vantage points)</text>
+  <path d="M480 270 L154 270" class="d-okflow" marker-end="url(#b1c10-arr8o)"/><text x="313" y="264" text-anchor="middle" class="d-ok-text">6 authorization valid</text>
+  <path d="M150 306 L476 306" class="d-keyflow" marker-end="url(#b1c10-arr8k)"/><text x="313" y="300" text-anchor="middle" class="d-key-text">7 finalize: CSR (new key, signed)</text>
+  <rect x="490" y="320" width="200" height="40" rx="8" class="d-box key" data-tip="CA logs a precertificate to CT, embeds SCTs, signs."/><text x="590" y="345" text-anchor="middle" class="d-small">CT logging, signing</text>
+  <path d="M480 386 L154 386" class="d-okflow" marker-end="url(#b1c10-arr8o)"/><text x="313" y="380" text-anchor="middle" class="d-ok-text">8 download fullchain (leaf + intermediates)</text>
+  <rect x="40" y="404" width="230" height="40" rx="8" class="d-box good" data-tip="Write the Kubernetes Secret; the edge hot-reloads it."/><text x="155" y="429" text-anchor="middle" class="d-small">9 store secret · edge reloads</text>
+  <path d="M150 312 C120 340 120 360 146 362" class="d-flow dash"/>
+  <text x="60" y="345" class="d-small">fresh key</text>
+  <text x="60" y="360" class="d-small">every time</text>
+</svg>
+<figcaption><span class="fig-num">Figure 10.8</span> An ACME dns-01 issuance for <code>api.nexashop.example</code>, as cert-manager runs it after Black Friday. Dashed amber arrows are requests signed with the ACME account key; the CA proves domain control by reading DNS, then signs the CSR.</figcaption>
+</figure>
+<p class="fig-discussion">Two things in this sequence matter for security more than the rest. The first is step 3: whoever can write that TXT record can obtain a certificate for the domain, so the DNS credentials cert-manager holds should be scoped to <code>_acme-challenge</code> records only, where your DNS provider allows it. The second is step 7: the CSR contains a freshly generated key every time. Renewal that reuses the old key is quicker to configure and throws away half the benefit of short lifetimes, because a stolen key stays useful across renewals. On Black Friday night step 9 was a human running <code>scp</code>, who copied <code>cert.pem</code> instead of <code>fullchain.pem</code>. cert-manager writes <code>tls.crt</code> with the full chain.</p>
+
+<p>On Kubernetes, NexaSphere runs <strong>cert-manager</strong>, which speaks ACME, renews automatically, and writes the result into a Secret that NexaEdge reads. The configuration Kabir and Diego committed is short:</p>
+<p class="small"><span class="tag est">Production reference</span> Two manifests: the ACME issuer with its DNS-01 solver, and one certificate with explicit names and a new key at every renewal.</p>
+<pre><code class="language-yaml">apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: public-acme
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory   # staging first: acme-staging-v02
+    email: pki-oncall@nexasphere.example
+    privateKeySecretRef:
+      name: public-acme-account-key
+    solvers:
+      - dns01:
+          route53:
+            region: ap-south-1          # Route 53 is global; this is the primary region's API endpoint
+            # IAM role scoped to _acme-challenge records
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: nexashop-edge
+  namespace: nexaedge
+spec:
+  secretName: nexashop-edge-tls          # contains tls.crt = leaf + intermediates
+  dnsNames:                              # explicit names, not a shared wildcard
+    - nexashop.example
+    - www.nexashop.example
+    - api.nexashop.example
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always               # new key on every renewal
+  issuerRef:
+    name: public-acme
+    kind: ClusterIssuer</code></pre>
+<p>Without a <code>renewBefore</code>, cert-manager renews when two thirds of the lifetime has passed: day 60 of a 90-day certificate, leaving a month to notice and fix a failure. ACME Renewal Information (ARI, standardised in 2025 as RFC 9773 <span class="tag prop">Proposed standard</span>) goes a step further and lets the CA suggest a renewal window, which is how a CA can ask every subscriber to renew early during a mass-revocation event without sending panic emails.</p>
+
+<h3 id="reload" class="toc">The last metre: reloading without restarting</h3>
+<p>Most "we renewed and still had an outage" stories end with a process that never re-read the file. In Go, give the server a <code>GetCertificate</code> callback instead of a fixed certificate, and swap the certificate under a lock when the file changes. Note that <code>tls.LoadX509KeyPair</code> reads every certificate in the file, so pointing it at <code>fullchain.pem</code> serves the intermediates too.</p>
+<p class="small"><span class="tag est">Production reference</span> Hot reload: the server swaps its certificate under a lock and keeps the old one if the new file is bad.</p>
+<pre><code class="language-go">// imports: crypto/tls, errors, sync
+type certReloader struct {
+	mu                sync.RWMutex
+	cert              *tls.Certificate
+	certPath, keyPath string // certPath must be fullchain.pem (leaf + intermediates)
+}
+
+func newCertReloader(certPath, keyPath string) (*certReloader, error) {
+	r := &amp;certReloader{certPath: certPath, keyPath: keyPath}
+	if err := r.reload(); err != nil { // refuse to start without a certificate
+		return nil, err
+	}
+	return r, nil
+}
+
+func (r *certReloader) reload() error {
+	c, err := tls.LoadX509KeyPair(r.certPath, r.keyPath)
+	if err != nil {
+		return err // keep serving the old certificate; alert
+	}
+	r.mu.Lock()
+	r.cert = &amp;c
+	r.mu.Unlock()
+	return nil
+}
+
+func (r *certReloader) GetCertificate(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.cert == nil {
+		return nil, errors.New("no certificate loaded")
+	}
+	return r.cert, nil
+}
+// Call reload() on SIGHUP or when the mounted Secret changes.</code></pre>
+
+<h3 id="monitor" class="toc">Monitoring: the alarm that would have rung for weeks</h3>
+<p>Kabir's second ticket. The monitor checks two things: what live endpoints actually serve, and what certificate files on disk contain. Live checks catch the expiry and the missing intermediate; file checks catch certificates for services that aren't reachable from the monitoring host.</p>
+<p>NexaSphere did have expiry alerts before Black Friday, at fixed distances of 30, 21 and 7 days. They read cert-manager's inventory, though, and a certificate bought by hand and copied onto NexaEdge was never in it. Fixed distances were also wrong on their own terms. Public lifetimes are heading for 47 days and the internal leaves in this chapter live for seven, so "warn at 21 days" would leave every healthy short-lived certificate in WARN for its whole life, and a dashboard that is always amber teaches people to stop looking. Kabir's monitor therefore measures each certificate against <em>its own</em> lifetime: WARN when less than a quarter of the validity period is left, CRITICAL when less than a tenth is. cert-manager starts renewing with a third of the lifetime left. A certificate that has fallen to a quarter has been failing to renew for a while and deserves a person's attention; at a tenth it is close to its last retry.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Lifetime</th><th>Healthy renewal starts with</th><th>WARN below (25%)</th><th>CRITICAL below (10%)</th></tr></thead>
+<tbody>
+<tr><td>397 days (the old wildcard, renewed by hand)</td><td>no automation</td><td>99 days</td><td>40 days</td></tr>
+<tr><td>90 days</td><td>30 days</td><td>22.5 days</td><td>9 days</td></tr>
+<tr><td>47 days (public maximum from 2029)</td><td>15.7 days</td><td>11.8 days</td><td>4.7 days</td></tr>
+<tr><td>7 days (internal leaf)</td><td>56 hours</td><td>42 hours</td><td>16.8 hours</td></tr>
+<tr><td>72 hours (mesh workloads, Book 4)</td><td>24 hours</td><td>18 hours</td><td>7.2 hours</td></tr>
+</tbody></table></div>
+
+<p class="small"><span class="tag est">Production reference</span> Read-only monitors. Python checks live endpoints or PEM files, Go checks live endpoints, Rust checks files; all three alert on the share of life left, not on a fixed number of days.</p>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">import argparse
+import datetime as dt
+import socket
+import ssl
+import sys
+from cryptography import x509
+
+WARN_FRAC, PAGE_FRAC = 0.25, 0.10     # share of the certificate's OWN lifetime still left
+LEVEL = {"OK": 0, "WARN": 1, "CRITICAL": 2}
+
+def classify(not_before, not_after, now):
+    frac = (not_after - now) / (not_after - not_before)   # 1.0 at issuance, 0.0 at expiry
+    status = "CRITICAL" if frac &lt; PAGE_FRAC else "WARN" if frac &lt; WARN_FRAC else "OK"
+    return status, frac
+
+def report(label: str, cert: x509.Certificate, now: dt.datetime) -&gt; int:
+    status, frac = classify(cert.not_valid_before_utc, cert.not_valid_after_utc, now)
+    left = cert.not_valid_after_utc - now
+    print(f"{status} {label}: expires {cert.not_valid_after_utc:%Y-%m-%d %H:%M} UTC "
+          f"({left.total_seconds() / 86400:.1f} days left, {frac:.0%} of its life)")
+    return LEVEL[status]
+
+def check_endpoint(host: str, port: int = 443, cafile: str | None = None) -&gt; int:
+    # cafile=None: system roots. cafile=path: ONLY that CA (internal or lab endpoints).
+    ctx = ssl.create_default_context(cafile=cafile)   # hostname check stays ON
+    try:
+        with socket.create_connection((host, port), timeout=5) as sock:
+            with ctx.wrap_socket(sock, server_hostname=host) as tls:
+                der = tls.getpeercert(binary_form=True)
+    except ssl.SSLCertVerificationError as e:  # expired, bad chain, wrong name...
+        print(f"CRITICAL {host}: {e.verify_message} (code {e.verify_code})")
+        return 2
+    except OSError as e:
+        print(f"CRITICAL {host}: cannot connect: {e}")
+        return 2
+    leaf = x509.load_der_x509_certificate(der)
+    return report(host, leaf, dt.datetime.now(dt.timezone.utc))
+
+def check_file(path: str) -&gt; int:
+    # every certificate in a PEM bundle, e.g. fullchain.pem: intermediates expire too
+    now = dt.datetime.now(dt.timezone.utc)
+    with open(path, "rb") as f:
+        certs = x509.load_pem_x509_certificates(f.read())
+    if not certs:
+        print(f"CRITICAL {path}: no certificates")
+        return 2
+    return max(report(f"{path} depth={i} {c.subject.rfc4514_string()}", c, now)
+               for i, c in enumerate(certs))
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser(description="TLS certificate expiry monitor")
+    ap.add_argument("targets", nargs="+", help="hostnames, or PEM files with --file")
+    ap.add_argument("--port", type=int, default=443)
+    ap.add_argument("--cafile", help="trust only this CA bundle instead of system roots")
+    ap.add_argument("--file", action="store_true", help="treat targets as PEM files")
+    args = ap.parse_args()
+    check = check_file if args.file else (lambda h: check_endpoint(h, args.port, args.cafile))
+    sys.exit(max(check(t) for t in args.targets))
+# $ python certmon.py expired.badssl.com
+# CRITICAL expired.badssl.com: certificate has expired (code 10)</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// imports: crypto/tls, crypto/x509, errors, fmt, net, os, time
+// Alert on the share of each certificate's OWN lifetime that is left.
+const (
+	warnFrac = 0.25
+	pageFrac = 0.10
+)
+
+func expiryStatus(c *x509.Certificate, now time.Time) (string, float64) {
+	frac := float64(c.NotAfter.Sub(now)) / float64(c.NotAfter.Sub(c.NotBefore))
+	switch {
+	case frac &lt; pageFrac:
+		return "CRITICAL", frac
+	case frac &lt; warnFrac:
+		return "WARN", frac
+	}
+	return "OK", frac
+}
+
+// rootsPath "" means system roots; otherwise trust only the CAs in that PEM file.
+func checkEndpoint(host, port, rootsPath string) error {
+	cfg := &amp;tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}
+	if rootsPath != "" {
+		pemBytes, err := os.ReadFile(rootsPath)
+		if err != nil {
+			return fmt.Errorf("CRITICAL cannot read %s: %w", rootsPath, err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pemBytes) {
+			return fmt.Errorf("CRITICAL no certificates in %s", rootsPath)
+		}
+		cfg.RootCAs = pool
+	}
+	dialer := &amp;net.Dialer{Timeout: 5 * time.Second}
+	conn, err := tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(host, port), cfg)
+	if err != nil {
+		var inv x509.CertificateInvalidError
+		if errors.As(err, &amp;inv) &amp;&amp; inv.Reason == x509.Expired {
+			return fmt.Errorf("CRITICAL %s: certificate expired: %w", host, err)
+		}
+		var ua x509.UnknownAuthorityError
+		if errors.As(err, &amp;ua) { // on Linux a missing intermediate lands here
+			return fmt.Errorf("CRITICAL %s: no path to a trusted root (serving fullchain?): %w", host, err)
+		}
+		return fmt.Errorf("CRITICAL %s: handshake failed: %w", host, err)
+	}
+	defer conn.Close()
+
+	cs := conn.ConnectionState()
+	// Platform verifiers (macOS, Windows) may repair a missing intermediate,
+	// so a leaf-only chain can still verify there. Flag it anyway.
+	if sent := cs.PeerCertificates; len(sent) == 1 &amp;&amp;
+		sent[0].Issuer.String() != sent[0].Subject.String() {
+		fmt.Printf("WARN %s: server sent the leaf only; serve fullchain\n", host)
+	}
+	chain := cs.VerifiedChains[0]
+	if len(chain) &gt; 1 {
+		chain = chain[:len(chain)-1] // the root lives in the client's trust store, not ours
+	}
+	now, critical := time.Now(), false
+	for depth, c := range chain { // every link, not just the leaf
+		status, frac := expiryStatus(c, now)
+		critical = critical || status == "CRITICAL"
+		fmt.Printf("%s %s depth=%d %q expires %s (%.1f days left, %.0f%% of its life)\n",
+			status, host, depth, c.Subject.CommonName, c.NotAfter.UTC().Format(time.RFC3339),
+			c.NotAfter.Sub(now).Hours()/24, frac*100)
+	}
+	if critical {
+		return fmt.Errorf("CRITICAL %s: a certificate in the chain is inside the last 10%% of its life", host)
+	}
+	return nil
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: x509-parser = "0.16"   (checks PEM files on disk)
+use std::{env, fs, process::ExitCode};
+use x509_parser::pem::Pem;
+
+// Alert on the share of each certificate's OWN lifetime that is left.
+const WARN_FRAC: f64 = 0.25;
+const PAGE_FRAC: f64 = 0.10;
+
+fn main() -&gt; ExitCode {
+    let path = env::args().nth(1)
+        .unwrap_or_else(|| "/etc/nexaedge/tls/fullchain.pem".to_string());
+    let data = match fs::read(&amp;path) {
+        Ok(d) =&gt; d,
+        Err(e) =&gt; { eprintln!("CRITICAL cannot read {path}: {e}"); return ExitCode::from(2); }
+    };
+    let (mut worst, mut count) = (f64::MAX, 0);
+    for (depth, block) in Pem::iter_from_buffer(&amp;data).enumerate() {
+        let pem = match block {
+            Ok(p) =&gt; p,
+            Err(e) =&gt; { eprintln!("CRITICAL bad PEM block {depth}: {e}"); return ExitCode::from(2); }
+        };
+        let cert = match pem.parse_x509() {
+            Ok(c) =&gt; c,
+            Err(e) =&gt; { eprintln!("CRITICAL bad certificate {depth}: {e}"); return ExitCode::from(2); }
+        };
+        let v = cert.validity();
+        let life = (v.not_after.timestamp() - v.not_before.timestamp()) as f64;
+        // time_to_expiration() is None once expired or not yet valid: treat as already over
+        let left = v.time_to_expiration().map(|d| d.whole_seconds()).unwrap_or(-1) as f64;
+        let frac = left / life;
+        println!("depth={depth} subject=\"{}\" notAfter={} days_left={:.1} life_left={:.0}%",
+                 cert.subject(), v.not_after, left / 86400.0, frac * 100.0);
+        worst = worst.min(frac);
+        count += 1;
+    }
+    if count == 0 { eprintln!("CRITICAL {path}: no certificates"); return ExitCode::from(2); }
+    if count == 1 { println!("WARN {path}: leaf only; deploy fullchain.pem"); }
+    match worst {
+        f if f &lt; PAGE_FRAC =&gt; ExitCode::from(2),
+        f if f &lt; WARN_FRAC =&gt; ExitCode::from(1),
+        _ =&gt; ExitCode::SUCCESS,
+    }
+}</code></pre>
+  </div>
+</div>
+<p>Run against the old configuration, the monitor would have printed WARN for the wildcard every morning from about 99 days before expiry, and CRITICAL for the last forty. Kabir found that thought more upsetting than the outage itself. The Python endpoint check looks only at the leaf it receives; on Python 3.13 and later, <code>SSLSocket.get_verified_chain()</code> returns the whole verified chain. The Go version and the file modes of the Python and Rust versions already walk every link, which is what the CADR below asks for.</p>
+
+<h3 id="pinning" class="toc">Pinning: a sharp tool for apps you control</h3>
+<p>Aiko Tanaka, the NexaGo mobile lead, caught Kabir at the coffee machine and asked whether the app should "pin" NexaShop's certificate, so that even a mis-issued certificate from a real CA couldn't intercept it. A few weeks earlier he would have said yes to anything with "security" in the description. This time he asked for ten minutes and took her to the whiteboard. Pinning means the client accepts only certificates whose public key matches a hash compiled into the app, on top of normal validation. Browsers tried it for websites (HTTP Public Key Pinning, RFC 7469) <span class="tag hist">Historical</span> and removed it, because sites kept locking out their own users. In an app you ship and update yourself it can still make sense, with discipline:</p>
+<ul>
+  <li>Pin the SHA-256 of the SubjectPublicKeyInfo, not the whole certificate, and pin a <em>set</em> of keys NexaSphere controls: the current key, the next key, and an emergency backup key generated and held offline.</li>
+  <li>Pre-generate the next key before you need it. The app already trusts it, so when the endpoint rotates, installed copies keep working. Then ship a release that trusts {next, backup}, generate a new "next", and repeat. Each step waits until about 95% of the installed base runs a release that knows the new key; app-store adoption curves have long tails.</li>
+  <li>If you would rather not manage keys this way, pin the root SPKIs of two independent CAs. Never pin a public CA's intermediates: CAs rotate them and may pick a different one at each issuance, which is a well-known way to brick an app.</li>
+  <li>Keep normal validation on. A pin is an extra check, not a replacement.</li>
+</ul>
+<p>In Go the check fits in <code>VerifyConnection</code>, which runs only after normal chain and hostname verification have passed:</p>
+<div class="callout edu"><span class="ct">Educational code — pin set shown as placeholders</span><p>Load real pins from configuration you ship with the app, and keep the backup pin's private key offline.</p></div>
+<p class="small"><span class="tag exp">Educational · do not ship</span> The pin values are placeholders; the check itself runs only after normal chain and hostname verification.</p>
+
+<pre><code class="language-go">// imports: crypto/sha256, crypto/tls, encoding/base64, errors
+var spkiPins = map[string]bool{ // base64(SHA-256(SubjectPublicKeyInfo))
+	"CURRENT_PIN_BASE64=": true, "NEXT_PIN_BASE64=": true, "BACKUP_PIN_BASE64=": true,
+}
+
+func checkPins(cs tls.ConnectionState) error {
+	sum := sha256.Sum256(cs.PeerCertificates[0].RawSubjectPublicKeyInfo)
+	if spkiPins[base64.StdEncoding.EncodeToString(sum[:])] {
+		return nil
+	}
+	return errors.New("server key does not match any pinned SPKI")
+}
+// cfg := &amp;tls.Config{VerifyConnection: checkPins}   // chain + name already verified</code></pre>
+<p>Priya had drifted over halfway through. She added one line to Kabir's explanation and left. <span class="tag rec">Author recommendation</span> With leaf keys that change every 60 days and CT monitoring in place, use the current/next/backup key set or do not pin at all. Without the offline backup, a key compromise combined with a slow app-store rollout becomes a fleet-wide outage. Book 4 returns to this for NexaGo.</p>
+
+<div class="mistake"><span class="bt">Common mistakes, collected from one bad night and many code reviews</span>
+<ul>
+  <li><strong>Serving the leaf without intermediates.</strong> Laptops recover via cache or AIA; mobile, Java and embedded clients fail. Always deploy the full chain, and test with a strict client such as <code>openssl verify</code> without AIA.</li>
+  <li><strong>One wildcard key everywhere.</strong> One expiry, many outages; one leak, many impersonations. Issue per-service certificates with automation.</li>
+  <li><strong>Reusing the key at renewal.</strong> Rotate keys with certificates (<code>rotationPolicy: Always</code>).</li>
+  <li><strong>A clock that drifts.</strong> Every validity check depends on time; run NTP on every host and container node, and backdate <code>notBefore</code> a few minutes at issuance.</li>
+  <li><strong>Renewing without reloading.</strong> The new file sits on disk while the process serves the old certificate until it expires.</li>
+</ul>
+</div>
+
+<h2 id="expert">Expert corner: where PKI gets strange <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>Later that week Priya took Kabir to the café downstairs and, between bites of a masala dosa, told him the parts that don't fit on a whiteboard. "You now know enough to be dangerous," was how she started. "Here is what makes the experts nervous."</p>
+
+<h3 id="path-graph" class="toc">Path building is a graph search, and old clients are bad at it</h3>
+<p>We drew the chain as a straight line. In the real WebPKI it's a graph. CAs <strong>cross-sign</strong> one another so that a new root can be trusted by old devices that only know an older root: the same intermediate key appears in two certificates, one issued by each root, and there can be several valid paths from a leaf to different anchors. A good path builder explores alternatives and prefers paths that end at a trusted, unexpired anchor. A naive one follows the chain exactly as the server sent it.</p>
+<p>The textbook example happened on 30 September 2021, when the old DST Root CA X3, which had cross-signed Let's Encrypt's ISRG Root X1, expired. Modern clients simply built the shorter path to ISRG Root X1, which they already trusted. Clients using OpenSSL 1.0.2 by default followed the path the server sent, reached the expired root, and failed, even though a valid alternative existed. A lot of IoT devices and old servers making outbound calls broke that day. The lesson for engineers is to test chains with the oldest clients you have to support, and to know which TLS library each of them uses.</p>
+
+<h3 id="name-constraints" class="toc">Name constraints: the most underused control in private PKI</h3>
+<p><span class="tag est">Established practice</span> A Name Constraints extension on a CA certificate limits which names that CA may vouch for. NexaSphere's internal issuing CAs carry <code>permitted: DNS:nexasphere.example, DNS:nexashop.example</code>. If that issuing CA's key were ever stolen, certificates for <code>bank.example</code> made with it would fail validation in every compliant client. The detail people get wrong: for DNS names in RFC 5280 (section 4.2.1.10), a constraint of <code>nexasphere.example</code> already covers every subdomain, because a name satisfies the constraint if it can be formed by adding labels on the left. The leading-dot convention (<code>.example.com</code> meaning "subdomains only") belongs to the URI and email name forms, not DNS names. Library support has historically been uneven, so test constrained intermediates against every client you care about.</p>
+
+<h3 id="root-programs" class="toc">Root programs: the governments behind the governments</h3>
+<p>Who decides which CAs your phone trusts? Not the CAs. Apple, Google, Microsoft and Mozilla each run a <strong>root program</strong> with its own policy, and the CA/Browser Forum's Baseline Requirements set the common floor: validation methods, key sizes, serial entropy, lifetimes, audit rules. Root programs enforce with the only sanction that matters, removal. DigiNotar was removed in 2011 after its breach. Symantec's legacy roots were distrusted in stages ending in 2018 after a long series of mis-issuance findings. Chrome 131 and later stopped trusting TLS certificates chaining to Entrust's roots whose earliest SCT is dated after 11 November 2024, citing a long pattern of compliance failures. For NexaSphere, the practical consequence is that any public CA can disappear from trust stores with a few months' notice, which is one more reason to keep issuance automated and the CA swappable: ACME makes changing CAs a configuration change rather than a project.</p>
+<p>"So when a root program drops a CA, every site on it goes dark?" Kabir asked, remembering Black Friday.</p>
+<p>"Only certificates issued after the cut-off. That's why Chrome keyed the Entrust decision to the earliest SCT date: existing certificates live out their lives. You still don't want to discover which of yours those are on the day it matters."</p>
+<p>Root programs also keep tightening what a public TLS certificate may be used for. The Chrome Root Program now requires hierarchies dedicated to server authentication, with new subordinate CAs held to that rule from 15 June 2026. Let's Encrypt removed <code>clientAuth</code> from its default profile on 11 February 2026 and retired its last profile that offered it on 8 July 2026, and other public CAs are following on later dates. If any partner integration still uses a publicly issued server certificate as a client certificate, it will stop working at its next renewal. Use a private CA for client authentication.</p>
+
+<div class="expert"><span class="bt">Expert corner · who verifies, and against which store</span>
+<p>"Use the platform verifier" means different things on different platforms. Chrome, Firefox and Safari each run their own verification code and answer to their own root program: Chrome ships the Chrome Root Store on most platforms, Firefox ships Mozilla's, Safari uses Apple's. The JVM does path building with its own PKIX implementation against the <code>cacerts</code> file in the JDK, or whatever <code>-Djavax.net.ssl.trustStore</code> names. Android apps trust the system store; an app targeting Android 7 (API 24) or later ignores user-installed CAs unless its network security configuration opts in, which is why a proxy certificate installed on a phone works in the browser and not in your app. Go and Python on Linux read the OS bundle (or <code>SSL_CERT_FILE</code>); rustls ships no roots at all until you add <code>webpki-roots</code> or <code>rustls-native-certs</code>. When "it works in Chrome but not in the app" comes up, ask which store and which verifier the app uses before touching the certificate.</p>
+</div>
+
+<div class="expert"><span class="bt">Expert corner · reading SCTs and precertificates</span>
+<p>How can a CA embed SCTs in a certificate when the logs must see the certificate before they sign the SCT? The CA first builds a <strong>precertificate</strong>: the final TBSCertificate plus a critical "poison" extension (OID 1.3.6.1.4.1.11129.2.4.3) that makes it unusable as a real certificate. Logs sign SCTs over the precertificate's contents. The CA then removes the poison, adds the SCT list extension, and signs the final certificate. A relying party verifies each SCT by reconstructing the precertificate TBS from the final certificate. How many SCTs are required, and from how many distinct log operators, is set by each browser's CT policy and depends on the certificate's lifetime; expect two or more.</p>
+</div>
+
+<details class="math"><summary>Optional maths: why a CT log can't quietly rewrite history</summary>
+<p>A CT log is a Merkle tree. Each leaf is a hash of one logged entry; each internal node is the hash of its two children; the root hash, signed by the log with a timestamp, is the <em>signed tree head</em> (STH). To prove that a certificate is in a tree of n entries, the log sends an <strong>inclusion proof</strong>: the sibling hashes along the path from that leaf to the root, about log₂(n) of them. For a log with a billion entries that is roughly 30 hashes, under a kilobyte.</p>
+<p>A <strong>consistency proof</strong> shows that the tree of size m is a prefix of the tree of size n &gt; m, again with O(log n) hashes. Auditors who keep old STHs and request consistency proofs would detect any attempt to delete or alter an earlier entry, because that would change every hash on the path to the root, and SHA-256 collision resistance (Chapter 4) makes producing a different tree with the same root infeasible. A log that shows different trees to different people ("split view") is caught when observers compare STHs.</p>
+</details>
+
+<h3 id="pqc-preview" class="toc">A note from the future</h3>
+<p>Everything in this chapter uses ECDSA or RSA signatures, which a large quantum computer would break. Post-quantum signatures such as ML-DSA (FIPS 204) are much larger: an ML-DSA-44 public key is 1,312 bytes and a signature 2,420 bytes, against 64 bytes for an ECDSA P-256 signature. A chain carries several of each, plus SCTs. Browser vendors are also experimenting with a different certificate shape, Merkle Tree Certificates, which would replace most of the signature chain with a short inclusion proof <span class="tag exp">Experimental</span> (an IETF draft, not a standard, at the time of writing). That size problem, and how to migrate a PKI to new algorithms without breaking old clients, is the subject of Book 5 and NexaSphere Root CA G2. For now, notice that automated short-lived certificates are also the best preparation for that migration: a fleet that renews every few weeks can change algorithms in a few weeks.</p>
+
+<div class="callout author"><span class="ct">What reviewers look for</span>
+<ul>
+  <li>Any code path that disables or replaces certificate verification, or validates a chain without checking the name.</li>
+  <li>Trust stores chosen deliberately: internal clients trust the internal root only; mTLS servers trust a dedicated client CA only; nothing trusts "everything in the system store plus our CA" without a reason.</li>
+  <li>Certificate files that contain the full chain, and processes that reload them.</li>
+  <li>Keys generated where they will be used, new on every renewal, never committed or copied between environments.</li>
+  <li>Expiry alerts measured against each certificate's own lifetime, covering intermediates as well as leaves.</li>
+  <li>Hand-written path validation, ASN.1 parsing or hostname matching. These belong in the library.</li>
+  <li>Authorisation decisions taken from a certificate's subject without first validating it, or treating "has a valid certificate" as "may do anything".</li>
+</ul>
+</div>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-10</span><span class="title">Automated certificate lifecycle for NexaEdge and internal services</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Status</dt><dd>Accepted. Owns certificate expiry monitoring for the book; <a href="ch09.html">Chapter 9</a>'s CADR-B1-09 points here for the thresholds. It replaces the fixed 30/21/7-day alert tiers that existed before the outage.</dd>
+    <dt>Owner and date</dt><dd>Owner: Priya Raman. Contributors: Diego Alvarez, Kabir Sethi, Tomás Reyes. Decided in month 3, one week after the Black Friday outage. Review by month 9, or when the public maximum lifetime next changes (100 days from 15 March 2027), whichever comes first.</dd>
+    <dt>Problem</dt><dd>On Black Friday a manually purchased 397-day wildcard certificate expired at 23:51:59 IST, eight minutes before the midnight sale, causing a 66-minute outage; the emergency replacement was deployed without its intermediate, extending it. Public certificate lifetimes are falling to 47 days by 2029, which makes manual renewal impossible.</dd>
+    <dt>Requirements</dt><dd><ul><li>No certificate renewal depends on a person remembering.</li><li>Every served chain is complete and verifiable by strict clients.</li><li>Compromise of one service's key does not expose others.</li><li>Unexpected issuance for NexaSphere domains is detected within 24 hours.</li><li>Changing public CA is a configuration change.</li><li>Expiry alerts are right for every lifetime we run, from 72 hours to a year.</li></ul></dd>
+    <dt>Threat model</dt><dd>Expiry and misdeployment (availability); theft of a widely shared key (impersonation, A1 and A5 at TB1 and TB3); mis-issuance by a public CA (impersonation); compromise of DNS automation credentials (issuance for our domains); developers disabling verification under pressure.</dd>
+    <dt>Options considered</dt><dd><ul><li>A: keep purchasing long-lived certificates with better calendar reminders. Rejected: does not survive 47-day lifetimes and leaves the human link.</li><li>B: public ACME (dns-01) via cert-manager for public names; internal ACME from the NexaSphere issuing CAs for internal names. Chosen.</li><li>C: a commercial certificate-management platform. Deferred to Book 3 for enterprise-wide inventory.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>DNS-edit credentials become high-value secrets and are scoped to <code>_acme-challenge</code> records; how that credential itself is stored and rotated follows CADR-B1-15. Short lifetimes raise dependence on CA and automation availability; mitigated by renewing at two thirds of lifetime and by a documented break-glass manual issuance path. Revocation checking is not relied upon for internal services.</dd>
+    <dt>Chosen architecture</dt><dd>Public: cert-manager with a public ACME CA, explicit SAN lists per service (no shared wildcards), ECDSA P-256, new key per renewal, ARI honoured where the ACME client supports it; CAA records restrict issuance to our CA and ACME account, with no wildcard issuance. Internal: issuing CA under NexaSphere Root CA G1 with name constraints, ACME endpoint, 7-day leaves, 72-hour leaves for mesh workloads later (Book 4). Separate client-auth CA per environment for partner mTLS.</dd>
+    <dt>Implementation approach</dt><dd>Certificate and ClusterIssuer manifests in Git; edge and services hot-reload certificates; CI bans verification bypasses; expiry monitor measured against each certificate's own lifetime (WARN below 25% left, CRITICAL below 10%), covering every certificate in the served chain and flagging leaf-only chains; CT monitor diffed against the cert-manager inventory.</dd>
+    <dt>Validation criteria</dt><dd>Weekly synthetic check with a strict client (no AIA fetching) against every public endpoint; game-day test that blocks the ACME CA for 72 hours without outage; zero bypass findings in CI; no certificate in a healthy fleet below 25% of its lifetime, so any WARN is a real renewal failure.</dd>
+  </dl>
+  <p class="small" style="padding:.6rem 1.1rem;margin:0">Lifecycle: <span class="lc creation">Creation</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span></p>
+</div>
+
+<h2 id="lab">Lab LAB-B1-10: private CA, broken chains and ACME automation</h2>
+<p><span class="tag est">Established practice</span> <strong>Type:</strong> Build / Attack / Defend · <strong>Languages:</strong> Python, Go, Bash (Rust optional) · <strong>Environment:</strong> your laptop plus the CryptoRange-lite containers from <a href="appendix-c.html">Appendix C</a>, using the compose file printed there (the companion lab repository is forthcoming), started with <code>docker compose --profile ch09 --profile ch10 up -d --build</code>. This lab reuses Chapter 9's <code>b1-09-edge</code> server and <code>mitm</code> proxy alongside <code>step-ca</code>. <strong>Time:</strong> about two hours.</p>
+<p><strong>Goal.</strong> Create a two-tier PKI, serve a certificate from it, reproduce both Black Friday failures and five more, watch a client refuse an intercepted connection, and run an expiry monitor that complains while there is still time to act.</p>
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>The interception step runs only inside NexaSphere CryptoRange (or your own isolated lab network) against the lab's own client. Never intercept traffic you do not own or have written permission to test.</p></div>
+
+<ul class="checklist" data-key="b1-ch10-lab">
+  <li><label><input type="checkbox"><span>Run the mini-PKI script from this chapter; confirm you get <code>root.pem</code>, <code>issuing.pem</code>, <code>leaf.pem</code>, <code>leaf.key</code> and <code>fullchain.pem</code>. Inspect each certificate with <code>openssl x509 -noout -text</code> and find Basic Constraints, Key Usage, EKU, SAN and AKI/SKI.</span></label></li>
+  <li><label><input type="checkbox"><span>Verify the chain with the Python verifier, the Go verifier and <code>openssl verify</code>. All three should succeed for <code>api.nexashop.example</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Break it seven ways and record each error message: leaf only; wrong hostname; a leaf that expired yesterday (<code>make_leaf(..., days=7, age_days=8)</code>); intermediate with <code>ca=False</code>; leaf EKU <code>CLIENT_AUTH</code> only; a second root the verifier doesn't trust; one byte flipped in the leaf's DER.</span></label></li>
+  <li><label><input type="checkbox"><span>Copy <code>leaf.pem</code> and <code>leaf.key</code> over <code>certs/server.crt</code> and <code>certs/server.key</code> (the two names <code>b1-09-edge</code> reads; Appendix C shows the mount), run <code>docker compose restart b1-09-edge</code>, and connect with <code>curl --cacert root.pem --resolve api.nexashop.example:8443:127.0.0.1 https://api.nexashop.example:8443/</code>. Then copy <code>fullchain.pem</code> over <code>certs/server.crt</code>, restart, and connect again. Explain the difference in one sentence.</span></label></li>
+  <li><label><input type="checkbox"><span>Send the same request through the <code>mitm</code> proxy: add <code>--proxy http://127.0.0.1:8080</code>. With <code>--cacert root.pem</code> curl refuses mitmproxy's certificate (unknown issuer). Repeat with <code>-k</code>, which turns verification off, and watch the request appear in clear in the mitmweb UI at <code>http://127.0.0.1:8081</code> (the URL with its access token is in <code>docker compose logs mitm</code>). The proxy cannot resolve or verify the lab upstream, so curl ends in a 502; the captured request is what matters. Write down what an attacker would have seen.</span></label></li>
+  <li><label><input type="checkbox"><span>Write the same request in Python or Go, first with verification off (<code>verify=False</code> / <code>InsecureSkipVerify</code>), then with a client that trusts only <code>root.pem</code>. Show that the interception now fails and the real server works.</span></label></li>
+  <li><label><input type="checkbox"><span>With the full-chain certificate from the previous step still in <code>certs/</code>, add <code>127.0.0.1 api.nexashop.example</code> to your hosts file and run <code>python certmon.py --cafile root.pem --port 8443 api.nexashop.example</code>, then <code>python certmon.py --file fullchain.pem</code>. A fresh seven-day leaf prints OK at 100%. Regenerate the leaf with <code>age_days=6</code> (a day left of seven, 14%), copy the new <code>fullchain.pem</code> and <code>leaf.key</code> into <code>certs/</code>, restart <code>b1-09-edge</code>, and confirm WARN; with <code>age_days=6.5</code> confirm CRITICAL. Then say in one sentence what a fixed 21-day threshold would have printed on the very first run.</span></label></li>
+  <li><label><input type="checkbox"><span>Install the <code>step</code> CLI from Smallstep, then bootstrap it against <code>step-ca</code> (<code>step ca bootstrap --ca-url https://localhost:9000 --fingerprint &lt;fp&gt;</code>; the fingerprint and the generated provisioner password are in <code>docker compose logs step-ca</code>), issue a two-hour certificate with <code>step ca certificate localhost lab.crt lab.key --not-after 2h</code>, and run <code>python certmon.py --file lab.crt</code> every ten minutes. Watch the percentage fall, then renew with <code>step ca renew lab.crt lab.key</code> and watch it reset.</span></label></li>
+  <li><label><input type="checkbox"><span>Add a CI check (grep or Semgrep) that fails on <code>verify=False</code> and <code>InsecureSkipVerify</code> and prove it catches the original lab client.</span></label></li>
+</ul>
+<p><strong>Expected output (excerpt).</strong></p>
+<pre><code class="language-bash">$ openssl verify -CAfile root.pem leaf.pem
+error 20 at 0 depth lookup: unable to get local issuer certificate
+$ openssl verify -CAfile root.pem -untrusted issuing.pem -verify_hostname www.nexashop.example leaf.pem
+error 62 at 0 depth lookup: hostname mismatch
+$ python certmon.py --cafile root.pem --port 8443 api.nexashop.example   # leaf made with age_days=6
+WARN api.nexashop.example: expires &lt;date&gt; 09:12 UTC (1.0 days left, 14% of its life)</code></pre>
+<p><strong>Stretch goals.</strong> Add a Name Constraints extension to the issuing CA (<code>permitted: nexashop.example</code>) and show that a leaf for <code>bank.example</code> fails. Build a CRL with pyca/cryptography's <code>CertificateRevocationListBuilder</code>, revoke the leaf, and check it with <code>openssl verify -crl_check -CRLfile</code>. Point cert-manager in a kind cluster at the lab's internal ACME server and watch it renew a one-hour certificate.</p>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>A certificate is a CA's signed statement binding a public key to names, with an expiry date. It's public; only the matching private key is secret.</li>
+  <li>Validation means: build a path to an anchor you chose, verify every signature, check every date and constraint, check the purpose, match the intended name against the SAN, then prove the peer holds the key.</li>
+  <li>The two inputs that make validation meaningful, the trust anchor and the intended hostname, must come from your side, never from the network.</li>
+  <li>Servers send the leaf plus intermediates. Missing intermediates break strict clients even when browsers look fine.</li>
+  <li>Revocation is weak in practice: checks soft-fail, and only some browsers push revocation data at all. Short lifetimes and one key per service limit the damage instead.</li>
+  <li>Certificate Transparency makes public issuance visible; it only helps if someone monitors their own domains.</li>
+  <li>Public lifetimes fall to 47 days by 2029. ACME automation is not optional, and it also makes changing CA or algorithm cheap. Alert on the share of each certificate's own lifetime that is left, not on a fixed number of days.</li>
+  <li>Never disable verification. Trust the right root instead, and let CI enforce it.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">1. Browsers on laptops work, but Android apps and a Java client fail with "unable to find valid certification path" right after a renewal. Most likely cause?</p>
+    <div class="opts"><button class="opt" data-opt="a">The renewed certificate uses an ECDSA key where the old one used RSA</button><button class="opt" data-opt="b">The server now sends the leaf alone, without the intermediate that signed it</button><button class="opt" data-opt="c">The old certificate's notAfter date passed while clients were connected</button><button class="opt" data-opt="d">The OCSP responder has become unreachable from the carrier's network</button></div>
+    <p class="explain">Browsers often repair a missing intermediate from cache or the AIA URL; many app and Java clients don't, so path building fails. Deploy fullchain.pem.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">2. Which names does a SAN entry of <code>*.nexashop.example</code> match?</p>
+    <div class="opts"><button class="opt" data-opt="a">nexashop.example itself and every name beneath it, at any depth of subdomain</button><button class="opt" data-opt="b">api.nexashop.example and eu.api.nexashop.example, but not the bare parent name</button><button class="opt" data-opt="c">Any name ending in .example, since the star stands for the rest of the name</button><button class="opt" data-opt="d">api.nexashop.example and www.nexashop.example, not the bare parent or deeper names</button></div>
+    <p class="explain">A wildcard is a whole leftmost label and matches exactly one label (RFC 9525). It covers neither the bare parent nor deeper subdomains.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">3. Why does OCSP give weak protection against an attacker who stole a server's private key?</p>
+    <div class="opts"><button class="opt" data-opt="a">Clients soft-fail on silence, so an attacker in the network path just drops the query</button><button class="opt" data-opt="b">OCSP responses are not signed, so the attacker can forge a "good" answer for the stolen key</button><button class="opt" data-opt="c">OCSP only covers root certificates, so a stolen leaf key is never looked up at all</button><button class="opt" data-opt="d">The responder needs a copy of the private key to answer, which leaks it to the CA</button></div>
+    <p class="explain">If the responder can't be reached, most clients proceed. The attacker who matters for revocation is the one positioned to make it unreachable.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">4. A client validates the chain but never compares the hostname. What can an attacker holding any valid certificate from the same trusted CA do?</p>
+    <div class="opts"><button class="opt" data-opt="a">Nothing, because a valid chain already proves which server the client reached</button><button class="opt" data-opt="b">Read the traffic passively but not change it, since the key still belongs to someone else</button><button class="opt" data-opt="c">Present their own certificate and impersonate the intended server to that client</button><button class="opt" data-opt="d">Downgrade the connection to TLS 1.2, and only on clients that still allow that version</button></div>
+    <p class="explain">Chain validation proves "a certificate from a CA I trust". The name check is what makes it "the certificate for this server".</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">5. What does Certificate Transparency actually do?</p>
+    <div class="opts"><button class="opt" data-opt="a">Makes secret issuance visible: browsers reject publicly trusted certificates never logged</button><button class="opt" data-opt="b">Stops a compromised CA from signing a certificate for a domain it was never asked to serve</button><button class="opt" data-opt="c">Revokes a mis-issued certificate in every browser as soon as the entry appears in a log</button><button class="opt" data-opt="d">Proves to clients that a server's private key has not been copied by anyone else</button></div>
+    <p class="explain">CT makes issuance public and browsers require proof of logging. Detection still depends on domain owners monitoring the logs.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">6. For partner mTLS, which trust store should the server use to verify client certificates?</p>
+    <div class="opts"><button class="opt" data-opt="a">The operating system's public roots, because partners may buy from any public CA</button><button class="opt" data-opt="b">One bundle of public roots plus each partner's own CA, shared by every environment</button><button class="opt" data-opt="c">Whatever the partner's certificate presents, then compare its subject CN to an allow-list</button><button class="opt" data-opt="d">A private client-auth CA dedicated to partners, kept separate for each environment</button></div>
+    <p class="explain">Public roots would let anyone with a DV certificate authenticate. A dedicated CA, plus SAN-to-partner authorisation, keeps the trust decision yours.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">7. Internal leaves live for seven days and renew at two thirds of their life. The expiry monitor warns whenever fewer than 21 days remain. What happens?</p>
+    <div class="opts"><button class="opt" data-opt="a">Nothing unusual, because 21 days is a safe margin for any certificate</button><button class="opt" data-opt="b">Every healthy certificate sits in WARN for its whole life, so the alert turns into noise</button><button class="opt" data-opt="c">The alert fires only after a renewal has failed, which is what it was built for</button><button class="opt" data-opt="d">The monitor refuses to run on certificates with less than 30 days of validity</button></div>
+    <p class="explain">A fixed distance ignores the certificate's own lifetime. Alerting on the share of life left (here WARN below 25%, CRITICAL below 10%) stays quiet while renewal works and speaks when it does not.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">Trust anchor</div><div class="back"><span>A certificate or key the relying party trusts directly, usually a root in the trust store. Trusted by placement, not by its self-signature.</span></div></div>
+  <div class="flashcard"><div class="front">TBSCertificate</div><div class="back"><span>The "to be signed" part of an X.509 certificate: all content fields and extensions. The CA signs its DER bytes.</span></div></div>
+  <div class="flashcard"><div class="front">SAN</div><div class="back"><span>Subject Alternative Name: the extension listing DNS names, IPs, URIs the certificate is valid for. The only place hostname checks look.</span></div></div>
+  <div class="flashcard"><div class="front">Basic Constraints</div><div class="back"><span>Says whether a certificate is a CA (CA:TRUE) and how many CA levels may follow (pathLenConstraint). Critical.</span></div></div>
+  <div class="flashcard"><div class="front">EKU serverAuth</div><div class="back"><span>Extended Key Usage OID 1.3.6.1.5.5.7.3.1: the key may authenticate a TLS server. clientAuth (…3.2) is for mTLS clients.</span></div></div>
+  <div class="flashcard"><div class="front">Soft-fail</div><div class="back"><span>Accepting a certificate when its revocation status can't be fetched. Keeps sites up; lets a network attacker suppress revocation.</span></div></div>
+  <div class="flashcard"><div class="front">SCT</div><div class="back"><span>Signed Certificate Timestamp: a CT log's signed promise to publish a certificate. Embedded in public TLS certificates.</span></div></div>
+  <div class="flashcard"><div class="front">ACME dns-01</div><div class="back"><span>Prove domain control by publishing a TXT record at _acme-challenge.&lt;name&gt;. Supports wildcards; DNS credentials become critical secrets.</span></div></div>
+  <div class="flashcard"><div class="front">fullchain.pem</div><div class="back"><span>Convention for the leaf certificate followed by its intermediates. What a TLS server should present. Never include the root.</span></div></div>
+  <div class="flashcard"><div class="front">Lifetime-relative alert</div><div class="back"><span>Expiry alert on the share of a certificate's own validity still left (here WARN under 25%, CRITICAL under 10%), so 7-day and 397-day certificates both alert at the right moment.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · 17:40 IST · one week after the outage · post-mortem">
+<p>The synthetic checker had run green all week. Kabir had shown Grace the new dashboard, every public endpoint listed with its days remaining, each renewal a small blue tick. NexaEdge had renewed twice in staging just to prove it could. The four unread reminder emails had been printed out by somebody and pinned to the corkboard by the coffee machine, under the heading "Never again".</p>
+<p>The post-mortem ran long and ended well. Then, while people were stacking chairs, Priya opened partner-integration-svc on the big screen, looking for something else, and scrolled. She stopped on a file called <code>nexa_jwt.py</code>, the token verifier that partner-reports and the carrier refund endpoints both call, read for a while, and said only, "Hm. We'll come back to this." Then she closed the laptop and went to find more tea.</p>
+<p>Kabir was zipping his bag when his phone lit up on the desk.</p>
+<pre><code class="language-plaintext">#appsec-lab · Lena Kowalski · 17:52
+lovely work on the certs. truly.
+saw what priya was reading: nexa_jwt.py, partner-integration-svc.
+git blame says your second month.
+quick one, don't answer yet: what does it do when the header says "alg": "none"?
+have a nice weekend. i'll send you something on tuesday.</code></pre>
+<p>He sat back down, opened the file, and scrolled to the first place the verifier looked at the token's header. <code>alg = header.get("alg")</code>.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>RFC 5280 — Internet X.509 Public Key Infrastructure Certificate and CRL Profile (2008), especially §4.2 (extensions) and §6 (path validation).</li>
+  <li>RFC 9525 — Service Identity in TLS (2023), obsoleting RFC 6125: SAN-only matching and wildcard rules.</li>
+  <li>RFC 8446 — The Transport Layer Security (TLS) Protocol Version 1.3, §4.4 (Certificate, CertificateVerify).</li>
+  <li>RFC 6960 — Online Certificate Status Protocol (OCSP); RFC 6066 §8 — Certificate Status Request (stapling); RFC 7633 — TLS Feature extension (Must-Staple).</li>
+  <li>RFC 6962 — Certificate Transparency; RFC 9162 — Certificate Transparency Version 2.0.</li>
+  <li>RFC 8555 — Automatic Certificate Management Environment (ACME); RFC 9773 — ACME Renewal Information (ARI) Extension (2025).</li>
+  <li>RFC 7030 — Enrollment over Secure Transport (EST); RFC 8894 — SCEP; RFC 9810 — Certificate Management Protocol (CMP) for enrollment in telecom and industrial PKIs.</li>
+  <li>RFC 8659 — DNS Certification Authority Authorization (CAA) Resource Record; RFC 8657 — CAA Record Extensions for Account URI and ACME Method Binding.</li>
+  <li>RFC 2986 — PKCS #10 Certification Request Syntax; RFC 7292 — PKCS #12.</li>
+  <li>RFC 7469 — Public Key Pinning Extension for HTTP (historic; browsers have removed it). RFC 8915 — Network Time Security for NTP.</li>
+  <li>CA/Browser Forum — Baseline Requirements for the Issuance and Management of Publicly-Trusted TLS Server Certificates; Ballot SC-063 (OCSP optional, CRLs required) and Ballot SC-081 (lifetime reductions to 200, 100 and 47 days).</li>
+  <li>Let's Encrypt, "Ending TLS Client Authentication Certificate Support in 2026" (announcement of 14 May 2025, with later schedule updates); Chrome Root Program Policy (dedicated server-authentication hierarchies).</li>
+  <li>NIST SP 800-57 Part 1 Rev. 5 — Recommendation for Key Management (key lifetimes and cryptoperiods).</li>
+  <li>SPIFFE — Secure Production Identity Framework for Everyone, specification of SPIFFE IDs and X.509-SVIDs.</li>
+  <li>Fox-IT, "Black Tulip" — report on the DigiNotar CA compromise (2012).</li>
+  <li>Mozilla Security Blog — CRLite: browser-side revocation (2020 onward); Chromium documentation on CRLSets and Certificate Transparency policy.</li>
+  <li>pyca/cryptography documentation — X.509 reference and <code>cryptography.x509.verification</code>; Go <code>crypto/x509</code> and <code>crypto/tls</code> package documentation; rustls and x509-parser crate documentation; cert-manager documentation (ACME issuers, Certificate resources); Smallstep <code>step-ca</code> documentation.</li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/07-ssl-tls-certificates-and-validation.md</em></li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/03_pki.md</em></li>
+  <li>Author's course notes: <em>Learning/07-PKI-and-Certificates/01-why-pki-exists.md</em></li>
+  <li>Author's course notes: <em>Learning/07-PKI-and-Certificates/03-pki-components.md</em></li>
+  <li>Author's course notes: <em>Learning/07-PKI-and-Certificates/04-certificate-lifecycle.md</em></li>
+  <li>Author's course notes: <em>Understanding SSL Certificates for Secure Web Connections.md</em></li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch09.html"><small>← Previous</small>Chapter 9 · TLS 1.3 and HTTPS for Developers</a>
+  <a class="next" href="ch11.html"><small>Next →</small>Chapter 11 · Tokens, JOSE/JWT and Secure API Authentication</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

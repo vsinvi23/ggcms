@@ -1,0 +1,197 @@
+{
+  "generatedAt": "2026-08-14T10:05:20.232Z",
+  "chapters": [
+    {
+      "id": "pki-01-why-pki-exists",
+      "corpus": "pki-chapters",
+      "order": "01",
+      "title": "Why PKI Exists",
+      "sectionCount": 13,
+      "qaCount": 5
+    },
+    {
+      "id": "pki-02-cryptography-deep-dive",
+      "corpus": "pki-chapters",
+      "order": "02",
+      "title": "Cryptography Deep Dive",
+      "sectionCount": 14,
+      "qaCount": 6
+    },
+    {
+      "id": "pki-03-pki-components",
+      "corpus": "pki-chapters",
+      "order": "03",
+      "title": "PKI Components",
+      "sectionCount": 17,
+      "qaCount": 6
+    },
+    {
+      "id": "pki-04-certificate-lifecycle",
+      "corpus": "pki-chapters",
+      "order": "04",
+      "title": "The Full Certificate Lifecycle",
+      "sectionCount": 13,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-05-tls-deep-dive",
+      "corpus": "pki-chapters",
+      "order": "05",
+      "title": "TLS Deep Dive",
+      "sectionCount": 12,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-06-enterprise-pki-platforms",
+      "corpus": "pki-chapters",
+      "order": "06",
+      "title": "Enterprise PKI Platforms",
+      "sectionCount": 11,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-07-hybrid-pki",
+      "corpus": "pki-chapters",
+      "order": "07",
+      "title": "Hybrid PKI Architectures, Roots, Cross-Certification, M&A",
+      "sectionCount": 10,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-08-cloud-native-pki",
+      "corpus": "pki-chapters",
+      "order": "08",
+      "title": "Cloud Native PKI: SPIFFE/SPIRE, Service Mesh, and Kubernetes Workload Identity",
+      "sectionCount": 11,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-09-zero-trust-identity",
+      "corpus": "pki-chapters",
+      "order": "09",
+      "title": "Zero Trust Identity",
+      "sectionCount": 11,
+      "qaCount": 7
+    },
+    {
+      "id": "pki-10-mtls-brokerage",
+      "corpus": "pki-chapters",
+      "order": "10",
+      "title": "mTLS Brokerage",
+      "sectionCount": 10,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-11-hsm",
+      "corpus": "pki-chapters",
+      "order": "11",
+      "title": "Hardware Security Modules (HSM)",
+      "sectionCount": 15,
+      "qaCount": 5
+    },
+    {
+      "id": "pki-12-enterprise-challenges",
+      "corpus": "pki-chapters",
+      "order": "12",
+      "title": "Enterprise PKI Challenges at Scale",
+      "sectionCount": 14,
+      "qaCount": 6
+    },
+    {
+      "id": "pki-13-threat-modeling",
+      "corpus": "pki-chapters",
+      "order": "13",
+      "title": "Threat Modeling PKI Systems",
+      "sectionCount": 15,
+      "qaCount": 3
+    },
+    {
+      "id": "pki-14-pki-operations",
+      "corpus": "pki-chapters",
+      "order": "14",
+      "title": "PKI Operations",
+      "sectionCount": 9,
+      "qaCount": 8
+    },
+    {
+      "id": "pki-15-interview-masterclass",
+      "corpus": "pki-chapters",
+      "order": "15",
+      "title": "The PKI/Security Architect Interview Masterclass",
+      "sectionCount": 10,
+      "qaCount": 0
+    },
+    {
+      "id": "pki-16-case-studies",
+      "corpus": "pki-chapters",
+      "order": "16",
+      "title": "Real Enterprise PKI Case Studies",
+      "sectionCount": 13,
+      "qaCount": 5
+    },
+    {
+      "id": "pki-17-future-of-pki",
+      "corpus": "pki-chapters",
+      "order": "17",
+      "title": "The Future of PKI",
+      "sectionCount": 17,
+      "qaCount": 5
+    },
+    {
+      "id": "handbook-01-foundations",
+      "corpus": "crypto-handbook",
+      "order": "01",
+      "title": "Section 1 — Foundational Cryptography",
+      "sectionCount": 23,
+      "qaCount": 0
+    },
+    {
+      "id": "handbook-02-algorithms",
+      "corpus": "crypto-handbook",
+      "order": "02",
+      "title": "Section 2 — Modern Algorithms & Standards",
+      "sectionCount": 20,
+      "qaCount": 0
+    },
+    {
+      "id": "handbook-03-pki",
+      "corpus": "crypto-handbook",
+      "order": "03",
+      "title": "Section 3 — PKI Infrastructure Deep Dive",
+      "sectionCount": 17,
+      "qaCount": 0
+    },
+    {
+      "id": "handbook-04-tls",
+      "corpus": "crypto-handbook",
+      "order": "04",
+      "title": "Section 4 — TLS 1.2 / 1.3 Deep Dive",
+      "sectionCount": 22,
+      "qaCount": 0
+    },
+    {
+      "id": "handbook-05-platform-and-secdev",
+      "corpus": "crypto-handbook",
+      "order": "05",
+      "title": "Section 5 — Platform-Specific Cryptographic Engineering & Secure Development Practices",
+      "sectionCount": 18,
+      "qaCount": 0
+    },
+    {
+      "id": "handbook-06-ops-compliance-cases",
+      "corpus": "crypto-handbook",
+      "order": "06",
+      "title": "Section 6 — Operational Cryptography, DevSecOps, Compliance & Case Studies",
+      "sectionCount": 31,
+      "qaCount": 0
+    },
+    {
+      "id": "handbook-07-pqc",
+      "corpus": "crypto-handbook",
+      "order": "07",
+      "title": "Section 7 — Post-Quantum Cryptography (PQC)",
+      "sectionCount": 29,
+      "qaCount": 0
+    }
+  ]
+}

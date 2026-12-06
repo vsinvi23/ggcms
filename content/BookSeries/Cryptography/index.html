@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cryptography in Practice</title>
+<meta name="description" content="A five-book series that takes developers and architects from their first cipher to designing, operating and evolving enterprise cryptographic systems.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="index.html" class="active">Series</a>
+    <a href="book1/index.html">Book 1 · Manuscript</a>
+    <a href="book1.html">1 · Modern Developers</a>
+    <a href="book2.html">2 · Exploits &amp; Defense</a>
+    <a href="book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="book4.html">4 · Distributed Systems</a>
+    <a href="book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener">
+  <div class="ch-label">A five-book series · Blueprint v1.0</div>
+  <h1>Cryptography in Practice</h1>
+  <p class="epigraph">From your first cipher to the systems a whole company trusts. One fictional enterprise, five books, and every mistake made in the open so you never make it in production.</p>
+  <div class="opener-meta"><span>5 books · ~750 pages</span><span>Python · Go · Rust · C</span><span>70 chapters</span><span>70+ labs</span><span>CADRs in every book</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="80" r="40" fill="none" stroke-width="12"/><rect x="45" y="95" width="110" height="90" rx="14"/><circle cx="100" cy="135" r="12"/><rect x="95" y="140" width="10" height="28"/></svg>
+</section>
+
+<div class="journey"><span class="on">Book 1 · Foundations</span><span class="on">Book 2 · Attack &amp; Defense</span><span class="on">Book 3 · Enterprise</span><span class="on">Book 4 · Distributed + 5 · Future</span></div>
+
+<div class="callout note"><span class="ct">Status</span>
+<p>This is the <b>series blueprint</b>, built to the master author prompt. Each book page holds the chapter-level plan, page allocations, scenarios, labs, figures, CADRs, cross-book dependencies and standards, plus one fully drafted sample walkthrough. <b>Book 1 is also being written in full</b> as an illustrated story manuscript, starting at <a href="book1/index.html">Book 1 · Manuscript</a>. Books 2 to 5 move to manuscript after author approval.</p></div>
+
+<h2 id="why">Why this series exists</h2>
+<p class="dropcap">Most developers meet cryptography the same way: a ticket says "encrypt this field", a search turns up a snippet, the snippet works, and the ticket closes. Months later someone finds the key in a config file, the IV hard-coded to zeros, and the "encryption" doing nothing an attacker would notice. Nobody involved was careless. They were never shown how cryptography fails in real systems, and the textbooks they could have read were written for mathematicians.</p>
+<p>This series is written for the people who actually ship and run the systems: developers, application security engineers, platform and cloud architects, mobile and IoT engineers, penetration testers, and the leaders who sign off on the risk. Mathematics appears only where it explains an implementation choice, and an optional extension is there for readers who want it.</p>
+
+<div class="grid">
+  <div class="card"><h4>Engineering first</h4><p>Every concept arrives through a real problem at NexaSphere, our fictional enterprise, and leaves as working, tested code.</p></div>
+  <div class="card"><h4>Break it to understand it</h4><p>Attacks are reproduced in an isolated lab, the NexaSphere CryptoRange, then traced to a root cause and fixed with a detection rule.</p></div>
+  <div class="card"><h4>Decisions, written down</h4><p>Cryptographic Architecture Decision Records (CADRs) make every major choice explicit: options, trade-offs, validation.</p></div>
+  <div class="card"><h4>Built to change</h4><p>Cryptoagility runs through all five books as an operating capability, not a one-off post-quantum project.</p></div>
+</div>
+
+<h2 id="model">The teaching model</h2>
+<p>Every major scenario walks the same nine stages. Click through them. The sample walkthrough on each book page uses exactly this structure.</p>
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>Scenario</button><button>Architecture</button><button>Threat</button><button>Investigation</button><button>Exploit</button><button>Root cause</button><button>Secure design</button><button>Implementation</button><button>Validation</button></div>
+  <div class="tab-panel"><p><b>Scenario.</b> A business need or an incident: "Partners need to push shipment updates to us", or "a customer saw someone else's order". We state the requirement in business terms first, because cryptography exists to serve it.</p></div>
+  <div class="tab-panel"><p><b>Architecture.</b> The components, data flows and trust boundaries involved, drawn as a diagram. If we can't draw it, we don't understand it well enough to protect it.</p></div>
+  <div class="tab-panel"><p><b>Threat.</b> Who wants what, and what can they reach? We model attackers and assets and turn threats into concrete cryptographic requirements (confidentiality, integrity, authenticity, freshness).</p></div>
+  <div class="tab-panel"><p><b>Investigation.</b> Logs, code, configuration and packet captures. This is how real teams find out what's actually deployed, which is rarely what the design document says.</p></div>
+  <div class="tab-panel"><p><b>Exploit.</b> In the CryptoRange lab only, we demonstrate the weakness with a controlled proof of concept. For constructive chapters this stage becomes "failure mode": what breaks if we get it wrong.</p></div>
+  <div class="tab-panel"><p><b>Root cause.</b> Not "the developer used ECB", but <i>why</i>: an API that made the wrong thing easy, a missing review checklist, a library default, unclear ownership of keys.</p></div>
+  <div class="tab-panel"><p><b>Secure design.</b> The corrected architecture, usually captured in a CADR with the options we rejected and the reasons.</p></div>
+  <div class="tab-panel"><p><b>Implementation.</b> Production-grade code in Python, Go and Rust (C where it matters), using maintained libraries, with educational shortcuts clearly marked.</p></div>
+  <div class="tab-panel"><p><b>Validation.</b> Test vectors, negative tests, property tests, fuzzing, monitoring and the operational runbook. A control we can't verify is a control we hope for.</p></div>
+</div>
+
+<h2 id="books">The five books</h2>
+<div class="grid">
+  <a class="card book-card" href="book1.html"><div class="num">1</div><h3>Cryptography for Modern Developers</h3><p>Primitives, protocols and libraries, used correctly. Told through Kabir, a junior developer, from his first week to leading a crypto code review.</p><div class="pp">~150 pp · Beginner → Practitioner · <b>Full manuscript in progress</b></div></a>
+  <a class="card book-card" href="book2.html"><div class="num">2</div><h3>Cryptographic Exploits, Attacks and Defense Engineering</h3><p>Operation Glass Lantern: an authorized red-team engagement. Every chapter is one finding, from exploit to root cause, defence and detection.</p><div class="pp">~150 pp · Practitioner → Advanced</div></a>
+  <a class="card book-card" href="book3.html"><div class="num">3</div><h3>Enterprise Cryptography Architecture and Key Management</h3><p>KMS, HSMs, enterprise PKI, envelope encryption, tokenization, BYOK and governance, with data protected across its whole lifecycle.</p><div class="pp">~150 pp · Advanced</div></a>
+  <a class="card book-card" href="book4.html"><div class="num">4</div><h3>Cryptography for Distributed Systems and Connected Ecosystems</h3><p>Service mesh, SPIFFE, Kafka, mobile attestation, IoT identity, secure OTA and software supply chain.</p><div class="pp">~150 pp · Advanced → Expert</div></a>
+  <a class="card book-card" href="book5.html"><div class="num">5</div><h3>Cryptoagility, Post-Quantum Readiness and Future-Proof Security</h3><p>Project Meridian: inventory, provider abstraction, hybrid PQC, PKI migration, long-lived data and governance.</p><div class="pp">~150 pp · Expert / Leadership</div></a>
+</div>
+
+<h2 id="nexasphere">NexaSphere: one enterprise, five books</h2>
+<p>NexaSphere is a fictional global connected-commerce and smart-logistics company. Any resemblance to a real organisation is coincidental. It has everything a modern enterprise has to protect: a consumer storefront and wallet, a mobile app, a B2B partner hub, microservices on two clouds, an on-premises datacentre with HSMs, an event backbone, and a fleet of IoT trackers and smart lockers. Use the buttons to switch diagram layers on and off.</p>
+
+<div class="layer-toggles" data-target="svg-series-arch">
+  <button data-layer="flows">Data flows</button>
+  <button data-layer="bounds">Trust boundaries</button>
+  <button data-layer="keys">Key management</button>
+  <button data-layer="attacks" data-off>Attack paths</button>
+</div>
+<figure class="fig" id="fig-s-1">
+<svg id="svg-series-arch" viewBox="0 0 980 560" role="img" aria-labelledby="ts1"><title id="ts1">NexaSphere enterprise reference architecture</title>
+<defs>
+  <marker id="s-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="s-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  <marker id="s-arr-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+</defs>
+<!-- zones -->
+<rect class="d-zone" x="10" y="20" width="170" height="520" rx="12"/><text class="d-label" x="95" y="40" text-anchor="middle">Internet &amp; edge devices</text>
+<rect class="d-zone" x="200" y="20" width="560" height="380" rx="12"/><text class="d-label" x="480" y="40" text-anchor="middle">AWS eu-central-1 / ap-south-1 · Kubernetes</text>
+<rect class="d-zone" x="200" y="415" width="300" height="125" rx="12"/><text class="d-label" x="350" y="435" text-anchor="middle">Frankfurt DC (on-prem)</text>
+<rect class="d-zone" x="515" y="415" width="245" height="125" rx="12"/><text class="d-label" x="637" y="435" text-anchor="middle">Azure (DR + B2B)</text>
+<rect class="d-zone" x="780" y="20" width="190" height="520" rx="12"/><text class="d-label" x="875" y="40" text-anchor="middle">Partners &amp; workforce</text>
+<!-- edge clients -->
+<rect class="d-box" x="30" y="60" width="130" height="44" rx="8" data-tip="B2C web storefront and customer wallet"/><text class="d-text" x="95" y="87" text-anchor="middle">NexaShop (web)</text>
+<rect class="d-box" x="30" y="120" width="130" height="44" rx="8" data-tip="iOS/Android app: wallet, tracking, locker unlock over BLE"/><text class="d-text" x="95" y="147" text-anchor="middle">NexaGo (mobile)</text>
+<rect class="d-box" x="30" y="300" width="130" height="44" rx="8" data-tip="Cellular trackers on parcels: GPS, temperature, tamper"/><text class="d-text" x="95" y="327" text-anchor="middle">NexaTrack (IoT)</text>
+<rect class="d-box" x="30" y="360" width="130" height="44" rx="8" data-tip="Smart parcel lockers with a secure element"/><text class="d-text" x="95" y="387" text-anchor="middle">NexaLocker (IoT)</text>
+<!-- cloud -->
+<rect class="d-box hl" x="220" y="60" width="130" height="104" rx="8" data-tip="API gateway: TLS termination, WAF, OAuth validation, rate limits"/><text class="d-text" x="285" y="105" text-anchor="middle">NexaEdge</text><text class="d-small" x="285" y="122" text-anchor="middle">API gateway</text>
+<rect class="d-box" x="380" y="60" width="110" height="40" rx="8"/><text class="d-text" x="435" y="85" text-anchor="middle">identity-svc</text>
+<rect class="d-box" x="380" y="110" width="110" height="40" rx="8"/><text class="d-text" x="435" y="135" text-anchor="middle">orders-svc</text>
+<rect class="d-box" x="380" y="160" width="110" height="40" rx="8"/><text class="d-text" x="435" y="185" text-anchor="middle">payments-svc</text>
+<rect class="d-box" x="510" y="60" width="110" height="40" rx="8"/><text class="d-text" x="565" y="85" text-anchor="middle">catalog-svc</text>
+<rect class="d-box" x="510" y="110" width="110" height="40" rx="8"/><text class="d-text" x="565" y="135" text-anchor="middle">partner-integ.</text>
+<rect class="d-box" x="510" y="160" width="110" height="40" rx="8"/><text class="d-text" x="565" y="185" text-anchor="middle">notification</text>
+<rect class="d-box" x="640" y="60" width="105" height="40" rx="8" data-tip="Customer identity: OIDC, passkeys"/><text class="d-text" x="692" y="85" text-anchor="middle">NexaID</text>
+<rect class="d-box" x="640" y="110" width="105" height="40" rx="8"/><text class="d-text" x="692" y="135" text-anchor="middle">analytics-svc</text>
+<rect class="d-box" x="220" y="300" width="130" height="44" rx="8"/><text class="d-text" x="285" y="327" text-anchor="middle">telemetry-ingest</text>
+<rect class="d-box" x="220" y="352" width="130" height="36" rx="8"/><text class="d-text" x="285" y="375" text-anchor="middle">device-registry</text>
+<rect class="d-box" x="380" y="230" width="365" height="36" rx="8" data-tip="Kafka event backbone"/><text class="d-text" x="562" y="253" text-anchor="middle">NexaStream (Kafka event backbone)</text>
+<rect class="d-box store" x="380" y="290" width="110" height="44" rx="8"/><text class="d-text" x="435" y="317" text-anchor="middle">PostgreSQL</text>
+<rect class="d-box store" x="505" y="290" width="110" height="44" rx="8"/><text class="d-text" x="560" y="317" text-anchor="middle">Cassandra</text>
+<rect class="d-box store" x="630" y="290" width="115" height="44" rx="8"/><text class="d-text" x="687" y="317" text-anchor="middle">Object store</text>
+<rect class="d-box store" x="380" y="345" width="110" height="40" rx="8"/><text class="d-text" x="435" y="370" text-anchor="middle">MongoDB</text>
+<rect class="d-box store" x="505" y="345" width="240" height="40" rx="8"/><text class="d-text" x="625" y="370" text-anchor="middle">Data lake / backups</text>
+<!-- on prem -->
+<rect class="d-box key" x="215" y="450" width="130" height="40" rx="8" data-tip="Internal key service over cloud KMS and the HSM cluster"/><text class="d-text" x="280" y="475" text-anchor="middle">NexaKMS</text>
+<rect class="d-box key" x="355" y="450" width="130" height="40" rx="8" data-tip="FIPS 140-3 validated HSM cluster"/><text class="d-text" x="420" y="475" text-anchor="middle">HSM cluster</text>
+<rect class="d-box key" x="215" y="498" width="130" height="32" rx="8" data-tip="Offline root of the internal PKI"/><text class="d-small" x="280" y="519" text-anchor="middle">Root CA G1 (offline)</text>
+<rect class="d-box" x="355" y="498" width="130" height="32" rx="8"/><text class="d-small" x="420" y="519" text-anchor="middle">ledger-svc (regulated)</text>
+<rect class="d-box" x="530" y="455" width="215" height="36" rx="8"/><text class="d-text" x="637" y="478" text-anchor="middle">DR replicas · B2B workloads</text>
+<rect class="d-box key" x="530" y="498" width="215" height="32" rx="8"/><text class="d-small" x="637" y="519" text-anchor="middle">Vault (secrets) · issuing CAs</text>
+<!-- partners -->
+<rect class="d-box" x="795" y="60" width="160" height="44" rx="8" data-tip="Suppliers, carriers and banks via the partner hub"/><text class="d-text" x="875" y="87" text-anchor="middle">NexaPartner Hub</text>
+<rect class="d-box" x="795" y="120" width="160" height="40" rx="8"/><text class="d-text" x="875" y="145" text-anchor="middle">Carriers · Suppliers</text>
+<rect class="d-box" x="795" y="175" width="160" height="40" rx="8"/><text class="d-text" x="875" y="200" text-anchor="middle">Banks / PSPs</text>
+<rect class="d-box" x="795" y="300" width="160" height="44" rx="8"/><text class="d-text" x="875" y="327" text-anchor="middle">Corporate IdP</text>
+<rect class="d-box" x="795" y="360" width="160" height="44" rx="8"/><text class="d-text" x="875" y="387" text-anchor="middle">Employees · SRE</text>
+
+<g class="layer" data-layer="flows">
+  <path class="d-flow" d="M160,82 L220,95" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M160,142 L220,128" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M350,95 L380,82" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M350,115 L380,130" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M350,140 L380,178" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M160,322 L220,322" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M160,382 L220,370" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M350,322 L380,255" marker-end="url(#s-arr)"/>
+  <path class="d-flow dash" d="M435,200 L435,230" marker-end="url(#s-arr)"/>
+  <path class="d-flow dash" d="M562,266 L562,290" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M795,82 L620,128" marker-end="url(#s-arr)"/>
+  <path class="d-flow" d="M490,180 L795,195" marker-end="url(#s-arr)"/>
+  <path class="d-flow dash" d="M745,365 L760,470 L745,473" marker-end="url(#s-arr)"/>
+</g>
+<g class="layer" data-layer="bounds">
+  <line class="d-boundary" x1="190" y1="50" x2="190" y2="540"/>
+  <line class="d-boundary" x1="770" y1="50" x2="770" y2="540"/>
+  <line class="d-boundary" x1="200" y1="408" x2="760" y2="408"/>
+  <text class="d-attack-text" x="196" y="300" transform="rotate(-90 196 300)" text-anchor="middle">TB-1 public</text>
+  <text class="d-attack-text" x="776" y="300" transform="rotate(90 776 300)" text-anchor="middle">TB-2 partner</text>
+</g>
+<g class="layer" data-layer="keys">
+  <path class="d-keyflow" d="M280,450 L285,388" marker-end="url(#s-arr-k)"/>
+  <path class="d-keyflow" d="M300,450 L435,385" marker-end="url(#s-arr-k)"/>
+  <path class="d-keyflow" d="M330,450 L430,200" marker-end="url(#s-arr-k)"/>
+  <path class="d-keyflow" d="M345,470 L355,470" />
+  <text class="d-key-text" x="300" y="420">DEK/KEK, signing keys</text>
+</g>
+<g class="layer" data-layer="attacks">
+  <path class="d-attack" d="M95,60 C95,20 285,20 285,58" marker-end="url(#s-arr-a)"/>
+  <text class="d-attack-text" x="190" y="18" text-anchor="middle">forged tokens · TLS downgrade</text>
+  <path class="d-attack" d="M95,404 C95,470 160,520 210,515" marker-end="url(#s-arr-a)"/>
+  <text class="d-attack-text" x="105" y="470">device key extraction</text>
+  <path class="d-attack" d="M875,215 C860,260 780,270 750,250" marker-end="url(#s-arr-a)"/>
+  <text class="d-attack-text" x="800" y="280">partner key compromise</text>
+</g>
+</svg>
+<figcaption><span class="fig-num">Figure S.1</span> NexaSphere reference architecture. Customer channels and devices on the left, two clouds and an on-premises datacentre in the middle, partners and workforce on the right. Hover over components for detail.</figcaption>
+</figure>
+<p class="fig-discussion">Two trust boundaries do most of the work in this series. TB-1 separates everything NexaSphere doesn't control (browsers, phones, field devices) from its platform. TB-2 separates partners, whose keys and security practices NexaSphere can only influence by contract and protocol. The key-management layer shows why NexaKMS sits in the regulated Frankfurt datacentre: every data-encryption key in the cloud is ultimately wrapped by keys that never leave the HSM cluster. Switch on the attack paths to see three threats that open Books 2, 3 and 4.</p>
+
+<h3 id="cast" class="toc">The people you'll work with</h3>
+<div class="grid">
+  <div class="card persona"><div class="av who kabir">KS</div><div><b>Kabir Sethi</b><br><span class="small muted">Junior backend developer (he/him). Joins in Book 1, knowing nothing about crypto. Grows into an engineer who leads reviews.</span></div></div>
+  <div class="card persona"><div class="av who priya">PR</div><div><b>Priya Raman</b><br><span class="small muted">Principal Security Architect. Mentor, whiteboard enthusiast, author of most CADRs.</span></div></div>
+  <div class="card persona"><div class="av who lena">LK</div><div><b>Lena Kowalski</b><br><span class="small muted">AppSec engineer and lead pentester. Runs the CryptoRange and Operation Glass Lantern.</span></div></div>
+  <div class="card persona"><div class="av who marcus">MO</div><div><b>Marcus Ohene</b><br><span class="small muted">Backend lead for orders and payments. Blunt, pragmatic, allergic to slow builds.</span></div></div>
+  <div class="card persona"><div class="av who diego">DA</div><div><b>Diego Alvarez</b><br><span class="small muted">Platform/SRE lead: Kubernetes, mesh, multi-cloud.</span></div></div>
+  <div class="card persona"><div class="av who aiko">AT</div><div><b>Aiko Tanaka</b><br><span class="small muted">Mobile lead for NexaGo.</span></div></div>
+  <div class="card persona"><div class="av who samir">SH</div><div><b>Samir Haddad</b><br><span class="small muted">IoT firmware lead: NexaTrack, NexaLocker.</span></div></div>
+  <div class="card persona"><div class="av who tomas">TR</div><div><b>Tomás Reyes</b><br><span class="small muted">B2B integration architect for the NexaPartner Hub.</span></div></div>
+  <div class="card persona"><div class="av who nadia">NP</div><div><b>Nadia Petrova</b><br><span class="small muted">Data platform lead: databases, backups, data lake.</span></div></div>
+  <div class="card persona"><div class="av who grace">GL</div><div><b>Grace Liu</b><br><span class="small muted">CISO. Owns risk decisions and governance.</span></div></div>
+</div>
+
+<h3 id="evolution" class="toc">How NexaSphere evolves</h3>
+<div class="timeline">
+  <div class="tl-item"><h4>Book 1 · Year 0 → 1: Building it right</h4><p>A scale-up splitting its monolith. ECB tokens, SHA-256 passwords, disabled certificate checks. Kabir arrives, and the foundations get fixed one incident at a time.</p></div>
+  <div class="tl-item"><h4>Book 2 · Operation Glass Lantern</h4><p>An authorized red-team engagement against CryptoRange replicas. Every finding is exploited, root-caused, fixed and turned into a detection.</p></div>
+  <div class="tl-item"><h4>Book 3 · Scaling trust</h4><p>PCI DSS scope, B2B growth, NexaKMS and the HSM cluster, enterprise PKI, tokenization, BYOK, governance, and a key-compromise incident.</p></div>
+  <div class="tl-item"><h4>Book 4 · The connected fabric</h4><p>Service mesh with SPIFFE, protected Kafka payloads, multi-cloud workload identity, device attestation, secure OTA for the IoT fleet, and a signed supply chain.</p></div>
+  <div class="tl-item"><h4>Book 5 · Project Meridian (2027–2035)</h4><p>Cryptographic inventory, a provider abstraction layer, hybrid post-quantum TLS, Root CA G2, re-encryption of long-lived data, and cryptoagility as a permanent capability.</p></div>
+</div>
+
+<h2 id="lifecycle">End-to-end data protection across the lifecycle</h2>
+<p>The author's architectural through-line: data must be protected at every stage of its life, not only "at rest" and "in transit". The matrix shows where each book carries the weight. Filled dots mark primary coverage; half dots mark supporting coverage.</p>
+<div class="table-wrap"><table class="lc-matrix">
+<thead><tr><th>Lifecycle stage</th><th>Engineering focus</th><th>B1</th><th>B2</th><th>B3</th><th>B4</th><th>B5</th></tr></thead>
+<tbody>
+<tr><td><span class="lc creation">Creation</span></td><td>Secure generation, randomness, classification at birth</td><td class="dot full"></td><td class="dot part"></td><td class="dot full"></td><td class="dot part"></td><td class="dot part"></td></tr>
+<tr><td><span class="lc transmission">Transmission</span></td><td>TLS 1.3, mutual TLS, end-to-end encryption</td><td class="dot full"></td><td class="dot full"></td><td class="dot part"></td><td class="dot full"></td><td class="dot full"></td></tr>
+<tr><td><span class="lc processing">Processing</span></td><td>Access control, tokenization, protected computation</td><td class="dot part"></td><td class="dot part"></td><td class="dot full"></td><td class="dot full"></td><td class="dot part"></td></tr>
+<tr><td><span class="lc storage">Storage</span></td><td>Database, object, file and field-level encryption</td><td class="dot full"></td><td class="dot full"></td><td class="dot full"></td><td class="dot full"></td><td class="dot part"></td></tr>
+<tr><td><span class="lc sharing">Sharing</span></td><td>Signed messages, secure APIs, tenant isolation</td><td class="dot full"></td><td class="dot full"></td><td class="dot full"></td><td class="dot full"></td><td class="dot part"></td></tr>
+<tr><td><span class="lc backup">Backup</span></td><td>Backup encryption, recovery-key management</td><td class="dot none"></td><td class="dot part"></td><td class="dot full"></td><td class="dot part"></td><td class="dot part"></td></tr>
+<tr><td><span class="lc deletion">Deletion</span></td><td>Key destruction, cryptographic erasure</td><td class="dot part"></td><td class="dot none"></td><td class="dot full"></td><td class="dot part"></td><td class="dot part"></td></tr>
+<tr><td><span class="lc migration">Migration</span></td><td>Secure transfer, re-encryption, algorithm transitions</td><td class="dot part"></td><td class="dot part"></td><td class="dot full"></td><td class="dot part"></td><td class="dot full"></td></tr>
+</tbody></table></div>
+
+<h2 id="dependencies">How the books depend on each other</h2>
+<p>The books are written to be read in order, but each is self-contained enough for a reader who arrives with the prerequisite knowledge. Arrows show the strongest chapter-level dependencies; the book pages list all of them.</p>
+<figure class="fig" id="fig-s-2">
+<svg viewBox="0 0 960 300" role="img" aria-labelledby="ts2"><title id="ts2">Cross-book dependency map</title>
+<defs><marker id="s-dep" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+<rect class="d-box hl" x="20" y="120" width="150" height="60" rx="10"/><text class="d-text" x="95" y="146" text-anchor="middle">Book 1</text><text class="d-small" x="95" y="163" text-anchor="middle">Primitives &amp; protocols</text>
+<rect class="d-box" x="250" y="30" width="150" height="60" rx="10"/><text class="d-text" x="325" y="56" text-anchor="middle">Book 2</text><text class="d-small" x="325" y="73" text-anchor="middle">Attacks &amp; detection</text>
+<rect class="d-box" x="250" y="210" width="150" height="60" rx="10"/><text class="d-text" x="325" y="236" text-anchor="middle">Book 3</text><text class="d-small" x="325" y="253" text-anchor="middle">KMS · HSM · PKI</text>
+<rect class="d-box" x="510" y="120" width="150" height="60" rx="10"/><text class="d-text" x="585" y="146" text-anchor="middle">Book 4</text><text class="d-small" x="585" y="163" text-anchor="middle">Distributed &amp; IoT</text>
+<rect class="d-box key" x="770" y="120" width="170" height="60" rx="10"/><text class="d-text" x="855" y="146" text-anchor="middle">Book 5</text><text class="d-small" x="855" y="163" text-anchor="middle">Cryptoagility &amp; PQC</text>
+<path class="d-flow" d="M170,140 L250,70" marker-end="url(#s-dep)"/><text class="d-small" x="160" y="95">AEAD, JWT, RNG</text>
+<path class="d-flow" d="M170,160 L250,230" marker-end="url(#s-dep)"/><text class="d-small" x="160" y="215">PKI, FLE, passwords</text>
+<path class="d-flow" d="M400,70 L510,135" marker-end="url(#s-dep)"/><text class="d-small" x="430" y="90">detection</text>
+<path class="d-flow" d="M400,240 L510,165" marker-end="url(#s-dep)"/><text class="d-small" x="425" y="225">KMS, fleet PKI</text>
+<path class="d-flow" d="M660,150 L770,150" marker-end="url(#s-dep)"/><text class="d-small" x="672" y="140">supply chain, OTA</text>
+<path class="d-flow dash" d="M400,55 C600,0 760,60 820,118" marker-end="url(#s-dep)"/><text class="d-small" x="610" y="30">CBOM scanning</text>
+<path class="d-flow dash" d="M400,255 C600,300 760,240 820,182" marker-end="url(#s-dep)"/><text class="d-small" x="600" y="290">key lifecycle, re-encryption</text>
+<path class="d-flow dash" d="M95,180 C95,300 700,300 800,182" marker-end="url(#s-dep)"/>
+<text class="d-small" x="250" y="292">provider abstraction seed (B1 ch13)</text>
+</svg>
+<figcaption><span class="fig-num">Figure S.2</span> Cross-book dependency spine. Solid arrows: direct prerequisites. Dashed arrows: capabilities that Book 5 assembles from every earlier book.</figcaption>
+</figure>
+<p class="fig-discussion">Book 5 is deliberately the convergence point. Cryptoagility needs the inventory habits of Book 2's detection chapter, the key lifecycle of Book 3, the supply-chain signing of Book 4, and the small provider interface Kabir writes in Book 1, Chapter 13. A reader who starts at Book 5 can follow it, but will see constant pointers back.</p>
+
+<h2 id="cadr">Signature feature: Cryptographic Architecture Decision Records</h2>
+<p>Every major architectural scenario ends in a CADR. It is a short, versioned record that a future engineer (or auditor) can read to learn not only what was chosen but why the alternatives lost. The structure is fixed across all five books:</p>
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-Bx-nn</span><span class="title">Template</span><span class="status proposed">Proposed</span></div>
+  <dl>
+    <dt>Problem</dt><dd>The business or security problem, in one paragraph.</dd>
+    <dt>Requirements</dt><dd>Functional, security, performance, compliance and operational requirements.</dd>
+    <dt>Threat model</dt><dd>Assets, adversaries, trust boundaries, and the threats this decision must address.</dd>
+    <dt>Options considered</dt><dd>At least two credible alternatives, described fairly.</dd>
+    <dt>Security trade-offs</dt><dd>What each option protects against, what it doesn't, and what it costs to operate.</dd>
+    <dt>Chosen architecture</dt><dd>The decision, with a diagram reference.</dd>
+    <dt>Implementation approach</dt><dd>Libraries, key handling, configuration, rollout.</dd>
+    <dt>Validation criteria</dt><dd>Tests, metrics and review gates that prove the decision was implemented correctly, plus the trigger for revisiting it.</dd>
+  </dl>
+</div>
+
+<h2 id="conventions">Reading conventions</h2>
+<div class="grid">
+  <div class="card"><h4>Provenance tags</h4><p><span class="tag est">Established practice</span> <span class="tag prop">Proposed architecture</span> <span class="tag exp">Experimental</span> <span class="tag rec">Author recommendation</span> <span class="tag hist">Historical</span></p></div>
+  <div class="card"><h4>Levels in every chapter</h4><p><span class="level l1">Level 1 · Intuition</span> <span class="level l2">Level 2 · Mechanics</span> <span class="level l3">Level 3 · Engineering</span> <span class="level l4">Level 4 · Expert</span></p></div>
+  <div class="card"><h4>Code you can trust</h4><div class="callout edu" style="margin:.4rem 0"><span class="ct">Educational code</span><p class="small">Simplified to teach one idea.</p></div><div class="callout prod" style="margin:.4rem 0"><span class="ct">Production guidance</span><p class="small">What to ship.</p></div></div>
+  <div class="card"><h4>Offensive content</h4><div class="callout danger" style="margin:.4rem 0"><span class="ct">Authorized lab use only</span><p class="small">All attacks run in the isolated NexaSphere CryptoRange.</p></div></div>
+</div>
+
+<h2 id="standards">Core standards the series builds on</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Area</th><th>Standards and guidance</th></tr></thead>
+<tbody>
+<tr><td>Primitives</td><td>FIPS 197 (AES), FIPS 180-4 / 202 (SHA-2 / SHA-3), FIPS 198-1 (HMAC), FIPS 186-5 (signatures), SP 800-38D (GCM), RFC 8439 (ChaCha20-Poly1305), RFC 7748 / 8032 (X25519 / EdDSA), RFC 5869 (HKDF), RFC 9180 (HPKE)</td></tr>
+<tr><td>Randomness &amp; keys</td><td>SP 800-90A Rev.1 / 90B / 90C, SP 800-57 Part 1 Rev.5, SP 800-131A Rev.2, SP 800-108</td></tr>
+<tr><td>Passwords &amp; identity</td><td>RFC 9106 (Argon2), SP 800-63B, OWASP Password Storage Cheat Sheet, W3C WebAuthn, FIDO2</td></tr>
+<tr><td>Protocols &amp; PKI</td><td>RFC 8446 (TLS 1.3), RFC 5280 (X.509), RFC 6960 (OCSP), RFC 9162 (CT v2), RFC 8555 (ACME), RFC 7515–7519 (JOSE/JWT), RFC 8725 (JWT BCP), RFC 9700 (OAuth 2.0 Security BCP)</td></tr>
+<tr><td>Enterprise &amp; compliance</td><td>FIPS 140-3, PKCS#11, KMIP, PCI DSS v4.0.1, ISO/IEC 27001:2022, SP 800-207 (Zero Trust), OWASP ASVS</td></tr>
+<tr><td>Distributed &amp; supply chain</td><td>SPIFFE, RFC 8705 / 8693 / 9449, RFC 9420 (MLS), RFC 7030 (EST), TUF, Uptane, SLSA v1.0, Sigstore, SP 800-218 (SSDF)</td></tr>
+<tr><td>Post-quantum &amp; agility</td><td>FIPS 203 / 204 / 205, SP 800-208, SP 800-227, NIST IR 8547 (draft), CNSA 2.0, CycloneDX 1.6 CBOM, ETSI TS 103 744</td></tr>
+</tbody></table></div>
+
+<h2 id="approval">Approval gates</h2>
+<div class="approval">
+<p><b>Author decisions before manuscript development of Books 2 to 5.</b> Tick as you approve. Your progress is saved in this browser.</p>
+<ul class="checklist" data-key="series-approval">
+  <li><label><input type="checkbox"> Series positioning and the five book titles</label></li>
+  <li><label><input type="checkbox"> NexaSphere as the single running case study, plus the cast (including Kabir Sethi as the Book 1 protagonist)</label></li>
+  <li><label><input type="checkbox"> The story-driven, four-level (intuition → expert) manuscript style shown in the Book 1 manuscript</label></li>
+  <li><label><input type="checkbox"> Chapter plans and page allocations on each book page</label></li>
+  <li><label><input type="checkbox"> Lab strategy (CryptoRange) and the offensive-content framing</label></li>
+  <li><label><input type="checkbox"> CADR format</label></li>
+  <li><label><input type="checkbox"> End-to-end data-lifecycle coverage matrix</label></li>
+  <li><label><input type="checkbox"> Book 1 manuscript reviewed, so Books 2 to 5 can proceed</label></li>
+</ul>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice series · Blueprint v1.0 — pending author approval. NexaSphere and all characters are fictional.</div>
+</main>
+</div>
+<script src="assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,2183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 5 — Symmetric Encryption and AEAD</title>
+<meta name="description" content="Chapter 5 of Cryptography for Modern Developers: block and stream ciphers, modes of operation, why CBC needs a MAC, and how AES-GCM and ChaCha20-Poly1305 rebuild NexaShop's order-link tokens.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Chapter 5 · Part II · Primitives in Practice</div>
+  <h1>Symmetric Encryption and AEAD</h1>
+  <p class="epigraph"><code>wip: order-link token as compact json + hmac-sha256 tag. 11 tamper tests, all rejected. nobody can edit this.</code> <br>&mdash; Kabir's commit on branch <code>proto/order-token</code>, Sunday 23:14</p>
+  <div class="opener-meta"><span>≈ 55 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-05</span><span>CADR-B1-05</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 260 220" aria-hidden="true">
+    <rect x="40" y="96" width="120" height="96" rx="14"/>
+    <path d="M66 96 V66 a34 34 0 0 1 68 0 V96" fill="none" stroke-width="14"/>
+    <rect x="150" y="40" width="96" height="64" rx="6"/>
+    <path d="M150 40 L198 78 L246 40" fill="none" stroke-width="6"/>
+    <circle cx="100" cy="140" r="12"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="Kaveri room, NexaSphere HQ, Bengaluru · Week 4, Monday 08:47">
+  <p class="dropcap">Kabir had written the idea into NEXA-2093 on Friday, under Priya's line that the handles stay until there is something better, and then he spent his Saturday finding out what better might look like. By Sunday night there was a prototype order-link token in compact JSON, with the HMAC-SHA-256 tag from the webhook fix stapled to the end: order ID, customer email, delivery postcode, expiry. He wrote eleven tamper tests. Every one of them failed in exactly the right way, which is a pleasant thing to watch at eleven at night.</p>
+  <p>On Monday Priya asked for one token. She pasted it into a base64 decoder on the Kaveri room projector without a word, and there it sat in clean readable JSON: an order number, a customer's email address, a Bengaluru postcode, and then forty-three characters of tag that protected all of it from being changed and none of it from being read.</p>
+  <p>&ldquo;Nobody can edit it,&rdquo; she said. &ldquo;I'll give you that. Now forward it to a courier's WhatsApp group and tell me who has read the customer's email address.&rdquo;</p>
+  <p>Kabir had known it was readable when he wrote it. Seeing it on the projector was a different experience.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>That's option A from the first CADR with the ECB stripped off, which makes it worse: tamper-proof and fully readable. It's why every <code>/o/</code> link today is a random handle in the <code>order_links</code> table.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Then why are we touching tokens at all? The handles work. And the last time we encrypted them, that's what got us into trouble.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Because of the last line of that CADR: option B, deferred &ldquo;for stateless use cases&rdquo;. Diego wants the tracking page rendered at NexaEdge during the sale without an <code>order_links</code> lookup on every view. The edge has no table, so the token has to carry its own contents. This time we make it secret <em>and</em> tamper-evident in one operation, in a format we can rotate.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Is there a library function called <code>encrypt_properly</code>?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Nearly. It's called AEAD.</div></div>
+</div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain symmetric encryption, block ciphers and stream ciphers to a non-specialist using an everyday picture.</li>
+  <li>Say exactly why ECB leaks, and recognise the block-splicing attack from Chapter 1 in someone else's code.</li>
+  <li>Describe CBC and CTR, show why both are malleable without a MAC, and name the safe way to combine a cipher with a MAC.</li>
+  <li>Use AES-GCM and ChaCha20-Poly1305 correctly in Python, Go and Rust, including nonces, associated data and error handling.</li>
+  <li>Choose between random and counter nonces, and use the birthday estimate to work out when random ones run out.</li>
+  <li>Design a versioned, rotatable encrypted token format and write the tests that prove it rejects tampering.</li>
+  <li>Spot the expert-level traps: nonce reuse, truncated tags, unverified plaintext, missing key commitment and length leaks.</li>
+</ul>
+
+<h2 id="one-key">One key, two copies <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya's whiteboard already had a drawing on it when Kabir walked in: two stick figures, one box, one key each. &ldquo;Everything in this chapter,&rdquo; she said, tapping the keys with her marker, &ldquo;happens in this picture. Two parties. One shared secret. The same key closes the box and opens it.&rdquo;</p>
+
+<p>That is <strong>symmetric encryption</strong>. The message you start with is the <em>plaintext</em>. The scrambled form that travels or sits in a database is the <em>ciphertext</em>. The recipe that turns one into the other is the <em>cipher</em>, and the secret value that personalises the recipe is the <em>key</em>. Symmetric means the same key works in both directions. In Chapter 6 you will meet the asymmetric world, where locking and unlocking use different keys; for now, assume both sides already share one.</p>
+
+<p>The recipe itself is public. AES has been printed in a NIST standard (FIPS 197) since 2001, and anyone can read every step. This is Kerckhoffs's principle from Chapter 1: publish the design, guard the key. Kabir found that comforting once he thought about it. If the safety of NexaShop depended on nobody reading the source code, it would already be gone.</p>
+
+<figure class="fig art" id="fig-5-1">
+  <svg id="svg-5-1" viewBox="0 0 720 270" role="img" aria-labelledby="t51"><title id="t51">Two people share copies of one key and pass a locked box between them</title>
+    <rect class="i-sand" x="10" y="200" width="700" height="56" rx="12"/>
+    <!-- left person -->
+    <circle class="i-violet" cx="90" cy="92" r="28"/>
+    <path class="i-violet" d="M48 196 Q48 132 90 128 Q132 132 132 196 Z"/>
+    <circle class="i-paper" cx="80" cy="88" r="4"/><circle class="i-paper" cx="100" cy="88" r="4"/>
+    <text class="i-text" x="90" y="228" text-anchor="middle">Priya (sender)</text>
+    <!-- key left -->
+    <g data-tip="Copy 1 of the shared secret key">
+      <circle class="i-sun" cx="150" cy="150" r="12"/><rect class="i-sun" x="160" y="146" width="36" height="8" rx="3"/>
+      <rect class="i-sun" x="184" y="154" width="6" height="9"/><rect class="i-sun" x="174" y="154" width="6" height="7"/>
+      <circle class="i-paper" cx="150" cy="150" r="4"/>
+    </g>
+    <!-- plaintext scroll -->
+    <rect class="i-paper i-stroke-violet" x="200" y="56" width="112" height="56" rx="6" stroke-width="2"/>
+    <text class="i-text sm" x="256" y="80" text-anchor="middle">order 881274</text>
+    <text class="i-text sm" x="256" y="98" text-anchor="middle">status: packed</text>
+    <text class="i-text sm" x="256" y="46" text-anchor="middle">plaintext</text>
+    <path class="i-line" d="M312 84 Q330 84 330 120"/>
+    <!-- box -->
+    <g data-tip="Ciphertext: the box can travel through untrusted hands">
+      <rect class="i-sky" x="290" y="124" width="140" height="70" rx="10"/>
+      <rect class="i-coral" x="342" y="146" width="36" height="30" rx="5"/>
+      <path class="i-line" d="M350 146 V136 a10 10 0 0 1 20 0 V146"/>
+      <text class="i-text sm" x="360" y="214" text-anchor="middle">ciphertext in transit</text>
+    </g>
+    <path class="i-line" d="M436 160 L500 160 M492 153 L500 160 L492 167"/>
+    <path class="i-line thin" d="M240 160 L284 160 M276 153 L284 160 L276 167"/>
+    <!-- key right -->
+    <g data-tip="Copy 2 of the same key: symmetric means one key both locks and unlocks">
+      <circle class="i-sun" cx="530" cy="150" r="12"/><rect class="i-sun" x="540" y="146" width="36" height="8" rx="3"/>
+      <rect class="i-sun" x="564" y="154" width="6" height="9"/><rect class="i-sun" x="554" y="154" width="6" height="7"/>
+      <circle class="i-paper" cx="530" cy="150" r="4"/>
+    </g>
+    <!-- right person -->
+    <circle class="i-leaf" cx="630" cy="92" r="28"/>
+    <path class="i-leaf" d="M588 196 Q588 132 630 128 Q672 132 672 196 Z"/>
+    <circle class="i-paper" cx="620" cy="88" r="4"/><circle class="i-paper" cx="640" cy="88" r="4"/>
+    <text class="i-text" x="630" y="228" text-anchor="middle">Kabir (recipient)</text>
+    <!-- eavesdropper -->
+    <circle class="i-rose" cx="360" cy="40" r="16"/>
+    <text class="i-text sm" x="420" y="38">sees only the box</text>
+    <path class="i-line thin" d="M360 58 L360 116" stroke-dasharray="4 4"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.1</span> The symmetric picture. One secret, two copies. Whoever holds a copy can lock and unlock; everyone in between sees only the box.</figcaption>
+</figure>
+<p class="fig-discussion">The drawing does not show how Priya and Kabir ended up with matching keys; that is Chapter 6's whole problem. Nor does it show the person in the middle swapping boxes, cutting one open and gluing it shut, or replaying yesterday's box. A cipher on its own promises only that the middle person cannot read the contents. The distance between that promise and what a service needs is the reason AEAD exists.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Symmetric encryption is a shared padlock key. Both ends hold an identical copy. The lock design is public; only the key is secret. Fast, simple and everywhere: your disk, your Wi-Fi, every HTTPS page after the first few milliseconds, and every encrypted column at NexaSphere uses it.</p>
+<p>One exception to the AEAD story in this chapter: full-disk encryption normally uses AES-XTS (NIST SP 800-38E), a different construction built for fixed-size disk sectors. It has no room for a tag, so it hides data but does not detect tampering.</p>
+</div>
+
+<h3 id="xor" class="toc">A one-minute detour: XOR</h3>
+
+<p>XOR has turned up in passing earlier in the book. From here on it carries real weight, so here it is properly. <strong>XOR</strong>, short for &ldquo;exclusive or&rdquo; and written &oplus; in the figures, looks at two bits and answers 1 when they differ and 0 when they match. Bytes are XORed bit by bit.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>A</th><th>B</th><th>A &oplus; B</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td>0</td><td>0</td></tr>
+    <tr><td>0</td><td>1</td><td>1</td></tr>
+    <tr><td>1</td><td>0</td><td>1</td></tr>
+    <tr><td>1</td><td>1</td><td>0</td></tr>
+  </tbody>
+</table></div>
+
+<p>The property that matters is that XOR undoes itself. Take the letter <code>A</code>, which is the byte <code>0x41</code>, and XOR it with a key byte <code>0x5c</code>. You get <code>0x1d</code>. XOR <code>0x1d</code> with <code>0x5c</code> again and you are back at <code>0x41</code>. Whoever knows the key byte can go in both directions; whoever does not sees only <code>0x1d</code>. A stream cipher is that trick repeated along a long ribbon of key bytes (in Python the operator is <code>^</code>).</p>
+
+<h2 id="codebook">The codebook problem <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>&ldquo;Before we fix anything,&rdquo; Priya said, &ldquo;I want the reason the first version failed, not just the name of the mode.&rdquo; Chapter 1 showed the damage. This is the short version of why.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>ECB, the Electronic Codebook mode, is a soldier's phrasebook. Every common phrase has a fixed code word: ATTACK AT DAWN is always <em>TULIP</em>, RETREAT is always <em>HAMMER</em>. The enemy cannot read TULIP, but after a month of listening they notice that every TULIP is followed by artillery at sunrise. They never needed the key. ECB does this with 16-byte blocks: AES scrambles exactly 16 bytes at a time, ECB chops the message into blocks and scrambles each one separately under the same key, so the same block in gives the same block out, every time. The contents are hidden and the pattern is not.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Is this the penguin?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>This is the penguin. Someone encrypted a bitmap of Tux, the Linux mascot, in ECB, and the bird sat there in the ciphertext, outline, beak and feet. Every cryptographer has seen that picture. I'll draw you a parcel instead.</div></div>
+</div>
+
+<p>Here is her version. Each tile stands for one 16-byte block.</p>
+<figure class="fig art" id="fig-5-2">
+<svg id="svg-5-2" viewBox="0 0 840 260" role="img" aria-labelledby="t52"><title id="t52">A parcel picture encrypted tile by tile in ECB keeps its outline; under an AEAD it becomes noise</title>
+<text class="i-text lg" x="140" y="26" text-anchor="middle">The picture</text>
+<text class="i-text lg" x="420" y="26" text-anchor="middle">ECB: same tile, same code</text>
+<text class="i-text lg" x="700" y="26" text-anchor="middle">AES-GCM: fresh nonce</text>
+<g data-tip="Plaintext: three kinds of tile (background, box, ribbon).">
+<rect class="i-sand" x="20" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="50" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="65" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="80" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="95" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="110" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="125" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="140" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="155" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="170" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="185" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="200" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="215" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="125" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="140" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="125" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="140" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="125" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="140" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="50" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="65" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="80" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="95" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="110" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="125" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="140" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="155" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="170" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="185" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="200" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="215" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="125" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="140" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="125" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="140" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="125" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="140" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="50" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="65" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="80" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="95" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="110" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="125" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="140" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="155" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="170" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="185" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="200" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="215" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="20" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="35" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="50" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="65" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="80" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="95" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="110" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="125" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="140" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="155" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="170" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="185" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="200" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="215" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="230" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="245" y="175" width="14" height="14" rx="2"/>
+</g>
+<g data-tip="ECB is a codebook: every identical input block becomes the identical output block, so the shape survives.">
+<rect class="i-sky" x="300" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="330" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="345" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="360" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="375" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="390" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="405" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="420" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="435" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="450" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="465" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="480" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="495" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="405" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="420" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="70" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="405" y="70" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="420" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="85" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="405" y="85" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="420" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="85" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="330" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="345" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="360" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="375" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="390" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="405" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="420" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="435" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="450" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="465" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="480" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="495" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="115" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="405" y="115" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="420" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="130" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="405" y="130" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="420" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="145" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="405" y="145" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="420" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="330" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="345" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="360" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="375" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="390" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="405" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="420" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="435" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="450" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="465" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="480" y="160" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="495" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="300" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="315" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="330" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="345" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="360" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="375" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="390" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="405" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="420" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="435" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="450" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="465" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="480" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="495" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="510" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="525" y="175" width="14" height="14" rx="2"/>
+</g>
+<g data-tip="With a mode that mixes in a unique nonce and position, equal inputs produce unrelated outputs.">
+<rect class="i-sky" x="580" y="40" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="595" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="610" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="625" y="40" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="640" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="655" y="40" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="670" y="40" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="685" y="40" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="700" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="715" y="40" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="730" y="40" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="745" y="40" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="760" y="40" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="775" y="40" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="790" y="40" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="805" y="40" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="580" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="595" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="610" y="55" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="625" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="640" y="55" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="655" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="670" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="685" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="700" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="715" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="730" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="745" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="760" y="55" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="775" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="790" y="55" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="805" y="55" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="580" y="70" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="595" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="610" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="625" y="70" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="640" y="70" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="655" y="70" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="670" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="685" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="700" y="70" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="715" y="70" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="730" y="70" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="745" y="70" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="760" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="775" y="70" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="790" y="70" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="805" y="70" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="580" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="595" y="85" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="610" y="85" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="625" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="640" y="85" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="655" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="670" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="685" y="85" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="700" y="85" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="715" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="730" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="745" y="85" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="760" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="775" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="790" y="85" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="805" y="85" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="580" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="595" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="610" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="625" y="100" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="640" y="100" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="655" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="670" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="685" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="700" y="100" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="715" y="100" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="730" y="100" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="745" y="100" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="760" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="775" y="100" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="790" y="100" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="805" y="100" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="580" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="595" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="610" y="115" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="625" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="640" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="655" y="115" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="670" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="685" y="115" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="700" y="115" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="715" y="115" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="730" y="115" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="745" y="115" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="760" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="775" y="115" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="790" y="115" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="805" y="115" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="580" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="595" y="130" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="610" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="625" y="130" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="640" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="655" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="670" y="130" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="685" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="700" y="130" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="715" y="130" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="730" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="745" y="130" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="760" y="130" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="775" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="790" y="130" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="805" y="130" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="580" y="145" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="595" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="610" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="625" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="640" y="145" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="655" y="145" width="14" height="14" rx="2"/>
+<rect class="i-violet" x="670" y="145" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="685" y="145" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="700" y="145" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="715" y="145" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="730" y="145" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="745" y="145" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="760" y="145" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="775" y="145" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="790" y="145" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="805" y="145" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="580" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="595" y="160" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="610" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="625" y="160" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="640" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="655" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="670" y="160" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="685" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="700" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="715" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="730" y="160" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="745" y="160" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="760" y="160" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="775" y="160" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="790" y="160" width="14" height="14" rx="2"/>
+<rect class="i-leaf" x="805" y="160" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="580" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="595" y="175" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="610" y="175" width="14" height="14" rx="2"/>
+<rect class="i-rose" x="625" y="175" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="640" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="655" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="670" y="175" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="685" y="175" width="14" height="14" rx="2"/>
+<rect class="i-coral" x="700" y="175" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="715" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sun" x="730" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="745" y="175" width="14" height="14" rx="2"/>
+<rect class="i-mint" x="760" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="775" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sand" x="790" y="175" width="14" height="14" rx="2"/>
+<rect class="i-sky" x="805" y="175" width="14" height="14" rx="2"/>
+</g>
+<path class="i-line" d="M268 115 L292 115 M286 109 L292 115 L286 121"/>
+<path class="i-line" d="M548 115 L572 115 M566 109 L572 115 L566 121"/>
+<text class="i-text sm" x="140" y="210" text-anchor="middle">160 tiles, only 3 distinct values</text>
+<text class="i-text sm" x="420" y="210" text-anchor="middle">still 3 distinct values: shape leaks</text>
+<text class="i-text sm" x="700" y="210" text-anchor="middle">no visible repetition</text>
+<text class="i-text sm" x="420" y="240" text-anchor="middle">Think of each tile as one 16-byte block of data.</text>
+</svg>
+<figcaption><span class="fig-num">Figure 5.2</span> The codebook leak, drawn as a parcel. An original take on the famous &ldquo;ECB picture&rdquo; idea: encrypting each block on its own keeps every repetition, so structure shows through the ciphertext.</figcaption>
+</figure>
+<p class="fig-discussion">The original picture has three kinds of tile and the ECB version still has exactly three. The attacker never learns that the ribbon is yellow, but they see where the ribbon is, how wide the box is and which tiles match. Real data repeats more than people expect: JSON keys, padding, zeroed fields, the same customer number in every token. In the right-hand panel each tile depends on a fresh nonce and its position, so identical inputs come out unrelated.</p>
+
+<p>You can watch this happen in a few lines of Python. Run it once; it is the last time in this book we will call <code>modes.ECB</code> on purpose.</p>
+
+<div class="callout edu"><span class="ct">Educational code, not for production</span>
+<p>This snippet exists only to show the leak. Never ship ECB.</p>
+</div>
+<pre><code class="language-python">import os
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+key = os.urandom(16)
+pt = b"order:000123456;" * 3            # three identical 16-byte blocks
+enc = Cipher(algorithms.AES(key), modes.ECB()).encryptor()
+ct = enc.update(pt) + enc.finalize()
+for i in range(0, len(ct), 16):
+    print(ct[i:i + 16].hex())
+# Three identical lines, one per repeated plaintext block.</code></pre>
+
+<h3 id="root-cause" class="toc">Root cause: the Chapter 1 splice in one paragraph</h3>
+
+<p>Repetition is only half the damage. ECB blocks are <em>independent</em>: nothing ties block 2 to block 1, or block 2 of this token to this token at all. On the night of the 1:40 a.m. call, one ECB key sealed two features, order links and guest tracking links, with the same field layout. The guest tracking page issued its links before it asked for a postcode, so anyone could request one for any order number. Customer 4219 took a block that said <code>ord=000000881275</code> out of such a link and dropped it into her own order link. The server decrypted the Frankenstein token happily, because each block on its own is a perfectly valid AES output. (Figure 1.6 walks through the same attack step by step; Figure 5.3 redraws it with the block contents visible.)</p>
+
+<div class="layer-toggles" data-target="svg-5-3"><button data-layer="blocks">Plaintext layout</button><button data-layer="attack" data-off>Show the attacker</button></div>
+<figure class="fig" id="fig-5-3">
+  <svg id="svg-5-3" viewBox="0 0 900 330" role="img" aria-labelledby="t53"><title id="t53">Splicing ECB blocks from two tokens creates a valid token for someone else's order</title>
+    <defs>
+      <marker id="bk1ch5-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="bk1ch5-arr-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <text class="d-label" x="20" y="28">Token A · customer 4219's order link (her order 881274)</text>
+    <rect class="d-box" x="20" y="38" width="190" height="40" rx="6" data-tip="Block A1: prefix and customer field of her own order link"/><text class="d-text" x="115" y="63" text-anchor="middle">A1</text>
+    <rect class="d-box" x="220" y="38" width="190" height="40" rx="6" data-tip="Block A2: her own order number, 881274"/><text class="d-text" x="315" y="63" text-anchor="middle">A2</text>
+    <rect class="d-box" x="420" y="38" width="190" height="40" rx="6" data-tip="Block A3: expiry date and four bytes of PKCS#7 padding"/><text class="d-text" x="515" y="63" text-anchor="middle">A3</text>
+    <g class="layer" data-layer="blocks">
+      <text class="d-small" x="115" y="96" text-anchor="middle">"NX1|olink|c=4219"</text>
+      <text class="d-small" x="315" y="96" text-anchor="middle">"ord=000000881274"</text>
+      <text class="d-small" x="515" y="96" text-anchor="middle">"exp=20261210" + 4×0x04</text>
+    </g>
+    <text class="d-label" x="20" y="134">Token B · guest tracking link, same key, issued before postcode check</text>
+    <rect class="d-box" x="20" y="144" width="190" height="40" rx="6" data-tip="Block B1: the tracking prefix. Useless to the attacker."/><text class="d-text" x="115" y="169" text-anchor="middle">B1</text>
+    <rect class="d-box hl" x="220" y="144" width="190" height="40" rx="6" data-tip="Block B2 encrypts ord=000000881275. Same key, same layout, same position, so it is byte-for-byte what an order link for 881275 would contain."/><text class="d-text" x="315" y="169" text-anchor="middle">B2</text>
+    <rect class="d-box" x="420" y="144" width="190" height="40" rx="6"/><text class="d-text" x="515" y="169" text-anchor="middle">B3</text>
+    <g class="layer" data-layer="blocks">
+      <text class="d-small" x="115" y="202" text-anchor="middle">"NX1|track|guest␠"</text>
+      <text class="d-small" x="315" y="202" text-anchor="middle">"ord=000000881275"</text>
+      <text class="d-small" x="515" y="202" text-anchor="middle">"exp=20261210" + 4×0x04</text>
+    </g>
+    <rect class="d-zone" x="640" y="30" width="245" height="170" rx="10"/>
+    <text class="d-label" x="652" y="50">orders-svc (ECB tokens)</text>
+    <text class="d-small" x="652" y="74">one key for two features</text>
+    <text class="d-small" x="652" y="92">decrypts each block alone</text>
+    <text class="d-small" x="652" y="110">no integrity check</text>
+    <text class="d-small" x="652" y="128">trusts "c=" for the session</text>
+    <text class="d-small" x="652" y="146">and "ord=" for the data</text>
+    <g class="layer" data-layer="attack">
+      <text class="d-attack-text" x="20" y="246">Spliced token = A1 ‖ B2 ‖ A3</text>
+      <rect class="d-box bad" x="20" y="256" width="190" height="40" rx="6"/><text class="d-text" x="115" y="281" text-anchor="middle">A1</text>
+      <rect class="d-box bad" x="220" y="256" width="190" height="40" rx="6"/><text class="d-text" x="315" y="281" text-anchor="middle">B2</text>
+      <rect class="d-box bad" x="420" y="256" width="190" height="40" rx="6"/><text class="d-text" x="515" y="281" text-anchor="middle">A3</text>
+      <path class="d-attack" d="M315 186 C 330 220, 330 230, 315 254" marker-end="url(#bk1ch5-arr-att)"/>
+      <path class="d-attack" d="M612 276 C 680 276, 740 250, 760 204" marker-end="url(#bk1ch5-arr-att)"/>
+      <text class="d-attack-text" x="650" y="300">decrypts fine:</text>
+      <text class="d-attack-text" x="650" y="318">c=4219 ord=000000881275</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.3</span> The Chapter 1 splice, replayed. Toggle &ldquo;Show the attacker&rdquo; to see customer 4219's order link carry the middle block of a guest tracking link for order 881275.</figcaption>
+</figure>
+<p class="fig-discussion">Her own customer number sits in block 1, so the session check passes, and the order number of someone else's parcel rides in on block 2, borrowed from a token that was never meant to be an order link. No key was broken. The layout was predictable, one key served two features, the mode had no memory between blocks, and nothing checked integrity or ownership. Several weaknesses lined up, which is how most real incidents happen. Hover or tap block B2 to see why it works as a replacement.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So if I just use a better mode, the splice stops working?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>A better mode stops the patterns. Stopping the splice needs integrity. Keep those as two separate questions for the next hour.</div></div>
+</div>
+
+<h2 id="blocks-streams">Blocks and streams <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>There are two families of symmetric cipher, and the difference matters for everything that follows.</p>
+
+<p>A <strong>block cipher</strong> is a keyed scrambler for a fixed-size chunk. AES takes exactly 128 bits (16 bytes) in and produces exactly 128 bits out. For a given key it is a permutation: every possible input block maps to exactly one output block, and the mapping can be run backwards with the same key. AES comes in three key sizes, 128, 192 and 256 bits, which run 10, 12 and 14 internal rounds. The block size is 128 bits for all three; people mix that up constantly. On its own, a block cipher can only encrypt one 16-byte chunk. Everything longer needs a <em>mode of operation</em>, a rule for applying the block cipher repeatedly.</p>
+
+<p>A <strong>stream cipher</strong> works differently. From a key and a <em>nonce</em> (a &ldquo;number used once&rdquo;, which you met in Chapter 3) it generates a long pseudorandom <em>keystream</em>, and the ciphertext is the plaintext XORed with the keystream, byte by byte. To decrypt, generate the same keystream and XOR again. ChaCha20 is the stream cipher you will meet most often today. Some block-cipher modes, notably CTR and the CTR inside GCM, turn AES into a stream cipher too.</p>
+
+<figure class="fig art" id="fig-5-4">
+  <svg id="svg-5-4" viewBox="0 0 760 300" role="img" aria-labelledby="t54"><title id="t54">A block cipher as a stamping press and a stream cipher as a printed keystream ribbon</title>
+    <text class="i-text lg" x="190" y="28" text-anchor="middle">Block cipher: a stamping press</text>
+    <text class="i-text lg" x="570" y="28" text-anchor="middle">Stream cipher: a keystream ribbon</text>
+    <!-- press -->
+    <rect class="i-violet" x="130" y="50" width="120" height="44" rx="8"/>
+    <text class="i-text" x="190" y="77" text-anchor="middle">AES + key</text>
+    <rect class="i-ink" x="182" y="94" width="16" height="30"/>
+    <rect class="i-sun" x="150" y="124" width="80" height="20" rx="4"/>
+    <rect class="i-sand" x="20" y="170" width="340" height="24" rx="6"/>
+    <rect class="i-paper i-stroke-coral" x="40" y="150" width="56" height="20" rx="3" stroke-width="2"/>
+    <text class="i-text sm" x="68" y="164" text-anchor="middle">16 B</text>
+    <rect class="i-coral" x="162" y="150" width="56" height="20" rx="3"/>
+    <text class="i-text sm" x="190" y="164" text-anchor="middle">16 B</text>
+    <rect class="i-rose" x="284" y="150" width="56" height="20" rx="3"/>
+    <text class="i-text sm" x="312" y="164" text-anchor="middle">16 B</text>
+    <path class="i-line" d="M100 220 L280 220 M272 213 L280 220 L272 227"/>
+    <text class="i-text sm" x="190" y="246" text-anchor="middle">fixed-size chunks in, same-size chunks out</text>
+    <text class="i-text sm" x="190" y="266" text-anchor="middle">needs a mode for longer messages</text>
+    <!-- ribbon -->
+    <circle class="i-sky" cx="450" cy="90" r="34"/>
+    <circle class="i-paper" cx="450" cy="90" r="10"/>
+    <text class="i-text sm" x="450" y="142" text-anchor="middle">key + nonce</text>
+    <path class="i-mint" d="M480 76 L740 76 L740 104 L480 104 Z"/>
+    <text class="i-text sm" x="610" y="95" text-anchor="middle">7f 1c a9 03 e2 5b 90 4d 11 ...</text>
+    <rect class="i-paper i-stroke-violet" x="480" y="150" width="260" height="28" rx="4" stroke-width="2"/>
+    <text class="i-text sm" x="610" y="169" text-anchor="middle">P  r  i  c  e  :  4  9  9 ...</text>
+    <text class="i-text lg" x="610" y="204" text-anchor="middle">⊕</text>
+    <rect class="i-coral" x="480" y="214" width="260" height="28" rx="4"/>
+    <text class="i-text sm" x="610" y="233" text-anchor="middle">2f 6e c0 60 87 61 a4 74 28 ...</text>
+    <text class="i-text sm" x="610" y="270" text-anchor="middle">byte-granular, no padding; never reuse the ribbon</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.4</span> Two ways to scramble. A block cipher stamps fixed 16-byte chunks; a stream cipher prints a one-off ribbon of random-looking bytes and XORs it onto the message.</figcaption>
+</figure>
+<p class="fig-discussion">The ribbon picture explains the rule for stream-style encryption that matters most. The ribbon depends only on the key and the nonce, not on your message. Use the same key and nonce twice and you have printed the same ribbon twice; XOR the two ciphertexts together and the ribbon cancels out, leaving the XOR of the two plaintexts. We will come back to this with a live widget in the nonce section. The stamping press has the opposite weakness: it has no memory at all, which is exactly the codebook problem.</p>
+
+<h2 id="modes">Modes of operation: how to encrypt more than 16 bytes <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya wiped half the board and drew three rows of boxes. &ldquo;Three modes you need to recognise on sight. One you've met. One you'll find in every legacy codebase. One that's the engine inside everything modern.&rdquo;</p>
+
+<p><strong>ECB</strong> encrypts each block alone. We have covered why that fails.</p>
+
+<p><strong>CBC</strong> (Cipher Block Chaining, NIST SP 800-38A) fixes the codebook problem by XORing each plaintext block with the previous ciphertext block before encrypting it. The first block has no predecessor, so it is XORed with an <em>initialisation vector</em> (IV), a random 16-byte value sent alongside the ciphertext. Now identical plaintext blocks produce different ciphertext, because each depends on everything before it. CBC needs the plaintext padded to a multiple of 16 bytes (usually PKCS#7: if you need five bytes of padding, add five bytes of value <code>0x05</code>). Encryption is inherently sequential. And the IV must be unpredictable, not merely unique: the BEAST attack against TLS 1.0 in 2011 worked because the IV for the next record was the last ciphertext block of the previous one, which an attacker could see in advance.</p>
+
+<p><strong>CTR</strong> (Counter mode, also SP 800-38A) turns AES into a stream cipher. Encrypt a counter block (nonce plus block number) to get 16 bytes of keystream, increment, repeat, and XOR the keystream onto the plaintext. No padding, fully parallel, random access to any position. Its one rule is absolute: a counter block must never be used twice under the same key.</p>
+
+<figure class="fig" id="fig-5-5">
+  <svg id="svg-5-5" viewBox="0 0 900 400" role="img" aria-labelledby="t55"><title id="t55">ECB, CBC and CTR modes compared</title>
+    <defs><marker id="bk1ch5-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <!-- ECB -->
+    <text class="d-label" x="20" y="24">ECB · each block alone</text>
+    <g>
+      <rect class="i-sand" x="40" y="36" width="90" height="26" rx="4"/><text class="i-text sm" x="85" y="54" text-anchor="middle">P1</text>
+      <rect class="i-sand" x="200" y="36" width="90" height="26" rx="4"/><text class="i-text sm" x="245" y="54" text-anchor="middle">P2</text>
+      <rect class="i-sand" x="360" y="36" width="90" height="26" rx="4"/><text class="i-text sm" x="405" y="54" text-anchor="middle">P3 = P1</text>
+      <rect class="d-box" x="40" y="76" width="90" height="26" rx="4"/><text class="d-text" x="85" y="94" text-anchor="middle">AES_K</text>
+      <rect class="d-box" x="200" y="76" width="90" height="26" rx="4"/><text class="d-text" x="245" y="94" text-anchor="middle">AES_K</text>
+      <rect class="d-box" x="360" y="76" width="90" height="26" rx="4"/><text class="d-text" x="405" y="94" text-anchor="middle">AES_K</text>
+      <rect class="i-violet" x="40" y="116" width="90" height="26" rx="4"/><text class="i-text sm" x="85" y="134" text-anchor="middle">C1</text>
+      <rect class="i-sky" x="200" y="116" width="90" height="26" rx="4"/><text class="i-text sm" x="245" y="134" text-anchor="middle">C2</text>
+      <rect class="i-violet" x="360" y="116" width="90" height="26" rx="4" data-tip="Same plaintext block, same ciphertext block: the leak"/><text class="i-text sm" x="405" y="134" text-anchor="middle">C3 = C1 !</text>
+      <path class="d-flow" d="M85 62 V74 M245 62 V74 M405 62 V74 M85 102 V114 M245 102 V114 M405 102 V114"/>
+      <text class="d-attack-text" x="480" y="94">leaks equal blocks · splice-able · never use</text>
+    </g>
+    <!-- CBC -->
+    <text class="d-label" x="20" y="172">CBC · chain previous ciphertext (random IV)</text>
+    <rect class="i-sun" x="20" y="186" width="60" height="26" rx="4" data-tip="IV: 16 random, unpredictable bytes, sent with the ciphertext"/><text class="i-text sm" x="50" y="204" text-anchor="middle">IV</text>
+    <rect class="i-sand" x="120" y="186" width="90" height="26" rx="4"/><text class="i-text sm" x="165" y="204" text-anchor="middle">P1</text>
+    <rect class="i-sand" x="300" y="186" width="90" height="26" rx="4"/><text class="i-text sm" x="345" y="204" text-anchor="middle">P2</text>
+    <rect class="i-sand" x="480" y="186" width="90" height="26" rx="4"/><text class="i-text sm" x="525" y="204" text-anchor="middle">P3 + pad</text>
+    <circle class="d-box" cx="165" cy="232" r="9"/><text class="d-small" x="165" y="236" text-anchor="middle">⊕</text>
+    <circle class="d-box" cx="345" cy="232" r="9"/><text class="d-small" x="345" y="236" text-anchor="middle">⊕</text>
+    <circle class="d-box" cx="525" cy="232" r="9"/><text class="d-small" x="525" y="236" text-anchor="middle">⊕</text>
+    <rect class="d-box" x="120" y="252" width="90" height="26" rx="4"/><text class="d-text" x="165" y="270" text-anchor="middle">AES_K</text>
+    <rect class="d-box" x="300" y="252" width="90" height="26" rx="4"/><text class="d-text" x="345" y="270" text-anchor="middle">AES_K</text>
+    <rect class="d-box" x="480" y="252" width="90" height="26" rx="4"/><text class="d-text" x="525" y="270" text-anchor="middle">AES_K</text>
+    <rect class="i-violet" x="120" y="292" width="90" height="26" rx="4"/><text class="i-text sm" x="165" y="310" text-anchor="middle">C1</text>
+    <rect class="i-sky" x="300" y="292" width="90" height="26" rx="4"/><text class="i-text sm" x="345" y="310" text-anchor="middle">C2</text>
+    <rect class="i-mint" x="480" y="292" width="90" height="26" rx="4"/><text class="i-text sm" x="525" y="310" text-anchor="middle">C3</text>
+    <path class="d-flow" d="M165 212 V222 M345 212 V222 M525 212 V222 M165 241 V250 M345 241 V250 M525 241 V250 M165 278 V290 M345 278 V290 M525 278 V290"/>
+    <path class="d-flow" d="M50 212 V232 H154" marker-end="url(#bk1ch5-arr2)"/>
+    <path class="d-flow" d="M210 305 H260 V232 H334" marker-end="url(#bk1ch5-arr2)"/>
+    <path class="d-flow" d="M390 305 H440 V232 H514" marker-end="url(#bk1ch5-arr2)"/>
+    <text class="d-small" x="610" y="232">sequential encryption · needs padding</text>
+    <text class="d-attack-text" x="610" y="252">malleable · padding oracles · needs a MAC</text>
+    <!-- CTR -->
+    <text class="d-label" x="20" y="346">CTR · encrypt a counter, XOR the keystream</text>
+    <rect class="d-box key" x="40" y="358" width="150" height="26" rx="4" data-tip="Counter block = nonce ‖ block number. Must never repeat under one key."/><text class="d-text" x="115" y="376" text-anchor="middle">AES_K(N‖1) ⊕ P1</text>
+    <rect class="d-box key" x="210" y="358" width="150" height="26" rx="4"/><text class="d-text" x="285" y="376" text-anchor="middle">AES_K(N‖2) ⊕ P2</text>
+    <rect class="d-box key" x="380" y="358" width="150" height="26" rx="4"/><text class="d-text" x="455" y="376" text-anchor="middle">AES_K(N‖3) ⊕ P3</text>
+    <text class="d-small" x="550" y="370">parallel · no padding · random access</text>
+    <text class="d-attack-text" x="550" y="388">malleable · counter reuse is fatal</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.5</span> Three classic modes. ECB repeats; CBC chains; CTR streams. None of the three detects tampering by itself.</figcaption>
+</figure>
+<p class="fig-discussion">Every mode in this figure is about confidentiality only. CBC and CTR both fix the codebook leak, and both stay wide open to someone who edits the ciphertext; the red text on the right of each row says so. That is not an implementation bug, it is what these modes are. The next section shows the editing attack concretely.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Mode</th><th>Hides patterns?</th><th>Detects tampering?</th><th>IV / nonce rule</th><th>Verdict in 2026</th></tr></thead>
+  <tbody>
+    <tr><td>ECB</td><td>No</td><td>No</td><td>none</td><td>Never</td></tr>
+    <tr><td>CBC</td><td>Yes</td><td>No</td><td>random and unpredictable</td><td>Legacy interop only, with Encrypt-then-MAC</td></tr>
+    <tr><td>CTR</td><td>Yes</td><td>No</td><td>unique per key</td><td>Building block, not a product</td></tr>
+    <tr><td>GCM, CCM (AEAD)</td><td>Yes</td><td>Yes</td><td>unique per key</td><td>Default (GCM); CCM for constrained radios</td></tr>
+    <tr><td>ChaCha20-Poly1305 (AEAD)</td><td>Yes</td><td>Yes</td><td>unique per key</td><td>Default where AES hardware is absent</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="cbc-needs-mac">Why CBC (and CTR) need a MAC <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Lena Kowalski joined them after lunch with a laptop and the grin she wore whenever she was about to break something she was allowed to break. &ldquo;CryptoRange, container <code>legacy-refunds</code>,&rdquo; she said. &ldquo;An exact replica of the old refund-note service from before Kabir's time. AES-CTR, random nonce, no MAC. Encrypted, and the team was very proud of that. Watch.&rdquo;</p>
+
+<p>The refund note decrypted to <code>refund=0100.00;cur=EUR</code>. Lena did not have the key. She knew, from the API documentation, that the amount always starts at byte offset 7. She XORed one byte of the ciphertext at that offset with <code>'0' XOR '9'</code>, sent it back, and the service happily approved a refund of 9100 euros.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Wait. You changed the plaintext without decrypting anything?</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>Stream ciphers are just XOR. Flip a bit in the ciphertext, the same bit flips in the plaintext. I don't need to read the message to edit it, I just need to know where the interesting part lives. Documentation is very helpful for attackers.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>This is called malleability. Confidentiality says &ldquo;you can't read it&rdquo;. It says nothing about &ldquo;you can't change it&rdquo;.</div></div>
+</div>
+
+<p>CBC is malleable in a slightly messier way. Decryption computes <code>P[i] = AES⁻¹(C[i]) XOR C[i-1]</code>. Flip a bit in ciphertext block <code>C[i-1]</code> and two things happen: plaintext block <code>i-1</code> turns to garbage (AES scrambles it completely), and the exact same bit flips in plaintext block <code>i</code>. Flip a bit in the IV and you edit the first block cleanly with no garbage at all. If the first block holds a user ID or a role, that is an escalation.</p>
+
+<figure class="fig" id="fig-5-6">
+  <svg id="svg-5-6" viewBox="0 0 900 300" role="img" aria-labelledby="t56"><title id="t56">Bit flipping in CTR and CBC ciphertext edits the plaintext predictably</title>
+    <defs><marker id="bk1ch5-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+    <text class="d-label" x="20" y="26">CTR / any stream cipher</text>
+    <rect class="d-box" x="20" y="38" width="400" height="30" rx="5"/><text class="d-text" x="220" y="58" text-anchor="middle">ciphertext:  9a 4e 11 ... [3f] ...</text>
+    <rect class="d-box bad" x="20" y="98" width="400" height="30" rx="5" data-tip="Attacker XORs one byte with ('0' XOR '9') = 0x09"/><text class="d-text" x="220" y="118" text-anchor="middle">edited:      9a 4e 11 ... [36] ...</text>
+    <path class="d-attack" d="M220 70 V94" marker-end="url(#bk1ch5-arr3)"/>
+    <text class="d-attack-text" x="232" y="88">XOR 0x09</text>
+    <rect class="i-sand" x="20" y="158" width="400" height="30" rx="5"/><text class="i-text sm" x="220" y="178" text-anchor="middle">decrypts to: refund=9100.00;cur=EUR</text>
+    <path class="d-attack" d="M220 130 V154" marker-end="url(#bk1ch5-arr3)"/>
+    <text class="d-small" x="20" y="214">One flipped ciphertext bit = the same flipped plaintext bit.</text>
+    <text class="d-small" x="20" y="232">No garbage, no error, nothing to notice.</text>
+
+    <text class="d-label" x="480" y="26">CBC</text>
+    <rect class="i-sun" x="480" y="38" width="80" height="30" rx="5"/><text class="i-text sm" x="520" y="58" text-anchor="middle">IV</text>
+    <rect class="d-box bad" x="580" y="38" width="140" height="30" rx="5" data-tip="Attacker flips a bit in ciphertext block C1"/><text class="d-text" x="650" y="58" text-anchor="middle">C1 (bit flipped)</text>
+    <rect class="d-box" x="740" y="38" width="140" height="30" rx="5"/><text class="d-text" x="810" y="58" text-anchor="middle">C2</text>
+    <rect class="i-rose" x="580" y="158" width="140" height="30" rx="5" data-tip="AES decryption of a modified block gives 16 bytes of noise"/><text class="i-text sm" x="650" y="178" text-anchor="middle">P1 = garbage</text>
+    <rect class="i-coral" x="740" y="158" width="140" height="30" rx="5" data-tip="C1 is XORed into P2 after decryption, so the flipped bit lands here exactly"/><text class="i-text sm" x="810" y="178" text-anchor="middle">P2: same bit flipped</text>
+    <path class="d-attack" d="M650 70 V154" marker-end="url(#bk1ch5-arr3)"/>
+    <path class="d-attack" d="M690 70 C 740 100, 790 110, 810 154" marker-end="url(#bk1ch5-arr3)"/>
+    <text class="d-small" x="480" y="214">Flip a bit in the IV and P1 changes cleanly,</text>
+    <text class="d-small" x="480" y="232">with no garbage block at all.</text>
+    <rect class="d-box good" x="250" y="252" width="400" height="34" rx="6"/>
+    <text class="d-ok-text" x="450" y="274" text-anchor="middle">Fix: authenticate the ciphertext and reject before decrypting</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.6</span> Malleability. In a stream mode one flipped bit edits one plaintext bit; in CBC it edits the next block and garbles the current one.</figcaption>
+</figure>
+<p class="fig-discussion">Neither attack needs the key, and neither produces an error the server would notice unless it checks integrity. The fix in the green bar is for the receiver to verify that the ciphertext is exactly what the key holder produced, and to refuse it before any decryption result is used.</p>
+
+<h3 id="padding-oracle" class="toc">The padding oracle, briefly</h3>
+
+<p>CBC has a second, nastier problem. After decryption the receiver must strip the padding, and if the padding is malformed it must report an error. If an attacker can tell &ldquo;bad padding&rdquo; from &ldquo;good padding, bad content&rdquo;, through a different error message, a different HTTP status, or even a different response time, they can decrypt the whole message one byte at a time, by editing the previous block and watching which edits produce valid padding. Serge Vaudenay described this in 2002. It has come back again and again: in ASP.NET in 2010, in TLS as Lucky Thirteen in 2013 (a timing difference of a fraction of a microsecond was enough), and in SSL 3.0 as POODLE in 2014. Book 2 spends a full chapter performing it in CryptoRange. For now the defensive lesson is enough: if the receiver checks a MAC over the ciphertext first, and rejects every bad message with one identical error, the oracle never gets to speak.</p>
+
+<h3 id="composition" class="toc">Combining a cipher with a MAC: the order matters</h3>
+
+<p><span class="tag est">Established practice</span> You learned HMAC in Chapter 4. There are three ways to combine it with a cipher, and history has tested all three:</p>
+
+<ul>
+  <li><strong>Encrypt-then-MAC</strong>: encrypt, then compute the MAC over the IV and ciphertext. The receiver checks the MAC first and never decrypts forged input. This is the only order that is safe generically, and it is what IPsec ESP does.</li>
+  <li><strong>MAC-then-encrypt</strong>: MAC the plaintext, then encrypt both. The receiver must decrypt and unpad before it can check anything, which is precisely where padding oracles live. TLS 1.0 to 1.2 used this for CBC suites; Lucky Thirteen was the bill, and RFC 7366 (2014) later added an Encrypt-then-MAC extension for those CBC suites.</li>
+  <li><strong>Encrypt-and-MAC</strong>: encrypt the plaintext and separately MAC the plaintext. The MAC can leak information about the plaintext (a deterministic MAC reveals repeats). SSH's original <code>hmac-*</code> MACs still work this way; OpenSSH added the <code>*-etm@openssh.com</code> variants to switch to Encrypt-then-MAC.</li>
+</ul>
+
+<p>If you are forced into CBC by a legacy partner, use Encrypt-then-MAC with an independent key for the MAC (derive both from one master with HKDF, as in Chapter 4), cover the IV and any header in the MAC, compare tags in constant time, and return a single error for every failure.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Using one key for both AES-CBC and HMAC, or checking the MAC <em>after</em> decrypting &ldquo;because we need the plaintext anyway&rdquo;. The last time I found this, the helper was called <code>secure_encrypt()</code>, had 100% test coverage, and checked the HMAC on line 40, nine lines after it had unpadded the plaintext on line 31.</p>
+</div>
+
+<h2 id="aead">AEAD: one call, two promises <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya drew a fat envelope on the board. On its front, under a clear plastic window, an address label. Across the flap, a tamper strip printed with a hologram.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>An AEAD is a tamper-evident courier envelope. The contents are hidden (confidentiality). The tamper strip shows whether anyone has opened or swapped anything (integrity). And the address label in the plastic window is readable by every sorting office, but it is laminated into the same tamper seal: peel it off and stick it on a different envelope and the seal breaks. That label is the &ldquo;associated data&rdquo;.</p>
+</div>
+
+<p><strong>AEAD</strong> stands for Authenticated Encryption with Associated Data, and the interface (RFC 5116) is deliberately small:</p>
+
+<ul>
+  <li><code>Seal(key, nonce, plaintext, associated_data)</code> returns ciphertext with a <em>tag</em> attached, usually 16 bytes.</li>
+  <li><code>Open(key, nonce, ciphertext_and_tag, associated_data)</code> returns the plaintext, or a single failure. No partial plaintext, no hint about what was wrong.</li>
+</ul>
+
+<p>The <strong>associated data</strong> (AAD) is authenticated but not encrypted. It is for context that must travel in the clear or that the receiver already knows: a version byte, a key identifier, the name of the database column, the tenant ID, the purpose of the token. If any byte of the AAD differs at Open time, decryption fails exactly as if the ciphertext had been tampered with. That one property kills an entire family of &ldquo;cut and paste&rdquo; attacks: a ciphertext encrypted for the <code>orders.shipping_address</code> column cannot be pasted into <code>orders.gift_message</code>, and an order-link token cannot be replayed as a password-reset token, as long as you put that context in the AAD.</p>
+
+<figure class="fig art" id="fig-5-7">
+  <svg id="svg-5-7" viewBox="0 0 760 300" role="img" aria-labelledby="t57"><title id="t57">An AEAD ciphertext drawn as a courier envelope with a readable label and a tamper seal</title>
+    <rect class="i-sand" x="20" y="250" width="720" height="36" rx="10"/>
+    <g data-tip="Ciphertext: contents hidden from everyone without the key">
+      <rect class="i-sky" x="120" y="60" width="420" height="190" rx="14"/>
+      <path class="i-line" d="M120 72 L330 170 L540 72"/>
+    </g>
+    <g data-tip="Associated data: readable by anyone, but bound into the seal">
+      <rect class="i-paper i-stroke-violet" x="170" y="168" width="200" height="62" rx="6" stroke-width="2.5"/>
+      <text class="i-text sm" x="180" y="188">v2 · kid 0007</text>
+      <text class="i-text sm" x="180" y="206">nexashop/order-link</text>
+      <text class="i-text sm" x="180" y="222">(readable, not secret)</text>
+    </g>
+    <g data-tip="Tag: 16 bytes computed over ciphertext AND associated data">
+      <rect class="i-rose" x="400" y="150" width="110" height="30" rx="15"/>
+      <text class="i-text sm" x="455" y="170" text-anchor="middle">tag · 16 B</text>
+    </g>
+    <circle class="i-sun" cx="630" cy="60" r="26"/>
+    <text class="i-text sm" x="630" y="64" text-anchor="middle">nonce</text>
+    <path class="i-line thin" d="M622 85 L541 112"/>
+    <text class="i-text" x="600" y="140">Open() either</text>
+    <text class="i-text" x="600" y="160">returns the</text>
+    <text class="i-text" x="600" y="180">contents, or</text>
+    <text class="i-text" x="600" y="200">says "no".</text>
+    <text class="i-text sm" x="40" y="40">Swap the label onto another envelope?</text>
+    <text class="i-text sm" x="40" y="56">The seal check fails.</text>
+    <path class="i-line" d="M80 66 Q90 150 168 196"/>
+    <text class="i-text sm" x="380" y="272" text-anchor="middle">One key · one fresh nonce per envelope · one verdict</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.7</span> AEAD as a courier envelope. The label (associated data) is public but sealed in; the tag is the tamper strip; the nonce must be fresh for every envelope.</figcaption>
+</figure>
+<p class="fig-discussion">The label is not secret: a value that must stay hidden belongs inside the envelope, not on it. The nonce sits outside the envelope as well, and that is normal, because nonces are not secret either. What matters is that the same key never sees the same nonce twice.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Use an AEAD and you get secrecy and tamper detection from one function call, with one key, and an extra slot (the associated data) for public context that must not be swapped. The decrypt call either hands back the exact original or refuses. You never see half-decrypted, possibly-forged data.</p>
+</div>
+
+<h3 id="gcm" class="toc">Inside AES-GCM</h3>
+
+<p>AES-GCM (Galois/Counter Mode, NIST SP 800-38D) is the AEAD you will meet most: it protects most HTTPS traffic through TLS 1.3, it is in IPsec, in JWE as <code>A256GCM</code>, and inside the major cloud KMS services. It is CTR mode plus a fast authenticator called GHASH. Two names appear in the figure. <strong>H</strong> is the hash subkey: GCM encrypts a block of 128 zero bits under your key, and the result becomes the key of the authenticator. <strong>J0</strong> is the first counter block: with a 96-bit nonce it is the nonce followed by the 32-bit number 1. The data uses counter blocks from J0+1 onwards, and J0 itself is saved for the tag. Here is the whole machine on one board.</p>
+
+<div class="layer-toggles" data-target="svg-5-8"><button data-layer="keys">Key material</button><button data-layer="tag">Tag path</button><button data-layer="reuse" data-off>Nonce reuse</button></div>
+<figure class="fig" id="fig-5-8">
+  <svg id="svg-5-8" viewBox="0 0 900 420" role="img" aria-labelledby="t58"><title id="t58">AES-GCM internals: counter-mode encryption plus GHASH authentication</title>
+    <defs>
+      <marker id="bk1ch5-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="bk1ch5-arr4k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+      <marker id="bk1ch5-arr4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect class="d-box key" x="20" y="30" width="120" height="36" rx="6" data-tip="128- or 256-bit AES key"/><text class="d-text" x="80" y="53" text-anchor="middle">Key K</text>
+    <rect class="i-sun" x="20" y="100" width="120" height="36" rx="6" data-tip="96-bit nonce, unique per key. Not secret."/><text class="i-text sm" x="80" y="123" text-anchor="middle">Nonce (12 B)</text>
+    <rect class="d-box" x="200" y="100" width="170" height="36" rx="6" data-tip="For a 96-bit nonce, J0 = nonce ‖ 0x00000001"/><text class="d-text" x="285" y="123" text-anchor="middle">J0 = N ‖ 00000001</text>
+    <path class="d-flow" d="M140 118 H196" marker-end="url(#bk1ch5-arr4)"/>
+    <rect class="d-box" x="420" y="100" width="130" height="36" rx="6"/><text class="d-text" x="485" y="123" text-anchor="middle">J0+1, J0+2, …</text>
+    <path class="d-flow" d="M370 118 H416" marker-end="url(#bk1ch5-arr4)"/>
+    <rect class="d-box hl" x="420" y="170" width="130" height="36" rx="6" data-tip="AES in counter mode produces the keystream"/><text class="d-text" x="485" y="193" text-anchor="middle">AES_K → keystream</text>
+    <path class="d-flow" d="M485 136 V166" marker-end="url(#bk1ch5-arr4)"/>
+    <rect class="i-sand" x="620" y="100" width="130" height="36" rx="6"/><text class="i-text sm" x="685" y="123" text-anchor="middle">Plaintext P</text>
+    <circle class="d-box" cx="685" cy="188" r="12"/><text class="d-text" x="685" y="193" text-anchor="middle">⊕</text>
+    <path class="d-flow" d="M685 136 V174 M550 188 H671"/>
+    <rect class="i-violet" x="620" y="236" width="130" height="36" rx="6"/><text class="i-text sm" x="685" y="259" text-anchor="middle">Ciphertext C</text>
+    <path class="d-flow" d="M685 200 V232" marker-end="url(#bk1ch5-arr4)"/>
+    <rect class="i-paper i-stroke-violet" x="200" y="236" width="170" height="36" rx="6" stroke-width="1.5"/><text class="i-text sm" x="285" y="259" text-anchor="middle">AAD (public header)</text>
+    <rect class="d-box hl" x="320" y="320" width="300" height="40" rx="6" data-tip="GHASH: polynomial evaluation over GF(2^128) keyed by H, covering AAD, C and their lengths"/><text class="d-text" x="470" y="345" text-anchor="middle">GHASH_H( AAD ‖ C ‖ lengths )</text>
+    <path class="d-flow" d="M285 272 V300 H400 V316" marker-end="url(#bk1ch5-arr4)"/>
+    <path class="d-flow" d="M685 272 V300 H540 V316" marker-end="url(#bk1ch5-arr4)"/>
+    <g class="layer" data-layer="keys">
+      <rect class="d-box key" x="200" y="30" width="170" height="36" rx="6" data-tip="Hash subkey H: encrypt an all-zero block. Anyone who learns H can forge tags."/><text class="d-text" x="285" y="53" text-anchor="middle">H = AES_K(0¹²⁸)</text>
+      <path class="d-keyflow" d="M140 48 H196" marker-end="url(#bk1ch5-arr4k)"/>
+      <path class="d-keyflow" d="M80 66 V84 H392 V188 H416" marker-end="url(#bk1ch5-arr4k)"/>
+      <path class="d-keyflow" d="M285 66 V80 H600 V300 H600 V316" marker-end="url(#bk1ch5-arr4k)"/>
+      <text class="d-key-text" x="608" y="314">H keys GHASH</text>
+    </g>
+    <g class="layer" data-layer="tag">
+      <rect class="d-box" x="40" y="320" width="200" height="40" rx="6" data-tip="The first counter block is reserved to mask the GHASH output"/><text class="d-text" x="140" y="345" text-anchor="middle">AES_K(J0) mask</text>
+      <path class="d-okflow" d="M260 136 V170 H140 V316" marker-end="url(#bk1ch5-arr4)"/>
+      <circle class="d-box good" cx="700" cy="340" r="12"/><text class="d-text" x="700" y="345" text-anchor="middle">⊕</text>
+      <path class="d-okflow" d="M620 340 H686"/>
+      <path class="d-okflow" d="M140 360 V392 H700 V354"/>
+      <rect class="i-rose" x="740" y="322" width="140" height="36" rx="6"/><text class="i-text sm" x="810" y="345" text-anchor="middle">Tag (16 B)</text>
+      <path class="d-okflow" d="M712 340 H736" marker-end="url(#bk1ch5-arr4)"/>
+      <text class="d-ok-text" x="250" y="408">Tag = GHASH output ⊕ AES_K(J0)</text>
+    </g>
+    <g class="layer" data-layer="reuse">
+      <rect class="d-boundary" x="400" y="90" width="370" height="196" rx="10"/>
+      <text class="d-attack-text" x="420" y="22">Same nonce twice → same keystream:</text>
+      <text class="d-attack-text" x="420" y="38">C1 ⊕ C2 = P1 ⊕ P2</text>
+      <text class="d-attack-text" x="420" y="54">…and two tags under one nonce</text>
+      <text class="d-attack-text" x="420" y="69">let an attacker solve for H → forgeries</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.8</span> AES-GCM on one board. Counter-mode encryption on the right, GHASH authentication along the bottom. Toggle the layers to follow the key material, the tag path, and what nonce reuse breaks.</figcaption>
+</figure>
+<p class="fig-discussion">Switch on the key layer first. One AES key does three jobs: it encrypts a block of zeros to make <code>H</code>, it encrypts <code>J0+1</code>, <code>J0+2</code> and so on to make the keystream, and it encrypts <code>J0</code> to make a one-time mask for the tag. Now switch on the nonce-reuse layer. Repeat a nonce and both the keystream and the mask repeat. The repeated keystream leaks the XOR of the two plaintexts, and the repeated mask lets an attacker recover <code>H</code>, after which they can forge valid tags for messages you never sent. One repeated nonce costs confidentiality <em>and</em> integrity for every message under that key. The optional maths in the Expert corner shows where <code>H</code> falls out; <a href="appendix-b.html">Appendix B</a> builds intuition for the field arithmetic.</p>
+
+<p>The numbers to remember for GCM, all from SP 800-38D: a 96-bit (12-byte) nonce is the recommended size, and other lengths take a slower, less well-behaved path, so do not use them. The tag should be the full 128 bits. A single message may be at most 2<sup>39</sup> − 256 bits, a little under 64 GiB (ChaCha20-Poly1305's 32-bit block counter allows about 256 GiB, 2<sup>38</sup> bytes). And if you pick nonces at random, the standard caps you at 2<sup>32</sup> encryptions per key. More on that cap in a moment.</p>
+
+<h3 id="chacha" class="toc">ChaCha20-Poly1305 and XChaCha20-Poly1305</h3>
+
+<p>AES is fast when the CPU has AES instructions (AES-NI on x86, the Crypto Extensions on ARMv8) and slow or hard to make constant-time when it does not. Daniel J. Bernstein's ChaCha20 is a stream cipher built only from additions, rotations and XORs, which makes it fast in plain software and naturally free of the table-lookup timing leaks that haunt software AES. Paired with the Poly1305 authenticator it forms <strong>ChaCha20-Poly1305</strong>, specified in RFC 8439: 256-bit key, 96-bit nonce, 128-bit tag. TLS 1.3 offers it alongside the AES-GCM suites, and WireGuard uses it exclusively. On a phone or a NexaLocker controller without AES hardware it is the natural choice; on a modern server with AES-NI, AES-GCM is usually a little faster. Either is a good answer.</p>
+
+<p>ChaCha20-Poly1305 has no NIST standard, so it is not a FIPS 140-3 approved algorithm. A regulated NexaSphere workload in the Frankfurt DC that must run in a validated module uses AES-GCM, with the module generating the nonce (more on that in the production notes below). The nonce is the same 96-bit size as GCM's and obeys the same &ldquo;never repeat&rdquo; rule. Poly1305 is a one-time authenticator: the construction derives a fresh Poly1305 key from the first keystream block for every (key, nonce) pair, which is exactly why repeating the nonce is fatal here too.</p>
+
+<p><strong>XChaCha20-Poly1305</strong> extends the nonce to 192 bits (24 bytes) by first deriving a subkey with a function called HChaCha20. With 192 bits, random nonces are safe for any volume you will ever produce, which makes it the friendliest AEAD for stateless services that cannot keep a counter. It is implemented in libsodium, Go's <code>golang.org/x/crypto/chacha20poly1305</code> (<code>NewX</code>) and Rust's <code>chacha20poly1305</code> crate. <span class="tag prop">Proposed</span> Its specification is an IRTF CFRG Internet-Draft, <code>draft-irtf-cfrg-xchacha-03</code>, which at the time of writing has expired without becoming an RFC. Every major library implements the same construction, so this matters for some compliance reviews and to nobody else.</p>
+
+<h2 id="nonces">Nonces: the number you must never repeat <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Kabir asked the question everyone asks. &ldquo;If the nonce isn't secret, why do we care so much about it?&rdquo;</p>
+
+<p>Lena answered by opening the widget she uses for training. &ldquo;Because the nonce is what makes the keystream ribbon different each time. Type two messages. Pretend a bug encrypted them both with the same key and nonce.&rdquo;</p>
+
+<div class="widget" data-widget="nonce-reuse"></div>
+
+<p>The attacker sees only the two ciphertexts. XOR them and the keystream cancels, leaving <code>P1 XOR P2</code>. If the attacker knows or guesses one message (a JSON template, an HTTP header, a fixed prefix like <code>{"oid":</code>), the other falls out. With GCM it is worse, as Figure 5.8 showed: the authentication key leaks too, so a single repeat costs you both promises at once.</p>
+
+<p>Three strategies give you unique nonces, and each one fails in its own way:</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Strategy</th><th>How it works</th><th>Safe volume per key</th><th>How it fails</th></tr></thead>
+  <tbody>
+    <tr><td>Random 96-bit (GCM, ChaCha20-Poly1305)</td><td>12 bytes from the OS CSPRNG for every message</td><td>2<sup>32</sup> messages (SP 800-38D cap for GCM; the same birthday arithmetic applies to ChaCha20-Poly1305, though NIST does not specify it)</td><td>Birthday collisions beyond the cap; broken RNG in a cloned VM</td></tr>
+    <tr><td>Counter (deterministic)</td><td>Fixed 4-byte instance ID plus 8-byte counter, persisted</td><td>Nonce space: 2<sup>64</sup> per instance. The real limit is total data per key; TLS 1.3 rekeys AES-GCM at about 2<sup>35</sup> blocks (RFC 8446 &sect;5.5)</td><td>Counter reset after a crash or restore; two instances with the same ID</td></tr>
+    <tr><td>Random 192-bit (XChaCha20-Poly1305)</td><td>24 random bytes per message</td><td>Effectively unlimited</td><td>Only a broken RNG</td></tr>
+  </tbody>
+</table></div>
+
+<figure class="fig" id="fig-5-9">
+  <svg id="svg-5-9" viewBox="0 0 900 336" role="img" aria-labelledby="t59"><title id="t59">Four ways to build a nonce: random 96 bits, instance ID plus counter, random 192 bits, and the TLS 1.3 per-record IV XOR sequence number</title>
+    <text class="d-label" x="20" y="24">A · Random 96-bit nonce (AES-GCM, ChaCha20-Poly1305)</text>
+    <rect class="i-mint" x="40" y="34" width="240" height="36" rx="6" data-tip="12 bytes from the OS CSPRNG for every message. Stateless, but SP 800-38D caps random GCM nonces at 2^32 messages per key."/><text class="i-text sm" x="160" y="57" text-anchor="middle">12 random bytes</text>
+    <text class="d-small" x="560" y="50">stateless, nothing to persist</text>
+    <text class="d-small" x="560" y="66">cap: 2^32 messages per key</text>
+
+    <text class="d-label" x="20" y="100">B · Instance ID plus counter (deterministic)</text>
+    <rect class="i-sun" x="40" y="110" width="80" height="36" rx="6" data-tip="4 bytes naming this writer. Must be unique per writer for this key, never shared by replicas."/><text class="i-text sm" x="80" y="133" text-anchor="middle">ID · 4 B</text>
+    <rect class="i-sky" x="120" y="110" width="160" height="36" rx="6" data-tip="8-byte counter, reserved durably before a value is handed out. If it ever restarts at zero, nonces repeat."/><text class="i-text sm" x="200" y="133" text-anchor="middle">counter · 8 B</text>
+    <text class="d-small" x="560" y="126">no randomness needed</text>
+    <text class="d-small" x="560" y="142">breaks if the counter resets or an ID repeats</text>
+
+    <text class="d-label" x="20" y="176">C · Random 192-bit nonce (XChaCha20-Poly1305)</text>
+    <rect class="i-violet" x="40" y="186" width="480" height="36" rx="6" data-tip="24 random bytes. At this size random collisions are not a realistic concern at any volume you will produce."/><text class="i-text sm" x="280" y="209" text-anchor="middle">24 random bytes</text>
+    <text class="d-small" x="560" y="202">random is safe at any realistic volume</text>
+    <text class="d-small" x="560" y="218">needs a library that offers XChaCha20</text>
+
+    <text class="d-label" x="20" y="252">D · TLS 1.3 record nonce: IV XOR sequence number</text>
+    <rect class="i-rose" x="40" y="262" width="240" height="36" rx="6" data-tip="RFC 8446 section 5.3: a 12-byte per-connection IV XORed with the 64-bit record sequence number, padded with zeros. Safe because every connection derives fresh keys."/><text class="i-text sm" x="160" y="285" text-anchor="middle">IV ⊕ record counter</text>
+    <text class="d-small" x="560" y="278">new keys and IV for every connection</text>
+    <text class="d-small" x="560" y="294">so the counter never has to survive a restart</text>
+
+    <text class="d-small" x="450" y="324" text-anchor="middle">Every layout obeys one rule: no (key, nonce) pair is ever used twice. They differ in what can go wrong.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.9</span> Four ways to get a unique nonce, drawn to scale in bytes. The XChaCha20 nonce is twice as long, which is what buys it a free pass on volume.</figcaption>
+</figure>
+<p class="fig-discussion">Layout D is protocol design at its best: TLS 1.3 sidesteps the counter-restart problem because every connection derives new keys, so a new connection can safely start counting from zero. An application that keeps one long-lived key does not get that luxury, which is why A and B both need the care described next. Hover or tap a bar to see what it depends on.</p>
+
+<p>Where does 2<sup>32</sup> come from? It is the birthday problem from Chapter 3. With <em>q</em> random 96-bit nonces the chance that any two collide is roughly <em>q</em>²/2<sup>97</sup>. At <em>q</em> = 2<sup>32</sup> (about 4.3 billion messages) that is about 2<sup>−33</sup>, roughly one in eight billion, which NIST judged an acceptable ceiling. Go past it and the risk climbs quadratically. For NexaShop's order links, which run at a couple of million a day, 2<sup>32</sup> is years away. For a telemetry pipeline encrypting every NexaTrack GPS ping, it might be weeks. Try the numbers: pick a nonce size and drag the number of messages sent under one key.</p>
+
+<div class="widget" id="w-bday5"></div>
+
+<p>Unique nonces are not the whole story. AES has a 128-bit block, and the security proofs for GCM weaken as the total number of blocks encrypted under one key grows, whatever the nonce strategy. That is why TLS 1.3 (RFC 8446 &sect;5.5) tells implementations to rekey an AES-GCM connection after about 2<sup>24.5</sup> full-size records, roughly 2<sup>35</sup> blocks. A counter nonce that can never repeat still does not license unlimited data under one key.</p>
+
+<div class="scene" data-place="NexaSphere CryptoRange · replica of telemetry-ingest · 14:30">
+  <p>Lena had one more trick. A CryptoRange copy of an old <code>telemetry-ingest</code> build used counter nonces, which sounded responsible. The counter lived in memory and started at zero whenever the pod started. She ran <code>kubectl rollout restart</code> on the replica, waited for the new pod, and captured the next ten encrypted frames. Then she lined them up against frames captured an hour earlier. The first ten nonces matched exactly. The XOR of the two batches showed long runs of zeros where the JSON field names lined up.</p>
+  <p>&ldquo;Counters are great,&rdquo; she said, &ldquo;right up until something forgets where it was. Pods, VM snapshots, restored backups, two replicas configured from the same Helm values. All of them forget.&rdquo;</p>
+</div>
+
+<h3 id="counters" class="toc">A counter that survives a restart</h3>
+
+<p>A counter is the right answer when you control the writers and can keep state. The nonce space is not the constraint (a 4-byte instance ID plus an 8-byte counter gives 2<sup>64</sup> values per writer). The discipline is: each writer has an ID no other writer shares for this key, the counter is made durable before a value is handed out, and after a crash the writer jumps forward, never back.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Four billion per key is a lot. Does anything at NexaSphere get close?</div></div>
+  <div class="line"><span class="who nadia">NP</span><div class="say"><b class="name">Nadia</b><code>telemetry-ingest</code> does, if you're careless. A NexaTrack device reports every thirty seconds, which is about a million readings a year. A few thousand devices on one long-lived key pass four billion inside twelve months. So that service uses per-day data keys and a counter layout, and somebody owns the rotation job.</div></div>
+</div>
+
+<p>Here is the counter from <code>telemetry-ingest</code>, simplified. It reserves counter values in blocks of about a million, saves the reservation before using any of it, and starts after the saved value when it comes back from a crash, so a restart wastes values instead of repeating them.</p>
+
+<div class="callout edu"><span class="ct">Educational code, not for production</span>
+<p>A teaching sketch of SP 800-38D's deterministic construction. In production keep the reservation in a transactional store, unit-test the crash paths, and prefer per-epoch data keys so a lost counter only ever affects one key.</p>
+</div>
+<pre><code class="language-go">// Package noncectr builds 96-bit GCM nonces as instanceID(4) || counter(8).
+package noncectr
+
+import (
+	"encoding/binary"
+	"errors"
+	"sync"
+)
+
+// Store persists the highest counter value that may have been handed out.
+type Store interface {
+	Load() (uint64, error)
+	Save(uint64) error // must be durable (fsync / committed transaction)
+}
+
+const block = 1 &lt;&lt; 20 // reserve counters in blocks of about one million
+
+type Counter struct {
+	mu       sync.Mutex
+	store    Store
+	instance [4]byte // unique per writer for this key: never shared by replicas
+	next     uint64
+	reserved uint64 // values below this are durably reserved for us
+}
+
+func New(store Store, instance [4]byte) (*Counter, error) {
+	last, err := store.Load()
+	if err != nil {
+		return nil, err
+	}
+	// Anything below `last` may already have been used before a crash: skip it.
+	return &amp;Counter{store: store, instance: instance, next: last, reserved: last}, nil
+}
+
+func (c *Counter) Next() ([12]byte, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var n [12]byte
+	if c.next == c.reserved {
+		if c.reserved &gt; ^uint64(0)-block {
+			return n, errors.New("nonce space exhausted: rotate the key")
+		}
+		if err := c.store.Save(c.reserved + block); err != nil {
+			return n, err // fail closed: never emit an unreserved nonce
+		}
+		c.reserved += block
+	}
+	copy(n[:4], c.instance[:])
+	binary.BigEndian.PutUint64(n[4:], c.next)
+	c.next++
+	return n, nil
+}</code></pre>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Nonce from <code>time.Now().UnixNano()</code>, from a hash of the plaintext, from a database auto-increment that gets reset in staging restores, or a hard-coded 12 zero bytes &ldquo;just for now&rdquo;. All four appear in real code. If you are not certain your counter survives every restart, restore and scale-out, use random nonces within the limit, or use XChaCha20-Poly1305 and stop worrying.</p>
+</div>
+
+<h2 id="token-v2">Building the new order-link token <span class="level l3">Level 3 · Engineering</span></h2>
+
+<div class="callout note"><span class="ct">Threat card</span>
+<ul>
+  <li><b>Who:</b> A2 Link Swapper, who holds many valid tokens of their own and can edit, splice and replay bytes; A1 Caf&eacute; Listener and mail scanners, who read every forwarded link.</li>
+  <li><b>Where:</b> TB1, internet to NexaEdge. A link leaves our control the moment it is emailed or pasted into a chat.</li>
+  <li><b>Must hold:</b> R-07 for the stateless page: any modified byte is rejected, and no order or customer ID is readable by the holder (CADR-B1-05 at the end of the chapter). Ownership checks stay in orders-svc.</li>
+</ul></div>
+
+<p>By three o'clock the whiteboard had stopped being a lecture and become a design. Marcus came back in with a printout of Kabir's prototype and a red pen. Kabir held the marker. Priya mostly drank tea and said &ldquo;why?&rdquo; at irritating but useful intervals.</p>
+
+<p>They wrote the requirements first, in Marcus's blunt style:</p>
+<ol>
+  <li>Nobody without the key can read the order ID or customer ID, and the token carries nothing the status page does not need: no email, no postcode. (Confidentiality and data minimisation.)</li>
+  <li>Nobody can edit, splice or forge a token. (Integrity and authenticity.)</li>
+  <li>A token minted for order links cannot be reused anywhere else, such as the password-reset or locker-pickup flows. (Context binding.)</li>
+  <li>We can rotate keys without breaking every link in every customer's inbox. (Key identifier and version.)</li>
+  <li>A bad token produces one uniform error and a log line, never a stack trace. (No oracles.)</li>
+  <li>Links still expire after seven days, as CADR-B1-01 set. (Freshness is an application rule; encryption does not give it to you.)</li>
+  <li>The token unlocks only the status view. Anything that shows the full delivery address still goes through orders-svc with the ownership or step-up check from CADR-B1-01. (No regression on the first decision.)</li>
+</ol>
+
+<p>Kabir had copied the postcode across from his prototype without thinking. Marcus struck it out in red. NexaEdge renders &ldquo;packed, out for delivery, delivered&rdquo; and an estimated date; it never shows an address, so it has no business holding a postcode, encrypted or not.</p>
+
+<div class="dialogue">
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Before we draw a single byte, say it out loud. Opaque handles already serve every <code>/o/</code> link and give us all seven of those for free. Why does v2 exist?</div></div>
+  <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>For one page. The tracking status view renders at NexaEdge without calling orders-svc, so there's no <code>order_links</code> table to look a handle up in. Taking that database hit on every page view during a sale is a conversation with Diego I don't want to have this week. Everything else stays on handles.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>So v2 is the stateless exception, not the new default. Write exactly that in the CADR, so whoever revisits this knows it was a choice and not an accident.</div></div>
+</div>
+
+<p>I want to underline Priya's question, because it is the one I would keep if you forgot the rest. The safest encryption is the encryption you did not need. Opaque random identifiers are dull, revocable and leak nothing. We come back to this trade-off in Chapter 11 with session tokens and JWTs.</p>
+
+<h3 id="format" class="toc">The byte layout</h3>
+
+<figure class="fig" id="fig-5-10">
+  <svg id="svg-5-10" viewBox="0 0 900 260" role="img" aria-labelledby="t510"><title id="t510">Order-link token v2 byte layout with associated data and tag coverage</title>
+    <rect class="i-sun" x="40" y="80" width="70" height="50" rx="6" data-tip="Format version 0x02, matching the /o/2/ route and the v2 purpose label. Lets us change the design later without guessing."/><text class="i-text sm" x="75" y="102" text-anchor="middle">ver</text><text class="i-text sm" x="75" y="118" text-anchor="middle">1 B</text>
+    <rect class="i-sky" x="110" y="80" width="120" height="50" rx="6" data-tip="Key ID: which key in the keyring sealed this token. Enables rotation."/><text class="i-text sm" x="170" y="102" text-anchor="middle">kid</text><text class="i-text sm" x="170" y="118" text-anchor="middle">4 B, big-endian</text>
+    <rect class="i-mint" x="230" y="80" width="160" height="50" rx="6" data-tip="96-bit random nonce from the OS CSPRNG"/><text class="i-text sm" x="310" y="102" text-anchor="middle">nonce</text><text class="i-text sm" x="310" y="118" text-anchor="middle">12 B random</text>
+    <rect class="i-violet" x="390" y="80" width="280" height="50" rx="6" data-tip="AES-256-GCM ciphertext of the compact JSON payload"/><text class="i-text sm" x="530" y="102" text-anchor="middle">ciphertext</text><text class="i-text sm" x="530" y="118" text-anchor="middle">{"oid","cid","exp"} · n B</text>
+    <rect class="i-rose" x="670" y="80" width="140" height="50" rx="6" data-tip="128-bit GCM tag. Never truncated."/><text class="i-text sm" x="740" y="102" text-anchor="middle">tag</text><text class="i-text sm" x="740" y="118" text-anchor="middle">16 B</text>
+    <path class="d-okflow" d="M40 66 V56 H230 V66"/>
+    <text class="d-ok-text" x="40" y="46">AAD = ver ‖ kid ‖ "nexashop/order-link/v2" (purpose label never sent)</text>
+    <path class="d-keyflow" d="M390 144 V154 H670 V144"/>
+    <text class="d-key-text" x="530" y="172" text-anchor="middle">encrypted (hidden)</text>
+    <path class="d-flow" d="M40 190 V200 H810 V190"/>
+    <text class="d-small" x="425" y="218" text-anchor="middle">tag authenticates every byte above plus the purpose label · whole thing base64url, no padding</text>
+    <text class="d-small" x="425" y="242" text-anchor="middle">overhead: 1 + 4 + 12 + 16 = 33 bytes ≈ 44 base64url characters before the payload</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.10</span> The v2 token layout. A public header (version and key ID), a fresh nonce, the ciphertext and a full tag, with the header and a purpose label bound in as associated data.</figcaption>
+</figure>
+<p class="fig-discussion">Every field earns its place. The version byte means the format can change without guesswork. The key ID lets the receiver find the right key after rotation. The purpose label lives only in the AAD: both sides know it, it costs zero bytes on the wire, and it guarantees a token sealed for order links fails if someone presents it to the locker-pickup endpoint, even if that endpoint wrongly shared the same key. The header is in the AAD too, so an attacker cannot change the key ID or version and have the token still open.</p>
+
+<h3 id="code" class="toc">The code, in three languages</h3>
+
+<p>All three versions do the same thing: look up the current key, generate a random 12-byte nonce, build the header, seal with the header plus purpose label as AAD, and output base64url. Opening reverses it and turns every failure, whatever its cause, into the same <code>InvalidToken</code>. Pick the tab you know; the other two say the same thing in another language.</p>
+
+<div class="callout prod"><span class="ct">Production-shaped code</span>
+<p>This is the sealer that CADR-B1-05 ships, minus logging and metrics. Where the keys come from is covered in the production guidance after the listings.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># ordertoken.py  (pip install "cryptography&gt;=42")
+import base64
+import os
+import struct
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+VERSION = 2                              # format version; matches /o/2/ and the v2 label
+ORDER_LINK = b"nexashop/order-link/v2"
+HEADER = struct.Struct("&gt;BI")          # version (1 byte) + kid (4 bytes, big-endian)
+NONCE_LEN, TAG_LEN = 12, 16
+
+
+class InvalidToken(Exception):
+    """One error for every failure. Never say *why* a token was rejected."""
+
+
+def _b64e(raw: bytes) -&gt; str:
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
+def _b64d(text: str) -&gt; bytes:
+    # validate=True rejects stray characters; the round-trip check rejects
+    # '+', '/', '=' and non-zero trailing bits, so each token has one spelling.
+    raw = base64.b64decode(text + "=" * (-len(text) % 4), altchars=b"-_", validate=True)
+    if _b64e(raw) != text:
+        raise ValueError("non-canonical base64url")
+    return raw
+
+
+class OrderTokenSealer:
+    def __init__(self, keys: dict[int, bytes], current_kid: int,
+                 purpose: bytes = ORDER_LINK) -&gt; None:
+        if any(len(k) != 32 for k in keys.values()):
+            raise ValueError("AES-256-GCM keys must be 32 bytes")
+        if current_kid not in keys:
+            raise ValueError("current_kid has no key in the keyring")
+        self._keys = {kid: AESGCM(k) for kid, k in keys.items()}
+        self._kid = current_kid
+        self._purpose = purpose                 # bound into the AAD, never sent
+
+    def seal(self, payload: bytes) -&gt; str:
+        header = HEADER.pack(VERSION, self._kid)
+        nonce = os.urandom(NONCE_LEN)           # fresh for every token
+        ct = self._keys[self._kid].encrypt(nonce, payload, header + self._purpose)
+        return _b64e(header + nonce + ct)       # ct already ends with the 16-byte tag
+
+    def open(self, token: str) -&gt; bytes:
+        try:
+            raw = _b64d(token)
+        except ValueError:
+            raise InvalidToken from None
+        if len(raw) &lt; HEADER.size + NONCE_LEN + TAG_LEN:
+            raise InvalidToken
+        version, kid = HEADER.unpack_from(raw)
+        aead = self._keys.get(kid)
+        if version != VERSION or aead is None:
+            raise InvalidToken
+        header = raw[:HEADER.size]
+        nonce = raw[HEADER.size:HEADER.size + NONCE_LEN]
+        try:
+            return aead.decrypt(nonce, raw[HEADER.size + NONCE_LEN:], header + self._purpose)
+        except InvalidTag:
+            raise InvalidToken from None</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// Package ordertoken seals NexaShop order-link tokens with AES-256-GCM.
+package ordertoken
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"encoding/base64"
+	"encoding/binary"
+	"errors"
+)
+
+const (
+	version   byte = 2 // format version; matches /o/2/ and the v2 label
+	headerLen      = 5
+	nonceLen       = 12
+	tagLen         = 16
+
+	OrderLink = "nexashop/order-link/v2"
+)
+
+var ErrInvalidToken = errors.New("invalid token") // the only error callers ever see
+
+// Keyring holds one ready-made AEAD per key ID, built once at start-up.
+type Keyring struct {
+	current uint32
+	purpose []byte
+	aeads   map[uint32]cipher.AEAD
+}
+
+// NewKeyring takes 32-byte AES-256 keys (loaded from Vault) indexed by key ID.
+func NewKeyring(purpose string, current uint32, keys map[uint32][]byte) (*Keyring, error) {
+	kr := &amp;Keyring{current: current, purpose: []byte(purpose), aeads: make(map[uint32]cipher.AEAD, len(keys))}
+	for kid, key := range keys {
+		a, err := newAEAD(key)
+		if err != nil {
+			return nil, err
+		}
+		kr.aeads[kid] = a
+	}
+	if _, ok := kr.aeads[current]; !ok {
+		return nil, errors.New("ordertoken: no key for current kid")
+	}
+	return kr, nil
+}
+
+func newAEAD(key []byte) (cipher.AEAD, error) {
+	if len(key) != 32 {
+		return nil, errors.New("ordertoken: key must be 32 bytes")
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCM(block) // 12-byte nonce, 16-byte tag
+}
+
+func header(kid uint32) []byte {
+	h := make([]byte, headerLen)
+	h[0] = version
+	binary.BigEndian.PutUint32(h[1:], kid)
+	return h
+}
+
+func (kr *Keyring) aad(h []byte) []byte {
+	out := make([]byte, 0, len(h)+len(kr.purpose))
+	return append(append(out, h...), kr.purpose...)
+}
+
+func (kr *Keyring) Seal(payload []byte) (string, error) {
+	h := header(kr.current)
+	nonce := make([]byte, nonceLen)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	out := make([]byte, 0, headerLen+nonceLen+len(payload)+tagLen)
+	out = append(out, h...)
+	out = append(out, nonce...)
+	out = kr.aeads[kr.current].Seal(out, nonce, payload, kr.aad(h)) // appends ciphertext||tag
+	return base64.RawURLEncoding.EncodeToString(out), nil
+}
+
+func (kr *Keyring) Open(token string) ([]byte, error) {
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(token)
+	// Strict() still skips CR and LF inside the text, so re-encode and compare:
+	// that makes the spelling canonical, as the Python version does.
+	if err == nil &amp;&amp; base64.RawURLEncoding.EncodeToString(raw) != token {
+		err = ErrInvalidToken
+	}
+	if err != nil || len(raw) &lt; headerLen+nonceLen+tagLen || raw[0] != version {
+		return nil, ErrInvalidToken
+	}
+	aead, ok := kr.aeads[binary.BigEndian.Uint32(raw[1:headerLen])]
+	if !ok {
+		return nil, ErrInvalidToken
+	}
+	h, nonce, ct := raw[:headerLen], raw[headerLen:headerLen+nonceLen], raw[headerLen+nonceLen:]
+	pt, err := aead.Open(nil, nonce, ct, kr.aad(h))
+	if err != nil {
+		return nil, ErrInvalidToken
+	}
+	return pt, nil
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: aes-gcm = "0.10", base64 = "0.22"
+use std::collections::HashMap;
+
+use aes_gcm::{
+    aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+    Aes256Gcm, Nonce,
+};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+
+const VERSION: u8 = 2; // format version; matches /o/2/ and the v2 label
+pub const ORDER_LINK: &amp;[u8] = b"nexashop/order-link/v2";
+const HEADER_LEN: usize = 5;
+const NONCE_LEN: usize = 12;
+const TAG_LEN: usize = 16;
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct InvalidToken;
+
+pub struct Keyring {
+    pub purpose: &amp;'static [u8],          // bound into the AAD, never sent
+    pub current: u32,
+    pub keys: HashMap&lt;u32, [u8; 32]&gt;, // loaded from Vault at start-up
+}
+
+fn header(kid: u32) -&gt; [u8; HEADER_LEN] {
+    let mut h = [0u8; HEADER_LEN];
+    h[0] = VERSION;
+    h[1..].copy_from_slice(&amp;kid.to_be_bytes());
+    h
+}
+
+impl Keyring {
+    fn aad(&amp;self, h: &amp;[u8]) -&gt; Vec&lt;u8&gt; {
+        [h, self.purpose].concat()
+    }
+
+    // Note: seal() reuses InvalidToken only to keep the example short. A missing
+    // current key is misconfiguration, not a bad token; give it its own error type.
+    pub fn seal(&amp;self, payload: &amp;[u8]) -&gt; Result&lt;String, InvalidToken&gt; {
+        let key = self.keys.get(&amp;self.current).ok_or(InvalidToken)?;
+        let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| InvalidToken)?;
+        let nonce = Aes256Gcm::generate_nonce(&amp;mut OsRng); // 12 random bytes
+        let h = header(self.current);
+        let ct = cipher
+            .encrypt(&amp;nonce, Payload { msg: payload, aad: &amp;self.aad(&amp;h) })
+            .map_err(|_| InvalidToken)?;
+        let mut out = Vec::with_capacity(HEADER_LEN + NONCE_LEN + ct.len());
+        out.extend_from_slice(&amp;h);
+        out.extend_from_slice(&amp;nonce);
+        out.extend_from_slice(&amp;ct);
+        Ok(URL_SAFE_NO_PAD.encode(out))
+    }
+
+    pub fn open(&amp;self, token: &amp;str) -&gt; Result&lt;Vec&lt;u8&gt;, InvalidToken&gt; {
+        // URL_SAFE_NO_PAD rejects padding, whitespace and non-zero trailing bits by default,
+        // so each token has one accepted spelling here too.
+        let raw = URL_SAFE_NO_PAD.decode(token).map_err(|_| InvalidToken)?;
+        if raw.len() &lt; HEADER_LEN + NONCE_LEN + TAG_LEN || raw[0] != VERSION {
+            return Err(InvalidToken);
+        }
+        let kid = u32::from_be_bytes(raw[1..HEADER_LEN].try_into().map_err(|_| InvalidToken)?);
+        let key = self.keys.get(&amp;kid).ok_or(InvalidToken)?;
+        let cipher = Aes256Gcm::new_from_slice(key).map_err(|_| InvalidToken)?;
+        let (h, rest) = raw.split_at(HEADER_LEN);
+        let (nonce, ct) = rest.split_at(NONCE_LEN);
+        cipher
+            .decrypt(Nonce::from_slice(nonce), Payload { msg: ct, aad: &amp;self.aad(h) })
+            .map_err(|_| InvalidToken)
+    }
+}</code></pre>
+  </div>
+</div>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Load keys from Vault (or, from Chapter 12 onwards, NexaKMS) at start-up; never from source code or an environment file in the repository. How the pod proves who it is to Vault, and what happens when a key leaks, is the subject of CADR-B1-15 in Chapter 3. Derive the token key from a master secret with HKDF and the purpose string as <code>info</code>, so no other feature can accidentally share it. After <code>open()</code> succeeds, parse the JSON strictly and check <code>exp</code> before using anything else; decryption proves the token is genuine, not that it is still valid. Log rejections with a counter and the key ID, never the token itself.</p>
+<p>If this has to run inside a FIPS 140-3 validated module, the module must generate the GCM nonce itself. In Go that means <code>cipher.NewGCMWithRandomNonce</code>; with <code>GODEBUG=fips140=only</code>, the <code>Seal</code> call above, which takes a caller-supplied nonce, is refused. Book 3 goes into the detail.</p>
+</div>
+
+<p>A few details in that code are deliberate. The Python and Go versions build one AEAD object per key ID once, at start-up, because constructing them on every call is wasted work (and in Go it means a key-length check per request). The purpose label is a constructor argument, not a module constant, so a test can build a sealer for another purpose and prove the two cannot open each other's tokens. The version byte is 0x02 so that the header, the route and the label all name the same generation. The Go version checks the key length itself, since <code>aes.NewCipher</code> would silently accept a 16-byte key and quietly give you AES-128. All three refuse to look at the ciphertext until the cheap structural checks pass, and all three hide the reason for failure. Kabir asked why the length check is not a security issue in itself: it is not, because an attacker already knows how long the token they sent was. What must never vary is the response to a token that is the right shape but fails authentication.</p>
+
+<p>Go 1.24 added <code>cipher.NewGCMWithRandomNonce</code>, which generates the nonce inside <code>Seal</code> and prepends it to the output. If your Go version has it and you do not need a custom layout, it removes one way to get nonces wrong. The pyca <code>cryptography</code> package and the RustCrypto crates do not do this for you, so the nonce line above is the one to read most carefully in review.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Treating the token string as an identity. Base64 has more than one spelling of the same bytes: Python's decoder skips stray characters unless you ask it not to, Go's <code>Strict()</code> mode still skips CR and LF, and a final character can carry bits that decoding ignores. The moment a token becomes a key (a deny-list, a replay set, a log correlation ID), two spellings of one token are two entries. All three listings decode to bytes, re-encode and compare, so each token has exactly one accepted spelling, and the tests below try the alternatives.</p>
+</div>
+
+<h3 id="rotation" class="toc">Key size, rotation and migration</h3>
+
+<p><strong>AES-128 or AES-256?</strong> Both are secure against every known classical attack, and NIST continues to approve AES-128. NexaSphere chose AES-256 for the token key, for three reasons Priya was happy to defend: the performance cost on AES-NI hardware is small, a 256-bit key keeps a comfortable margin against multi-target attacks and Grover's algorithm on a future quantum computer (Book 5 explains why symmetric keys only need doubling), and some NexaPartner Hub banking partners follow NSA's CNSA 2.0, which requires AES-256. If your own reason is only &ldquo;bigger sounds safer&rdquo;, that is fine too, but do not let a 128-versus-256 debate distract you from nonces, which break far more systems.</p>
+
+<p><strong>Rotation.</strong> A new key ID becomes current every quarter. Old keys stay in the keyring for decryption only, until every token they sealed has expired (seven days, plus a safety margin of another seven), then they are deleted. At a few million tokens a day, a quarter is nowhere near the 2<sup>32</sup> random-nonce limit, so the rotation is about limiting the blast radius of a leaked key, not about nonce exhaustion, and the CADR says so.</p>
+
+<p><strong>Migration.</strong> There is less to migrate than it sounds, because nothing readable ever shipped. The opaque-handle <code>/o/&lt;handle&gt;</code> links from CADR-B1-01 keep working exactly as before, each until its own seven-day expiry, and they remain the default for the order page itself. The new <code>/o/2/&lt;token&gt;</code> route runs alongside them, and only the NexaEdge tracking view mints it. Kabir's prototype never left his branch; at Marcus's insistence he deleted the branch when the pull request merged, so nobody finds it in six months and ships it.</p>
+
+<h3 id="testing" class="toc">Tests that prove it rejects tampering</h3>
+
+<p>A round-trip test proves almost nothing: ECB passes it. The tests that matter try to break the token. Flip every byte one at a time; truncate it; swap the key ID; present it under a different purpose; try other spellings of the same bytes; open a token made by the other language; seal the same payload twice and check the outputs differ. Chapter 14 adds official test vectors and Wycheproof; these are the minimum for a first pull request.</p>
+
+<div class="callout prod"><span class="ct">Test code</span>
+<p>These tests run in CI next to the sealer. The shared vector is a token sealed by the Python listing with a fixed nonce, so it exists only to prove interoperability; never fix the nonce in real code.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python (pytest)</button><button>Go (testing)</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">import string
+
+import pytest
+from ordertoken import InvalidToken, OrderTokenSealer, _b64d, _b64e
+
+KEYS = {7: bytes(range(32)), 8: bytes(32)}
+PAYLOAD = b'{"oid":"O-881274","cid":"C-4219","exp":1796860800}'
+# Sealed by the listing above with kid 7, KEYS[7] and the fixed nonce 000102...0b.
+# The Go test opens the very same string.
+VECTOR = "AgAAAAcAAQIDBAUGBwgJCgs8ILlyocf4OcJsr7OA209ZofqlV5kffUYaJMixL1g5kC0yy4Tf4yipQ51J1b63EAjeJOiSuoodiLQ7luqinWSoPXQ"
+
+
+def test_round_trip():
+    s = OrderTokenSealer(KEYS, 7)
+    assert s.open(s.seal(PAYLOAD)) == PAYLOAD
+
+
+def test_same_payload_twice_gives_different_tokens():
+    s = OrderTokenSealer(KEYS, 7)
+    assert s.seal(PAYLOAD) != s.seal(PAYLOAD)      # fresh nonce every time
+
+
+def test_every_single_byte_flip_is_rejected():
+    s = OrderTokenSealer(KEYS, 7)
+    raw = _b64d(s.seal(PAYLOAD))
+    for i in range(len(raw)):
+        bad = bytearray(raw)
+        bad[i] ^= 0x01
+        with pytest.raises(InvalidToken):
+            s.open(_b64e(bytes(bad)))
+
+
+# 33 = header + nonce + tag: valid shape, bad tag. -1 drops the last byte.
+@pytest.mark.parametrize("cut", [0, 1, 5, 17, 32, 33, -1])
+def test_truncated_tokens_are_rejected(cut):
+    s = OrderTokenSealer(KEYS, 7)
+    with pytest.raises(InvalidToken):
+        s.open(_b64e(_b64d(s.seal(PAYLOAD))[:cut]))
+
+
+def test_old_key_still_opens_after_rotation():
+    old = OrderTokenSealer(KEYS, 7).seal(PAYLOAD)
+    assert OrderTokenSealer(KEYS, 8).open(old) == PAYLOAD
+
+
+def test_wrong_purpose_is_rejected():
+    tok = OrderTokenSealer(KEYS, 7).seal(PAYLOAD)
+    locker = OrderTokenSealer(KEYS, 7, purpose=b"nexalocker/pickup/v1")
+    with pytest.raises(InvalidToken):
+        locker.open(tok)                        # same key, different AAD
+
+
+def test_other_spellings_of_a_token_are_rejected():
+    s = OrderTokenSealer(KEYS, 7)
+    tok = s.seal(PAYLOAD)
+    for bad in (tok + "\n", tok + "\r\n", tok[:20] + "\n" + tok[20:], tok + "="):
+        with pytest.raises(InvalidToken):
+            s.open(bad)
+    alphabet = string.ascii_letters + string.digits + "-_"
+    for ch in alphabet:                         # any other final character: either a
+        if ch != tok[-1]:                       # non-canonical spelling or a bad tag
+            with pytest.raises(InvalidToken):
+                s.open(tok[:-1] + ch)
+
+
+def test_vector_opens():
+    assert OrderTokenSealer(KEYS, 7).open(VECTOR) == PAYLOAD</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package ordertoken
+
+import (
+	"bytes"
+	"encoding/base64"
+	"testing"
+)
+
+func testKeyring(t *testing.T) *Keyring {
+	kr, err := NewKeyring(OrderLink, 7, map[uint32][]byte{7: bytes.Repeat([]byte{0x42}, 32)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return kr
+}
+
+func TestEveryByteFlipIsRejected(t *testing.T) {
+	kr := testKeyring(t)
+	tok, err := kr.Seal([]byte(`{"oid":"O-881274","exp":1796860800}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(tok)
+	for i := range raw {
+		bad := bytes.Clone(raw)
+		bad[i] ^= 0x01
+		if _, err := kr.Open(base64.RawURLEncoding.EncodeToString(bad)); err != ErrInvalidToken {
+			t.Fatalf("byte %d: tampered token was not rejected (err=%v)", i, err)
+		}
+	}
+}
+
+// Sealed by the Python listing: kid 7, key = bytes 0..31, fixed nonce 000102...0b.
+const pythonVector = "AgAAAAcAAQIDBAUGBwgJCgs8ILlyocf4OcJsr7OA209ZofqlV5kffUYaJMixL1g5kC0yy4Tf4yipQ51J1b63EAjeJOiSuoodiLQ7luqinWSoPXQ"
+
+func TestOpensTokenSealedByPython(t *testing.T) {
+	key := make([]byte, 32)
+	for i := range key {
+		key[i] = byte(i)
+	}
+	kr, err := NewKeyring(OrderLink, 7, map[uint32][]byte{7: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pt, err := kr.Open(pythonVector)
+	if err != nil || string(pt) != `{"oid":"O-881274","cid":"C-4219","exp":1796860800}` {
+		t.Fatalf("did not open the Python token: %q, %v", pt, err)
+	}
+}
+
+func TestOtherSpellingsAreRejected(t *testing.T) {
+	kr := testKeyring(t)
+	tok, err := kr.Seal([]byte(`{"oid":"O-881274"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []string{tok + "\n", tok + "\r\n", tok[:20] + "\n" + tok[20:], tok + "="} {
+		if _, err := kr.Open(bad); err != ErrInvalidToken {
+			t.Errorf("accepted %q (err=%v)", bad, err)
+		}
+	}
+}
+
+func TestSealIsRandomised(t *testing.T) {
+	kr := testKeyring(t)
+	a, _ := kr.Seal([]byte("same"))
+	b, _ := kr.Seal([]byte("same"))
+	if a == b {
+		t.Fatal("two seals of the same payload were identical: nonce is not fresh")
+	}
+}</code></pre>
+  </div>
+</div>
+
+<p>Run the byte-flip test against the old ECB code and it fails on almost every byte. Run it against Kabir's HMAC prototype and it passes, but the prototype fails the confidentiality requirement, which no test of this kind can catch. That is why the requirements list came first.</p>
+
+<h2 id="choosing">Choosing an AEAD <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Kabir wanted a rule he could tape to his monitor. Priya gave him a table instead, on the grounds that rules without conditions are how people end up using AES-GCM with a counter that resets on every deploy.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Your situation</th><th>Use</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td>General server-side encryption, AES hardware present</td><td><strong>AES-256-GCM</strong> (AES-128-GCM is also fine)</td><td>Fast, everywhere, FIPS-approved; mind the 2<sup>32</sup> random-nonce cap</td></tr>
+    <tr><td>Mobile, embedded, older CPUs without AES instructions</td><td><strong>ChaCha20-Poly1305</strong></td><td>Fast and constant-time in plain software</td></tr>
+    <tr><td>Stateless, many writers, very high volume, no counter</td><td><strong>XChaCha20-Poly1305</strong></td><td>192-bit random nonces never realistically collide</td></tr>
+    <tr><td>Nonce uniqueness cannot be guaranteed at all</td><td><strong>AES-GCM-SIV</strong> (RFC 8452)</td><td>Reuse leaks only whether two messages were identical. Not FIPS-approved</td></tr>
+    <tr><td>Must run inside a FIPS 140-3 validated module</td><td><strong>AES-GCM</strong>, nonce generated by the module</td><td>ChaCha20 and GCM-SIV are not in the NIST SP 800-38 family, and FIPS 140-3 wants the GCM IV generated inside the module (Go: <code>NewGCMWithRandomNonce</code>)</td></tr>
+    <tr><td>Constrained radio frames (BLE, Thread, Zigbee)</td><td><strong>AES-CCM</strong> (SP 800-38C)</td><td>Fits small hardware; needs the length up front; nonce of 7&ndash;13 bytes. Matter and Thread use it. Treat the 8-byte-tag CCM-8 as a review flag outside protocols that mandate it</td></tr>
+    <tr><td>Niche: one pass, no GHASH, and your library offers it</td><td>AES-OCB3 (RFC 7253)</td><td>Fast and elegant; the patents are released, but library and FIPS support are thin</td></tr>
+    <tr><td>Wrapping one key with another</td><td><strong>AES-KW / KWP</strong> (RFC 3394 / 5649)</td><td>Deterministic and nonce-free, for key material only</td></tr>
+    <tr><td>Legacy partner insists on CBC</td><td>AES-CBC + HMAC-SHA-256, Encrypt-then-MAC</td><td>Separate keys, MAC over IV and ciphertext, verify first</td></tr>
+  </tbody>
+</table></div>
+
+<p><span class="tag rec">Author recommendation</span> If you have a choice of library rather than algorithm, prefer one that does not make you choose the nonce: Google Tink, Go's <code>NewGCMWithRandomNonce</code>, PyNaCl's <code>SecretBox.encrypt()</code> and <code>Aead.encrypt()</code> (which generate a random 24-byte nonce when you pass none), or libsodium's <code>crypto_secretstream_xchacha20poly1305</code> (which manages nonces internally). The raw libsodium <code>crypto_aead_xchacha20poly1305_ietf_*</code> and <code>crypto_secretbox_easy</code> calls still take your nonce, but at 192 bits, filling it with <code>randombytes_buf()</code> is safe. Chapter 13 returns to this.</p>
+
+<p>Here is the XChaCha20 variant of the sealing step, for the stateless case. Note that pyca <code>cryptography</code> does not ship XChaCha20-Poly1305; in Python, PyNaCl (libsodium) does.</p>
+
+<div class="callout edu"><span class="ct">Educational code, not for production</span>
+<p>Each snippet seals one hard-coded message with a throwaway key to show the call shape. It has no key storage, no versioning and no error handling.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pip install pynacl
+import os
+from nacl.bindings import (
+    crypto_aead_xchacha20poly1305_ietf_decrypt as xopen,
+    crypto_aead_xchacha20poly1305_ietf_encrypt as xseal,
+)
+
+key = os.urandom(32)
+nonce = os.urandom(24)                       # 192-bit: random is safe at any volume
+ct = xseal(b"telemetry frame", b"nexatrack/v1", nonce, key)
+assert xopen(ct, b"nexatrack/v1", nonce, key) == b"telemetry frame"</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">import (
+	"crypto/rand"
+
+	"golang.org/x/crypto/chacha20poly1305"
+)
+
+func sealX(key, plaintext, aad []byte) ([]byte, error) {
+	aead, err := chacha20poly1305.NewX(key) // 32-byte key
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, aead.NonceSize(), aead.NonceSize()+len(plaintext)+aead.Overhead())
+	if _, err := rand.Read(nonce); err != nil { // 24 random bytes
+		return nil, err
+	}
+	return aead.Seal(nonce, nonce, plaintext, aad), nil // nonce || ciphertext || tag
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: chacha20poly1305 = "0.10"
+use chacha20poly1305::{
+    aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+    XChaCha20Poly1305,
+};
+
+fn demo() -&gt; Result&lt;(), chacha20poly1305::aead::Error&gt; {
+    let key = XChaCha20Poly1305::generate_key(&amp;mut OsRng);
+    let cipher = XChaCha20Poly1305::new(&amp;key);
+    let nonce = XChaCha20Poly1305::generate_nonce(&amp;mut OsRng); // 24 bytes
+    let aad: &amp;[u8] = b"nexatrack/v1";
+    let ct = cipher.encrypt(&amp;nonce, Payload { msg: b"telemetry frame", aad })?;
+    let pt = cipher.decrypt(&amp;nonce, Payload { msg: &amp;ct, aad })?;
+    assert_eq!(pt, b"telemetry frame");
+    Ok(())
+}</code></pre>
+  </div>
+</div>
+
+<h2 id="expert">Expert corner <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>Lena forwarded Kabir three papers on Wednesday morning with a one-line note: <i>Optional. Read after lunch, not before.</i> What follows is what was in them, minus the proofs.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><span class="tag hist">Historical</span> <strong>The &ldquo;forbidden attack&rdquo; is not theoretical.</strong> Antoine Joux pointed out in 2006 that a repeated GCM nonce lets an attacker recover <code>H</code>. In 2016 Böck, Zauner, Devlin, Somorovsky and Jovanovic scanned the internet and found real HTTPS servers repeating GCM nonces and demonstrated content injection against them. The bug class lives in implementations and deployments, not in the paper.</p>
+</div>
+
+<h3 id="misuse-resistance" class="toc">Nonce-misuse resistance: AES-GCM-SIV and AES-SIV</h3>
+
+<p>SIV designs (&ldquo;synthetic IV&rdquo;) derive the effective IV from the key, the nonce, the AAD and the plaintext together. If you repeat a nonce with a different message, nothing catastrophic happens; the only leak is that an identical (key, nonce, AAD, plaintext) produces an identical ciphertext. AES-SIV is RFC 5297 (2008) and uses two AES keys. AES-GCM-SIV is RFC 8452 (2019), takes a 128- or 256-bit key, and costs one extra pass over the data, so it is somewhat slower than GCM on AES-NI hardware; it also derives fresh per-nonce keys, which raises the usable volume per key. The trade-off is that encryption must see the whole message before producing any output, so it does not stream. pyca <code>cryptography</code> exposes <code>AESGCMSIV</code> in recent releases when built against a new enough OpenSSL; Go's standard library has no GCM-SIV at the time of writing.</p>
+
+<div class="callout warn"><span class="ct">Compliance note</span>
+<p>Some vendor tables list AES-GCM-SIV as FIPS-approved. At the time of writing neither it nor AES-SIV is one of the NIST SP 800-38 modes, so a service that must run in a validated module cannot use either. Check the current CMVP and NIST approved-algorithm lists rather than a table, and default to AES-GCM with a module-generated nonce.</p>
+</div>
+
+<h3 id="commitment" class="toc">Key commitment and &ldquo;invisible salamanders&rdquo;</h3>
+
+<p>AES-GCM and ChaCha20-Poly1305 prove that a ciphertext was made by <em>someone holding the key you tried</em>. They do not prove it was made under <em>only</em> that key. A malicious sender who chooses two keys can craft one ciphertext that opens validly, to different plaintexts, under both. Dodis, Grubbs, Ristenpart and Woodage showed in 2018 how this let an abusive image slip past Facebook Messenger's message franking (they called it &ldquo;invisible salamanders&rdquo;), and Len, Grubbs and Ristenpart (2021) turned the property into &ldquo;partitioning oracle&rdquo; attacks that speed up password guessing when keys are derived from passwords. Switching to AES-GCM-SIV or XChaCha20-Poly1305 does not help: neither is key-committing either. For a token where NexaSphere alone holds the key, this does not matter. It does matter for multi-recipient encryption, for keys derived from passwords, and anywhere an attacker can influence which key is tried. <span class="tag exp">Experimental</span> Key-committing AEAD is still maturing at the time of writing, so treat the fix as a documented design choice: a key-committing construction, or at minimum an extra HMAC of a key-derived value carried in the header.</p>
+
+<h3 id="streaming" class="toc">Unverified plaintext and large files</h3>
+
+<p><span class="tag est">Established practice</span> GCM's tag comes at the end, so a streaming decryptor that hands bytes to the application before reaching it is releasing unauthenticated plaintext, exactly the oracle AEAD was meant to remove. Some libraries (OpenSSL's EVP interface, for instance) let you do this. Do not. For large files, split the data into chunks of, say, 64 KiB, encrypt each chunk with its own nonce derived from a chunk counter and a &ldquo;last chunk&rdquo; flag, and verify each chunk before releasing it. This is the STREAM construction of Hoang, Reyhanitabar, Rogaway and Vizár (2015); the <code>age</code> file format and Tink's streaming AEAD both use variants of it. The last-chunk flag stops an attacker from silently truncating the file at a chunk boundary.</p>
+
+<h3 id="more-traps" class="toc">Smaller traps reviewers catch</h3>
+
+<ul>
+  <li><strong>Truncated tags.</strong> SP 800-38D permits shorter GCM tags with strict limits, and Niels Ferguson showed in 2005 that GCM forgeries get easier faster than the tag length alone suggests. Use the full 128 bits.</li>
+  <li><strong>Length leaks.</strong> AEAD hides content, not size. A token for a 6-digit postcode and one for a long address differ in length. Pad to fixed buckets if the length itself is sensitive.</li>
+  <li><strong>64-bit block ciphers.</strong> 3DES and Blowfish collide after about 2<sup>32</sup> blocks (32 GiB); the Sweet32 attack (2016, CVE-2016-2183) recovered HTTPS cookies that way. Retire them.</li>
+  <li><strong>Defaults.</strong> In Java, <code>Cipher.getInstance("AES")</code> with the standard provider means <code>AES/ECB/PKCS5Padding</code>. Always spell out <code>AES/GCM/NoPadding</code>.</li>
+  <li><strong>One key, many jobs.</strong> Never use the same key for GCM and for an HMAC, or for two products. Derive per-purpose keys with HKDF.</li>
+  <li><strong>Decrypt errors as signals.</strong> A burst of tag failures is a security event worth an alert; it usually means an attack, a key mix-up or a corrupted pipeline.</li>
+</ul>
+
+<details class="math"><summary>Optional maths: why a repeated GCM nonce reveals H</summary>
+<p>GHASH treats the AAD, ciphertext and length block as a sequence of 128-bit values <em>X</em><sub>1</sub> … <em>X</em><sub>m</sub>, each read as an element of the field GF(2<sup>128</sup>), and computes</p>
+<p><em>S</em> = <em>X</em><sub>1</sub>·<em>H</em><sup>m</sup> ⊕ <em>X</em><sub>2</sub>·<em>H</em><sup>m−1</sup> ⊕ … ⊕ <em>X</em><sub>m</sub>·<em>H</em>,  and the tag is <em>T</em> = <em>S</em> ⊕ AES<sub>K</sub>(<em>J</em><sub>0</sub>).</p>
+<p>Encrypt two different messages with the same nonce and the mask AES<sub>K</sub>(<em>J</em><sub>0</sub>) is identical. XOR the two tags and the mask cancels: <em>T</em> ⊕ <em>T</em>′ = Σ (<em>X</em><sub>i</sub> ⊕ <em>X</em>′<sub>i</sub>)·<em>H</em><sup>m+1−i</sup>. Every coefficient is known to the attacker (ciphertexts and AAD are public), so this is a polynomial equation in one unknown, <em>H</em>. Polynomials over a finite field have at most as many roots as their degree, and there are efficient root-finding algorithms, so the attacker gets a short list of candidates for <em>H</em>, and a third message usually pins it down. This is why the earlier figure says that a repeated nonce costs integrity as well as confidentiality. With <em>H</em> and one known (ciphertext, tag) pair they can compute the mask and forge a valid tag for any ciphertext they like. <a href="appendix-b.html">Appendix B</a> builds intuition for GF(2<sup>128</sup>) arithmetic.</p>
+</details>
+
+<div class="callout note"><span class="ct">What reviewers look for</span>
+<p>In a pull request that touches symmetric crypto, I scan for these, roughly in this order: the words ECB, CBC or CTR; where the nonce comes from and whether it can repeat across restarts and replicas; whether the AAD carries version, key ID and purpose; whether decryption failures all return one error; whether the key is loaded from a secret store and derived per purpose; whether tags are full length; whether anything uses plaintext before the tag is checked; and whether there is a test that flips bytes. Most reviews end at the second item.</p>
+</div>
+
+<h2 id="lab">Lab LAB-B1-05: Rebuild the order-link token</h2>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The attack steps below run only against the stand-in services in this chapter, bound to <code>127.0.0.1</code> on your own machine, or later against the CryptoRange containers. Never point them at a system you do not own or have written permission to test.</p>
+</div>
+
+<dl class="kv">
+  <dt>Goal</dt><dd>Replace the ECB token (and Kabir's readable HMAC prototype) with the v2 AES-256-GCM token, prove the splice and bit-flip attacks fail, and see nonce reuse break a deliberately faulty build.</dd>
+  <dt>Type</dt><dd>Build + Attack + Defend</dd>
+  <dt>Languages</dt><dd>Python 3.12 (3.11 works) is required; add Go 1.24+ or Rust 1.75+ for the port (choose one)</dd>
+  <dt>Environment</dt><dd>Everything runs from the three small files below with <code>pip install cryptography</code>; no containers needed. The companion lab repository is forthcoming. When it ships, the <code>ch05</code> profile of the compose file in <a href="appendix-c.html">Appendix C</a> serves the legacy token service as <code>b1-05-token</code> on the same port, 8105, in place of the first file.</dd>
+  <dt>Time</dt><dd>About 2 hours</dd>
+</dl>
+
+<h3 id="lab-files" class="toc">The three lab files</h3>
+
+<div class="callout edu"><span class="ct">Educational code, lab use only</span>
+<p>These files are deliberately vulnerable. They bind to <code>127.0.0.1</code>, use synthetic data and a published key, and must never run anywhere else.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>legacy_orders.py</button><button>splice.py</button><button>telemetry_faulty.py</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># legacy_orders.py: a deliberately vulnerable stand-in for the old NexaShop link service.
+# LAB USE ONLY. Binds to 127.0.0.1. Needs: pip install cryptography
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+KEY = bytes.fromhex("000102030405060708090a0b0c0d0e0f")      # one lab key for BOTH features: the bug
+OWNERS = {881274: 4219, 881275: 5107}                        # order -&gt; customer (synthetic data)
+EXP = "20261210"
+
+
+def _ecb(data: bytes, encrypt: bool) -&gt; bytes:
+    c = Cipher(algorithms.AES(KEY), modes.ECB())
+    op = c.encryptor() if encrypt else c.decryptor()
+    return op.update(data) + op.finalize()
+
+
+def seal(plain: bytes) -&gt; str:
+    p = padding.PKCS7(128).padder()
+    return _ecb(p.update(plain) + p.finalize(), True).hex()
+
+
+def open_(token_hex: str) -&gt; bytes:
+    u = padding.PKCS7(128).unpadder()
+    return u.update(_ecb(bytes.fromhex(token_hex), False)) + u.finalize()
+
+
+def order_link(customer: int, order: int) -&gt; str:            # three 16-byte blocks before padding
+    return seal(f"NX1|olink|c={customer:04d}ord={order:012d}exp={EXP}".encode())
+
+
+def tracking_link(order: int) -&gt; str:                        # same layout, same key, issued to anyone
+    return seal(f"NX1|track|guest ord={order:012d}exp={EXP}".encode())
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, code: int, body: str) -&gt; None:
+        self.send_response(code)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write((body + "\n").encode())
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        try:
+            if u.path == "/mint/order":                      # lab shortcut: act as a logged-in customer
+                self._send(200, order_link(int(q["c"]), int(q["o"])))
+            elif u.path == "/mint/track":                    # anyone can type an order number
+                self._send(200, tracking_link(int(q["o"])))
+            elif u.path.startswith("/o/"):
+                pt = open_(u.path[3:]).decode("ascii")
+                customer = int(pt[12:16])                    # "c=" then 4 digits, end of block 1
+                order = int(pt[20:32])                       # "ord=" then 12 digits, block 2
+                self._send(200, f"order {order:012d} owner={OWNERS.get(order)} shown to customer {customer}")
+            else:
+                self._send(404, "not found")
+        except Exception:
+            self._send(404, "invalid token")
+
+
+if __name__ == "__main__":
+    HTTPServer(("127.0.0.1", 8105), Handler).serve_forever()</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-python"># splice.py: the Chapter 1 attack, replayed against the lab service. LAB USE ONLY.
+import sys
+from urllib.request import urlopen
+
+base = sys.argv[1] if len(sys.argv) &gt; 1 else "http://127.0.0.1:8105"
+
+
+def get(path: str) -&gt; str:
+    return urlopen(base + path).read().decode().strip()
+
+
+mine = get("/mint/order?c=4219&amp;o=881274")        # customer 4219's own link: 96 hex characters
+guest = get("/mint/track?o=881275")              # a tracking link anyone can request
+spliced = mine[:32] + guest[32:64] + mine[64:]   # A1 + B2 + A3; block 2 is hex characters 32..63
+print("own link     -&gt;", get("/o/" + mine))
+print("spliced link -&gt;", get("/o/" + spliced))</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-python"># telemetry_faulty.py: a counter-nonce encryptor that forgets its counter when the pod restarts.
+# LAB USE ONLY. Needs: pip install cryptography
+import json
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+KEY = bytes(range(32))        # the same key before and after the restart is what makes this fatal
+AAD = b"nexatrack/v1"
+
+
+class FaultyPod:
+    def __init__(self) -&gt; None:
+        self.counter = 0      # a fresh pod starts counting at zero
+        self.aead = AESGCM(KEY)
+
+    def frame(self, reading: dict) -&gt; tuple[bytes, bytes]:
+        nonce = (1).to_bytes(4, "big") + self.counter.to_bytes(8, "big")
+        self.counter += 1
+        body = json.dumps(reading, separators=(",", ":")).encode()
+        return nonce, self.aead.encrypt(nonce, body, AAD)
+
+
+def xor(a: bytes, b: bytes) -&gt; bytes:
+    return bytes(x ^ y for x, y in zip(a, b))
+
+
+if __name__ == "__main__":
+    boot = {"dev": "NT-0042", "evt": "boot-complete", "fw": "2.4.1"}                   # an attacker can guess this one
+    ping = {"dev": "NT-0042", "lat": 12.9716, "lng": 77.5946, "temp": 21.5}           # sent after the restart
+    n1, c1 = FaultyPod().frame(boot)
+    n2, c2 = FaultyPod().frame(ping)                                                  # a fresh pod: counter is 0 again
+    print("nonce 1:", n1.hex())
+    print("nonce 2:", n2.hex(), "(same)" if n1 == n2 else "(different)")
+    x = xor(c1[:-16], c2[:-16])                   # drop the 16-byte tags; the keystream cancels
+    print("C1 xor C2 =", x.hex())
+    guess = json.dumps(boot, separators=(",", ":")).encode()      # the attacker's guess for message 1
+    print("message 2 begins:", xor(x, guess))                     # ...and message 2 falls out</code></pre>
+  </div>
+</div>
+
+<h3 id="lab-steps" class="toc">Steps</h3>
+<ul class="checklist" data-key="b1-ch05-lab">
+  <li><label><input type="checkbox"><span>Run the ECB snippet from this chapter and confirm three identical ciphertext blocks.</span></label></li>
+  <li><label><input type="checkbox"><span>Start <code>python legacy_orders.py</code> in one terminal and run <code>python splice.py</code> in another. It mints an order link for test customer 4219 (order 881274) and a guest tracking link for order 881275 under the shared legacy key, splices block 2 of the tracking link into the order link, and prints what the page shows. Confirm it shows order 881275 to customer 4219.</span></label></li>
+  <li><label><input type="checkbox"><span>Implement <code>ordertoken</code> in Python from the listing above, with keys loaded from a local file outside the repository (CADR-B1-15).</span></label></li>
+  <li><label><input type="checkbox"><span>Port it to Go or Rust and confirm both implementations open each other's tokens: the Go test above opens the Python vector, and you should add the same test to your Rust port.</span></label></li>
+  <li><label><input type="checkbox"><span>Add the byte-flip, truncation, rotation, wrong-purpose, other-spellings and randomisation tests; all must pass.</span></label></li>
+  <li><label><input type="checkbox"><span>Build a second sealer with the purpose <code>nexalocker/pickup/v1</code> and the same key. Confirm it rejects a v2 order-link token, then confirm it opens a token it sealed itself.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>python telemetry_faulty.py</code>. It simulates two lifetimes of a pod whose counter restarts at zero. Confirm the nonces match, XOR the two ciphertexts, and recover the start of the second message from a guess at the first.</span></label></li>
+  <li><label><input type="checkbox"><span>Fix <code>telemetry_faulty.py</code> by switching to XChaCha20-Poly1305 with random 24-byte nonces and repeat the previous step to show that no nonces repeat.</span></label></li>
+  <li><label><input type="checkbox"><span>Write a three-line note for the CADR giving your measured token length and why it fits comfortably in an email link.</span></label></li>
+</ul>
+
+<h3 id="lab-expected" class="toc">Expected output</h3>
+<p>Test timings differ from machine to machine; the other lines should match exactly.</p>
+<pre><code class="language-bash">$ pytest -q tests/test_ordertoken.py
+..............                                               [100%]
+14 passed in 0.12s
+
+$ python splice.py
+own link     -&gt; order 000000881274 owner=4219 shown to customer 4219
+spliced link -&gt; order 000000881275 owner=5107 shown to customer 4219
+
+$ python telemetry_faulty.py
+nonce 1: 000000010000000000000000
+nonce 2: 000000010000000000000000 (same)
+C1 xor C2 = 000000000000000000000000000000000000091700000013504156431c55434f1c0202565f151b0c534e160c0e105a5143410047
+message 2 begins: b'{"dev":"NT-0042","lat":12.9716,"lng":77.5946,"temp":'</code></pre>
+
+<p><strong>Stretch goals.</strong> Replace AES-GCM with AES-GCM-SIV (pyca <code>AESGCMSIV</code>, if your OpenSSL supports it) and show that a repeated nonce now leaks only equality. Implement a chunked file encryptor with a last-chunk flag and prove truncation is detected. Measure AES-GCM against ChaCha20-Poly1305 on your laptop and on a Raspberry Pi, and explain the difference.</p>
+
+<h2 id="cadr">Architecture decision</h2>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-05</span><span class="title">Order-link token v2: AES-256-GCM with versioned header bound as associated data</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>NexaShop order-link tokens were first AES-ECB (spliceable, Chapter 1), then opaque database handles (CADR-B1-01, interim). Those handles cannot serve the stateless NexaEdge tracking page, which must render the status view during sale peaks without an <code>order_links</code> lookup. This CADR implements CADR-B1-01's deferred option B for that one page. A readable HMAC-tagged token (a variant of CADR-B1-01's option A without the ECB layer) remains rejected because it exposes its contents to anyone holding the link.</dd>
+    <dt>Requirements</dt><dd><ul><li>Confidentiality and integrity of the payload</li><li>Binding to purpose so tokens cannot be replayed into other flows</li><li>Key rotation without breaking live links</li><li>Stateless verification at NexaEdge</li><li>Uniform failure, seven-day expiry (unchanged from CADR-B1-01)</li><li>Payload limited to what the status view needs: no email, no postcode</li><li>Token unlocks the status view only; the full address still requires orders-svc with the ownership or step-up check</li></ul></dd>
+    <dt>Threat model</dt><dd>Links are forwarded, logged by mail providers and pasted into chats. Attackers hold many valid tokens of their own, can edit and splice bytes, and can submit unlimited guesses. They do not hold the key.</dd>
+    <dt>Options considered</dt><dd><ul><li>Opaque 256-bit random handle (<code>secrets.token_urlsafe(32)</code>) with database lookup (CADR-B1-01; stays the default for every other <code>/o/</code> link, but unusable for a page served without orders-svc during peak load)</li><li>Readable payload with an HMAC tag (a variant of CADR-B1-01 option A; still rejected: tamper-proof but readable by anyone holding the link)</li><li>AES-CBC + HMAC, Encrypt-then-MAC (works; more moving parts, two keys)</li><li>AES-256-GCM, random 96-bit nonce (chosen)</li><li>XChaCha20-Poly1305 (equally good; not usable in the future FIPS-scoped partner flow)</li><li>AES-GCM-SIV (unnecessary: nonce generation is simple here)</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>Random nonces cap use at 2<sup>32</sup> tokens per key; at current volume this is years away and quarterly rotation keeps it remote. Token length leaks payload length (acceptable; fields are near fixed width). Tokens cannot be revoked individually before expiry. Anyone holding a forwarded link sees the parcel status; that is accepted because the payload carries no address, email or postcode, and the ownership or step-up rule of CADR-B1-01 still guards every page that shows an address. Opaque handles stay the default for every other <code>/o/</code> use.</dd>
+    <dt>Chosen architecture</dt><dd><code>ver(1) ‖ kid(4) ‖ nonce(12) ‖ ciphertext ‖ tag(16)</code>, base64url. AAD = <code>ver ‖ kid ‖ "nexashop/order-link/v2"</code>. Key per purpose derived with HKDF-SHA-256 from a master in Vault, held under the custody rules of CADR-B1-15. Path <code>/o/2/</code>.</dd>
+    <dt>Implementation approach</dt><dd>Python <code>cryptography</code> AESGCM in orders-svc; Go <code>crypto/cipher</code> in NexaEdge. Shared cross-language test vectors in the repository. Opaque-handle links continue to their own seven-day expiry while the <code>/o/2/</code> route runs alongside them. Retired keys kept for decryption for seven days plus a seven-day margin. Where a FIPS 140-3 module is required, the module generates the nonce (Go: <code>NewGCMWithRandomNonce</code>).</dd>
+    <dt>Validation criteria</dt><dd>Byte-flip, truncation, cross-purpose, other-spelling and rotation tests in CI; cross-language test vector; CryptoRange splice and bit-flip replays return the uniform error; tag-failure rate alert on NexaEdge.</dd>
+    <dt>Owner and dates</dt><dd>Owner: Priya Raman, implemented by Kabir Sethi with Marcus Ohene. Decided: week 4. Review by: month 6, or at the first key rotation, whichever comes first. Supersedes: nothing. It implements the deferred option B of CADR-B1-01, which stays in force for every other <code>/o/</code> link.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc creation">Creation</span> <span class="lc transmission">Transmission</span> <span class="lc sharing">Sharing</span> <span class="lc migration">Migration</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Encryption without integrity is a postcard in a tinted envelope: unreadable, perhaps, but anyone can edit it. Bit flipping in CTR and CBC needs no key.</li>
+  <li>ECB is a codebook. It leaks repetition and lets blocks be cut and pasted between messages. There is no safe use of it for data.</li>
+  <li>If you must build cipher plus MAC yourself, it is Encrypt-then-MAC with separate keys, verified before decryption, with one error for everything.</li>
+  <li>AEAD (AES-GCM, ChaCha20-Poly1305) gives secrecy and tamper detection in one call and either returns the original or refuses.</li>
+  <li>Put context in the associated data: version, key ID and a purpose label. It is free on the wire and stops cross-feature replay.</li>
+  <li>A nonce must never repeat under one key. Random 96-bit nonces are fine up to 2<sup>32</sup> messages per key (the birthday bound). Counters need state that survives restarts, restores and replicas. Beyond the cap, or without reliable counters, use XChaCha20-Poly1305 or AES-GCM-SIV.</li>
+  <li>Use 128-bit tags, never release plaintext before the tag is verified, chunk large files with a last-chunk flag, and accept one base64 spelling per token.</li>
+  <li>Decryption proves authenticity, not freshness. Expiry, replay and revocation remain application rules.</li>
+  <li>Before any of this, ask whether a random opaque reference would do: it leaks nothing and can be revoked.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">1. Why could an attacker splice blocks between two of NexaShop's original ECB tokens?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Because a 128-bit AES key is short enough for an attacker to search in a few weeks</button>
+      <button class="opt" data-opt="b">Because blocks were sealed independently under one key and nothing checked the whole token</button>
+      <button class="opt" data-opt="c">Because the IV was predictable, so an attacker could line the blocks up and guess every one</button>
+      <button class="opt" data-opt="d">Because base64 is reversible, so anyone could decode a token and re-encode their own</button>
+    </div>
+    <p class="explain">ECB has no chaining and no IV, and nothing authenticated the token, so any valid ciphertext block decrypts correctly wherever it is placed.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">2. An attacker flips one bit of an AES-CTR ciphertext. What happens to the decrypted plaintext?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The whole message turns to garbage because the keystream no longer lines up</button>
+      <button class="opt" data-opt="b">Decryption fails with an error, because the ciphertext no longer matches the key</button>
+      <button class="opt" data-opt="c">The next block flips and the current one is garbled, as it would in CBC mode</button>
+      <button class="opt" data-opt="d">Exactly that one bit flips in the plaintext and nothing else is affected</button>
+    </div>
+    <p class="explain">CTR is a stream cipher: plaintext = ciphertext XOR keystream. Option c describes CBC. Only an authenticated mode makes decryption fail.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">3. Which composition of encryption and MAC is generically safe?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Encrypt-then-MAC, verifying the MAC before any decryption</button>
+      <button class="opt" data-opt="b">MAC-then-encrypt, because the tag is hidden inside the ciphertext</button>
+      <button class="opt" data-opt="c">Encrypt-and-MAC, because both operations can run in parallel</button>
+      <button class="opt" data-opt="d">Any order works, provided the MAC is HMAC-SHA-256 with its own key</button>
+    </div>
+    <p class="explain">Encrypt-then-MAC lets the receiver reject forgeries before touching padding or plaintext, which is what closes padding oracles.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">4. What is the associated data in an AEAD?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">A second secret key that is mixed into the tag during encryption</button>
+      <button class="opt" data-opt="b">Extra plaintext that is encrypted separately under its own key</button>
+      <button class="opt" data-opt="c">Readable context bound into the tag, so changing it breaks Open</button>
+      <button class="opt" data-opt="d">The nonce under a different name, sent beside every ciphertext</button>
+    </div>
+    <p class="explain">AAD is readable by anyone but bound into the tag. Change one byte and Open fails. Use it for version, key ID and purpose.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">5. A GCM implementation reuses a nonce under the same key for two different messages. What can an attacker do?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Learn the XOR of both plaintexts and recover the GHASH key H, so tags can be forged</button>
+      <button class="opt" data-opt="b">Recover the AES key itself by comparing the two ciphertexts block by block, byte by byte</button>
+      <button class="opt" data-opt="c">Learn only whether the two messages were identical, as with AES-GCM-SIV</button>
+      <button class="opt" data-opt="d">Nothing useful, because nonces are public and the tag still protects the data</button>
+    </div>
+    <p class="explain">Keystream and tag mask both repeat. Option c describes AES-GCM-SIV under nonce reuse. The AES key itself is not recovered, but H is enough to forge.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">6. Why is an in-memory counter a risky GCM nonce source for a service that runs on Kubernetes?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Counters are predictable, and an AEAD requires nonces nobody could guess in advance</button>
+      <button class="opt" data-opt="b">A counter wastes half of the nonce space, so the key must be rotated twice as often</button>
+      <button class="opt" data-opt="c">A counter must travel encrypted, which makes every message longer and slower to parse</button>
+      <button class="opt" data-opt="d">A restart, restore or second replica can replay values that were already used</button>
+    </div>
+    <p class="explain">Nonces only need to be unique, not unpredictable. The danger is state: a pod that restarts at zero, or two replicas started from the same configuration, will reuse values under the same key.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">7. Your token decrypts successfully. What does that prove?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The token has not expired, so the order page can be shown immediately</button>
+      <button class="opt" data-opt="b">It was sealed by a key holder, with this exact header and purpose</button>
+      <button class="opt" data-opt="c">The person presenting it is the customer the token was issued to</button>
+      <button class="opt" data-opt="d">The token has never been presented before, so a replay is impossible</button>
+    </div>
+    <p class="explain">AEAD gives confidentiality and authenticity. Freshness, replay limits and ownership are application checks you still have to write.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Block cipher</span></div><div class="back"><span>A keyed permutation on fixed-size blocks. AES: 128-bit block, 128/192/256-bit keys.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Mode of operation</span></div><div class="back"><span>The rule for applying a block cipher to messages longer than one block: ECB, CBC, CTR, GCM, CCM.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Malleability</span></div><div class="back"><span>Being able to change a ciphertext so the plaintext changes predictably, without the key.</span></div></div>
+  <div class="flashcard"><div class="front"><span>AEAD</span></div><div class="back"><span>Authenticated Encryption with Associated Data: secrecy plus integrity in one call; Open returns plaintext or fails.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Associated data (AAD)</span></div><div class="back"><span>Public context bound into the tag: version, key ID, purpose. Authenticated, not encrypted.</span></div></div>
+  <div class="flashcard"><div class="front"><span>GCM random-nonce limit</span></div><div class="back"><span>2<sup>32</sup> encryptions per key with random 96-bit nonces (NIST SP 800-38D).</span></div></div>
+  <div class="flashcard"><div class="front"><span>XChaCha20-Poly1305</span></div><div class="back"><span>ChaCha20-Poly1305 with a 192-bit nonce via HChaCha20; random nonces are safe at any practical volume.</span></div></div>
+  <div class="flashcard"><div class="front"><span>AES-GCM-SIV</span></div><div class="back"><span>Nonce-misuse-resistant AEAD (RFC 8452): a repeated nonce leaks only whether messages were identical.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Encrypt-then-MAC</span></div><div class="back"><span>Encrypt first, MAC the IV and ciphertext, verify the MAC before decrypting. The only generically safe order.</span></div></div>
+  <div class="flashcard"><div class="front"><span>XOR (&oplus;)</span></div><div class="back"><span>Bitwise &ldquo;differ&rdquo; test: 1 when the bits differ, 0 when they match. Applying the same value twice undoes it, which is how stream ciphers decrypt.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Birthday bound</span></div><div class="back"><span>Random values start to collide after about the square root of the space. For 96-bit nonces that is why NIST caps random GCM nonces at 2<sup>32</sup> per key.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 4, Friday 17:36">
+  <p>The v2 tokens went live on Thursday night, behind the NexaEdge tracking page and nowhere else. By Friday evening the edge had rendered a little over a million status views without a single <code>order_links</code> query, and the dashboard showed zero tag failures, apart from one burst at 11:20 that turned out to be Lena, checking. Kabir wrote back to the customer in Pune himself, two sentences, and left the CADR out of it.</p>
+  <p>Tom&aacute;s's calendar invite landed at 17:58.</p>
+<pre><code class="language-plaintext">From:     Tom&aacute;s Reyes
+Subject:  Kestrel Freight: key exchange. Nobody has met these people.
+When:     Monday 10:00, Kaveri room (Priya is already invited)
+Notes:    Contract signed. Kestrel will send us shipment manifests, encrypted,
+          from Monday. Their security lead says no keys by email, obviously.
+          We sign eleven more carriers next year. What do I put in the AES-GCM call?</code></pre>
+  <p>Kabir accepted it, opened a new tab and typed <i>how do two strangers agree a secret</i>.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST FIPS 197 (2001, updated 2023), <em>Advanced Encryption Standard (AES)</em>.</li>
+  <li>NIST SP 800-38A (2001), <em>Recommendation for Block Cipher Modes of Operation: Methods and Techniques</em> (ECB, CBC, CFB, OFB, CTR).</li>
+  <li>NIST SP 800-38C (2004), <em>The CCM Mode for Authentication and Confidentiality</em>.</li>
+  <li>NIST SP 800-38D (2007), <em>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</em>.</li>
+  <li>NIST SP 800-38E (2010), <em>The XTS-AES Mode for Confidentiality on Storage Devices</em>.</li>
+  <li>NIST SP 800-38F (2012), <em>Methods for Key Wrapping</em>.</li>
+  <li>RFC 7253, <em>The OCB Authenticated-Encryption Algorithm</em> (2014).</li>
+  <li>RFC 5116, <em>An Interface and Algorithms for Authenticated Encryption</em> (2008).</li>
+  <li>RFC 8439, <em>ChaCha20 and Poly1305 for IETF Protocols</em> (2018).</li>
+  <li>RFC 8452, <em>AES-GCM-SIV: Nonce Misuse-Resistant Authenticated Encryption</em> (2019); RFC 5297, <em>Synthetic Initialization Vector (SIV) Authenticated Encryption Using AES</em> (2008).</li>
+  <li>RFC 3394 and RFC 5649, AES Key Wrap and AES Key Wrap with Padding.</li>
+  <li>S. Arciszewski, <em>XChaCha: eXtended-nonce ChaCha and AEAD_XChaCha20_Poly1305</em>, IRTF CFRG Internet-Draft draft-irtf-cfrg-xchacha-03 (2020; expired at the time of writing, not published as an RFC).</li>
+  <li>RFC 5869, <em>HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</em>; RFC 8446, <em>TLS 1.3</em> (AEAD-only cipher suites; &sect;5.5 limits on key usage).</li>
+  <li>RFC 7366 (2014), <em>Encrypt-then-MAC for TLS and DTLS</em>.</li>
+  <li>NSA, <em>Commercial National Security Algorithm Suite 2.0</em> (2022).</li>
+  <li>M. Bellare and C. Namprempre, &ldquo;Authenticated Encryption: Relations among Notions and Analysis of the Generic Composition Paradigm&rdquo;, ASIACRYPT 2000; H. Krawczyk, &ldquo;The Order of Encryption and Authentication for Protecting Communications (Or: How Secure Is SSL?)&rdquo;, CRYPTO 2001.</li>
+  <li>S. Vaudenay, &ldquo;Security Flaws Induced by CBC Padding&rdquo;, EUROCRYPT 2002.</li>
+  <li>T. Duong and J. Rizzo, &ldquo;Here Come the XOR Ninjas&rdquo; (BEAST), 2011; B. M&ouml;ller, T. Duong and K. Kotowicz, &ldquo;This POODLE Bites: Exploiting the SSL 3.0 Fallback&rdquo;, Google security advisory, 2014.</li>
+  <li>N. AlFardan and K. Paterson, &ldquo;Lucky Thirteen: Breaking the TLS and DTLS Record Protocols&rdquo;, IEEE S&amp;P 2013.</li>
+  <li>A. Joux, &ldquo;Authentication Failures in NIST version of GCM&rdquo;, comment to NIST, 2006; N. Ferguson, &ldquo;Authentication weaknesses in GCM&rdquo;, comment to NIST, 2005.</li>
+  <li>H. Böck, A. Zauner, S. Devlin, J. Somorovsky, P. Jovanovic, &ldquo;Nonce-Disrespecting Adversaries: Practical Forgery Attacks on GCM in TLS&rdquo;, USENIX WOOT 2016.</li>
+  <li>K. Bhargavan and G. Leurent, &ldquo;On the Practical (In-)Security of 64-bit Block Ciphers&rdquo; (Sweet32), ACM CCS 2016; CVE-2016-2183.</li>
+  <li>Y. Dodis, P. Grubbs, T. Ristenpart, J. Woodage, &ldquo;Fast Message Franking: From Invisible Salamanders to Encryptment&rdquo;, CRYPTO 2018; J. Len, P. Grubbs, T. Ristenpart, &ldquo;Partitioning Oracle Attacks&rdquo;, USENIX Security 2021.</li>
+  <li>V. T. Hoang, R. Reyhanitabar, P. Rogaway, D. Vizár, &ldquo;Online Authenticated-Encryption and its Nonce-Reuse Misuse-Resistance&rdquo;, CRYPTO 2015 (STREAM).</li>
+  <li>OWASP Cryptographic Storage Cheat Sheet.</li>
+  <li>Go project, <em>FIPS 140-3 Compliance</em> (go.dev/doc/security/fips140), for <code>GODEBUG=fips140</code> and <code>cipher.NewGCMWithRandomNonce</code>.</li>
+  <li>Library documentation: pyca/cryptography (<code>AESGCM</code>, <code>ChaCha20Poly1305</code>, <code>AESGCMSIV</code>); Go <code>crypto/cipher</code> and <code>golang.org/x/crypto/chacha20poly1305</code>; RustCrypto <code>aes-gcm</code> and <code>chacha20poly1305</code>; libsodium / PyNaCl AEAD constructions.</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch04.html"><small>Previous</small>Chapter 4 · Hashing, MACs and Integrity</a>
+  <a href="ch06.html" class="next"><small>Next</small>Chapter 6 · Key Exchange and Public-Key Encryption</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script>
+/* Chapter 5 widget: birthday-bound calculator for random nonces (self-contained) */
+(function () {
+  "use strict";
+  var inputStyle = "font:500 .9rem var(--font-mono);padding:.35rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)";
+  function bdayWidget(w) {
+    w.innerHTML = '<div class="card">' +
+      '<label class="small"><b>Nonce size</b> <select class="c5bits" style="' + inputStyle + '">' +
+      '<option value="64">64 bits</option>' +
+      '<option value="96" selected>96 bits (AES-GCM, ChaCha20-Poly1305)</option>' +
+      '<option value="128">128 bits</option><option value="192">192 bits (XChaCha20-Poly1305)</option></select></label>' +
+      '<label class="small" style="display:block;margin-top:.6rem"><b>Messages sealed under one key:</b> 2^<output class="c5q">32</output>' +
+      '<input type="range" min="0" max="100" value="32" class="c5x" style="width:100%" aria-label="log2 of the number of messages"></label>' +
+      '<p class="c5v" style="font-family:var(--font-ui);font-weight:700;margin:.6rem 0 0"></p></div>';
+    var bits = w.querySelector(".c5bits"), x = w.querySelector(".c5x"), q = w.querySelector(".c5q"), v = w.querySelector(".c5v");
+    function run() {
+      var b = +bits.value, e = +x.value, lg = 2 * e - b - 1, p;
+      q.textContent = e;
+      if (e === 0) {
+        v.style.color = "var(--ok)";
+        v.textContent = "Chance of any two nonces colliding: 0 (one message cannot collide with itself).";
+        return;
+      }
+      if (lg < -40) {
+        p = "about 2^" + lg + " (roughly 1 in " + Math.pow(2, -lg).toExponential(1) + ")";
+      } else {
+        var lam = Math.pow(2, lg), pr = lam > 50 ? 1 : -Math.expm1(-lam);
+        p = pr >= 0.999999 ? "essentially certain" : (pr < 1e-4 ? pr.toExponential(2) : (100 * pr).toFixed(4) + "%");
+      }
+      var note = "";
+      if (b === 96 && e > 32) note = " Beyond the NIST SP 800-38D cap of 2^32 random-nonce encryptions per key: rotate the key.";
+      if (b === 96 && e <= 32) note = " Within the SP 800-38D limit for random 96-bit nonces.";
+      v.style.color = lg > -32 ? "var(--bad)" : "var(--ok)";
+      v.textContent = "Chance of any two nonces colliding: " + p + "." + note;
+    }
+    bits.addEventListener("change", run); x.addEventListener("input", run); run();
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var b = document.getElementById("w-bday5"); if (b) bdayWidget(b);
+  });
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

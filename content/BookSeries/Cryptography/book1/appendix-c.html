@@ -1,0 +1,1586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>App C — Your Lab Setup</title>
+<meta name="description" content="Appendix C of Cryptography for Modern Developers: build the NexaSphere practice environment, with Python, Go and Rust toolchains, known-answer smoke tests, a locked-down CryptoRange-lite Docker range, a throwaway lab CA, and a guide to running every chapter's lab.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Appendix C · Back matter</div>
+  <h1>Your Lab: Setting Up the NexaSphere Practice Environment</h1>
+  <p class="epigraph"><code>#glass-lantern · Lena Kowalski · 17:42</code><br>New laptops are in the cupboard. Nobody touches the range until <code>doctor.sh</code> prints all green. I will check.</p>
+  <div class="opener-meta">
+    <span>≈ 50 min read, one evening to build</span><span>Levels 1 → 4</span><span>Lab LAB-B1-00</span><span>CADR-B1-16</span><span>Python · Go · Rust · Docker</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <rect x="30" y="40" width="170" height="104" rx="8"/>
+    <rect x="42" y="52" width="146" height="80" rx="4" fill-opacity="0.35"/>
+    <rect x="14" y="146" width="202" height="12" rx="5"/>
+    <rect x="56" y="66" width="34" height="26" rx="4"/>
+    <rect x="98" y="66" width="34" height="26" rx="4"/>
+    <rect x="140" y="66" width="34" height="26" rx="4"/>
+    <rect x="77" y="100" width="76" height="22" rx="4" fill-opacity="0.6"/>
+    <circle cx="228" cy="52" r="14"/>
+    <path d="M222 52h12M228 46v12" fill="none" stroke-width="3"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Saturday, 14:30 · sixteen days before Glass Lantern">
+  <svg class="scene-art" viewBox="0 0 220 150" role="img" aria-labelledby="tcscene"><title id="tcscene">A fresh laptop on a desk next to a cardboard box and a mug</title>
+    <rect x="0" y="118" width="220" height="32" class="i-sand"/>
+    <rect x="40" y="38" width="120" height="76" rx="6" class="i-ink"/>
+    <rect x="48" y="46" width="104" height="60" rx="3" class="i-sky"/>
+    <rect x="28" y="114" width="144" height="8" rx="3" class="i-ink"/>
+    <rect x="58" y="58" width="60" height="6" rx="2" class="i-paper"/>
+    <rect x="58" y="70" width="80" height="6" rx="2" class="i-coral"/>
+    <rect x="58" y="82" width="44" height="6" rx="2" class="i-mint"/>
+    <rect x="168" y="78" width="40" height="40" rx="3" class="i-sun"/>
+    <path d="M168 78 l20 -12 l20 12" class="i-line"/>
+    <text x="188" y="102" text-anchor="middle" class="i-text sm">LAB</text>
+    <rect x="10" y="92" width="18" height="24" rx="4" class="i-rose"/>
+    <path d="M28 98 q8 2 0 12" class="i-line"/>
+  </svg>
+  <p>The laptop came out of its box with the plastic film still on the lid. Lena peeled it off in one long strip, the way some people pop bubble wrap, and slid the machine across the desk.</p>
+  <p>"Glass Lantern starts in sixteen days," she said. "You're on the team. That means you need a range on this machine that you built yourself, from nothing, and that I can trust. Not the laptop you've been using since your first week, with four Python versions, a Go install from a tutorial you half remember, and a Docker container called <code>test2-final</code> that has been running since your first month."</p>
+  <p>Kabir opened his mouth to defend <code>test2-final</code>, then closed it. He had no idea what was inside it.</p>
+  <p>Lena put a sticky note on the trackpad. It said, in block capitals: <b>DOCTOR GOES GREEN BEFORE ANYTHING GOES RED.</b></p>
+</div>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Red as in…</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>Red team. Attacks. Every lab that breaks something, the ECB order links, the promo codes, the forged JWTs, runs against a copy of NexaSphere that lives inside this laptop and nowhere else. A script called <code>doctor</code> checks the machine first and prints a row of green <code>ok</code>s. Then you start the range.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>That sounds like an afternoon.</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>It's an evening, if you do it properly. People who do it in an afternoon end up on the conference Wi-Fi with a vulnerable login service listening on every interface. I've logged into their labs. With their permission, afterwards, which is the wrong order.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>(on the team chat, from home) Kabir, write down every step as you go. The next new joiner gets your notes, not Lena's sticky.</div></div>
+</div>
+
+<p>This appendix is those notes, cleaned up: the place you come back to when <a href="ch05.html">Chapter 5</a> says "start the range" or <a href="ch09.html">Chapter 9</a> says "create a lab CA". Reading without running anything is a fine way to learn the ideas, but watching an ECB token split into swappable blocks on your own screen does something to your instincts that no diagram can.</p>
+
+<div class="callout note"><span class="ct">The companion repository is forthcoming</span>
+<p>The book refers to a companion lab repository, and it has not been published yet. Nothing in the book needs it. This appendix prints the Compose file, the Caddy configuration, the lab CA script, the doctor script, the smoke tests and the TLS edge service in full; each chapter's lab box prints the vulnerable service it attacks and any helper script. Where a page says "the repository", read "the folder you build from these listings, in <code>~/cip-labs</code>". The names, ports and paths in the Compose file below are the ones every chapter uses, and they will be the ones the repository ships.</p>
+</div>
+
+<div class="callout note"><span class="ct">What you'll be able to do</span>
+<ul>
+  <li>State the three range rules and explain why attack exercises run only in an isolated range on your own machine.</li>
+  <li>Install Python, Go and Rust toolchains on WSL2, macOS or Linux with dependencies locked by hash.</li>
+  <li>Verify your crypto libraries with known-answer smoke tests built from FIPS and RFC vectors.</li>
+  <li>Run CryptoRange-lite one chapter at a time, and prove that no vulnerable service is reachable from your network or can reach the internet.</li>
+  <li>Create and later remove a short-lived lab certificate authority.</li>
+  <li>Find the run command for any lab from Chapter 1 to Chapter 14.</li>
+  <li>Recognise lab effects (VM snapshots, timing noise, FIPS toggles, firewall bypass) that change what an experiment tells you.</li>
+</ul>
+</div>
+
+<h2 id="why-a-lab">Why a lab at all <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p class="dropcap">Half the exercises in this book are friendly: encrypt a field, sign a manifest, verify a certificate. The other half are deliberately hostile. You will cut and paste ciphertext blocks to read someone else's order, predict promo codes from a weak random generator, forge a JWT with <code>alg:none</code>, and intercept a TLS client that forgot to check certificates. Those techniques are the fastest way to understand why the defences exist. They are also, pointed at a system you do not own, a crime in most countries. So they need somewhere safe to happen.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>A carpenter practises a tricky joint on offcuts from the scrap bin, never on the customer's table. Your toolchains are the labelled drawers of the workbench. CryptoRange-lite is the offcut pile: realistic pieces of NexaSphere, cut from fake data, that you may break as often as you like. The <code>doctor</code> script is checking the chisels are sharp before you start.</p>
+</div>
+
+<figure class="fig art" id="fig-c-1">
+  <svg viewBox="0 0 760 380" role="img" aria-labelledby="tc1"><title id="tc1">A workbench with three tool drawers and a fenced scrap bin of practice pieces</title>
+    <rect x="0" y="0" width="760" height="380" class="i-paper"/>
+    <rect x="0" y="330" width="760" height="50" class="i-sand"/>
+    <rect x="60" y="150" width="420" height="24" rx="4" class="i-coral"/>
+    <rect x="60" y="150" width="420" height="24" rx="4" class="i-line"/>
+    <rect x="80" y="174" width="18" height="156" class="i-coral"/>
+    <rect x="442" y="174" width="18" height="156" class="i-coral"/>
+    <rect x="110" y="190" width="320" height="40" rx="4" class="i-sky"/>
+    <rect x="110" y="190" width="320" height="40" rx="4" class="i-line"/>
+    <rect x="110" y="236" width="320" height="40" rx="4" class="i-sun"/>
+    <rect x="110" y="236" width="320" height="40" rx="4" class="i-line"/>
+    <rect x="110" y="282" width="320" height="40" rx="4" class="i-mint"/>
+    <rect x="110" y="282" width="320" height="40" rx="4" class="i-line"/>
+    <text x="270" y="215" text-anchor="middle" class="i-text">Python drawer · .venv</text>
+    <text x="270" y="261" text-anchor="middle" class="i-text">Go drawer · go.mod + go.sum</text>
+    <text x="270" y="307" text-anchor="middle" class="i-text">Rust drawer · Cargo.lock</text>
+    <rect x="120" y="112" width="70" height="38" rx="5" class="i-violet"/>
+    <rect x="132" y="98" width="46" height="16" rx="4" class="i-violet"/>
+    <text x="155" y="136" text-anchor="middle" class="i-text sm">vice</text>
+    <rect x="230" y="128" width="110" height="10" rx="3" class="i-ink"/>
+    <rect x="340" y="124" width="40" height="18" rx="3" class="i-sun"/>
+    <text x="300" y="116" text-anchor="middle" class="i-text sm">doctor checks the chisels</text>
+    <rect x="530" y="200" width="190" height="130" rx="10" class="i-leaf"/>
+    <rect x="530" y="200" width="190" height="130" rx="10" class="i-line"/>
+    <path d="M530 200 v-30 M560 200 v-30 M590 200 v-30 M620 200 v-30 M650 200 v-30 M680 200 v-30 M710 200 v-30 M720 200 v-30" class="i-line"/>
+    <path d="M526 178 H724" class="i-line"/>
+    <rect x="552" y="232" width="56" height="32" rx="3" class="i-rose"/>
+    <rect x="622" y="226" width="70" height="26" rx="3" class="i-sky"/>
+    <rect x="590" y="272" width="80" height="30" rx="3" class="i-sun"/>
+    <text x="580" y="252" text-anchor="middle" class="i-text sm">olink</text>
+    <text x="657" y="244" text-anchor="middle" class="i-text sm">webhook</text>
+    <text x="630" y="292" text-anchor="middle" class="i-text sm">sign-in</text>
+    <text x="625" y="160" text-anchor="middle" class="i-text">CryptoRange-lite</text>
+    <text x="625" y="350" text-anchor="middle" class="i-text sm">offcuts: fake data, break freely</text>
+    <circle cx="500" cy="96" r="18" class="i-sand"/>
+    <rect x="484" y="114" width="32" height="50" rx="9" class="i-mint"/>
+    <text x="500" y="70" text-anchor="middle" class="i-text sm">Kabir</text>
+    <rect x="40" y="40" width="250" height="44" rx="10" class="i-paper"/>
+    <rect x="40" y="40" width="250" height="44" rx="10" class="i-line"/>
+    <text x="165" y="60" text-anchor="middle" class="i-text sm">practise on offcuts,</text>
+    <text x="165" y="76" text-anchor="middle" class="i-text sm">never on the customer's table</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.1</span> The workbench. Your toolchains are labelled drawers, each with its own lockfile; CryptoRange-lite is the fenced bin of practice pieces you are allowed to break.</figcaption>
+</figure>
+<p class="fig-discussion">Every drawer is labelled with a file, not a language: a venv plus a lockfile says exactly which library versions your code ran against, which is the difference between "it worked on my machine" and a reproducible result. The fence is a testable property; in Level 3 you will prove that no vulnerable service inside can reach the internet and nothing outside your laptop can reach in.</p>
+
+<h3 id="three-rules" class="toc">The three range rules</h3>
+
+<p>Lena's rules fit on the back of the sticky note. I have kept her wording because it is better than mine.</p>
+
+<ol>
+  <li><b>Your machine, your range.</b> Attack steps run only against CryptoRange-lite (or the full CryptoRange) on hardware you control. Not a staging server at work, not a friend's site "just to see".</li>
+  <li><b>Fake data only.</b> Everything in the range is synthetic. Never load real data, not even "anonymised" exports, into something you are about to attack.</li>
+  <li><b>Reset often.</b> Tear down after every lab. A range that runs for weeks drifts, collects stray keys, and turns into another <code>test2-final</code>.</li>
+</ol>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>The <b>range</b> is a set of deliberately broken copies of NexaSphere services running as containers on your laptop. A <b>container</b> is a packaged program with its own files and network settings, sharing your operating system's kernel. A <b>toolchain</b> is a language's compiler or interpreter plus its package manager. Your <b>lab folder</b>, <code>~/cip-labs</code>, holds the Compose file, the service sources, the scripts and your own solutions.</p>
+</div>
+
+<p>The range exists so you can be wrong safely. When the Chapter 5 lab has you flip one byte of a GCM ciphertext and decryption raises <code>InvalidTag</code>, that error is a success. A good lab makes expected failures loud and unexpected ones rare, which is why the first thing you build is not an attack but a set of tests that prove your tools work.</p>
+
+<h2 id="what-goes-where">What goes on your machine <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Lena drew the stack on the back of the laptop box with a marker that was running out. It had five layers.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Five layers to run a Python script? So each layer is a wall.</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>Each layer is a different kind of wall. That's the bit people miss. A virtualenv stops version conflicts, not malicious packages. A container shares your kernel. Know which wall you're leaning on.</div></div>
+</div>
+
+<div class="layer-toggles" data-target="svg-b1c-stack" data-exclusive>
+  <button data-layer="walls">Isolation walls</button>
+  <button data-layer="leaks" data-off>What still leaks</button>
+</div>
+<figure class="fig" id="fig-c-2">
+  <svg id="svg-b1c-stack" viewBox="0 0 900 470" role="img" aria-labelledby="tc2"><title id="tc2">The practice environment as a stack of layers from hardware to range containers</title>
+    <rect x="20" y="410" width="860" height="44" rx="8" class="d-box" data-tip="Your laptop: CPU, RAM, disk, network card"/>
+    <text x="450" y="437" text-anchor="middle" class="d-text">Hardware · your laptop (8 GB RAM minimum, 16 GB comfortable)</text>
+    <rect x="20" y="352" width="860" height="48" rx="8" class="d-box hl" data-tip="Windows, macOS or Linux. The host firewall lives here."/>
+    <text x="450" y="381" text-anchor="middle" class="d-text">Host OS · Windows 11 / macOS / Linux · host firewall</text>
+    <rect x="20" y="292" width="520" height="50" rx="8" class="d-box" data-tip="On Windows: WSL2 runs a real Linux kernel in a lightweight VM. On macOS, Docker runs a Linux VM for you."/>
+    <text x="280" y="315" text-anchor="middle" class="d-text">Linux VM layer · WSL2 (Windows) or Docker's VM (macOS)</text>
+    <text x="280" y="333" text-anchor="middle" class="d-small">on native Linux this layer is absent</text>
+    <rect x="560" y="292" width="320" height="50" rx="8" class="d-box" data-tip="Editor, browser, Git. Can live on the host or in WSL2."/>
+    <text x="720" y="322" text-anchor="middle" class="d-text">Editor · browser · Git</text>
+    <rect x="20" y="182" width="250" height="100" rx="8" class="d-zone" data-tip="Language toolchains with per-project dependency isolation"/>
+    <text x="34" y="202" class="d-label">Toolchains</text>
+    <rect x="34" y="212" width="70" height="56" rx="6" class="d-box key" data-tip="python -m venv .venv; pip install --require-hashes"/>
+    <text x="69" y="236" text-anchor="middle" class="d-small">Python</text>
+    <text x="69" y="252" text-anchor="middle" class="d-small">.venv</text>
+    <rect x="110" y="212" width="70" height="56" rx="6" class="d-box key" data-tip="go.mod and go.sum, checked against sum.golang.org"/>
+    <text x="145" y="236" text-anchor="middle" class="d-small">Go</text>
+    <text x="145" y="252" text-anchor="middle" class="d-small">go.sum</text>
+    <rect x="186" y="212" width="70" height="56" rx="6" class="d-box key" data-tip="rustup toolchain; Cargo.lock with checksums"/>
+    <text x="221" y="236" text-anchor="middle" class="d-small">Rust</text>
+    <text x="221" y="252" text-anchor="middle" class="d-small">Cargo.lock</text>
+    <rect x="290" y="182" width="590" height="100" rx="8" class="d-zone" data-tip="Docker Engine and Compose manage containers and networks"/>
+    <text x="585" y="202" text-anchor="middle" class="d-label">Docker Engine + Compose</text>
+    <rect x="306" y="214" width="170" height="54" rx="6" class="d-box" data-tip="Ordinary bridge network: the gateway and trusted tools live here, publish ports on 127.0.0.1, and do have egress"/>
+    <text x="391" y="238" text-anchor="middle" class="d-text">edge network</text>
+    <text x="391" y="255" text-anchor="middle" class="d-small">ports on 127.0.0.1 only</text>
+    <rect x="492" y="214" width="372" height="54" rx="6" class="d-box bad" data-tip="internal: true. Containers here have no route to the internet."/>
+    <text x="678" y="238" text-anchor="middle" class="d-text">range network (internal)</text>
+    <text x="678" y="255" text-anchor="middle" class="d-small">no route out</text>
+    <rect x="290" y="40" width="590" height="130" rx="8" class="d-zone" data-tip="One container per vulnerable service, started per chapter with a Compose profile"/>
+    <text x="585" y="60" text-anchor="middle" class="d-label">CryptoRange-lite containers (per-chapter profiles)</text>
+    <rect x="306" y="76" width="110" height="38" rx="6" class="d-box hl"/><text x="361" y="100" text-anchor="middle" class="d-small">gateway</text>
+    <rect x="426" y="76" width="110" height="38" rx="6" class="d-box bad"/><text x="481" y="100" text-anchor="middle" class="d-small">b1-01-olink</text>
+    <rect x="546" y="76" width="110" height="38" rx="6" class="d-box bad"/><text x="601" y="100" text-anchor="middle" class="d-small">b1-04-webhook</text>
+    <rect x="666" y="76" width="96" height="38" rx="6" class="d-box bad"/><text x="714" y="100" text-anchor="middle" class="d-small">b1-08-signin</text>
+    <rect x="772" y="76" width="96" height="38" rx="6" class="d-box store"/><text x="820" y="100" text-anchor="middle" class="d-small">vault (dev)</text>
+    <rect x="426" y="122" width="110" height="34" rx="6" class="d-box bad"/><text x="481" y="144" text-anchor="middle" class="d-small">b1-11-reports</text>
+    <rect x="546" y="122" width="110" height="34" rx="6" class="d-box store"/><text x="601" y="144" text-anchor="middle" class="d-small">postgres</text>
+    <rect x="666" y="122" width="96" height="34" rx="6" class="d-box key"/><text x="714" y="144" text-anchor="middle" class="d-small">step-ca</text>
+    <rect x="20" y="40" width="250" height="130" rx="8" class="d-zone"/>
+    <text x="145" y="60" text-anchor="middle" class="d-label">Your lab code</text>
+    <text x="145" y="88" text-anchor="middle" class="d-small">labs/b1-chNN/python</text>
+    <text x="145" y="108" text-anchor="middle" class="d-small">labs/b1-chNN/go</text>
+    <text x="145" y="128" text-anchor="middle" class="d-small">labs/b1-chNN/rust</text>
+    <text x="145" y="152" text-anchor="middle" class="d-small">tests talk to 127.0.0.1:81NN</text>
+    <g class="layer" data-layer="walls">
+      <rect x="28" y="206" width="236" height="68" rx="8" class="d-boundary" data-tip="Dependency wall: versions isolated per project. Not a security boundary."/>
+      <rect x="486" y="208" width="384" height="66" rx="8" class="d-boundary" data-tip="Network wall: no egress from the range"/>
+      <rect x="24" y="288" width="528" height="58" rx="8" class="d-boundary" data-tip="Kernel wall: WSL2 or Docker's VM separates Linux from your host OS"/>
+      <text x="264" y="202" text-anchor="end" class="d-ok-text">dependency wall</text>
+      <text x="868" y="202" text-anchor="end" class="d-ok-text">network wall</text>
+    </g>
+    <g class="layer" data-layer="leaks">
+      <path d="M481 114 C 470 300, 330 350, 200 352" class="d-attack" data-tip="Containers share the Linux kernel: a kernel bug is a way out"/>
+      <text x="300" y="168" class="d-attack-text">shared kernel</text>
+      <path d="M391 268 C 420 320, 600 330, 760 352" class="d-attack" data-tip="Published ports are added by Docker's own packet-filter rules and can bypass host firewall rules such as ufw"/>
+      <text x="770" y="282" class="d-attack-text">ports skip ufw</text>
+      <path d="M69 268 C 90 300, 120 300, 140 292" class="d-attack" data-tip="A virtualenv does not stop a malicious package from reading your home directory"/>
+      <text x="150" y="288" class="d-attack-text">pkg runs as you</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.2</span> The practice environment as a stack. Switch between the isolation walls, which show what each layer separates, and the leaks, which show what each wall does not stop.</figcaption>
+</figure>
+<p class="fig-discussion">Each layer is a different kind of wall. On Windows and macOS a Linux VM (WSL2, or Docker Desktop's own) gives containers a kernel: that is a <b>kernel wall</b>. The toolchains are <b>dependency walls</b> only. A Python <i>virtual environment</i> (a <code>.venv</code> folder with its own packages), <code>go.sum</code> and <code>Cargo.lock</code> answer "which version of <code>cryptography</code> did this run against?", but none is a sandbox. Containers give the range <b>process and network walls</b>. Now switch to the leaks. A malicious package in a venv runs with your permissions. Containers share a kernel, so an escape needs only a kernel bug. And Docker's own packet-filter rules for published ports can bypass <code>ufw</code> on Linux, which is why the range binds every port to <code>127.0.0.1</code>. For Book 2's heavier exercises, a dedicated VM you snapshot and roll back is the stronger wall.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Running <code>sudo pip install</code> when an install fails. That writes into the system Python your OS depends on and runs every build script as root. Modern distributions (PEP 668) refuse with "externally managed environment" for exactly this reason. The fix is never <code>--break-system-packages</code>; it is a virtual environment.</p>
+</div>
+
+<h3 id="choose-platform" class="toc">Choosing your platform</h3>
+
+<p>Every lab runs on all three desktop platforms, though not equally smoothly.</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Platform</th><th>Recommended setup</th><th>Watch out for</th></tr></thead>
+  <tbody>
+    <tr><td><b>Windows 11</b></td><td>WSL2 with an Ubuntu LTS distribution (<code>wsl --install -d Ubuntu-24.04</code>). Install Python, Go and Rust <em>inside</em> WSL2. Docker Desktop with the WSL2 backend, or Docker Engine installed directly in WSL2.</td><td>Keep the lab folder in the Linux filesystem (<code>~/cip-labs</code>), not under <code>/mnt/c</code>: file access across the boundary is slow and Unix permissions are emulated. On native Windows, <code>python3</code> may be a Microsoft Store alias that prints an advert instead of running.</td></tr>
+    <tr><td><b>macOS</b> (Apple silicon or Intel)</td><td>Homebrew for Python and Go (or the official installers), rustup for Rust. Docker Desktop, or an alternative such as Colima.</td><td>The range images are published for both arm64 and amd64; a few third-party tools are amd64-only and run under emulation, slowly. Do not use the system <code>python3</code> that comes with Xcode Command Line Tools: at the time of writing it is Python 3.9, below the labs' minimum. Install 3.12+ with Homebrew (<code>brew install python@3.12</code>) or the python.org installer, and create the venv with that interpreter.</td></tr>
+    <tr><td><b>Linux</b></td><td>Your distribution's Python 3.12+ (Ubuntu 24.04 ships 3.12), Go from the official tarball at go.dev, Rust via rustup. Docker Engine with the Compose plugin, or rootless Docker or Podman.</td><td>Adding yourself to the <code>docker</code> group is equivalent to giving yourself passwordless root, because anyone who can start containers can mount the host filesystem. Fine on a personal lab laptop, worth knowing on a shared machine. Distribution Go and Rust packages are often too old for the labs.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Minimum versions: <b>Python 3.12</b> (3.11 works for most labs, but the solutions are tested on 3.12), <b>Go 1.24</b> (the first release with <code>crypto/hkdf</code>, <code>crypto/pbkdf2</code>, <code>crypto/sha3</code> and <code>crypto/mlkem</code> in the standard library, plus the native FIPS 140-3 module), <b>current stable Rust</b> through rustup, Docker with Compose v2 (the <code>docker compose</code> subcommand), Git, and OpenSSL 3.x.</p>
+
+<figure class="fig art" id="fig-c-3">
+  <svg viewBox="0 0 760 360" role="img" aria-labelledby="tc3"><title id="tc3">A fenced sandpit with one gate that opens only toward the owner's house</title>
+    <rect x="0" y="0" width="760" height="360" class="i-sky"/>
+    <rect x="0" y="250" width="760" height="110" class="i-leaf"/>
+    <rect x="40" y="150" width="60" height="100" class="i-paper"/><rect x="40" y="150" width="60" height="100" class="i-line"/>
+    <rect x="110" y="120" width="50" height="130" class="i-paper"/><rect x="110" y="120" width="50" height="130" class="i-line"/>
+    <rect x="170" y="170" width="44" height="80" class="i-paper"/><rect x="170" y="170" width="44" height="80" class="i-line"/>
+    <text x="127" y="104" text-anchor="middle" class="i-text sm">the internet</text>
+    <rect x="300" y="190" width="300" height="130" rx="14" class="i-sand"/>
+    <rect x="300" y="190" width="300" height="130" rx="14" class="i-line"/>
+    <path d="M300 190 v-36 M330 190 v-36 M360 190 v-36 M390 190 v-36 M420 190 v-36 M450 190 v-36 M480 190 v-36 M510 190 v-36 M540 190 v-36 M570 190 v-36 M600 190 v-36" class="i-line"/>
+    <path d="M296 160 H604" class="i-line"/>
+    <path d="M300 320 v20 M600 320 v20" class="i-line"/>
+    <rect x="330" y="228" width="40" height="40" rx="4" class="i-coral"/>
+    <polygon points="400,270 430,222 460,270" class="i-violet"/>
+    <circle cx="510" cy="250" r="22" class="i-rose"/>
+    <rect x="540" y="262" width="40" height="22" rx="4" class="i-sun"/>
+    <text x="450" y="306" text-anchor="middle" class="i-text sm">broken toys: olink, promo, signin…</text>
+    <rect x="620" y="200" width="16" height="70" class="i-sun"/>
+    <rect x="620" y="200" width="16" height="70" class="i-line"/>
+    <text x="670" y="172" text-anchor="middle" class="i-text sm">one gate</text>
+    <rect x="660" y="214" width="80" height="60" class="i-coral"/>
+    <polygon points="652,216 700,180 748,216" class="i-rose"/>
+    <rect x="690" y="244" width="20" height="30" class="i-paper"/>
+    <text x="700" y="296" text-anchor="middle" class="i-text sm">your house</text>
+    <text x="700" y="312" text-anchor="middle" class="i-text sm">(127.0.0.1)</text>
+    <path d="M230 230 C 260 230, 270 240, 292 240" class="i-line"/>
+    <path d="M270 222 l18 18 M288 222 l-18 18" class="i-line"/>
+    <text x="250" y="210" text-anchor="middle" class="i-text sm">no way in</text>
+    <text x="250" y="282" text-anchor="middle" class="i-text sm">no way out</text>
+    <rect x="360" y="120" width="180" height="28" rx="6" class="i-paper"/>
+    <rect x="360" y="120" width="180" height="28" rx="6" class="i-line"/>
+    <text x="450" y="139" text-anchor="middle" class="i-text sm">FAKE DATA ONLY</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.3</span> The sandpit. The range has a fence with no gap toward the internet and exactly one gate, which opens only toward your own machine's loopback address.</figcaption>
+</figure>
+<p class="fig-discussion">Two separate promises. "No way in" (the loopback binding) protects other people from your broken toys. "No way out" (the internal Docker network) protects you from your own lab code: if a Chapter 11 exercise has you paste a URL into a <code>jku</code> header, a vulnerable service cannot fetch a key from the real internet even if you typo the hostname into one that exists.</p>
+
+<h3 id="first-evening" class="toc">Your first evening, step by step</h3>
+
+<p>Here is the order Kabir followed, and what each step proves. Details are in Level 3.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>1 · Platform</button><button>2 · Toolchains</button><button>3 · Smoke tests</button><button>4 · Docker</button><button>5 · Doctor</button><button>6 · First range</button></div>
+  <div class="tab-panel">
+    <p><b>Prepare the platform.</b> WSL2 plus Ubuntu LTS on Windows (then work inside it), Homebrew on macOS. Make the lab folder, <code>mkdir -p ~/cip-labs</code>, in your home directory.</p>
+    <p><i>Proves:</i> the book's commands mean what they say in your shell.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Install Python, Go and Rust.</b> Create the venv and install from a hash-locked requirements file that you generate once.</p>
+    <p><i>Proves:</i> the right versions are on your <code>PATH</code>, with exactly the libraries the book was tested with.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Run the three smoke tests.</b> Published test vectors for SHA-256, HMAC, AES-GCM, Ed25519 and X25519, plus a CSPRNG sanity check.</p>
+    <p><i>Proves:</i> your crypto libraries give correct answers on this machine.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Install Docker and Compose.</b> Start the daemon and run <code>docker run --rm hello-world</code>.</p>
+    <p><i>Proves:</i> the engine works before you add the range on top.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Run <code>scripts/doctor.sh</code>.</b> Every tool, the Docker daemon, and no range port beyond loopback. Save the script from Level 3.</p>
+    <p><i>Proves:</i> Lena's sticky note is satisfied. Green before red.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Start one profile.</b> Make the lab CA, run <code>docker compose --profile ch09 up -d --build</code>, ask the TLS edge for <code>/healthz</code> with the lab root, then <code>docker compose --profile ch09 down -v</code>.</p>
+    <p><i>Proves:</i> the whole loop works end to end, from build to teardown, with the one service this appendix prints in full.</p>
+  </div>
+</div>
+
+<h2 id="toolchains">Building the toolchains <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Kabir ran the doctor script before he had installed anything, partly to see what it did and partly, he admitted later, to feel like he was making progress. Inside a brand-new WSL2 Ubuntu 24.04, it printed this:</p>
+
+<p class="small"><span class="tag exp">Educational · lab only</span> Sample output.</p>
+
+<pre><code class="language-bash">$ bash scripts/doctor.sh
+[ ok ] python   Python 3.12.3
+[MISS] go       "go version" failed (see Appendix C)
+[MISS] cargo    "cargo --version" failed (see Appendix C)
+[MISS] docker   "docker info --format {{.ServerVersion}}" failed (see Appendix C)
+[ ok ] compose  Docker Compose version v2.x
+[ ok ] openssl  OpenSSL 3.0.13 30 Jan 2024 (Library: OpenSSL 3.0.13 30 Jan 2024)
+[SKIP] range    docker daemon not running</code></pre>
+
+<p>Python passed because Ubuntu 24.04 ships 3.12 in the base system; Go and Rust were simply absent. He had installed Docker Engine inside WSL2 the night before but never started it, so the client was present and its daemon was not. (With Docker Desktop instead, stopping it usually removes the client from WSL altogether and you see "The command 'docker' could not be found in this WSL 2 distro".) <code>sudo service docker start</code> fixed it. A missing daemon is also why <code>docker info</code> failed while <code>docker compose version</code> succeeded: the version command never talks to the daemon. And the range check skipped itself instead of printing an <code>ok</code> that would have meant nothing. The script itself is listed at the end of Level 3.</p>
+
+<h3 id="setup-three" class="toc">Python, Go and Rust, the careful way</h3>
+
+<p>Run these from <code>~/cip-labs</code> in a Linux-like shell. First, the folder you are building, so every path below has a home:</p>
+
+<pre><code class="language-plaintext">~/cip-labs/
+  labs/
+    python/requirements.in         # you write it (below); pip-compile makes requirements.lock
+    smoke/python/smoke.py          # one known-answer script per language (below)
+    smoke/go/main.go               # plus go.mod, made by `go mod init`
+    smoke/rust/                    # Cargo.toml and src/main.rs (below); Cargo.lock is generated
+    range/compose.yaml             # the range (Level 3, below)
+    range/gateway/Caddyfile
+    range/services/b1-09-edge/     # Dockerfile and app.py, printed in this appendix
+    range/services/b1-NN-.../      # one folder per vulnerable service, printed in the chapter that attacks it
+    b1-chNN/python|go|rust/        # your solutions and tests for each chapter
+  scripts/doctor.sh                # printed below
+  scripts/lab-ca.sh                # printed below
+  certs/                           # written by lab-ca.sh; never committed</code></pre>
+
+<p>Each tab below installs one toolchain, runs its smoke test, and adds the tools later chapters use.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<p class="small"><span class="tag exp">Educational · lab only</span> The requirements file lists what the labs ask for; the lockfile records what you got.</p>
+<pre><code class="language-plaintext"># labs/python/requirements.in
+cryptography&gt;=44          # pyca: AEAD, X25519, Ed25519, HKDF, X.509
+argon2-cffi&gt;=23.1         # Chapter 8
+PyJWT[crypto]&gt;=2.15.1     # Chapter 11 (2.15.1 fixes an algorithm allow-list bypass in PyJWKClient)
+pyhpke                    # Chapter 6 (HPKE, RFC 9180)
+pynacl                    # Chapter 13 (libsodium bindings)
+pycryptodome              # Chapter 13 (the forum helper under audit imports it)
+requests&gt;=2.32            # talking to CryptoRange-lite services
+httpx                     # Chapter 9 (the legacy client)
+flask                     # Chapter 8 (the sign-in service)
+pytest&gt;=8
+hypothesis&gt;=6             # property tests, Chapter 14
+webauthn&gt;=2.2             # Chapter 8 (passkeys)
+boto3                     # Chapter 12 (LocalStack KMS)
+phonenumbers              # Chapter 12 (normalising phone numbers before blind indexing)
+# atheris; sys_platform != "win32"   # Chapter 14 fuzzing: uncomment then (it wants a recent Clang on some platforms)
+# Semgrep (Chapters 3, 13, 14) is a command-line tool with its own pins: install it with pipx, not here.</code></pre>
+<p class="small"><span class="tag est">Production reference</span> The same three commands, venv, hash-locked install and isolated run, belong in a service's CI.</p>
+<pre><code class="language-bash"># from ~/cip-labs
+python3 -m venv .venv
+source .venv/bin/activate            # Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip pip-tools   # bootstrap: the one step that is not hash-checked
+
+# once: resolve the requirements above and record a hash for every file
+pip-compile --generate-hashes -o labs/python/requirements.lock labs/python/requirements.in
+
+# every time: install exactly what was recorded, or fail
+pip install --require-hashes -r labs/python/requirements.lock
+python -I labs/smoke/python/smoke.py</code></pre>
+<p>The bootstrap line is the one unpinned step. If that bothers you (it should, a little), pin <code>pip</code> and <code>pip-tools</code> in a separate hash-locked <code>requirements-dev.lock</code>. Keep the lockfile you just made: it is the record of which versions your results came from. The companion repository will ship one pre-generated.</p>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-bash">go version                          # expect go1.24 or newer
+go env GOPATH GOFLAGS GOPROXY GOSUMDB
+mkdir -p labs/smoke/go &amp;&amp; cd labs/smoke/go
+go mod init cip-labs/smoke          # once: creates go.mod (no third-party modules yet, so no go.sum)
+# save main.go from the smoke-test section below, then:
+go mod verify &amp;&amp; go build ./...    # check what was recorded; never rewrites go.mod or go.sum
+go vet ./... &amp;&amp; go run .
+
+# tools used later in the book, pinned like everything else
+go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+govulncheck ./...</code></pre>
+<p>The smoke test uses only the standard library. Later labs add <code>golang.org/x/crypto</code> and <code>github.com/golang-jwt/jwt/v5</code> with <code>go get</code>, and <code>go.sum</code> grows a checked line per module version.</p>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-bash"># install rustup from https://rustup.rs, then:
+rustup default stable
+rustup component add clippy rustfmt
+rustc --version &amp;&amp; cargo --version
+
+cargo new --vcs none --name smoke labs/smoke/rust
+cd labs/smoke/rust                  # now replace Cargo.toml and src/main.rs with the listings below
+cargo generate-lockfile             # once: resolve the versions and record a checksum per crate
+cargo run --locked                  # --locked: refuse to change Cargo.lock
+cargo clippy
+
+# tools used later in the book
+cargo install --locked cargo-audit --version 0.21.2   # RustSec advisory scanner
+cargo audit
+rustup toolchain install nightly    # only for cargo-fuzz in Chapter 14
+cargo install --locked cargo-fuzz --version 0.12.0</code></pre>
+<p>Inside WSL2 or Linux, first <code>sudo apt install build-essential pkg-config</code>; several crates compile small pieces of C or assembly.</p>
+  </div>
+</div>
+
+<p>Two flags make the difference between installing software and installing <em>exactly the software you meant</em>. <code>pip install --require-hashes</code> refuses any downloaded file whose SHA-256 does not match a <code>--hash=sha256:…</code> value in the lockfile, and any package, transitive ones included, that is not pinned there (<code>uv pip compile --generate-hashes</code> produces the same kind of lockfile, faster). <code>cargo run --locked</code> fails rather than quietly resolve a newer crate than the one the book was tested against. Go needs no flag: <code>go build</code> refuses a module whose content does not match <code>go.sum</code>, and new modules are checked against <code>sum.golang.org</code>, a transparency log that makes it hard for anyone, the proxy included, to serve different code to different people.</p>
+
+<figure class="fig" id="fig-c-4">
+  <svg viewBox="0 0 900 400" role="img" aria-labelledby="tc4"><title id="tc4">Where each toolchain verifies what it downloads</title>
+    <defs><marker id="b1c-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+    <text x="110" y="30" text-anchor="middle" class="d-label">Where it comes from</text>
+    <text x="450" y="30" text-anchor="middle" class="d-label">What checks it</text>
+    <text x="780" y="30" text-anchor="middle" class="d-label">Where it lands</text>
+    <rect x="20" y="50" width="180" height="60" rx="8" class="d-box" data-tip="The Python Package Index, or a mirror"/>
+    <text x="110" y="76" text-anchor="middle" class="d-text">PyPI / mirror</text>
+    <text x="110" y="94" text-anchor="middle" class="d-small">wheels and sdists</text>
+    <rect x="330" y="50" width="240" height="60" rx="8" class="d-box key" data-tip="Each artifact's SHA-256 must match a hash recorded in requirements.lock"/>
+    <text x="450" y="76" text-anchor="middle" class="d-key-text">requirements.lock hashes</text>
+    <text x="450" y="94" text-anchor="middle" class="d-small">pip --require-hashes</text>
+    <rect x="690" y="50" width="180" height="60" rx="8" class="d-box good"/>
+    <text x="780" y="85" text-anchor="middle" class="d-text">.venv</text>
+    <rect x="20" y="140" width="180" height="60" rx="8" class="d-box" data-tip="proxy.golang.org by default, or direct from the VCS"/>
+    <text x="110" y="166" text-anchor="middle" class="d-text">Go module proxy</text>
+    <text x="110" y="184" text-anchor="middle" class="d-small">proxy.golang.org</text>
+    <rect x="330" y="140" width="240" height="60" rx="8" class="d-box key" data-tip="go.sum pins hashes; new modules are checked against the sum.golang.org transparency log"/>
+    <text x="450" y="166" text-anchor="middle" class="d-key-text">go.sum + sum.golang.org</text>
+    <text x="450" y="184" text-anchor="middle" class="d-small">checked on every build</text>
+    <rect x="690" y="140" width="180" height="60" rx="8" class="d-box good"/>
+    <text x="780" y="175" text-anchor="middle" class="d-text">module cache</text>
+    <rect x="20" y="230" width="180" height="60" rx="8" class="d-box" data-tip="crates.io registry index and downloads"/>
+    <text x="110" y="256" text-anchor="middle" class="d-text">crates.io</text>
+    <text x="110" y="274" text-anchor="middle" class="d-small">.crate archives</text>
+    <rect x="330" y="230" width="240" height="60" rx="8" class="d-box key" data-tip="Cargo.lock records a SHA-256 checksum per crate; --locked forbids changes"/>
+    <text x="450" y="256" text-anchor="middle" class="d-key-text">Cargo.lock checksums</text>
+    <text x="450" y="274" text-anchor="middle" class="d-small">cargo --locked</text>
+    <rect x="690" y="230" width="180" height="60" rx="8" class="d-box good"/>
+    <text x="780" y="265" text-anchor="middle" class="d-text">target/ build</text>
+    <rect x="20" y="320" width="180" height="60" rx="8" class="d-box" data-tip="Docker Hub or another registry"/>
+    <text x="110" y="346" text-anchor="middle" class="d-text">Container registry</text>
+    <text x="110" y="364" text-anchor="middle" class="d-small">image tags</text>
+    <rect x="330" y="320" width="240" height="60" rx="8" class="d-box key" data-tip="A tag can be moved; a sha256 digest cannot. The repository pins images by digest."/>
+    <text x="450" y="346" text-anchor="middle" class="d-key-text">image@sha256 digest</text>
+    <text x="450" y="364" text-anchor="middle" class="d-small">tags move, digests don't</text>
+    <rect x="690" y="320" width="180" height="60" rx="8" class="d-box good"/>
+    <text x="780" y="355" text-anchor="middle" class="d-text">range containers</text>
+    <path d="M200 80 H326" class="d-flow" marker-end="url(#b1c-arr)"/>
+    <path d="M570 80 H686" class="d-okflow" marker-end="url(#b1c-arr-ok)"/>
+    <path d="M200 170 H326" class="d-flow" marker-end="url(#b1c-arr)"/>
+    <path d="M570 170 H686" class="d-okflow" marker-end="url(#b1c-arr-ok)"/>
+    <path d="M200 260 H326" class="d-flow" marker-end="url(#b1c-arr)"/>
+    <path d="M570 260 H686" class="d-okflow" marker-end="url(#b1c-arr-ok)"/>
+    <path d="M200 350 H326" class="d-flow" marker-end="url(#b1c-arr)"/>
+    <path d="M570 350 H686" class="d-okflow" marker-end="url(#b1c-arr-ok)"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.4</span> Four supply lines into your lab, and the checkpoint on each. Every checkpoint is a hash comparison against a value recorded earlier.</figcaption>
+</figure>
+<p class="fig-discussion">All four checkpoints compare the SHA-256 of what arrived with a value recorded when the dependency was chosen: Chapter 4's integrity idea applied to your own tools. A pin proves "same bytes as last time", not "trustworthy bytes". Pin a malicious version and the pin faithfully reinstalls it; signatures and provenance (Sigstore, SLSA, Book 4) close that gap. For a lab, pinning is the right amount of care.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p><span class="tag est">Established practice</span> The same habits belong in your services' CI: committed lockfiles, hash-checking installs, <code>--locked</code> builds, images pinned by digest, updates arriving as reviewed pull requests (Dependabot, Renovate), and <code>pip-audit</code>, <code>govulncheck</code> and <code>cargo audit</code> in the pipeline. <code>govulncheck</code> reports only vulnerabilities in functions your code actually calls, which keeps the noise down.</p>
+</div>
+
+<h3 id="smoke" class="toc">Smoke tests: do your libraries give the right answers?</h3>
+
+<p>A <b>known-answer test</b> (KAT) feeds a cryptographic function a fixed, published input and compares the output with the published result. If one bit differs, something is badly wrong: a broken build, a mismatched library, a platform bug. Chapter 14 turns KATs into a discipline; here they prove that your three toolchains compute the same answers as the standards.</p>
+
+<p>Each smoke test checks six things. (The Go version routes each check through a <code>try</code> helper, so an error or panic, as in FIPS-only mode, prints a <code>FAIL</code> line instead of a stack trace.) SHA-256 of <code>"abc"</code> is the worked example from FIPS 180-4. HMAC-SHA-256 uses test case 2 from RFC 4231 (the key is the four ASCII letters <code>Jefe</code>). AES-128-GCM uses test case 2 from the original GCM specification by McGrew and Viega, the one with an all-zero key, nonce and plaintext. Ed25519 uses test 1 from RFC 8032. X25519 uses the example from RFC 7748, section 6.1. The last check asks the OS random generator for 32 bytes twice and confirms they differ, which catches only total failure, exactly what you want to catch on day one.</p>
+
+<p class="small"><span class="tag exp">Educational · do not ship</span> Test vectors use fixed keys and an all-zero nonce on purpose. Save each file at the path in its first line.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">"""labs/smoke/python/smoke.py: known-answer checks for the Python toolchain."""
+import hashlib
+import hmac
+import secrets
+import sys
+
+import cryptography
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+
+def check(name: str, ok: bool) -&gt; bool:
+    print(f"[{'PASS' if ok else 'FAIL'}] {name}")
+    return ok
+
+
+results = [
+    check("sha256 'abc' (FIPS 180-4 example)",
+          hashlib.sha256(b"abc").hexdigest()
+          == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+    check("hmac-sha256 (RFC 4231 case 2)",
+          hmac.new(b"Jefe", b"what do ya want for nothing?", hashlib.sha256).hexdigest()
+          == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"),
+    # All-zero key and nonce: acceptable ONLY because this is a published test vector.
+    check("aes-128-gcm (GCM spec test case 2)",
+          AESGCM(bytes(16)).encrypt(bytes(12), bytes(16), None).hex()
+          == "0388dace60b6a392f328c2b971b2fe78ab6e47d42cec13bdf53a67b21257bddf"),
+]
+
+sk = Ed25519PrivateKey.from_private_bytes(bytes.fromhex(
+    "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"))
+results.append(check("ed25519 (RFC 8032 test 1)", sk.sign(b"").hex() ==
+    "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555f"
+    "b8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"))
+
+alice = X25519PrivateKey.from_private_bytes(bytes.fromhex(
+    "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"))
+bob_pub = X25519PublicKey.from_public_bytes(bytes.fromhex(
+    "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"))
+results.append(check("x25519 (RFC 7748 section 6.1)", alice.exchange(bob_pub).hex() ==
+    "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742"))
+
+r1, r2 = secrets.token_bytes(32), secrets.token_bytes(32)
+results.append(check("os csprng returns fresh bytes", r1 != r2))
+
+print(f"cryptography {cryptography.__version__} / OpenSSL backend, Python {sys.version.split()[0]}")
+sys.exit(0 if all(results) else 1)</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// labs/smoke/go/main.go: known-answer checks for the Go toolchain.
+package main
+
+import (
+	"bytes"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/ecdh"
+	"crypto/ed25519"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"runtime"
+)
+
+func unhex(s string) []byte {
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		panic(err)
+	}
+	return b
+}
+
+// try runs one check. An error or a panic becomes a FAIL line instead of a crash,
+// so a refused algorithm (for example under GODEBUG=fips140=only) is reported, not fatal.
+func try(name string, f func() (bool, error)) (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Printf("[FAIL] %s: %v\n", name, r)
+			ok = false
+		}
+	}()
+	pass, err := f()
+	switch {
+	case err != nil:
+		fmt.Printf("[FAIL] %s: %v\n", name, err)
+	case !pass:
+		fmt.Printf("[FAIL] %s\n", name)
+	default:
+		fmt.Printf("[PASS] %s\n", name)
+	}
+	return err == nil &amp;&amp; pass
+}
+
+func main() {
+	all := true
+
+	all = try("sha256 'abc' (FIPS 180-4 example)", func() (bool, error) {
+		sum := sha256.Sum256([]byte("abc"))
+		return hex.EncodeToString(sum[:]) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", nil
+	}) &amp;&amp; all
+
+	all = try("hmac-sha256 (RFC 4231 case 2)", func() (bool, error) {
+		m := hmac.New(sha256.New, []byte("Jefe"))
+		m.Write([]byte("what do ya want for nothing?"))
+		return hex.EncodeToString(m.Sum(nil)) == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843", nil
+	}) &amp;&amp; all
+
+	all = try("aes-128-gcm (GCM spec test case 2)", func() (bool, error) {
+		block, err := aes.NewCipher(make([]byte, 16))
+		if err != nil {
+			return false, err
+		}
+		gcm, err := cipher.NewGCM(block)
+		if err != nil {
+			return false, err
+		}
+		ct := gcm.Seal(nil, make([]byte, 12), make([]byte, 16), nil) // all-zero nonce: test vector only
+		return hex.EncodeToString(ct) == "0388dace60b6a392f328c2b971b2fe78ab6e47d42cec13bdf53a67b21257bddf", nil
+	}) &amp;&amp; all
+
+	all = try("ed25519 (RFC 8032 test 1)", func() (bool, error) {
+		seed := unhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")
+		sig := ed25519.Sign(ed25519.NewKeyFromSeed(seed), nil)
+		return bytes.Equal(sig, unhex("e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b")), nil
+	}) &amp;&amp; all
+
+	all = try("x25519 (RFC 7748 section 6.1)", func() (bool, error) {
+		priv, err := ecdh.X25519().NewPrivateKey(unhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a"))
+		if err != nil {
+			return false, err
+		}
+		pub, err := ecdh.X25519().NewPublicKey(unhex("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f"))
+		if err != nil {
+			return false, err
+		}
+		shared, err := priv.ECDH(pub)
+		if err != nil {
+			return false, err
+		}
+		return hex.EncodeToString(shared) == "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742", nil
+	}) &amp;&amp; all
+
+	all = try("os csprng returns fresh bytes", func() (bool, error) {
+		r1, r2 := make([]byte, 32), make([]byte, 32)
+		if _, err := rand.Read(r1); err != nil {
+			return false, err
+		}
+		if _, err := rand.Read(r2); err != nil {
+			return false, err
+		}
+		return !bytes.Equal(r1, r2), nil
+	}) &amp;&amp; all
+
+	fmt.Printf("%s %s/%s\n", runtime.Version(), runtime.GOOS, runtime.GOARCH)
+	if !all {
+		os.Exit(1)
+	}
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">//! labs/smoke/rust/src/main.rs: known-answer checks for the Rust toolchain.
+use aes_gcm::aead::{Aead, KeyInit};
+use aes_gcm::{Aes128Gcm, Nonce};
+use ed25519_dalek::{Signer, SigningKey};
+use hmac::{Hmac, Mac};
+use sha2::{Digest, Sha256};
+use x25519_dalek::{PublicKey, StaticSecret};
+
+fn arr32(s: &amp;str) -&gt; [u8; 32] {
+    hex::decode(s).expect("valid hex").try_into().expect("exactly 32 bytes")
+}
+
+fn check(name: &amp;str, ok: bool) -&gt; bool {
+    println!("[{}] {}", if ok { "PASS" } else { "FAIL" }, name);
+    ok
+}
+
+fn main() {
+    let mut all = true;
+
+    all &amp;= check(
+        "sha256 'abc' (FIPS 180-4 example)",
+        hex::encode(Sha256::digest(b"abc"))
+            == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    );
+
+    // Both Mac and KeyInit offer new_from_slice; name the trait to avoid error E0034.
+    let mut mac = &lt;Hmac&lt;Sha256&gt; as Mac&gt;::new_from_slice(b"Jefe").expect("HMAC takes any key length");
+    mac.update(b"what do ya want for nothing?");
+    all &amp;= check(
+        "hmac-sha256 (RFC 4231 case 2)",
+        hex::encode(mac.finalize().into_bytes())
+            == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+    );
+
+    // All-zero key and nonce: acceptable ONLY because this is a published test vector.
+    let gcm = Aes128Gcm::new_from_slice(&amp;[0u8; 16]).expect("16-byte key");
+    let ct = gcm
+        .encrypt(Nonce::from_slice(&amp;[0u8; 12]), [0u8; 16].as_ref())
+        .expect("encryption succeeds");
+    all &amp;= check(
+        "aes-128-gcm (GCM spec test case 2)",
+        hex::encode(ct) == "0388dace60b6a392f328c2b971b2fe78ab6e47d42cec13bdf53a67b21257bddf",
+    );
+
+    let sk = SigningKey::from_bytes(&amp;arr32(
+        "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+    ));
+    all &amp;= check(
+        "ed25519 (RFC 8032 test 1)",
+        hex::encode(sk.sign(b"").to_bytes())
+            == concat!(
+                "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e065224901555f",
+                "b8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b"
+            ),
+    );
+
+    let alice = StaticSecret::from(arr32(
+        "77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a",
+    ));
+    let bob_pub = PublicKey::from(arr32(
+        "de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f",
+    ));
+    all &amp;= check(
+        "x25519 (RFC 7748 section 6.1)",
+        hex::encode(alice.diffie_hellman(&amp;bob_pub).as_bytes())
+            == "4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742",
+    );
+
+    let (mut r1, mut r2) = ([0u8; 32], [0u8; 32]);
+    let fresh = getrandom::fill(&amp;mut r1).is_ok() &amp;&amp; getrandom::fill(&amp;mut r2).is_ok() &amp;&amp; r1 != r2;
+    all &amp;= check("os csprng returns fresh bytes", fresh);
+
+    if !all {
+        std::process::exit(1);
+    }
+}</code></pre>
+<p>And its <code>Cargo.toml</code>. The caret requirements (<code>"0.10"</code> means at least 0.10.0 and below 0.11) are resolved once into <code>Cargo.lock</code> by <code>cargo generate-lockfile</code>. Commit the lockfile:</p>
+<pre><code class="language-toml"># labs/smoke/rust/Cargo.toml
+[package]
+name = "smoke"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+aes-gcm = "0.10"
+ed25519-dalek = "2"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+getrandom = "0.3"</code></pre>
+  </div>
+</div>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>An all-zero AES key and nonce and a published Ed25519 private key are correct for a known-answer test and a disaster anywhere else. A <code>bytes(12)</code> or <code>[0u8; 12]</code> nonce outside a <code>tests/</code> or <code>smoke/</code> folder should block the pull request (Chapter 5 explains why).</p>
+</div>
+
+<p>A healthy run looks the same in all three languages, apart from the last line:</p>
+
+<pre><code class="language-bash">$ python -I labs/smoke/python/smoke.py
+[PASS] sha256 'abc' (FIPS 180-4 example)
+[PASS] hmac-sha256 (RFC 4231 case 2)
+[PASS] aes-128-gcm (GCM spec test case 2)
+[PASS] ed25519 (RFC 8032 test 1)
+[PASS] x25519 (RFC 7748 section 6.1)
+[PASS] os csprng returns fresh bytes
+cryptography 4x.y.z / OpenSSL backend, Python 3.12.x</code></pre>
+
+<p>Kabir's Python run passed first time. His Rust run failed to compile with an error about <code>StaticSecret</code> not existing, and he spent ten minutes convinced the crate was broken before Lena pointed at the <code>features = ["static_secrets"]</code> line he had skipped when copying <code>Cargo.toml</code> by hand. <code>x25519-dalek</code> hides long-lived secrets behind a feature flag on purpose, to nudge you toward ephemeral keys. "The library is broken" is the least likely explanation for most errors.</p>
+
+<p>Why <code>python -I</code>? Isolated mode ignores <code>PYTHON*</code> environment variables and keeps the script's directory and the current directory off the import path, so a stray local file cannot shadow a standard library module. I have watched someone debug a "broken" <code>secrets</code> module for an hour because they had a file called <code>secrets.py</code> in the same folder.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Treating a passing smoke test as proof that your <em>usage</em> is correct. A KAT proves the primitive computes the right function, not that you picked the right one, generated nonces properly or compared tags in constant time. The chapter labs test those.</p>
+</div>
+
+<h2 id="range">CryptoRange-lite: the range on your laptop <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>NexaSphere's full CryptoRange, which Lena's team uses for Book 2, is a Kubernetes cluster of replicas with millions of synthetic customers. <b>CryptoRange-lite</b> is the slice that fits on a laptop: one small container per vulnerable service, a gateway, and a few trusted tools (Vault in dev mode, PostgreSQL, mitmproxy and a private ACME-capable CA). All of it is described in one Compose file. A vulnerable service is a folder holding a <code>Dockerfile</code> and a short app, and the chapter that attacks it prints both in its lab box.</p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>These services are deliberately vulnerable. Run them only on a machine you control, keep them on loopback, and never aim the book's techniques at systems you do not own or lack written permission to test, your employer's staging included.</p>
+</div>
+
+<p>Diego wandered over, coffee in hand, and read the Compose file upside down from across the desk, a skill platform engineers seem to develop.</p>
+
+<div class="dialogue">
+  <div class="line"><span class="who diego">DA</span><div class="say"><b class="name">Diego</b>Good. <code>internal: true</code> on the range network, ports on <code>127.0.0.1</code>, capabilities dropped. Whoever wrote that has been burned before.</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>Whoever wrote that was me, and yes.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Why does the address matter? My laptop has a firewall.</div></div>
+  <div class="line"><span class="who diego">DA</span><div class="say"><b class="name">Diego</b>On Linux, Docker writes its own packet-filter rules, evaluated before your firewall front-end's. <code>ufw deny 8101</code> can say "denied" while the port is wide open. Bind to loopback and the question never comes up.</div></div>
+</div>
+
+<h3 id="compose" class="toc">The Compose file, line by line</h3>
+
+<p class="small"><span class="tag exp">Educational · lab only</span> Deliberately vulnerable services, dev-mode Vault and throwaway passwords. Loopback only. This file is the authority for every service name, profile and port in the book.</p>
+
+<pre><code class="language-yaml"># labs/range/compose.yaml
+# CryptoRange-lite: deliberately vulnerable services with synthetic data. LAB USE ONLY.
+name: cryptorange-lite
+
+x-hardened: &amp;hardened
+  read_only: true
+  cap_drop: ["ALL"]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp"]
+  networks: ["range"]
+
+networks:
+  range:
+    internal: true            # no route out of the range, not even to the internet
+  edge: {}                    # non-internal: gateway, b1-09-edge, mitm, step-ca and postgres sit here
+                              # so ports can be published; these containers DO have egress
+
+services:
+  gateway:                    # the single front door, published on loopback only
+    image: caddy:2.8-alpine
+    volumes: ["./gateway/Caddyfile:/etc/caddy/Caddyfile:ro"]
+    networks: ["edge", "range"]
+    ports:
+      - "127.0.0.1:8101:8101"   # ch01 order links (ECB)
+      - "127.0.0.1:8103:8103"   # ch03 promo codes (weak PRNG)
+      - "127.0.0.1:8104:8104"   # ch04 partner webhooks
+      - "127.0.0.1:8105:8105"   # ch05 order-link tokens v1
+      - "127.0.0.1:8107:8107"   # ch07 refund stream
+      - "127.0.0.1:8108:8108"   # ch08 legacy sign-in
+      - "127.0.0.1:8111:8111"   # ch11 partner reports API
+      - "127.0.0.1:8200:8200"   # Vault, dev mode
+
+  b1-01-olink:   { &lt;&lt;: *hardened, build: ./services/b1-01-olink,   profiles: ["ch01", "all"] }
+  b1-03-promo:   { &lt;&lt;: *hardened, build: ./services/b1-03-promo,   profiles: ["ch03", "all"] }
+  b1-04-webhook: { &lt;&lt;: *hardened, build: ./services/b1-04-webhook, profiles: ["ch04", "all"] }
+  b1-05-token:   { &lt;&lt;: *hardened, build: ./services/b1-05-token,   profiles: ["ch05", "all"] }
+  b1-07-refunds: { &lt;&lt;: *hardened, build: ./services/b1-07-refunds, profiles: ["ch07", "all"] }
+  b1-08-signin:  { &lt;&lt;: *hardened, build: ./services/b1-08-signin,  profiles: ["ch08", "all"] }
+  b1-11-reports: { &lt;&lt;: *hardened, build: ./services/b1-11-reports, profiles: ["ch11", "all"] }
+
+  b1-09-edge:                 # TLS server for Chapters 9 and 10
+    &lt;&lt;: *hardened
+    build: ./services/b1-09-edge
+    volumes: ["../../certs:/etc/edge/certs:ro"]   # written by scripts/lab-ca.sh, run from ~/cip-labs
+    networks: ["range", "edge"]
+    ports: ["127.0.0.1:8443:8443"]
+    profiles: ["ch09", "ch10", "all"]
+
+  mitm:                       # intercepting proxy for the Chapter 9 attack step
+    image: mitmproxy/mitmproxy:11.1.2   # 11.1.2 fixes CVE-2025-23217; mitmweb now wants a token
+    command: ["mitmweb", "--web-host", "0.0.0.0", "--listen-port", "8080"]
+    networks: ["range", "edge"]
+    ports: ["127.0.0.1:8080:8080", "127.0.0.1:8081:8081"]
+    profiles: ["ch09", "all"]
+
+  step-ca:                    # private ACME-capable CA for Chapter 10
+    image: smallstep/step-ca:0.27.5
+    environment:
+      DOCKER_STEPCA_INIT_NAME: "CryptoRange Lab CA"
+      DOCKER_STEPCA_INIT_DNS_NAMES: "localhost,step-ca"
+      DOCKER_STEPCA_INIT_ACME: "true"
+    volumes: ["stepca:/home/step"]
+    networks: ["range", "edge"]
+    ports: ["127.0.0.1:9000:9000"]
+    profiles: ["ch10", "all"]
+
+  vault:
+    image: hashicorp/vault:1.18
+    command: ["server", "-dev", "-dev-listen-address=0.0.0.0:8200"]
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: "lab-root-token"   # dev mode: in memory, unsealed. LAB ONLY.
+    cap_add: ["IPC_LOCK"]
+    networks: ["range"]
+    profiles: ["ch05", "ch07", "ch12", "all"]
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: "lab-only-password"
+      POSTGRES_DB: "nexashop"
+    volumes: ["./seed/ch12:/docker-entrypoint-initdb.d:ro"]   # empty folder, or the chapter's SQL
+    networks: ["range", "edge"]
+    ports: ["127.0.0.1:15432:5432"]
+    profiles: ["ch12", "all"]
+
+volumes:
+  stepca: {}</code></pre>
+
+<p>Three decisions in that file are not obvious:</p>
+
+<ul>
+  <li><b>Two networks.</b> <code>range</code> is <code>internal: true</code>, so containers attached only to it, which means every vulnerable service, have no route out of the Docker host. Docker also does not make ports reachable for a container that sits only on an internal network, which is why the gateway straddles both. <code>edge</code> is an ordinary bridge: the few trusted tools on it have egress, meaning outbound connections to the internet, so they stay pinned and minimal.</li>
+  <li><b>Loopback-only ports.</b> Loopback (<code>127.0.0.1</code>) is the address a machine uses to talk to itself; nothing on the network can reach it. Every mapping is written as <code>127.0.0.1:HOST:CONTAINER</code>. Leave out the address and Docker binds to all interfaces.</li>
+  <li><b>Profiles.</b> Each service belongs to a chapter profile (<code>ch01</code>, <code>ch04</code>, …) and to <code>all</code>. Only the gateway has no profile, so it always starts.</li>
+</ul>
+
+<p>The rest is hardening you would expect. The <code>x-hardened</code> anchor gives every vulnerable service a read-only root, no Linux capabilities and <code>no-new-privileges</code>. The services are built from source, so you can read every line you are about to attack. And <code>lab-root-token</code> and <code>lab-only-password</code> are deliberately silly labels, not secrets. Services you have not saved yet simply fail to build when you start their profile; start only the profile you need.</p>
+
+<p>The image tags in this file were current when the book was written, and several release lines have moved on since; bump them to supported versions before you pin anything. Then pin each third-party image by <code>@sha256:</code> digest once your range works (the stretch goal of the lab below shows the command): a digest is the hash of the image's content, and a tag is a movable pointer. The gateway's Caddy configuration serves plain HTTP on each chapter port and forwards by Compose service name. Caddy resolves the upstream names when a request arrives, so the gateway starts happily before any chapter service exists, and answers <code>502</code> until one does:</p>
+
+<p class="small"><span class="tag exp">Educational · lab only</span> Plain HTTP, loopback only.</p>
+
+<pre><code class="language-plaintext"># labs/range/gateway/Caddyfile: plain HTTP on loopback, one port per chapter
+{
+	auto_https off
+	admin off
+}
+:8101 {
+	reverse_proxy b1-01-olink:8080
+}
+:8103 {
+	reverse_proxy b1-03-promo:8080
+}
+:8104 {
+	reverse_proxy b1-04-webhook:8080
+}
+:8105 {
+	reverse_proxy b1-05-token:8080
+}
+:8107 {
+	reverse_proxy b1-07-refunds:8080
+}
+:8108 {
+	reverse_proxy b1-08-signin:8080
+}
+:8111 {
+	reverse_proxy b1-11-reports:8080
+}
+:8200 {
+	reverse_proxy vault:8200
+}</code></pre>
+
+<div class="layer-toggles" data-target="svg-b1c-range">
+  <button data-layer="ports">Published ports</button>
+  <button data-layer="keys">Keys and secrets</button>
+  <button data-layer="attacks" data-off>Blocked paths</button>
+</div>
+<figure class="fig" id="fig-c-5">
+  <svg id="svg-b1c-range" viewBox="0 0 1080 540" role="img" aria-labelledby="tc5"><title id="tc5">CryptoRange-lite network topology with gateway, internal range network and loopback ports</title>
+    <defs><marker id="b1c-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c-arr-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    <marker id="b1c-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <rect x="20" y="20" width="200" height="460" rx="10" class="d-zone"/>
+    <text x="120" y="44" text-anchor="middle" class="d-label">Your laptop (host)</text>
+    <rect x="40" y="70" width="160" height="56" rx="8" class="d-box hl" data-tip="Your browser and lab tests talk only to 127.0.0.1"/>
+    <text x="120" y="94" text-anchor="middle" class="d-text">browser + tests</text>
+    <text x="120" y="112" text-anchor="middle" class="d-small">http://127.0.0.1:81NN</text>
+    <rect x="40" y="150" width="160" height="50" rx="8" class="d-box" data-tip="Loopback: reachable only from this machine"/>
+    <text x="120" y="180" text-anchor="middle" class="d-text">127.0.0.1</text>
+    <rect x="40" y="400" width="160" height="56" rx="8" class="d-box bad" data-tip="Other devices on the same Wi-Fi"/>
+    <text x="120" y="424" text-anchor="middle" class="d-text">café Wi-Fi</text>
+    <text x="120" y="442" text-anchor="middle" class="d-small">other devices</text>
+    <rect x="250" y="20" width="200" height="460" rx="10" class="d-zone"/>
+    <text x="350" y="44" text-anchor="middle" class="d-label">edge network</text>
+    <rect x="270" y="130" width="160" height="80" rx="8" class="d-box hl" data-tip="Caddy reverse proxy: attached to edge and range"/>
+    <text x="350" y="160" text-anchor="middle" class="d-text">gateway</text>
+    <text x="350" y="178" text-anchor="middle" class="d-small">Caddy · plain HTTP</text>
+    <text x="350" y="194" text-anchor="middle" class="d-small">8101…8111, 8200</text>
+    <rect x="270" y="240" width="160" height="50" rx="8" class="d-box" data-tip="TLS server for Chapters 9 and 10, published on 127.0.0.1:8443; certificates mounted read-only from certs/"/>
+    <text x="350" y="270" text-anchor="middle" class="d-text">b1-09-edge :8443</text>
+    <rect x="270" y="300" width="160" height="50" rx="8" class="d-box" data-tip="mitmweb: proxy on 8080, web UI on 8081"/>
+    <text x="350" y="330" text-anchor="middle" class="d-text">mitm :8080/8081</text>
+    <rect x="270" y="360" width="160" height="50" rx="8" class="d-box key" data-tip="step-ca: private ACME CA for Chapter 10"/>
+    <text x="350" y="390" text-anchor="middle" class="d-text">step-ca :9000</text>
+    <rect x="270" y="430" width="160" height="40" rx="8" class="d-box store" data-tip="PostgreSQL 16 with synthetic customers, ch12 only; on both edge and range, published on 127.0.0.1:15432"/>
+    <text x="350" y="455" text-anchor="middle" class="d-text">postgres :15432</text>
+    <rect x="480" y="20" width="440" height="460" rx="10" class="d-zone"/>
+    <text x="700" y="44" text-anchor="middle" class="d-label">range network · internal: true</text>
+    <rect x="500" y="70" width="190" height="44" rx="8" class="d-box bad"/><text x="595" y="97" text-anchor="middle" class="d-text">b1-01-olink</text>
+    <rect x="710" y="70" width="190" height="44" rx="8" class="d-box bad"/><text x="805" y="97" text-anchor="middle" class="d-text">b1-03-promo</text>
+    <rect x="500" y="124" width="190" height="44" rx="8" class="d-box bad"/><text x="595" y="151" text-anchor="middle" class="d-text">b1-04-webhook</text>
+    <rect x="710" y="124" width="190" height="44" rx="8" class="d-box bad"/><text x="805" y="151" text-anchor="middle" class="d-text">b1-05-token</text>
+    <rect x="500" y="178" width="190" height="44" rx="8" class="d-box bad"/><text x="595" y="205" text-anchor="middle" class="d-text">b1-07-refunds</text>
+    <rect x="710" y="178" width="190" height="44" rx="8" class="d-box bad"/><text x="805" y="205" text-anchor="middle" class="d-text">b1-08-signin</text>
+    <rect x="500" y="232" width="190" height="44" rx="8" class="d-box bad"/><text x="595" y="259" text-anchor="middle" class="d-text">b1-11-reports</text>
+    <rect x="710" y="232" width="190" height="44" rx="8" class="d-box store" data-tip="Vault dev server: in memory, unsealed, root token printed. Lab only."/><text x="805" y="259" text-anchor="middle" class="d-text">vault (dev)</text>
+    <rect x="950" y="380" width="116" height="70" rx="8" class="d-box" data-tip="The real internet: no route from the range network; reachable from the edge network's trusted tools"/>
+    <text x="1008" y="410" text-anchor="middle" class="d-text">the internet</text>
+    <text x="1008" y="428" text-anchor="middle" class="d-small">outside both zones</text>
+    <path d="M350 480 V510 H1008 V454" class="d-flow dash" marker-end="url(#b1c-arr2)" data-tip="The edge network is an ordinary bridge: gateway, mitm, step-ca, b1-09-edge and postgres have egress"/>
+    <text x="680" y="530" text-anchor="middle" class="d-small">edge tools: egress allowed (keep them pinned and minimal)</text>
+    <path d="M120 126 V146" class="d-flow" marker-end="url(#b1c-arr2)"/>
+    <g class="layer" data-layer="ports">
+      <path d="M200 175 C 230 175, 240 170, 266 170" class="d-okflow" marker-end="url(#b1c-arr2)" data-tip="Only loopback reaches the published ports"/>
+      <path d="M200 180 C 235 220, 240 260, 266 265" class="d-okflow" marker-end="url(#b1c-arr2)"/>
+      <path d="M200 186 C 230 250, 240 320, 266 325" class="d-okflow" marker-end="url(#b1c-arr2)" data-tip="mitmweb proxy and UI on loopback"/>
+      <path d="M200 190 C 225 290, 240 380, 266 385" class="d-okflow" marker-end="url(#b1c-arr2)" data-tip="step-ca ACME endpoint on loopback"/>
+      <path d="M200 194 C 222 330, 240 445, 266 450" class="d-okflow" marker-end="url(#b1c-arr2)" data-tip="Postgres on 127.0.0.1:15432 for psql"/>
+      <path d="M430 170 C 460 170, 470 92, 496 92" class="d-flow" marker-end="url(#b1c-arr2)"/>
+      <path d="M430 170 C 465 170, 470 200, 496 200" class="d-flow" marker-end="url(#b1c-arr2)"/>
+      <path d="M430 170 C 465 180, 470 254, 496 254" class="d-flow" marker-end="url(#b1c-arr2)"/>
+      <text x="120" y="232" text-anchor="middle" class="d-ok-text">127.0.0.1 only</text>
+    </g>
+    <g class="layer" data-layer="keys">
+      <path d="M805 232 C 805 214, 700 214, 692 200" class="d-keyflow" marker-end="url(#b1c-arr-key)" data-tip="Ch05/ch07 load keys from Vault (KV) or call transit"/>
+      <path d="M760 276 C 740 420, 560 450, 434 450" class="d-keyflow" marker-end="url(#b1c-arr-key)" data-tip="Ch12 wraps per-customer data keys stored with Postgres rows"/>
+      <path d="M430 385 C 462 385, 462 265, 434 265" class="d-keyflow" marker-end="url(#b1c-arr-key)" data-tip="Ch10: the edge obtains short-lived certificates by ACME"/>
+      <text x="610" y="414" class="d-key-text">data keys</text>
+      <text x="350" y="424" text-anchor="middle" class="d-key-text">ACME certs</text>
+    </g>
+    <g class="layer" data-layer="attacks">
+      <path d="M200 428 C 240 428, 250 200, 266 196" class="d-attack" marker-end="url(#b1c-arr-att)" data-tip="Blocked: nothing listens on the Wi-Fi interface"/>
+      <text x="206" y="390" class="d-attack-text">blocked</text>
+      <path d="M900 92 C 960 120, 1010 250, 1008 376" class="d-attack" marker-end="url(#b1c-arr-att)" data-tip="Blocked: the internal range network has no route out"/>
+      <text x="934" y="200" class="d-attack-text">no route</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.5</span> CryptoRange-lite. Toggle the published ports, the key flows between services, and the two paths the design blocks: the café network reaching in, and a range service reaching out.</figcaption>
+</figure>
+<p class="fig-discussion">In the ports layer, your browser and tests reach only <code>127.0.0.1</code>, where the gateway and four tool containers listen; the gateway forwards each chapter port to one service on the internal network. In the keys layer, the order-link and refund services load keys from Vault's KV store or call its transit engine, Chapter 12 wraps per-customer data keys through transit, and in Chapter 10 the TLS edge gets short-lived certificates from step-ca. In the blocked paths, a laptop at the next café table reaches nothing, and a vulnerable service that tries to call out, because a lab tells it to fetch a JWKS or because you made a typo, finds no route. Notice the dashed line along the bottom: the trusted tools on the edge network (gateway, mitm, step-ca, the TLS edge and Postgres) <em>do</em> have egress. mitmproxy will happily forward to the real internet. They are allowed there because nobody attacks them in the labs.</p>
+
+<h3 id="edge-service" class="toc">The TLS edge: one service printed in full</h3>
+
+<p>Chapters 9 and 10 need a TLS 1.3 server whose certificate you control. <code>b1-09-edge</code> is that server: the Python standard library, one route, nothing else. Save the two files in <code>labs/range/services/b1-09-edge/</code>.</p>
+
+<p class="small"><span class="tag exp">Educational · lab only</span> It answers <code>/healthz</code> and nothing more. The handshake happens in the worker thread, so a stalled client cannot block the others, but this is still a teaching server, not a hardened one.</p>
+
+<pre><code class="language-python"># labs/range/services/b1-09-edge/app.py
+import http.server
+import ssl
+
+CERT, KEY = "/etc/edge/certs/server.crt", "/etc/edge/certs/server.key"
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        ok = self.path == "/healthz"
+        body = b"ok\n" if ok else b"not found\n"
+        self.send_response(200 if ok else 404)
+        self.send_header("Content-Type", "text/plain")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, fmt, *args):      # method, path and client only
+        print(f"{self.address_string()} {self.command} {self.path}", flush=True)
+
+
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx.minimum_version = ssl.TLSVersion.TLSv1_3
+ctx.load_cert_chain(CERT, KEY)              # leaf, or leaf plus chain, in server.crt
+
+server = http.server.ThreadingHTTPServer(("0.0.0.0", 8443), Handler)
+server.socket = ctx.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+server.serve_forever()</code></pre>
+
+<pre><code class="language-dockerfile"># labs/range/services/b1-09-edge/Dockerfile
+FROM python:3.12-slim
+COPY app.py /app/app.py
+USER 10001:10001
+CMD ["python", "-I", "/app/app.py"]</code></pre>
+
+<p>Every vulnerable service has the same shape: a folder, a <code>Dockerfile</code> like this one, and an app. A service that needs <code>cryptography</code> adds a line, <code>RUN pip install --no-cache-dir "cryptography&gt;=44"</code>, before <code>COPY</code>. Build contexts are folders under <code>labs/range/services/</code>, named exactly as the Compose file names them.</p>
+
+<h3 id="vault-dev" class="toc">Vault in dev mode, and why it is only for labs</h3>
+
+<p class="small"><span class="tag exp">Educational · lab only</span> Dev mode keeps everything in memory, starts unsealed, and uses a root token printed in plain text.</p>
+
+<p>Vault stands in for NexaKMS, and the chapters use two of its engines. Chapter 5 loads its token keys from Vault's KV store at start-up, and Chapter 12 replaces that with NexaKMS-style wrapping through the <b>transit</b> engine, where your code asks Vault to encrypt, decrypt or wrap and the key never leaves Vault. Chapter 7 can sign through transit or load an Ed25519 key from KV. The range runs Vault with <code>server -dev</code>, which is wonderful for a lab and terrible anywhere else. Dev mode keeps everything in memory (restart the container and every key is gone), starts already unsealed, listens without TLS, and uses a root token you chose in plain text. To try it once the <code>ch05</code> profile is up:</p>
+
+<pre><code class="language-bash"># run from labs/range; uses the vault CLI inside the container, so nothing extra to install.
+# VAULT_ADDR must be http: the CLI defaults to https://127.0.0.1:8200 and dev mode has no TLS.
+vx() { docker compose --profile ch05 exec -e VAULT_ADDR=http://127.0.0.1:8200 \
+         -e VAULT_TOKEN=lab-root-token vault vault "$@"; }
+vx secrets enable transit
+vx write -f transit/keys/order-links type=aes256-gcm96
+vx write transit/encrypt/order-links plaintext=$(printf 'order 4412' | base64)
+# -&gt; ciphertext  vault:v1:...   (v1 is the key version: rotation in Chapter 5)</code></pre>
+
+<p>Your lab code does not need the CLI: it talks HTTP to <code>http://127.0.0.1:8200</code>, which the gateway forwards to Vault. If you would rather type <code>vault</code> on the host, install it (<code>brew install hashicorp/tap/vault</code>, or HashiCorp's apt repository) and <code>export VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=lab-root-token</code> first.</p>
+
+<p>Since 2023 Vault has been released under the Business Source License; OpenBao, a Linux Foundation fork, speaks the same API. To use it, swap the image for <code>openbao/openbao</code> and rename the <code>VAULT_*</code> variables to <code>BAO_*</code> (its dev root token is <code>BAO_DEV_ROOT_TOKEN_ID</code> and its CLI is <code>bao</code>).</p>
+
+<h3 id="lab-ca" class="toc">A throwaway lab certificate authority</h3>
+
+<p>Chapters 9 and 10 need certificates your lab clients will trust and nothing else will. Save the script below as <code>scripts/lab-ca.sh</code>; it creates a P-256 root valid for 30 days and a <code>localhost</code> server certificate valid for seven, with the extensions a modern client actually checks:</p>
+
+<p class="small"><span class="tag exp">Educational · lab only</span> A throwaway CA. Real CA keys live in an HSM or a managed CA service (<a href="ch10.html">Chapter 10</a>).</p>
+
+<pre><code class="language-bash">#!/usr/bin/env bash
+# scripts/lab-ca.sh: throwaway lab CA plus a localhost server certificate. LAB USE ONLY.
+set -euo pipefail
+umask 077
+mkdir -p certs &amp;&amp; cd certs
+
+# 1. Lab root CA: P-256 key, self-signed, 30 days, CA:TRUE with pathlen 0
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out lab-ca.key
+openssl req -x509 -new -key lab-ca.key -sha256 -days 30 \
+  -subj "/O=NexaSphere CryptoRange (LAB ONLY)/CN=CryptoRange Lab Root" \
+  -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" \
+  -out lab-ca.crt
+
+# 2. Server key + CSR for localhost
+openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out server.key
+openssl req -new -key server.key -subj "/CN=localhost" -out server.csr
+
+# 3. Issue a 7-day leaf with the names clients will actually check
+cat &gt; server.ext &lt;&lt;'EXT'
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=DNS:localhost,IP:127.0.0.1
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid,issuer
+EXT
+openssl x509 -req -in server.csr -CA lab-ca.crt -CAkey lab-ca.key \
+  -CAcreateserial -days 7 -sha256 -extfile server.ext -out server.crt
+
+openssl verify -CAfile lab-ca.crt server.crt
+
+# 4. The edge container runs unprivileged with every capability dropped, so it cannot read a
+#    0600 file that belongs to you. Open up the throwaway leaf only; the CA key stays private.
+chmod 755 . &amp;&amp; chmod 644 server.crt server.key</code></pre>
+
+<p><code>pathlen:0</code> lets this root sign leaves but not intermediate CAs. The Subject Alternative Name (SAN) extension lists both <code>DNS:localhost</code> and <code>IP:127.0.0.1</code> because clients match the name you connect to against it. <code>extendedKeyUsage=serverAuth</code> limits the leaf to TLS servers. The key identifiers matter because Python 3.13 and later turn on strict X.509 checking in <code>ssl.create_default_context</code>, which rejects a leaf without an Authority Key Identifier. <code>umask 077</code> makes every file, including the two private keys, readable only by you. The last step then opens up one file on purpose: the edge container could not read a <code>0600</code> leaf key that belongs to you, and the leaf is a throwaway for <code>localhost</code> that only your lab clients trust. <code>lab-ca.key</code>, the one that matters, stays private.</p>
+
+<p>Run the script from <code>~/cip-labs</code>: it writes <code>certs/</code> in the current directory, and <code>b1-09-edge</code> mounts <code>~/cip-labs/certs</code> read-only. It loads <code>/etc/edge/certs/server.crt</code> (leaf, or leaf plus chain) and <code>/etc/edge/certs/server.key</code>; to swap in Chapter 10's certificates, copy <code>leaf.pem</code> or <code>fullchain.pem</code> and its key over those two names in <code>certs/</code> and run <code>docker compose restart b1-09-edge</code>. Lab clients then trust <em>this root only, for this connection</em>: <code>-CAfile certs/lab-ca.crt</code> for <code>openssl s_client</code>, <code>cafile=</code> in Python's <code>ssl.create_default_context</code>, or a custom <code>RootCAs</code> pool in Go. Tempted by <code>mkcert -install</code>? Read Level 4 first.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Running the script from Git Bash and getting <code>req: subject name is expected to be in the format /type0=value0…</code>. Git Bash rewrote <code>"/O=…/CN=…"</code> into a Windows path. Prefix the command with <code>MSYS_NO_PATHCONV=1</code>, or use WSL2.</p>
+</div>
+
+<h3 id="doctor" class="toc">The doctor script</h3>
+
+<p>Plain Bash with no dependencies, so it works on a machine where nothing else does yet. Save it as <code>scripts/doctor.sh</code>:</p>
+
+<p class="small"><span class="tag est">Established practice</span> A readiness check that can fail is worth more than a README that says "install Docker".</p>
+
+<pre><code class="language-bash">#!/usr/bin/env bash
+# scripts/doctor.sh: is this machine ready for the Book 1 labs?
+set -uo pipefail
+fail=0
+
+need() {  # label, then a command that prints a version and exits 0
+  local label=$1; shift
+  local out
+  if out=$("$@" 2&gt;&amp;1); then
+    printf '[ ok ] %-8s %s\n' "$label" "${out%%$'\n'*}"
+  else
+    printf '[MISS] %-8s "%s" failed (see Appendix C)\n' "$label" "$*"; fail=1
+  fi
+}
+
+need python  python3 --version     # on Windows this can hit the Store alias: it fails here
+need go      go version
+need cargo   cargo --version
+need docker  docker info --format '{{.ServerVersion}}'   # fails if the daemon is not running
+need compose docker compose version
+need openssl openssl version
+
+# Rule 1 of the range: nothing listens beyond loopback.
+if docker info &gt;/dev/null 2&gt;&amp;1; then
+  exposed=$(docker ps --filter label=com.docker.compose.project=cryptorange-lite \
+                      --format '{{.Names}} {{.Ports}}' | grep -E '0\.0\.0\.0|\[::\]|:::' || true)
+  if [ -n "$exposed" ]; then
+    printf '[FAIL] range port published beyond loopback:\n%s\n' "$exposed"; fail=1
+  else
+    echo "[ ok ] range    no range port bound beyond 127.0.0.1"
+  fi
+else
+  echo "[SKIP] range    docker daemon not running"   # nothing to check, so don't claim ok
+fi
+exit $fail</code></pre>
+
+<p>Each check runs the real command and treats a non-zero exit as a miss, which catches the Windows Store alias that exists on the <code>PATH</code> but fails when run. The last check reads the running range's ports from Docker and fails on any binding to <code>0.0.0.0</code> or an IPv6 wildcard. If someone edits the Compose file and drops a <code>127.0.0.1:</code> prefix, doctor turns red the next time you run it. With no daemon it says <code>SKIP</code>, because an <code>ok</code> about containers that cannot exist would be vacuously true.</p>
+
+<h3 id="run-labs" class="toc">How to run every chapter's lab</h3>
+
+<p>One naming scheme runs through the whole book, and the Compose file above is its authority. A vulnerable service is <code>b1-NN-name</code>, started by the profile <code>chNN</code> and reached on loopback port <code>81NN</code>. Your solutions live in <code>labs/b1-chNN/</code>, one subfolder per language. Where a chapter's URL carries a different number, the table below wins.</p>
+
+<p>Not every lab runs in the range. Chapter 8 prints its scripts and needs only Python (its <code>b1-08-signin</code> service will add the legacy sign-in page once the repository ships), and Chapter 11 runs its vulnerable partner-reports server and a toy token issuer as single Python files, so <code>b1-11-reports</code> is optional there. Chapter 12 prints a small Compose file with Postgres and LocalStack and runs it from <code>labs/b1-ch12/</code>; if you use the range's <code>ch12</code> profile for Postgres, keep only the LocalStack service from that file, because both want port 15432. Run only one Compose file at a time. Stretch exercises that need one more throwaway service, such as a sender that reuses nonces or a signer with a fixed ECDSA nonce, print that service in the chapter and run it with plain <code>python</code>. They get no entry in the range.</p>
+
+<p>For the range itself, the pattern for any lab is the same five moves.</p>
+
+<pre><code class="language-bash">cd labs/range &amp;&amp; docker compose --profile ch05 up -d --build   # 1. start only what the chapter needs
+cd ../b1-ch05/python &amp;&amp; pytest -q                               # 2. run your tests first (they fail at first)
+$EDITOR sealer.py                                              # 3. do the exercise until the tests pass
+python -I attack_demo.py --target http://127.0.0.1:8105       # 4. attack steps: range only
+cd ../../range &amp;&amp; docker compose --profile ch05 down -v        # 5. tear down, volumes included</code></pre>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Ch</th><th>Lab</th><th>Profile · ports</th><th>Languages</th><th>What you need beyond the basics</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>LAB-B1-01 · Break and fix the order link</td><td><code>ch01</code> · 8101</td><td>Python (Go, Rust stretch)</td><td><code>requests</code>; read-only browser access to the replica</td></tr>
+    <tr><td>2</td><td>LAB-B1-02 · Threat-model the checkout flow and turn it into tests</td><td>none</td><td>Python (Go or Rust optional)</td><td><code>pytest</code>; paper or any drawing tool for the DFD; no range needed</td></tr>
+    <tr><td>3</td><td>LAB-B1-03 · Break and fix the promo generator</td><td><code>ch03</code> · 8103</td><td>Python, Go, Rust</td><td>Semgrep (pip or container image) for the lint rule</td></tr>
+    <tr><td>4</td><td>LAB-B1-04 · Signed partner webhooks: forge it, then fix it</td><td><code>ch04</code> · 8104</td><td>Python, Go</td><td>Nothing extra</td></tr>
+    <tr><td>5</td><td>LAB-B1-05 · Rebuild the order-link token</td><td><code>ch05</code> · 8105, 8200</td><td>Python, Go, Rust</td><td>Vault (KV); Wycheproof AES-GCM vectors (C2SP repository)</td></tr>
+    <tr><td>6</td><td>LAB-B1-06 · Seal a manifest, then break an unauthenticated exchange</td><td>none (two local processes)</td><td>Python, Go, Rust</td><td><code>pyhpke</code>; Go <code>github.com/cloudflare/circl</code>; Rust <code>hpke</code>, <code>x25519-dalek</code></td></tr>
+    <tr><td>7</td><td>LAB-B1-07 · Sign the refund stream</td><td><code>ch07</code> · 8107, 8200</td><td>Python, Go, Rust</td><td><code>ed25519-dalek</code>; RFC 8032 vectors (already in your smoke test)</td></tr>
+    <tr><td>8</td><td>LAB-B1-08 · Crack, fix, migrate, go passwordless</td><td><code>ch08</code> · 8108</td><td>Python, Go, Rust</td><td><code>argon2-cffi</code>, <code>golang.org/x/crypto/argon2</code>, <code>argon2</code> crate; <code>webauthn</code>; Chrome or Edge for the virtual authenticator; 1–2 GB free RAM for tuning runs</td></tr>
+    <tr><td>9</td><td>LAB-B1-09 · A verified TLS 1.3 client, a server, and a proxy that fails</td><td><code>ch09</code> · 8443, 8080, 8081</td><td>Go, Python, Rust</td><td>Lab CA from <code>scripts/lab-ca.sh</code>; <code>rustls</code>; optional <code>testssl.sh</code></td></tr>
+    <tr><td>10</td><td>LAB-B1-10 · Private CA, broken chains and ACME automation</td><td><code>ch09</code> + <code>ch10</code> · 9000, 8443, 8080, 8081</td><td>Bash, Go</td><td><code>step</code> CLI; certificates expire in hours, so watch the renewals</td></tr>
+    <tr><td>11</td><td>LAB-B1-11 · Break the verifier, then build the one you ship</td><td><code>ch11</code> · 8111</td><td>Python, Go, Rust</td><td><code>PyJWT</code>, <code>github.com/golang-jwt/jwt/v5</code>, <code>jsonwebtoken</code></td></tr>
+    <tr><td>12</td><td>LAB-B1-12 · Field-level encryption for the customer profile</td><td><code>ch12</code> · 15432, 8200 (or <code>labs/b1-ch12/compose.yaml</code>)</td><td>Python, Go, Rust</td><td><code>psql</code> client; LocalStack + <code>boto3</code> (or Vault transit); <code>phonenumbers</code></td></tr>
+    <tr><td>13</td><td>LAB-B1-13 · Audit and replace a forum helper</td><td>none</td><td>Python, Go</td><td>Semgrep; an SBOM tool such as Syft (optional)</td></tr>
+    <tr><td>14</td><td>LAB-B1-14 · Break the green build</td><td>none</td><td>Python, Go, Rust</td><td>Hypothesis; <code>atheris</code>; Go native fuzzing; <code>cargo-fuzz</code> on nightly (Linux or macOS; WSL2 on Windows)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<figure class="fig" id="fig-c-6">
+  <svg viewBox="0 0 900 260" role="img" aria-labelledby="tc6"><title id="tc6">The lab loop: start, test, build, attack, verify, tear down</title>
+    <defs><marker id="b1c-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c-arr3-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+    <rect x="20" y="70" width="120" height="70" rx="10" class="d-box hl" data-tip="doctor.sh must be green"/>
+    <text x="80" y="100" text-anchor="middle" class="d-text">doctor</text>
+    <text x="80" y="118" text-anchor="middle" class="d-small">all ok</text>
+    <rect x="170" y="70" width="120" height="70" rx="10" class="d-box" data-tip="docker compose --profile chNN up -d --build"/>
+    <text x="230" y="100" text-anchor="middle" class="d-text">up</text>
+    <text x="230" y="118" text-anchor="middle" class="d-small">--profile chNN</text>
+    <rect x="320" y="70" width="120" height="70" rx="10" class="d-box" data-tip="Provided tests fail first: they describe the target behaviour"/>
+    <text x="380" y="100" text-anchor="middle" class="d-text">red tests</text>
+    <text x="380" y="118" text-anchor="middle" class="d-small">pytest / go test</text>
+    <rect x="470" y="70" width="120" height="70" rx="10" class="d-box bad" data-tip="Attack steps run against 127.0.0.1 range ports only"/>
+    <text x="530" y="100" text-anchor="middle" class="d-attack-text">attack</text>
+    <text x="530" y="118" text-anchor="middle" class="d-small">range only</text>
+    <rect x="620" y="70" width="120" height="70" rx="10" class="d-box good" data-tip="Your fix makes the tests pass and the attack fail"/>
+    <text x="680" y="100" text-anchor="middle" class="d-ok-text">fix + green</text>
+    <text x="680" y="118" text-anchor="middle" class="d-small">attack now fails</text>
+    <rect x="770" y="70" width="110" height="70" rx="10" class="d-box" data-tip="docker compose --profile chNN down -v; delete lab keys"/>
+    <text x="825" y="100" text-anchor="middle" class="d-text">down -v</text>
+    <text x="825" y="118" text-anchor="middle" class="d-small">reset</text>
+    <path d="M140 105 H166" class="d-flow" marker-end="url(#b1c-arr3)"/>
+    <path d="M290 105 H316" class="d-flow" marker-end="url(#b1c-arr3)"/>
+    <path d="M440 105 H466" class="d-attack" marker-end="url(#b1c-arr3-att)"/>
+    <path d="M590 105 H616" class="d-okflow" marker-end="url(#b1c-arr3)"/>
+    <path d="M740 105 H766" class="d-flow" marker-end="url(#b1c-arr3)"/>
+    <path d="M825 140 C 825 220, 80 220, 80 144" class="d-flow dash" marker-end="url(#b1c-arr3)" data-tip="Next chapter starts from a clean range"/>
+    <text x="450" y="210" text-anchor="middle" class="d-small">next chapter starts from a clean bench</text>
+    <text x="450" y="40" text-anchor="middle" class="d-label">One lab, start to finish</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.6</span> The lab loop. Every chapter lab follows the same six stations, and the dashed return path is the "reset often" rule made visible.</figcaption>
+</figure>
+<p class="fig-discussion">The loop is boring on purpose, so your attention goes to the cryptography. Note the station after the fix says "attack now fails" as well as "tests pass": until you have tried to break your fix, you only hope it works.</p>
+
+<h3 id="troubleshooting" class="toc">When things go wrong</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr></thead>
+  <tbody>
+    <tr><td><code>Bind for 127.0.0.1:8101 failed: port is already allocated</code></td><td>An old range, or another program, holds the port</td><td><code>docker compose --profile all down</code>; check with <code>ss -ltnp</code> (Linux) or <code>lsof -iTCP -sTCP:LISTEN</code> (macOS)</td></tr>
+    <tr><td>Gateway returns <code>502</code> on a chapter port</td><td>That chapter's profile is not running; the gateway starts with every profile</td><td>Start the right profile; <code>docker compose ps</code> shows what is up</td></tr>
+    <tr><td><code>InvalidTag</code> in a lab where you expected success</td><td>Usually your bug: wrong nonce, wrong key, or associated data that differs between encrypt and decrypt</td><td>Log lengths and hashes of inputs rather than key or plaintext values; compare AAD bytes on both sides</td></tr>
+    <tr><td><code>CERTIFICATE_VERIFY_FAILED</code> against the lab edge</td><td>Client is using the system trust store, not the lab root; the 7-day leaf has expired; or a hand-made leaf lacks the Authority Key Identifier that Python 3.13+ strict mode requires</td><td>Pass the lab CA explicitly; re-run <code>scripts/lab-ca.sh</code>; issue leaves only through the script</td></tr>
+    <tr><td>Hash-checking install fails with <code>THESE PACKAGES DO NOT MATCH THE HASHES</code></td><td>A mirror or proxy served different bytes, or the lockfile was regenerated on another platform</td><td>Do not edit the hash. Report it; try the default index; regenerate the lockfile only through the documented process</td></tr>
+    <tr><td>mitmweb on 8081 asks for a token</td><td>Expected since mitmproxy 11.1.2: the web UI is protected by a token printed at start-up</td><td>Copy the URL with the token from <code>docker compose logs mitm</code></td></tr>
+    <tr><td>A range service "can't reach" a URL during a lab</td><td>Working as designed: the range network is internal</td><td>The lab provides a local stand-in (for example a fake JWKS server inside the range)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>A full teardown is <code>docker compose --profile all down -v --remove-orphans</code> in <code>labs/range</code>, <code>rm -rf certs/</code> in <code>~/cip-labs</code>, and optionally <code>docker image prune</code>.</p>
+
+<h2 id="expert">What the lab can quietly get wrong <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>By Thursday evening Kabir's doctor run was green and he had run the Chapter 1 and Chapter 5 labs end to end. He felt done. Priya, reviewing his notes from home, sent back five questions under the subject line "Things your lab can lie to you about".</p>
+
+<h3 id="entropy" class="toc">1. Does randomness inside a container or VM behave like randomness on the host?</h3>
+
+<p>For containers, yes: a container has no kernel of its own, so when code inside it calls <code>getrandom()</code> (as Python's <code>secrets</code>, Go's <code>crypto/rand</code> and Rust's <code>getrandom</code> crate all do on Linux), the host kernel's CSPRNG answers. There is no separate, starved "container entropy pool". You will still find older advice that Java's <code>SecureRandom.getInstanceStrong()</code> "blocks forever in containers" because it reads <code>/dev/random</code>. Since Linux 5.6, <code>/dev/random</code> blocks only until the generator is first initialised, which on a running host happened long ago. Using the default non-blocking source is still right; the reason has changed.</p>
+
+<p>Virtual machines are more dangerous because of <b>snapshot restore</b>. Restore one snapshot twice while a process holds userspace generator state, and both copies continue from the same state, emitting the same "random" nonces. Kernels from around 5.18 reseed their own generator when the hypervisor signals a VM generation change, but they cannot reach into your process. Snapshot VMs only when idle, never run two clones at once, and restart lab processes after a restore.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p>Do not try to measure randomness quality from inside the lab. On recent kernels <code>entropy_avail</code> reads a fixed 256, and statistical suites (SP 800-22, dieharder) catch only catastrophic failures. The useful checks are structural: does the code call the OS CSPRNG at all (<a href="ch03.html">Chapter 3</a>'s Semgrep rule), does it survive forks safely, and does a test fail loudly if identical bytes come back, which is what the smoke tests' last line approximates.</p>
+</div>
+
+<h3 id="firewall" class="toc">2. Is "nobody can reach it" actually true?</h3>
+
+<p>Beyond Docker bypassing <code>ufw</code>, three subtler points. A mapping written as <code>"8101:8080"</code> can bind to <code>[::]</code> as well as <code>0.0.0.0</code>, which is why doctor checks both. Docker Desktop forwards ports from its VM through its own networking layer, so "the firewall" there means the host firewall acting on Docker Desktop's process. And WSL2's networking modes (NAT by default, mirrored as an option) change which interfaces a service appears on. None of this matters if you bind to loopback and test it from a second device, as the lab does. If the edge tools' egress bothers you, a rule in Docker's <code>DOCKER-USER</code> iptables chain that drops new outbound connections from the <code>edge</code> bridge's subnet closes it on Linux.</p>
+
+<h3 id="timing" class="toc">3. Can I trust timing measurements on my laptop?</h3>
+
+<p>Not very far. <a href="ch14.html">Chapter 14</a>'s dudect-style tests compare execution-time distributions for two classes of secret input, and on a laptop those distributions are smeared by frequency scaling, thermal throttling, core migration, background tabs and, in a VM, the hypervisor's scheduler. A leak that shows through the noise is real. A clean result on a noisy machine is weak evidence. Plug in the charger, pin to one core (<code>taskset -c 2</code>), collect many samples and compare whole distributions, because averages hide the tails where leaks show. For constant-time code that guards real keys, measure on dedicated bare metal, alongside taint-style tools (ctgrind-style Valgrind checks) that look for secret-dependent branches in the compiled artifact.</p>
+
+<h3 id="fips" class="toc">4. What changes if the lab runs in FIPS mode?</h3>
+
+<p>The regulated ledger in Frankfurt must use FIPS 140-3 validated cryptography, and <a href="ch13.html">Chapter 13</a>'s library review depends on knowing what the switch looks like.</p>
+
+<p class="small"><span class="tag est">Established practice</span> The Go switches below are documented at go.dev/doc/security/fips140.</p>
+
+<ul>
+  <li><b>Go 1.24 and later</b> include a native FIPS 140-3 module. <code>GOFIPS140=v1.0.0 go build</code> selects a frozen module version; <code>GODEBUG=fips140=on</code> enables FIPS mode at run time and <code>GODEBUG=fips140=only</code> makes non-approved uses fail. Run the Go smoke test with <code>fips140=only</code> and expect three <code>FAIL</code> lines: HMAC with the 4-byte RFC 4231 key (keys under 112 bits are refused), AES-GCM with a caller-supplied nonce (only <code>cipher.NewGCMWithRandomNonce</code> is allowed), and X25519 (not approved under SP 800-56A Rev. 3). SHA-256 and Ed25519 still pass. The exact set depends on your Go version, which is why the smoke test reports errors instead of crashing. Whether a module version is validated is a question for NIST's CMVP list.</li>
+  <li><b>Python's <code>cryptography</code></b> wheels bundle an OpenSSL that is not a validated module; FIPS-mode Python means a system OpenSSL 3 with its validated FIPS provider loaded (<code>openssl list -providers</code> shows what is loaded).</li>
+  <li><b>Rust</b> crates like <code>aes-gcm</code> are not validated; <code>aws-lc-rs</code> has a <code>fips</code> feature backed by the AWS-LC FIPS module.</li>
+</ul>
+
+<p>"FIPS mode" describes a specific validated module running in its approved configuration. A language or an algorithm name cannot be FIPS on its own. Two consequences matter for Book 1's code. FIPS 140-3 wants the module itself to generate the GCM IV, which is why the Go switch refuses a caller-supplied nonce, so a helper that takes a <code>nonce</code> argument has no FIPS path. And a mode with no approved standard, such as the deterministic AES-SIV used for equality search in <a href="ch12.html">Chapter 12</a>, is not something a validated module offers; a FIPS-scoped column uses an HMAC blind index instead. <a href="ch13.html">Chapter 13</a> shows the helper that handles both, and Book 3 goes deeper on validation scope.</p>
+
+<h3 id="trust-store" class="toc">5. Can the lab outlive the lab?</h3>
+
+<p>Yes, and this one bites careful people. <code>mkcert -install</code> adds a long-lived local root to your operating system's trust store. Anyone who obtains its private key, an ordinary file in the directory <code>mkcert -CAROOT</code> prints, can mint a certificate for any domain, your bank's included, that your machine accepts silently. The book's labs never install the lab CA system-wide; clients get the root explicitly, and it expires in 30 days anyway. If you use mkcert, uninstall its root when you finish.</p>
+
+<p>The same goes for every other lab key: Vault tokens in shell history, <a href="ch07.html">Chapter 7</a>'s Ed25519 keys, <a href="ch04.html">Chapter 4</a>'s HMAC secrets. If you keep your lab folder in Git, and you should, add two small files before the first commit: a <code>.gitignore</code> that excludes <code>certs/</code>, <code>*.key</code>, <code>*.pem</code> and <code>.venv/</code>, and a gitleaks pre-commit hook that stops a lab key reaching a public fork. Kabir thought this was overkill until Lena typed <code>filename:lab-ca.key</code> into a public code search and let the results scroll. The policy behind the hook, where a service's keys live and what happens when one reaches Git, is <a href="ch13.html">CADR-B1-15 in Chapter 13</a>.</p>
+
+<p class="small"><span class="tag est">Established practice</span> Both files work unchanged on a real service; pin the hook to a current release tag, and treat a hook as a convenience, with a scan in CI (<a href="ch14.html">Chapter 14</a>) as the gate.</p>
+
+<pre><code class="language-yaml"># .pre-commit-config.yaml  (run: pip install pre-commit &amp;&amp; pre-commit install)
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2          # pin a release tag, then update it deliberately
+    hooks:
+      - id: gitleaks
+
+# .gitignore (a separate file)
+# certs/
+# *.key
+# *.pem
+# .venv/
+# tampered.lock</code></pre>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Turning off verification "just for the lab" with <code>verify=False</code>, <code>InsecureSkipVerify: true</code> or <code>danger_accept_invalid_certs(true)</code>. That line survives into real code; <a href="ch08.html">Chapter 8</a> ended with exactly that discovery. The lab CA script takes four seconds. Use it.</p>
+</div>
+
+<h2 id="lab">Lab LAB-B1-00: range bring-up and readiness check</h2>
+
+<dl class="kv">
+  <dt>Lab ID</dt><dd>LAB-B1-00 · Build + Verify</dd>
+  <dt>Goal</dt><dd>Build the practice environment from nothing, prove the toolchains compute correct answers, prove the range is unreachable from your network and that no vulnerable service can reach the internet, then tear it down cleanly.</dd>
+  <dt>Languages</dt><dd>Bash, Python, Go, Rust</dd>
+  <dt>Environment</dt><dd>Your own laptop: WSL2, macOS or Linux, with Docker and Compose v2; a second device on the same network (a phone works) for one step</dd>
+  <dt>Time</dt><dd>One evening the first time; fifteen minutes on a machine you have done it on before</dd>
+</dl>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>This lab starts deliberately vulnerable services. Do it on a machine and network you control. If you are on an office network, check with your security team before starting vulnerable services at all, even on loopback.</p>
+</div>
+
+<ul class="checklist" data-key="b1-appc-lab">
+  <li><label><input type="checkbox"><span>Install the toolchains and Docker (WSL2 on Windows), make <code>~/cip-labs</code> in the Linux filesystem, not under <code>/mnt/c</code>, and save this appendix's files into the layout shown at the start of Level 3.</span></label></li>
+  <li><label><input type="checkbox"><span>Create <code>.venv</code> and install with <code>pip install --require-hashes -r labs/python/requirements.lock</code>. Then copy the lockfile to <code>tampered.lock</code>, pick one package (for example <code>requests</code>) and change one character in <em>every</em> <code>--hash</code> line under it (or delete all but one of its hashes and alter that one). pip accepts a download that matches any hash listed for a requirement, one per wheel or sdist across platforms, so altering only another platform's hash goes unnoticed. Then, in a fresh throwaway venv (<code>python3 -m venv /tmp/hashcheck</code>) run <code>/tmp/hashcheck/bin/pip install --require-hashes -r tampered.lock</code>. It must fail with <code>THESE PACKAGES DO NOT MATCH THE HASHES</code>. (In your existing <code>.venv</code>, pip would say "Requirement already satisfied" and check nothing.)</span></label></li>
+  <li><label><input type="checkbox"><span>Run the Python, Go and Rust smoke tests. All six checks must print <code>PASS</code> in all three languages.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>bash scripts/doctor.sh</code> until every line is <code>ok</code> or, for the range line, <code>SKIP</code>, and the script exits 0.</span></label></li>
+  <li><label><input type="checkbox"><span>From <code>~/cip-labs</code>, run <code>bash scripts/lab-ca.sh</code>, then <code>cd labs/range &amp;&amp; docker compose --profile ch09 up -d --build</code>. From the laptop, <code>curl --cacert certs/lab-ca.crt https://localhost:8443/healthz</code> must print <code>ok</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Check the hostname rule: <code>openssl s_client -connect 127.0.0.1:8443 -CAfile certs/lab-ca.crt -verify_hostname localhost</code> ends with <code>Verify return code: 0 (ok)</code>. Repeat with <code>-verify_hostname example.com</code> and confirm it fails.</span></label></li>
+  <li><label><input type="checkbox"><span>Prove "no way in": from your phone on the same Wi-Fi, try <code>https://&lt;laptop-LAN-IP&gt;:8443</code>. It must fail to connect.</span></label></li>
+  <li><label><input type="checkbox"><span>Prove "no way out": run <code>docker run --rm --network cryptorange-lite_range alpine:3.22 wget -T 3 -qO- http://example.com</code>. It must fail.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>bash scripts/doctor.sh</code> again with the range up. The range line must now say <code>ok</code>. Then drop the <code>127.0.0.1:</code> prefix on one port in a scratch copy of the Compose file and watch it turn red.</span></label></li>
+  <li><label><input type="checkbox"><span>Tear down with <code>docker compose --profile all down -v --remove-orphans</code>, delete <code>certs/</code>, and confirm <code>docker ps --filter label=com.docker.compose.project=cryptorange-lite</code> prints only its header.</span></label></li>
+</ul>
+
+<p>Once the loop works, pin <code>alpine:3.22</code> by digest like every other image.</p>
+
+<p><b>Expected output.</b> Six <code>PASS</code> lines per smoke test; no <code>MISS</code> or <code>FAIL</code> from doctor; <code>ok</code> from <code>/healthz</code>; a refusal or timeout on the phone; from the Alpine container, <code>wget: bad address 'example.com'</code> on recent Docker, or a timeout or "network unreachable" on older engines that still forward DNS for internal networks (either is a pass); <code>Verify return code: 0 (ok)</code> for <code>localhost</code> and a hostname mismatch error (<code>Verify return code: 62</code>) for <code>example.com</code>; and an empty container list at the end.</p>
+
+<p><b>Stretch goals.</b> Run the Go smoke test with <code>GODEBUG=fips140=only</code> and explain each of the three failures in one sentence. Pin <code>caddy:2.8-alpine</code> by digest using <code>docker buildx imagetools inspect</code>.</p>
+
+<h2 id="cadr">Decision record</h2>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-16</span><span class="title">Isolation model for the Book 1 practice range (CryptoRange-lite)</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Status</dt>
+    <dd>Accepted. Written by Kabir from his setup notes, approved by Lena Kowalski and Priya Raman.</dd>
+    <dt>Owner</dt>
+    <dd>Lena Kowalski (CryptoRange), with Diego Alvarez for the container and network settings.</dd>
+    <dt>Date</dt>
+    <dd>Sixteen days before Operation Glass Lantern kicks off, the Saturday Kabir built his range.</dd>
+    <dt>Review by</dt>
+    <dd>When Docker changes how published ports interact with host firewalls, or before Book 2 starts using the full CryptoRange, whichever comes first.</dd>
+    <dt>Supersedes</dt>
+    <dd>The ad-hoc laptop setups people used for earlier labs, <code>test2-final</code> included. It adds to CADR-B1-15 (secret custody) without replacing it: that record covers production services, this one the practice range.</dd>
+    <dt>Problem</dt>
+    <dd>Book 1 labs include attack steps (ECB block swapping, PRNG prediction, JWT forgery, TLS interception) against deliberately vulnerable services. Learners need to run them repeatedly without exposing vulnerable services to other people, without the services reaching real systems, and without needing NexaSphere's full CryptoRange.</dd>
+    <dt>Requirements</dt>
+    <dd><ul><li>Runs on a single laptop (Windows via WSL2, macOS, Linux) with 8 GB RAM.</li><li>Vulnerable services unreachable from any network interface except loopback.</li><li>No outbound connectivity from vulnerable services.</li><li>Per-chapter start and full reset in under a minute.</li><li>Reproducible: same library and image versions for every learner.</li></ul></dd>
+    <dt>Threat model</dt>
+    <dd>Other devices on shared networks reaching a vulnerable service; a lab exercise causing a service to contact a real third party; host firewall rules silently bypassed by container port publishing; drift in dependencies or images changing lab results; lab keys and CA roots persisting beyond the lab. Out of scope: a malicious learner, and container-escape exploits against the host kernel (mitigated by hardening, not prevented).</dd>
+    <dt>Options considered</dt>
+    <dd><ul><li>Shared staging environment: rejected; attack steps against shared infrastructure, impossible to reset per learner.</li><li>Cloud VM per learner: workable but adds cost, credentials and a public attack surface; kept as an option for workshops.</li><li>Full local VM per learner: strongest isolation, heavier to distribute and update; recommended for Book 2.</li><li>Local Docker Compose with hardened containers, internal network, loopback-only gateway and per-chapter profiles: chosen.</li></ul></dd>
+    <dt>Security trade-offs</dt>
+    <dd>Containers share the host (or WSL2/Docker VM) kernel, so isolation is weaker than a VM. Dev-mode Vault and plain-text lab passwords are acceptable only because the range holds synthetic data and is loopback-only. The gateway serves plain HTTP on loopback; TLS is exercised separately in the Chapter 9 profile.</dd>
+    <dt>Chosen architecture</dt>
+    <dd>One Compose project <code>cryptorange-lite</code>; <code>range</code> network <code>internal: true</code>; Caddy gateway on <code>edge</code> and <code>range</code> publishing <code>127.0.0.1:81NN</code>; vulnerable services read-only, all capabilities dropped, <code>no-new-privileges</code>, built from source; third-party images pinned by digest; trusted tools (Vault dev, Postgres, step-ca, mitmproxy) in chapter profiles; lab CA with 30-day root and 7-day leaves, never installed system-wide.</dd>
+    <dt>Implementation approach</dt>
+    <dd>A lab folder built from this appendix's listings (the companion repository, once published, ships the same files): <code>labs/range/compose.yaml</code>, <code>scripts/doctor.sh</code>, <code>scripts/lab-ca.sh</code>, hash-locked Python requirements, committed <code>go.sum</code> and <code>Cargo.lock</code>, <code>.gitignore</code> and a gitleaks pre-commit hook for lab key material.</dd>
+    <dt>Validation criteria</dt>
+    <dd>Doctor fails on any non-loopback binding; LAB-B1-00 egress and ingress tests pass on all three platforms; smoke tests pass in Python, Go and Rust; full teardown leaves no containers, volumes or lab certificates; once the companion repository exists, its CI builds the range and runs every chapter's tests nightly.</dd>
+    <dt>Lifecycle stages</dt>
+    <dd><span class="lc creation">Creation</span> <span class="lc processing">Processing</span> <span class="lc storage">Storage</span> <span class="lc deletion">Deletion</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Attack steps run only in CryptoRange or CryptoRange-lite on a machine you control, against synthetic data. Reset after every lab.</li>
+  <li>Know which wall you are leaning on: virtual environments and lockfiles isolate versions, containers isolate files and networks but share a kernel, VMs isolate kernels.</li>
+  <li>Lockfiles with hashes (<code>--require-hashes</code>, <code>go.sum</code>, <code>Cargo.lock</code> with <code>--locked</code>) and image digests make results reproducible; whether those bytes deserve trust is a separate question for signatures and provenance.</li>
+  <li>Known-answer tests from FIPS and RFC vectors prove your libraries compute correctly on this machine. They say nothing about whether your code uses them correctly.</li>
+  <li>Bind every lab port to <code>127.0.0.1</code> and test it from a second device. Docker's published ports can bypass host firewall rules.</li>
+  <li>An <code>internal: true</code> network gives the vulnerable services no route out; the few trusted tools on the edge network still have egress, so keep them pinned and minimal.</li>
+  <li>Containers use the host kernel's CSPRNG; VM snapshot restores can replay userspace generator state, so restart lab processes after a restore.</li>
+  <li>Laptop and VM timing is noisy: a leak that shows through the noise is real, a clean result is weak evidence.</li>
+  <li>A lab CA in your system trust store is a real CA for your machine. Give clients the lab root explicitly, and clean up when you finish.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">Kabir adds <code>sudo ufw deny 8101</code> on his Linux laptop and maps a range service with <code>ports: ["8101:8080"]</code>. What is the most accurate statement?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The service is unreachable from the network, because ufw denies port 8101 before Docker sees it.</button>
+      <button class="opt" data-opt="b">The service may still be reachable from the network, because Docker's own firewall rules bypass ufw.</button>
+      <button class="opt" data-opt="c">The service is reachable only from loopback, because Docker binds published ports to 127.0.0.1 by default.</button>
+      <button class="opt" data-opt="d">The container fails to start, because ufw already holds port 8101 and Docker cannot bind it.</button>
+    </div>
+    <p class="explain">Without an address, Docker binds published ports to all interfaces, and on Linux it installs its own packet-filter rules that are evaluated regardless of ufw's. Bind explicitly to 127.0.0.1 and test from another device.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">What does marking the <code>range</code> network <code>internal: true</code> achieve?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It encrypts traffic between containers on that network, so a neighbour cannot sniff it.</button>
+      <button class="opt" data-opt="b">It stops containers on that network from talking to each other, so one compromised service stays alone.</button>
+      <button class="opt" data-opt="c">It makes the network reachable only from inside WSL2 or the Docker VM, never from the host.</button>
+      <button class="opt" data-opt="d">Containers attached only to it have no route out of the Docker host, so they cannot call the internet.</button>
+    </div>
+    <p class="explain">An internal network has no external connectivity. That is the "no way out" promise for the vulnerable services, and it is also why a gateway attached to both networks is needed to expose anything at all. Containers on the ordinary <code>edge</code> network still have egress.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">The smoke tests encrypt with an all-zero AES key and an all-zero GCM nonce. Why is that acceptable there?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It is a known-answer test: the inputs are fixed and published, and nothing real is protected by them.</button>
+      <button class="opt" data-opt="b">AES-GCM stays safe with any nonce as long as the key itself came from a proper random generator.</button>
+      <button class="opt" data-opt="c">The plaintext is also all zeros, so an attacker watching the ciphertext would learn nothing from it.</button>
+      <button class="opt" data-opt="d">Smoke tests only ever run on developer laptops, where a repeated nonce is not a real risk.</button>
+    </div>
+    <p class="explain">A known-answer test compares your library's output with a published result, which requires everyone to use identical inputs. The same values anywhere outside a test would be a critical bug.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">Which statement about <code>pip install --require-hashes</code> is correct?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It verifies the package author's digital signature against a public key that the maintainers published.</button>
+      <button class="opt" data-opt="b">It scans each package for known vulnerabilities before installing and refuses any that match.</button>
+      <button class="opt" data-opt="c">It refuses files whose SHA-256 is missing from the lockfile, yet cannot judge the pinned version itself.</button>
+      <button class="opt" data-opt="d">It isolates the installed packages from the rest of the system, as a container would do.</button>
+    </div>
+    <p class="explain">Hash-checking mode proves you received the same bytes that were recorded, and refuses any dependency that is not pinned. Signatures and provenance (Book 4) address whether those bytes deserved trust; isolation is the virtual environment's job.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">Kabir restores the same VM snapshot twice to run two experiments in parallel. A lab process was mid-way through generating random GCM nonces from a userspace generator when the snapshot was taken. What is the risk?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">None: the kernel reseeds itself after the restore, so every process receives fresh randomness.</button>
+      <button class="opt" data-opt="b">Only reduced performance, while the kernel entropy pool slowly refills after the restore.</button>
+      <button class="opt" data-opt="c">The hypervisor refuses to boot the second copy because both would share one machine identity.</button>
+      <button class="opt" data-opt="d">Both copies resume from the same generator state and can emit identical nonces under one key.</button>
+    </div>
+    <p class="explain">A recent kernel can reseed its own generator on a VM generation change, but it cannot reset state held inside your process. Restart lab processes after a restore and never run two clones at once.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">Why do the labs pass the lab CA to each client explicitly instead of running <code>mkcert -install</code>?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">An installed root lets anyone holding its key mint certificates your machine trusts, for any domain.</button>
+      <button class="opt" data-opt="b">mkcert cannot create certificates for localhost, so the lab would have to use a different tool.</button>
+      <button class="opt" data-opt="c">System trust stores reject elliptic-curve roots, so the certificate would never validate there.</button>
+      <button class="opt" data-opt="d">Explicit CAs make TLS handshakes noticeably faster, because the client skips building a chain.</button>
+    </div>
+    <p class="explain">The trust store is global. Scoping the lab root to the lab's own clients, and giving it a short life, keeps a convenience from becoming a standing risk.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Virtual environment (.venv)</span></div><div class="back"><span>A per-project Python folder with its own packages. Isolates versions, not security: packages still run with your user's permissions.</span></div></div>
+  <div class="flashcard"><div class="front"><span>go.sum</span></div><div class="back"><span>Records a cryptographic hash for every module version a Go module uses. Builds fail on mismatch; new modules are checked against the sum.golang.org log.</span></div></div>
+  <div class="flashcard"><div class="front"><span>cargo --locked</span></div><div class="back"><span>Builds strictly from the committed Cargo.lock and fails rather than resolve newer crate versions.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Known-answer test (KAT)</span></div><div class="back"><span>Run a primitive on published inputs (FIPS, RFC, Wycheproof) and compare with the published output, byte for byte.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Compose profile</span></div><div class="back"><span>A label that starts a service only when asked (<code>--profile ch05</code>). Lets each chapter run just what it needs.</span></div></div>
+  <div class="flashcard"><div class="front"><span>internal: true</span></div><div class="back"><span>A Docker network with no external connectivity. The "no way out" guarantee for the vulnerable services; the edge tools are outside it.</span></div></div>
+  <div class="flashcard"><div class="front"><span>127.0.0.1:HOST:CONTAINER</span></div><div class="back"><span>A port mapping bound to loopback only. Without the address, Docker binds to every interface.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Vault dev mode</span></div><div class="back"><span>In-memory, unsealed, no TLS, chosen root token. Perfect for a lab, never for anything else.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Image digest</span></div><div class="back"><span><code>image@sha256:…</code> names exact content. A tag like <code>2.8-alpine</code> can be moved to point at different content.</span></div></div>
+  <div class="flashcard"><div class="front"><span>python -I</span></div><div class="back"><span>Isolated mode: ignores PYTHON* variables and keeps the script's folder off the import path, so a local <code>secrets.py</code> cannot shadow the real module.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday, 18:40 · three days before Glass Lantern">
+  <p>The doctor script printed seven green lines and exited with a zero that Kabir checked twice, because he no longer trusted anything he had not checked twice. On his phone, the browser pointed at his laptop spun and gave up. The Alpine container on the range network could not find <code>example.com</code>, the most satisfying error message he had seen all week.</p>
+  <p>Lena read his notes from top to bottom without speaking, then added one line at the end in red: <i>"Clean teardown verified. Rebuilt from scratch in 14 minutes."</i> Below it she signed her initials, which Kabir later learned she did for nobody.</p>
+  <p>Then she put a brown envelope on the desk. It was heavier than paper had any right to be. On the front, in Grace Liu's handwriting: <b>Operation Glass Lantern · Rules of Engagement · v1.0</b>.</p>
+</div>
+
+<figure class="fig art" id="fig-c-7">
+  <svg viewBox="0 0 760 340" role="img" aria-labelledby="tc7"><title id="tc7">A glass lantern glowing beside a laptop and a sealed envelope</title>
+    <rect x="0" y="0" width="760" height="340" class="i-violet"/>
+    <rect x="0" y="300" width="760" height="40" class="i-ink"/>
+    <circle cx="640" cy="70" r="30" class="i-paper"/>
+    <circle cx="90" cy="50" r="3" class="i-paper"/><circle cx="180" cy="90" r="2" class="i-paper"/><circle cx="300" cy="40" r="3" class="i-paper"/><circle cx="520" cy="110" r="2" class="i-paper"/>
+    <rect x="330" y="96" width="100" height="16" rx="4" class="i-sand"/>
+    <path d="M360 96 q20 -40 40 0" class="i-line"/>
+    <rect x="320" y="112" width="120" height="140" rx="10" class="i-sun"/>
+    <rect x="320" y="112" width="120" height="140" rx="10" class="i-line"/>
+    <path d="M360 112 V252 M400 112 V252 M320 182 H440" class="i-line"/>
+    <circle cx="380" cy="182" r="22" class="i-coral"/>
+    <rect x="316" y="252" width="128" height="18" rx="4" class="i-sand"/>
+    <rect x="80" y="196" width="170" height="70" rx="6" class="i-sky"/>
+    <rect x="68" y="266" width="194" height="10" rx="4" class="i-paper"/>
+    <text x="165" y="226" text-anchor="middle" class="i-text sm">doctor: all ok</text>
+    <text x="165" y="246" text-anchor="middle" class="i-text sm">range: torn down</text>
+    <rect x="510" y="200" width="170" height="70" rx="4" class="i-sand"/>
+    <path d="M510 200 L595 240 L680 200" class="i-line"/>
+    <circle cx="595" cy="240" r="12" class="i-rose"/>
+    <rect x="520" y="170" width="150" height="24" rx="12" class="i-paper"/>
+    <rect x="520" y="170" width="150" height="24" rx="12" class="i-line"/>
+    <text x="595" y="186" text-anchor="middle" class="i-text sm">Rules of Engagement</text>
+    <rect x="290" y="276" width="180" height="22" rx="11" class="i-paper"/>
+    <rect x="290" y="276" width="180" height="22" rx="11" class="i-line"/>
+    <text x="380" y="291" text-anchor="middle" class="i-text sm">Operation Glass Lantern</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure C.7</span> Green before red. A range you built, verified and can rebuild is the price of admission to the red-team engagement that opens Book 2.</figcaption>
+</figure>
+<p class="fig-discussion">Glass Lantern exists to find the cracked pane, against replicas and under written rules, so it can be shown to everyone who needs to fix it. The envelope on the right means nothing without the laptop on the left: the rules of engagement assume a range that you built, verified and can rebuild.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Can I open it?</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>At kickoff, with everyone else. Read every page, sign the last one. The first real finding is already waiting in the range, and it involves a nonce used twice.</div></div>
+</div>
+
+<p>Kabir went back to his notes and added a last section, "If you only have ten minutes", three lines long. Then he committed the whole folder, with a message he thought Lena would approve of:</p>
+
+<pre><code class="language-plaintext">$ git log -1 --format='%h %s%n%n%b'
+3f9c2ab labs: doctor.sh, lab-ca.sh, smoke tests and notes for the next joiner
+
+Teardown verified: no containers, no volumes, no certs left behind.
+Rebuilt from scratch in 14 minutes. gitleaks hook installed.</code></pre>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST FIPS 180-4, <i>Secure Hash Standard (SHS)</i>, 2015 (SHA-256 example for "abc").</li>
+  <li>RFC 4231, <i>Identifiers and Test Vectors for HMAC-SHA-224, HMAC-SHA-256, HMAC-SHA-384, and HMAC-SHA-512</i>, 2005 (test case 2); RFC 2104, <i>HMAC</i>, 1997.</li>
+  <li>D. McGrew, J. Viega, <i>The Galois/Counter Mode of Operation (GCM)</i>, submission to NIST, 2004/2005 (test case 2); NIST SP 800-38D, 2007.</li>
+  <li>RFC 8032, <i>Edwards-Curve Digital Signature Algorithm (EdDSA)</i>, 2017 (section 7.1, test 1).</li>
+  <li>RFC 7748, <i>Elliptic Curves for Security</i>, 2016 (section 6.1, X25519 Diffie-Hellman example).</li>
+  <li>NIST SP 800-90A Rev. 1 and SP 800-90B (random bit generation and entropy sources); NIST SP 800-22 Rev. 1a (statistical test suite and its limits).</li>
+  <li>NIST SP 800-56A Rev. 3, <i>Pair-Wise Key-Establishment Schemes Using Discrete Logarithm Cryptography</i>, 2018; FIPS 140-3 and the NIST CMVP validated modules list.</li>
+  <li>The Go Authors, "FIPS 140-3 Compliance" (go.dev/doc/security/fips140) and the Go Modules Reference (go.sum and the checksum database); govulncheck documentation.</li>
+  <li>Python Packaging User Guide and pip documentation, "Secure installs" / hash-checking mode; PEP 668, <i>Marking Python base environments as externally managed</i>; Python documentation for <code>venv</code> and the <code>-I</code> option.</li>
+  <li>The Cargo Book (Cargo.lock, <code>--locked</code>); RustSec Advisory Database and <code>cargo-audit</code>; rustup documentation.</li>
+  <li>Docker documentation: Compose profiles, networking drivers (<code>internal</code> networks), packet filtering and firewalls (published ports, ufw and the <code>DOCKER-USER</code> chain).</li>
+  <li>HashiCorp Vault documentation: dev server mode, the KV and transit secrets engines; OpenBao documentation.</li>
+  <li>OpenSSL 3 manual pages: <code>openssl-req</code>, <code>openssl-x509</code>, <code>x509v3_config</code>, <code>openssl-s_client</code>; mkcert README (root CA key warning); smallstep step-ca documentation.</li>
+  <li>C2SP Project Wycheproof test vectors (github.com/C2SP/wycheproof).</li>
+  <li>O. Reparaz, J. Balasch, I. Verbauwhede, "Dude, is my code constant time?", DATE 2017.</li>
+  <li>Linux <code>getrandom(2)</code> and <code>random(4)</code> manual pages.</li>
+  <li>OWASP, <i>Secrets Management Cheat Sheet</i>; gitleaks documentation (pre-commit hook and CI usage).</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="appendix-b.html"><small>Previous</small>Appendix B · The Friendly Mathematics</a>
+  <a class="next" href="../book2.html"><small>Next</small>Book 2 · Cryptographic Exploits, Attacks and Defense Engineering</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

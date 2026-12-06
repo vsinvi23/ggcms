@@ -1,0 +1,1689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 12 — Field-Level Encryption</title>
+<meta name="description" content="Chapter 12 of Cryptography for Modern Developers: protecting individual fields such as dates of birth, phone numbers and card tokens with AEAD, envelope encryption, blind indexes, deterministic encryption and tokenization.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener leaf">
+  <div class="ch-label">Chapter 12 · Part III · Protocols for Applications</div>
+  <h1>Application-Layer and Field-Level Encryption</h1>
+  <p class="epigraph"><code>GET /console/profile/cust_6143 200 dob=1994-03-11 agent=ctr-0412 role=support-l1</code><br>support-console access log, the Friday before this chapter</p>
+  <div class="opener-meta">
+    <span>≈ 60 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-12</span><span>CADR-B1-12</span><span>Python · Go · Rust</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <rect x="20" y="30" width="200" height="26" rx="4" fill-opacity="0.35"/>
+    <rect x="20" y="66" width="200" height="26" rx="4" fill-opacity="0.35"/>
+    <rect x="20" y="102" width="200" height="26" rx="4" fill-opacity="0.35"/>
+    <rect x="20" y="138" width="200" height="26" rx="4" fill-opacity="0.35"/>
+    <rect x="130" y="62" width="34" height="34" rx="6"/>
+    <path d="M139 62v-8a8 8 0 0 1 16 0v8" fill="none" stroke-width="4"/>
+    <rect x="130" y="134" width="34" height="34" rx="6"/>
+    <path d="M139 134v-8a8 8 0 0 1 16 0v8" fill="none" stroke-width="4"/>
+    <circle cx="232" cy="40" r="12"/><rect x="226" y="50" width="12" height="30" rx="3"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Monday, 09:20">
+  <svg class="scene-art" viewBox="0 0 220 150" role="img" aria-labelledby="t12scene"><title id="t12scene">A support console showing a customer's full date of birth</title>
+    <rect x="10" y="12" width="200" height="116" rx="10" class="i-sky"/>
+    <rect x="20" y="22" width="180" height="96" rx="6" class="i-paper"/>
+    <circle cx="44" cy="50" r="13" class="i-sand"/>
+    <rect x="66" y="40" width="90" height="8" rx="3" class="i-violet"/>
+    <rect x="66" y="54" width="60" height="6" rx="3" class="i-sand"/>
+    <rect x="30" y="74" width="160" height="14" rx="3" class="i-coral"/>
+    <text x="110" y="85" text-anchor="middle" class="i-text sm">DOB 14-03-1991</text>
+    <rect x="30" y="94" width="160" height="14" rx="3" class="i-sand"/>
+    <text x="110" y="105" text-anchor="middle" class="i-text sm">+91 98•• ••• 210</text>
+    <rect x="96" y="128" width="28" height="12" class="i-sky"/>
+    <rect x="70" y="138" width="80" height="6" rx="3" class="i-sky"/>
+  </svg>
+  <p>A NexaShop customer had phoned the support line to change her delivery address. The agent, helpful and quick, had confirmed her identity by reading out her full date of birth and the last digits of her phone number. The customer had not asked to be read anything. Her complaint to the Data Protection Officer asked one question: <em>why can a call-centre contractor see my birthday?</em></p>
+  <p>The complaint had reached the DPO on Friday evening, about an hour after Priya showed Kabir the console printing a full date of birth for any agent who opened a profile. Two leaks, one cause. Grace Liu forwarded it to Priya over the weekend with one line: "Please tell me this is a UI bug." Priya forwarded it to Kabir with a different line: "It is not a UI bug. You already know that. Bring tea."</p>
+  <p>Now they stood in the small glass room on the fourth floor, the one with the whiteboard nobody fully erased. Marcus had joined, laptop open on the <code>identity-svc</code> schema. Nadia was on a call from the data platform team's corner, camera off, typing.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>I don't get the panic. The customer database is on RDS with encryption at rest. Snapshots are encrypted. Backups are encrypted. We ticked every box on the audit last year.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Encrypted against whom?</div></div>
+  <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>Against… people who steal the database?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>People who steal the <em>disk</em>. Somebody walking out of a data centre with a drive. That one is handled. But the support console doesn't read the disk. It asks Postgres nicely, and Postgres decrypts the pages for it. Same for the analytics export Nadia found last week.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So the encryption is real, it's just guarding the wrong door.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>It's guarding one door very well. Today we lock the drawers inside the building too. Field by field.</div></div>
+  <div class="line"><span class="who nadia">NP</span><div class="say"><b class="name">Nadia</b>(over the call) For the record, the nightly export to the data lake has full phone numbers in it. Three hundred and twelve analysts can query that table. I counted.</div></div>
+</div>
+
+<p>The ID-token claim was the small leak, and it was closed first (you will see how in a moment). This chapter is about the bigger one behind it. We take three fields from NexaShop's customer profile, the date of birth, the phone number and the stored-card token, and protect each so that only the code that truly needs the real value ever sees it.</p>
+
+<div class="callout note"><span class="ct">What you'll be able to do</span>
+<ul>
+  <li>Explain the difference between storage encryption (disk, TDE) and application-layer encryption, and name the attackers each one stops.</li>
+  <li>Decide which fields deserve field-level encryption and which services are allowed to decrypt them.</li>
+  <li>Encrypt a single database field with AEAD, binding it to its row and column with associated data, in Python, Go and Rust.</li>
+  <li>Describe envelope encryption (DEKs wrapped by KEKs in a key service) and why it makes rotation cheap.</li>
+  <li>Search encrypted data with a blind index, and judge when deterministic encryption or tokenization is the better tool.</li>
+  <li>Plan key rotation and crypto-shredding for a field, and list what can quietly defeat them.</li>
+  <li>Review a pull request that adds field encryption and spot the five mistakes reviewers see most often.</li>
+</ul>
+</div>
+
+<div class="callout note"><span class="ct">Threat card</span>
+<ul>
+  <li><b>Boundary:</b> TB4 (services to storage), plus TB5 (time) for backups, exports and logs.</li>
+  <li><b>Persona and asset:</b> A4 Trusted Insider and A3 Bucket Browser; customer PII (date of birth, phone, card token); requirement R-19 from Chapter 2.</li>
+  <li><b>STRIDE:</b> Information disclosure through legitimate tools; Tampering by moving ciphertext between rows.</li>
+</ul>
+</div>
+
+<h2 id="against-whom">Encrypted against whom? <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p class="dropcap">Every encryption control answers one question: <em>who should be unable to read this, and at which moment?</em> If you cannot answer that sentence for a control, you do not yet know what the control is for. Marcus could answer it for RDS encryption at rest without hesitating once Priya pushed: the person who gets the raw storage. That is a narrow person. The people who saw the birthday were a support contractor using a legitimate tool, and three hundred analysts running legitimate queries. Disk encryption was never designed to stop either of them.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>Think of a hotel. The front door has a strong lock and a night guard. That is your disk or database encryption: it stops strangers from walking off with the building. But once you are a guest, or staff, you are inside. The cleaner has a master card. The concierge can see the register. If you want your passport safe even from people who are allowed in the building, you put it in the small safe in your room, and only you know the code.</p>
+<p>Field-level encryption is the room safe. It travels with the item, not with the building.</p>
+</div>
+
+<figure class="fig art" id="fig-12-1">
+  <svg viewBox="0 0 760 360" role="img" aria-labelledby="t121"><title id="t121">A hotel with a locked front door and individual room safes</title>
+    <rect x="0" y="0" width="760" height="360" class="i-paper"/>
+    <rect x="0" y="300" width="760" height="60" class="i-leaf"/>
+    <rect x="150" y="60" width="300" height="240" rx="8" class="i-sand"/>
+    <rect x="150" y="60" width="300" height="240" rx="8" class="i-line"/>
+    <polygon points="140,64 300,14 460,64" class="i-coral"/>
+    <polygon points="140,64 300,14 460,64" class="i-line"/>
+    <text x="300" y="52" text-anchor="middle" class="i-text">HOTEL POSTGRES</text>
+    <rect x="175" y="85" width="70" height="55" rx="4" class="i-sky"/>
+    <rect x="265" y="85" width="70" height="55" rx="4" class="i-sky"/>
+    <rect x="355" y="85" width="70" height="55" rx="4" class="i-sky"/>
+    <rect x="175" y="160" width="70" height="55" rx="4" class="i-sky"/>
+    <rect x="265" y="160" width="70" height="55" rx="4" class="i-sky"/>
+    <rect x="355" y="160" width="70" height="55" rx="4" class="i-sky"/>
+    <rect x="195" y="105" width="30" height="26" rx="3" class="i-violet"/><circle cx="210" cy="118" r="5" class="i-sun"/>
+    <rect x="285" y="105" width="30" height="26" rx="3" class="i-violet"/><circle cx="300" cy="118" r="5" class="i-sun"/>
+    <rect x="375" y="180" width="30" height="26" rx="3" class="i-violet"/><circle cx="390" cy="193" r="5" class="i-sun"/>
+    <rect x="270" y="235" width="60" height="65" rx="4" class="i-rose"/>
+    <rect x="270" y="235" width="60" height="65" rx="4" class="i-line"/>
+    <rect x="290" y="258" width="20" height="18" rx="3" class="i-sun"/>
+    <path d="M294 258v-6a6 6 0 0 1 12 0v6" class="i-line"/>
+    <text x="300" y="322" text-anchor="middle" class="i-text sm">front-door lock = disk / TDE encryption</text>
+    <circle cx="560" cy="200" r="16" class="i-sand"/><rect x="546" y="216" width="28" height="50" rx="8" class="i-mint"/>
+    <rect x="574" y="226" width="34" height="20" rx="3" class="i-sun"/>
+    <text x="560" y="286" text-anchor="middle" class="i-text sm">staff with a master card</text>
+    <path d="M540 210 C 500 200, 470 190, 430 190" class="i-line"/>
+    <text x="610" y="150" text-anchor="middle" class="i-text sm">walks past the front door,</text>
+    <text x="610" y="166" text-anchor="middle" class="i-text sm">still can't open a room safe</text>
+    <circle cx="70" cy="215" r="16" class="i-sand"/><rect x="56" y="231" width="28" height="50" rx="8" class="i-ink"/>
+    <text x="70" y="296" text-anchor="middle" class="i-text sm">disk thief</text>
+    <path d="M90 240 C 150 250, 200 270, 262 270" class="i-line"/>
+    <path d="M250 262 l12 8 l-14 6" class="i-line"/>
+    <text x="110" y="200" text-anchor="middle" class="i-text sm">stopped here</text>
+    <rect x="600" y="40" width="140" height="70" rx="10" class="i-violet"/>
+    <rect x="618" y="55" width="40" height="40" rx="5" class="i-paper"/><circle cx="638" cy="75" r="8" class="i-sun"/>
+    <text x="700" y="72" text-anchor="middle" class="i-text sm">room safe =</text>
+    <text x="700" y="88" text-anchor="middle" class="i-text sm">field-level</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.1</span> The hotel and the room safe. Storage encryption stops the person who carries the building away; field-level encryption still holds against people who are allowed inside.</figcaption>
+</figure>
+<p class="fig-discussion">The disk thief never gets past the front door, and storage encryption is exactly the right tool for him. The staff member with the master card is already inside: a DBA, a support tool, a replica, an analytics job, a SQL injection payload running with the application's own database role. For that person, the front-door lock has already been opened on their behalf. Only something attached to the item itself, a safe whose code lives somewhere else, still says no.</p>
+
+<h3 id="layers" class="toc">The layers, from the bottom up</h3>
+
+<p>Encryption for stored data comes in layers, and each layer moves the moment of decryption closer to the code that uses the value. The closer that moment, the fewer people stand between the ciphertext and the plaintext.</p>
+
+<ol>
+  <li><b>Full-disk or volume encryption</b> (EBS encryption, LUKS, BitLocker). The storage device holds ciphertext. The operating system decrypts everything as soon as the volume is mounted.</li>
+  <li><b>Database-level encryption</b>, often called <dfn>Transparent Data Encryption</dfn> (TDE). The database engine encrypts its files, logs and sometimes backups. Any query that the engine accepts gets plaintext back. "Transparent" is the honest word here: transparent to the application, and transparent to anyone who can run a query. TDE is an engine feature (SQL Server, Oracle, some commercial Postgres distributions); community PostgreSQL and Amazon RDS for PostgreSQL don't offer it, and what RDS calls encryption at rest is volume encryption with a KMS key, which is layer 1.</li>
+  <li><b>Application-layer encryption</b>, of which <dfn>field-level encryption</dfn> is the common case. The application encrypts a value before it ever reaches the database and decrypts it only after reading it back. The database stores and returns ciphertext. It cannot read what it holds.</li>
+  <li><b>End-to-end or client-side encryption</b>. The value is encrypted on the customer's device and only another endpoint ever sees plaintext. Your servers become couriers. Book 4 spends a chapter on this for messaging.</li>
+</ol>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Field-level encryption means the database never sees the real value. It sees a scrambled blob, and only a service that holds the right key can turn the blob back into a birthday. Steal the database, run any query, grab any backup: you get blobs.</p>
+</div>
+
+<p>Here is the table Priya drew. Read it row by row and ask which layer actually stops each attacker.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Who is trying to read the DOB?</th><th>Disk / volume</th><th>TDE</th><th>Field-level (app holds key)</th></tr></thead>
+<tbody>
+<tr><td>Someone with the physical drive or a raw volume image</td><td>Stops</td><td>Stops</td><td>Stops</td></tr>
+<tr><td>Someone with a leaked database snapshot shared to the wrong account</td><td>Depends on key policy</td><td>Depends on key policy</td><td>Stops, unless they also get the field key</td></tr>
+<tr><td>SQL injection running as the app's DB user</td><td>No</td><td>No</td><td>Stops (gets ciphertext)</td></tr>
+<tr><td>A DBA or a read replica used by another team</td><td>No</td><td>No</td><td>Stops</td></tr>
+<tr><td>Support console or BI tool querying the table</td><td>No</td><td>No</td><td>Stops, unless the tool is granted decrypt</td></tr>
+<tr><td>Nightly export to the data lake, logs, debug dumps</td><td>No</td><td>No</td><td>Stops (copies carry ciphertext)</td></tr>
+<tr><td>An attacker with code execution inside the decrypting service</td><td>No</td><td>No</td><td>No. They can call decrypt like the service does.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>That last row matters. Field-level encryption has a hard limit. If an attacker owns the very process that is allowed to decrypt, they can ask it to decrypt. What field-level encryption buys you is a <em>smaller</em> set of processes that can decrypt, each one audited, each one rate-limited, each one a deliberate decision. It converts "anyone who can read the table" into "anyone who can make <code>identity-svc</code> call the key service", and the second group is much easier to watch.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Turning on TDE or "encryption at rest" and writing "PII encrypted" in the compliance spreadsheet. Auditors increasingly ask the follow-up question: encrypted from whom? OWASP's Cryptographic Storage Cheat Sheet makes the same point, describing disk and database encryption as protection mainly against physical theft and recommending application-level encryption for sensitive fields where the threat model includes the database itself.</p>
+</div>
+
+<h3 id="root-cause" class="toc">Root cause</h3>
+
+<p>Nothing was misconfigured. Postgres did what it was built to do: it decrypted its pages for every session the engine accepted, and the support console, the analytics export and a token-minting service were all such sessions. Three decisions sat behind the leak. Nobody had asked which consumers need the real value, so every consumer got it. Derived copies (an export, a token claim, a log field) were created without asking whether they should hold the original or a summary. And "encrypted at rest" had gone into the audit spreadsheet as a control without naming the attacker it stopped. The secure design, in one sentence: decrypt in as few places as possible, bind every ciphertext to the place it belongs, and give everyone else a derived value.</p>
+
+<h2 id="which-fields">Which fields, and who may read them <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Kabir's first instinct was to encrypt everything. Priya let him say it, then handed him a marker.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>If field encryption is the room safe, why not put every column in a safe? Name, email, address, order history, all of it.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Because then nothing can sort, search or even show a name without calling the key service, and within three weeks somebody adds a "temporary" decrypt-everything endpoint. Encrypt what hurts when it leaks and most systems don't need to read. Write down who reads each field. Not who has access. Who <em>needs</em> it.</div></div>
+</div>
+
+<p>They wrote it on the whiteboard as a small table. This exercise is the heart of field-level design, and it is mostly not cryptography. It is asking each consumer of a field what it actually does with the value.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Field</th><th>Why it hurts if leaked</th><th>Who needs the real value</th><th>What everyone else can have instead</th></tr></thead>
+<tbody>
+<tr><td><code>date_of_birth</code></td><td>Identity verification at banks and telcos; combined with name and address it is a strong identity-theft kit</td><td><code>identity-svc</code> during age checks and KYC (know-your-customer identity checks); nobody else routinely</td><td>An <em>age band</em> ("25–34") for analytics; a yes/no "over 18" flag for checkout</td></tr>
+<tr><td><code>phone_e164</code></td><td>Account takeover via SIM swap (talking a carrier into moving the number to an attacker's SIM), spam, stalking</td><td><code>notification-svc</code> at send time; support for a callback, with a recorded reason</td><td>Masked form <code>+91 98•• ••• 210</code>; a blind index for "find customer by phone"</td></tr>
+<tr><td><code>card_token</code></td><td>Lower than a card number, but it can still be charged through our processor</td><td><code>payments-svc</code> only</td><td>Brand and last four digits, which the processor already returns separately</td></tr>
+<tr><td><code>email</code></td><td>Phishing, credential stuffing lists</td><td>Login, receipts, support search</td><td>Kept in plaintext for now, protected by access control. A documented, conscious decision.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Two things jump out of that table. First, most consumers don't need the value; they need a <em>fact about</em> the value. Analytics needs an age band, not a birthday. Checkout needs "over 18", not a date. Support needs to confirm a caller, and it can do that by asking the caller to say the number and checking it against a blind index, without ever displaying it. Second, the email row says "plaintext". That is allowed. A good field-encryption design has a short, explicit list of what is not encrypted and why, signed off by somebody accountable. Grace signed it that afternoon.</p>
+
+<p>The same "who needs it" question closed the leak Kabir had found on Friday. Nobody could name a consumer of the <code>birthdate</code> claim in NexaGo ID tokens, so Kabir took the <code>profile</code> scope out of the NexaGo client registration (SEC-2231) and Diego told NexaID to leave profile claims at the UserInfo endpoint instead of copying them into ID tokens for any client. That fix took twenty minutes. The database took the rest of the week.</p>
+
+<div class="callout author"><span class="ct">From the author</span>
+<p>The last time I watched this meeting, at a lending startup, it went wrong in the usual way: the team encrypted a field, then discovered twenty consumers that read it, and the twentieth was a CSV export nobody remembered. They granted decrypt to all twenty. You have rebuilt TDE with extra steps. Do the "who needs the real value" table first, and push every consumer you can towards a derived, less sensitive value before you write a line of crypto.</p>
+</div>
+
+<p>Below is the result as a data-flow picture. Use the toggles. With "Plaintext zones" on you see where a real birthday or phone number exists in memory. With "Keys" on you see which services can reach the key service. With "Attacker view" on you see what someone with a database dump, a data-lake login or the support console actually gets.</p>
+
+<div class="layer-toggles" data-target="svg-b1c12-flow">
+  <button data-layer="plain">Plaintext zones</button>
+  <button data-layer="keys">Keys</button>
+  <button data-layer="attack" data-off>Attacker view</button>
+</div>
+<figure class="fig" id="fig-12-2">
+  <svg id="svg-b1c12-flow" viewBox="0 0 960 520" role="img" aria-labelledby="t122"><title id="t122">Customer profile data flow after field-level encryption</title>
+    <defs>
+      <marker id="b1c12-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c12-arr-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+      <marker id="b1c12-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect class="d-zone" x="20" y="20" width="620" height="330" rx="12"/>
+    <text class="d-label" x="36" y="42">Kubernetes · AWS eu-central-1</text>
+    <rect class="d-zone" x="670" y="20" width="270" height="200" rx="12"/>
+    <text class="d-label" x="686" y="42">NexaKMS (key service)</text>
+    <rect class="d-zone" x="20" y="380" width="920" height="120" rx="12"/>
+    <text class="d-label" x="36" y="402">Data stores and copies</text>
+
+    <rect class="d-box hl" x="50" y="70" width="150" height="56" rx="8" data-tip="Receives DOB and phone over TLS from NexaShop checkout and profile pages, encrypts before writing."/>
+    <text class="d-text" x="125" y="94" text-anchor="middle">identity-svc</text>
+    <text class="d-small" x="125" y="112" text-anchor="middle">encrypts DOB, phone</text>
+
+    <rect class="d-box" x="250" y="70" width="160" height="56" rx="8" data-tip="Decrypts phone numbers only at send time, for the message it is sending."/>
+    <text class="d-text" x="330" y="94" text-anchor="middle">notification-svc</text>
+    <text class="d-small" x="330" y="112" text-anchor="middle">decrypt phone at send</text>
+
+    <rect class="d-box" x="460" y="70" width="150" height="56" rx="8" data-tip="Holds card tokens from the payment processor; the only service allowed to decrypt them."/>
+    <text class="d-text" x="535" y="94" text-anchor="middle">payments-svc</text>
+    <text class="d-small" x="535" y="112" text-anchor="middle">decrypt card_token</text>
+
+    <rect class="d-box" x="50" y="200" width="160" height="56" rx="8" data-tip="Sends lookups to identity-svc; receives masked profile; holds no keys."/>
+    <text class="d-text" x="130" y="224" text-anchor="middle">support console</text>
+    <text class="d-small" x="130" y="242" text-anchor="middle">masked view, no keys</text>
+
+    <rect class="d-box" x="260" y="200" width="160" height="56" rx="8" data-tip="Nightly job now exports age band and region instead of DOB and phone."/>
+    <text class="d-text" x="340" y="224" text-anchor="middle">analytics-svc</text>
+    <text class="d-small" x="340" y="242" text-anchor="middle">age band, no DOB</text>
+
+    <rect class="d-box key" x="700" y="70" width="210" height="56" rx="8" data-tip="Holds the key-encryption key. Never releases it; unwraps a customer DEK only when the caller's role matches the purpose in the encryption context."/>
+    <text class="d-key-text" x="805" y="94" text-anchor="middle">KEK: customer-pii</text>
+    <text class="d-small" x="805" y="112" text-anchor="middle">unwrap scoped by purpose</text>
+    <rect class="d-box key" x="700" y="145" width="210" height="50" rx="8" data-tip="Every unwrap is logged with caller identity and encryption context."/>
+    <text class="d-text" x="805" y="174" text-anchor="middle">audit log</text>
+
+    <rect class="d-box store" x="50" y="420" width="200" height="60" rx="8" data-tip="Columns dob_ct, phone_ct, card_token_ct are bytea; phone_bidx is a short HMAC."/>
+    <text class="d-text" x="150" y="445" text-anchor="middle">Postgres customers</text>
+    <text class="d-small" x="150" y="463" text-anchor="middle">ciphertext + blind index</text>
+    <rect class="d-box store" x="290" y="420" width="190" height="60" rx="8"/>
+    <text class="d-text" x="385" y="445" text-anchor="middle">snapshots, backups</text>
+    <text class="d-small" x="385" y="463" text-anchor="middle">carry ciphertext</text>
+    <rect class="d-box store" x="520" y="420" width="180" height="60" rx="8"/>
+    <text class="d-text" x="610" y="445" text-anchor="middle">data lake</text>
+    <text class="d-small" x="610" y="463" text-anchor="middle">age band, region</text>
+    <rect class="d-box store" x="740" y="420" width="170" height="60" rx="8"/>
+    <text class="d-text" x="825" y="445" text-anchor="middle">logs</text>
+    <text class="d-small" x="825" y="463" text-anchor="middle">IDs only, no values</text>
+
+    <path class="d-flow" d="M62 126 C 28 200, 28 340, 70 420" marker-end="url(#b1c12-arr)"/>
+    <path class="d-flow" d="M330 126 C 330 300, 200 330, 180 420" marker-end="url(#b1c12-arr)"/>
+    <path class="d-flow" d="M535 126 C 535 330, 260 360, 230 420" marker-end="url(#b1c12-arr)"/>
+    <path class="d-flow dash" d="M150 200 V 130" marker-end="url(#b1c12-arr)"/>
+    <text class="d-small" x="144" y="170" text-anchor="end">find by phone</text>
+    <path class="d-flow dash" d="M250 450 H 290" marker-end="url(#b1c12-arr)"/>
+    <path class="d-flow dash" d="M340 256 C 380 330, 560 360, 600 420" marker-end="url(#b1c12-arr)"/>
+
+    <g class="layer" data-layer="plain">
+      <rect x="44" y="64" width="162" height="68" rx="10" fill="none" class="d-okflow"/>
+      <rect x="244" y="64" width="172" height="68" rx="10" fill="none" class="d-okflow"/>
+      <rect x="454" y="64" width="162" height="68" rx="10" fill="none" class="d-okflow"/>
+      <text class="d-ok-text" x="390" y="160" text-anchor="middle">plaintext exists only inside these three processes, briefly</text>
+    </g>
+    <g class="layer" data-layer="keys">
+      <path class="d-keyflow" d="M200 82 C 400 40, 600 40, 700 88" marker-end="url(#b1c12-arr-k)"/>
+      <path class="d-keyflow" d="M410 96 C 520 30, 640 30, 700 92" marker-end="url(#b1c12-arr-k)"/>
+      <path class="d-keyflow" d="M610 106 H 700" marker-end="url(#b1c12-arr-k)"/>
+      <text class="d-key-text" x="805" y="244" text-anchor="middle">DEK per customer per purpose</text>
+      <text class="d-key-text" x="805" y="262" text-anchor="middle">identity · contact · payment</text>
+      <text class="d-small" x="805" y="280" text-anchor="middle">each role may unwrap only its purpose</text>
+    </g>
+    <g class="layer" data-layer="attack">
+      <path class="d-attack" d="M150 500 V 485" marker-end="url(#b1c12-arr-a)"/>
+      <text class="d-attack-text" x="150" y="515" text-anchor="middle">DB dump: blobs</text>
+      <text class="d-attack-text" x="610" y="515" text-anchor="middle">analyst: age bands</text>
+      <text class="d-attack-text" x="130" y="285" text-anchor="middle">support: masked digits</text>
+      <path class="d-attack" d="M636 292 L 716 200" marker-end="url(#b1c12-arr-a)"/>
+      <text class="d-attack-text" x="630" y="300" text-anchor="end">needs a workload identity</text>
+      <text class="d-attack-text" x="630" y="318" text-anchor="end">to get plaintext: audited</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.2</span> NexaShop customer data after the change. Plaintext lives only inside the three services that need it; every copy at rest carries ciphertext or a derived value.</figcaption>
+</figure>
+<p class="fig-discussion">Toggle "Attacker view" and walk the bottom row. A database dump yields blobs. The data lake now holds age bands and regions, which are still personal data under GDPR and India's DPDP Act, but far less dangerous ones. The support console shows masked digits, and its only arrow goes up to <code>identity-svc</code>: it asks "find by phone" and gets a masked profile back. The only way to a real value runs through the key arrows into NexaKMS, and each of the three workload identities may unwrap only the class of data it needs: <code>notification-svc</code> the contact key, <code>payments-svc</code> the payment key. That is the whole idea of field-level encryption in one picture: shrink the set of things that can decrypt until you can name every member and read their audit log.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Decrypt at the edge of need. A service that only passes a value along (a queue, a gateway, a cache) should pass ciphertext. Decryption belongs in the one function that uses the plaintext, as late as possible, and the plaintext should not outlive that function. If you find yourself decrypting in a repository layer "so the rest of the code is simple", every caller of that repository now handles plaintext.</p>
+</div>
+
+<h2 id="one-field">Encrypting one field properly <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>You already know the primitive. Chapter 5 gave us AEAD, authenticated encryption with associated data, and we settled on AES-256-GCM, with ChaCha20-Poly1305 as the alternative on hardware without AES instructions (<a href="appendix-a.html">Appendix A</a> has the decision tree). Encrypting a field is AEAD applied to a very small message. The interesting parts are everything around the call: what goes in the associated data, how the ciphertext is laid out, and how you will find the right key in five years.</p>
+
+<p>Kabir's first draft looked like this, and it looked fine to him.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>This version encrypts correctly but binds the ciphertext to nothing. Kabir wrote it with a test open beside it and typed <code>None</code> for the associated data because the test did. He remembered what Chapter 5 had said about that argument roughly forty minutes later, when Lena finished.</p>
+</div>
+<pre><code class="language-python">import os
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+def encrypt_dob(key: bytes, dob: str) -&gt; bytes:
+    nonce = os.urandom(12)
+    return nonce + AESGCM(key).encrypt(nonce, dob.encode(), None)   # no AAD
+
+def decrypt_dob(key: bytes, blob: bytes) -&gt; str:
+    return AESGCM(key).decrypt(blob[:12], blob[12:], None).decode()
+</code></pre>
+
+<p>Random 96-bit nonce from the operating system's CSPRNG, a modern AEAD, a 256-bit key. Chapter 5 would give it a pass. Lena did not.</p>
+
+<h3 id="row-swap" class="toc">Lena's row swap, in the CryptoRange</h3>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The demonstration below ran against a NexaSphere CryptoRange replica of <code>identity-svc</code>, with synthetic customers, inside the isolated lab. Do not try it on systems you are not authorised to test.</p>
+</div>
+
+<p>Step through what Lena did. Each stage is short; the point is in stage four.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>Setup</button><button>Write access</button><button>The swap</button><button>The decrypt</button><button>Why it worked</button></div>
+  <div class="tab-panel">
+    <p>The CryptoRange replica holds two synthetic customers: <code>syn_1007</code> (a synthetic adult, born 1991) and <code>syn_2219</code> (a synthetic test account Lena created, born 2011, so under 18). Both DOBs are encrypted with Kabir's helper under the same key. Checkout refuses to sell age-restricted items to customers under 18.</p>
+  </div>
+  <div class="tab-panel">
+    <p>Lena's assumed capability is modest: she can write to the <code>customers</code> table but cannot reach the key. In real life that might be a SQL injection in an old admin endpoint, a mis-scoped migration role, or a support tool that lets agents "merge duplicate profiles". She cannot read any DOB. She can move bytes around.</p>
+  </div>
+  <div class="tab-panel">
+<div class="callout edu"><span class="ct">Educational · CryptoRange only</span><p>An attack statement against synthetic rows. It has no place outside the lab.</p></div>
+<pre><code class="language-sql">-- CryptoRange only: copy an adult's encrypted DOB onto the test account
+UPDATE customers
+   SET dob_ct = (SELECT dob_ct FROM customers WHERE id = 'syn_1007')
+ WHERE id = 'syn_2219';
+</code></pre>
+    <p>She never decrypts anything. She copies an opaque blob from one row to another.</p>
+    <p>"Look, no keys," Lena said, holding both hands up to her camera. "I'm not a cryptographer today. I'm a very confident furniture mover."</p>
+  </div>
+  <div class="tab-panel">
+    <p><code>identity-svc</code> loads <code>syn_2219</code>, decrypts <code>dob_ct</code> and gets <code>1991-03-14</code>. The GCM tag verifies perfectly, because the ciphertext was never modified. Checkout now treats the under-18 test account as an adult. In a different table the same trick would move a phone number, so that a password-reset SMS goes to the attacker's number, or move a card token onto another customer's wallet.</p>
+  </div>
+  <div class="tab-panel">
+    <p>AEAD guarantees that <em>this ciphertext</em> was produced by someone with the key and has not been altered. It says nothing about <em>where</em> the ciphertext belongs. Kabir's helper bound the encrypted DOB to the key and to nothing else, so any row encrypted under that key is interchangeable with any other. You saw this shape of bug in Chapter 1, when a curious customer pasted the middle of one NexaShop link into another and the ECB blocks swapped cleanly. Same disease, larger blocks.</p>
+  </div>
+</div>
+
+<p>The fix is the "AD" in AEAD. <dfn>Associated data</dfn> is extra input that the tag covers but that is not encrypted and not stored inside the ciphertext. Decryption must supply exactly the same associated data, or the tag check fails. If we put the table name, the column name and the row's primary key into the associated data, then a DOB encrypted for <code>cust_1007</code> will only decrypt when the code is loading <code>cust_1007</code>'s DOB. Move it to another row and decryption fails loudly.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Associated data is a label you glue to the outside of the safe. Anyone can read the label, but if somebody peels it off and sticks the safe on a different shelf, the safe refuses to open.</p>
+</div>
+
+<h3 id="layout" class="toc">What a stored field looks like</h3>
+
+<p>Kabir's second version adds three things: a version byte, a key identifier and associated data. Figure 12.3 shows the bytes as they sit in the <code>dob_ct</code> column, and the label that is glued on at encryption time but never stored.</p>
+
+<figure class="fig" id="fig-12-3">
+  <svg viewBox="0 0 960 330" role="img" aria-labelledby="t123"><title id="t123">Byte layout of an encrypted field and its associated data</title>
+    <text class="d-label" x="40" y="36">stored in column customers.dob_ct (bytea)</text>
+    <rect class="d-box hl" x="40" y="50" width="80" height="64" rx="6" data-tip="Format version. Lets you change the layout or algorithm later without guessing."/>
+    <text class="d-text" x="80" y="78" text-anchor="middle">ver</text><text class="d-small" x="80" y="96" text-anchor="middle">1 byte</text>
+    <rect class="d-box key" x="120" y="50" width="130" height="64" rx="6" data-tip="Which key encrypted this value. Needed for rotation: decrypt with the old key, encrypt with the new."/>
+    <text class="d-key-text" x="185" y="78" text-anchor="middle">key id</text><text class="d-small" x="185" y="96" text-anchor="middle">4 bytes</text>
+    <rect class="d-box" x="250" y="50" width="170" height="64" rx="6" data-tip="Fresh random 96-bit nonce for every encryption. Never reused under the same key."/>
+    <text class="d-text" x="335" y="78" text-anchor="middle">nonce</text><text class="d-small" x="335" y="96" text-anchor="middle">12 bytes, random</text>
+    <rect class="d-box" x="420" y="50" width="300" height="64" rx="6" data-tip="Same length as the plaintext. A date is 10 bytes, so this is 10 bytes: length leaks."/>
+    <text class="d-text" x="570" y="78" text-anchor="middle">ciphertext</text><text class="d-small" x="570" y="96" text-anchor="middle">same length as plaintext</text>
+    <rect class="d-box good" x="720" y="50" width="200" height="64" rx="6" data-tip="128-bit GCM tag. Covers the ciphertext and all associated data."/>
+    <text class="d-ok-text" x="820" y="78" text-anchor="middle">tag</text><text class="d-small" x="820" y="96" text-anchor="middle">16 bytes</text>
+
+    <text class="d-label" x="40" y="170">associated data (authenticated, never stored in the blob)</text>
+    <rect class="d-zone" x="40" y="182" width="880" height="64" rx="8"/>
+    <rect class="d-box" x="56" y="194" width="150" height="40" rx="6"/><text class="d-text" x="131" y="219" text-anchor="middle">"nexa-fle-v1"</text>
+    <rect class="d-box" x="216" y="194" width="140" height="40" rx="6"/><text class="d-text" x="286" y="219" text-anchor="middle">"customers"</text>
+    <rect class="d-box" x="366" y="194" width="110" height="40" rx="6"/><text class="d-text" x="421" y="219" text-anchor="middle">"dob"</text>
+    <rect class="d-box bad" x="486" y="194" width="160" height="40" rx="6" data-tip="The row identity. This is what defeats Lena's row swap."/><text class="d-attack-text" x="566" y="219" text-anchor="middle">"cust_1007"</text>
+    <rect class="d-box hl" x="656" y="194" width="250" height="40" rx="6" data-tip="The version and key id bytes are also fed in as AAD, so nobody can relabel the blob."/><text class="d-text" x="781" y="219" text-anchor="middle">ver ‖ key id (header)</text>
+
+    <path class="d-okflow" d="M820 114 V 150 H 480 V 182" fill="none"/>
+    <text class="d-ok-text" x="650" y="144" text-anchor="middle">tag covers everything in both rows</text>
+    <text class="d-small" x="480" y="290" text-anchor="middle">each AAD part is length-prefixed (2 bytes) so "ab"+"c" can never equal "a"+"bc"</text>
+    <text class="d-small" x="480" y="310" text-anchor="middle">total stored overhead: 1 + 4 + 12 + 16 = 33 bytes per field</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.3</span> Anatomy of an encrypted field. The top row is what the database stores; the bottom row is the context that must match at decryption time.</figcaption>
+</figure>
+<p class="fig-discussion">Three details deserve a second look. The header (version and key id) is stored in the clear because the reader needs it before decrypting, but it is also fed into the associated data, so an attacker who rewrites the key id gets a tag failure rather than a confused decryptor. The row id in the associated data is the part that kills the row swap. And every piece of associated data is length-prefixed. Without that, the tuple <code>("customers", "dob")</code> and the tuple <code>("customer", "sdob")</code> concatenate to the same bytes. It sounds pedantic until somebody names a column <code>sdob</code>.</p>
+
+<div class="callout note"><span class="ct">Two headers, so far</span>
+<p>Chapter 5's order-link tokens already use <code>ver(1) ‖ kid(4) ‖ nonce(12) ‖ ciphertext ‖ tag(16)</code>, the same five-byte prefix as these field blobs, with a different purpose label in the associated data. Chapter 13 wraps the idea in a self-describing header, <code>"NX" ‖ ver ‖ alg ‖ kidlen ‖ kid</code>, that also names the algorithm. The two cannot be confused: a field blob starts with the byte <code>0x01</code>, an NX envelope with the letter N (<code>0x4E</code>). A reader can accept both during a migration and re-seal old blobs one batch at a time.</p>
+</div>
+
+<p>The 33 bytes of overhead are worth noticing too. A 10-character date becomes 43 bytes, about 58 characters once base64-encoded. If your column is <code>VARCHAR(16)</code> you will find out during the migration, usually at 2 a.m., so size columns for ciphertext from the start and prefer a binary type such as Postgres <code>bytea</code>.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Putting a value that can change into the associated data. If you bind a phone number to the customer's <em>email</em> and the customer changes their email, every old ciphertext stops decrypting. Bind to identifiers that never change: the immutable primary key, the table and column names and, in multi-tenant tables, the tenant id. If a row can legitimately move (say, merging duplicate profiles), the move must be a decrypt and re-encrypt done by the service, never a raw byte copy. That turns Lena's attack into a code path you can review and audit.</p>
+</div>
+
+<h2 id="envelope">Envelope encryption: keys that lock keys <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>The layout has a four-byte key id, and the cipher needs 32 bytes of key to go with it. Kabir's next question was the right one.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Where does the key come from? If I load 32 bytes from an environment variable, haven't I just moved the birthday problem to whoever can read the pod spec?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Yes. So the key that encrypts the birthday gets encrypted too, by a key that never leaves a box built to hold keys. Data key, key-encryption key. People call it envelope encryption. How the service first proves who it is to that box is a separate problem, and CADR-B1-15 deals with it.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Turtles all the way down?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Two turtles, sometimes three. The last turtle lives in hardware and has a very good lawyer.</div></div>
+</div>
+
+<p>Two terms carry the rest of this chapter, so here they are in plain words first.</p>
+
+<ul>
+  <li>A <dfn>data encryption key</dfn> (DEK) encrypts actual data: the birthday, the phone number, a file. DEKs are numerous, cheap and generated freely. The 32-byte AES keys in the field layout are DEKs.</li>
+  <li>A <dfn>key encryption key</dfn> (KEK) encrypts DEKs and nothing else. KEKs are few, precious, and kept inside a key management service (KMS) or a hardware security module (HSM) that will use them on your behalf but will not hand them over.</li>
+</ul>
+
+<p>To encrypt, you get a fresh DEK, encrypt your data locally with it, then ask the key service to encrypt ("wrap") the DEK under the KEK. You store the wrapped DEK next to the ciphertext and throw the plaintext DEK away. To decrypt, you send the wrapped DEK to the key service, which checks that you are allowed, unwraps it, and returns the plaintext DEK; you decrypt locally. <span class="tag est">Established practice</span> This is the key hierarchy NIST SP 800-57 describes and the way every cloud KMS expects to be used.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>You lock your valuables in a box with an ordinary key. Then you put that ordinary key in a sealed envelope and the bank stamps it shut with a seal only the bank can open. You keep the box and the sealed envelope together on your own shelf. A burglar who takes both has a locked box and an envelope he cannot open. When you need the box, you take the envelope to the bank counter, show your ID, and the clerk opens the envelope in front of you, writes down that you did, and hands you the small key.</p>
+</div>
+
+<figure class="fig art" id="fig-12-4">
+  <svg viewBox="0 0 760 330" role="img" aria-labelledby="t124"><title id="t124">A small key sealed in an envelope by a bank vault key</title>
+    <rect x="0" y="0" width="760" height="330" class="i-paper"/>
+    <rect x="40" y="150" width="190" height="120" rx="12" class="i-sky"/>
+    <rect x="40" y="150" width="190" height="120" rx="12" class="i-line"/>
+    <rect x="110" y="192" width="50" height="40" rx="6" class="i-sun"/>
+    <path d="M120 192v-10a15 15 0 0 1 30 0v10" class="i-line"/>
+    <text x="135" y="295" text-anchor="middle" class="i-text sm">the data, locked</text>
+    <text x="135" y="312" text-anchor="middle" class="i-text sm">(DOB ciphertext)</text>
+    <circle cx="300" cy="120" r="14" class="i-sun"/><rect x="312" y="114" width="46" height="12" rx="3" class="i-sun"/>
+    <rect x="344" y="126" width="6" height="10" class="i-sun"/>
+    <text x="330" y="96" text-anchor="middle" class="i-text sm">small key (DEK)</text>
+    <path d="M330 140 C 330 170, 360 190, 390 200" class="i-line"/>
+    <rect x="380" y="180" width="150" height="96" rx="6" class="i-sand"/>
+    <polygon points="380,180 455,236 530,180" class="i-paper"/>
+    <polygon points="380,180 455,236 530,180" class="i-line"/>
+    <rect x="380" y="180" width="150" height="96" rx="6" class="i-line"/>
+    <circle cx="455" cy="236" r="18" class="i-rose"/>
+    <text x="455" y="241" text-anchor="middle" class="i-text sm">KMS</text>
+    <text x="455" y="300" text-anchor="middle" class="i-text sm">wrapped DEK, stored</text>
+    <text x="455" y="316" text-anchor="middle" class="i-text sm">beside the ciphertext</text>
+    <rect x="580" y="40" width="150" height="190" rx="10" class="i-violet"/>
+    <rect x="580" y="40" width="150" height="190" rx="10" class="i-line"/>
+    <circle cx="655" cy="120" r="34" class="i-paper"/>
+    <circle cx="655" cy="120" r="34" class="i-line"/>
+    <path d="M655 92v56M627 120h56" class="i-line"/>
+    <text x="655" y="188" text-anchor="middle" class="i-text sm">vault keeps the</text>
+    <text x="655" y="204" text-anchor="middle" class="i-text sm">big key (KEK)</text>
+    <text x="655" y="252" text-anchor="middle" class="i-text sm">never leaves</text>
+    <path d="M575 200 C 560 215, 545 225, 520 230" class="i-line"/>
+    <text x="230" y="40" text-anchor="middle" class="i-text">Two locks, two places, one shelf</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.4</span> Envelope encryption as a picture. The data and the sealed small key live together; the big key that opens the seal never leaves the vault.</figcaption>
+</figure>
+<p class="fig-discussion">The storage shelf holds two things, and neither is useful alone. That is the property that lets you copy ciphertext freely into backups, replicas and other regions. The vault never sees the birthday; it only ever handles 32-byte DEKs, which is why a key service can serve thousands of applications without becoming a bottleneck for bulk data. And every time somebody opens an envelope, the vault writes it down, which is how you answer a regulator's "who saw this?" with names rather than a shrug.</p>
+
+<h3 id="envelope-flow" class="toc">The flow, with real API calls</h3>
+
+<p>At NexaSphere, applications talk to <dfn>NexaKMS</dfn>, the internal key service that sits in front of AWS KMS, Azure Key Vault and the on-prem HSM cluster in the Frankfurt DC. Book 3 builds NexaKMS properly. For now treat it as a thin layer over two operations every cloud KMS offers, wrap and unwrap, plus a convenience that only some offer. AWS KMS has <code>GenerateDataKey</code>, which creates a DEK inside the service and returns it both in plaintext and wrapped. GCP Cloud KMS and Azure Key Vault have no equivalent: there you generate the DEK locally with a CSPRNG (Chapter 3) and call <code>Encrypt</code> or <code>wrapKey</code> on it. The sequence below uses the AWS KMS names because that is what NexaKMS calls underneath in eu-central-1.</p>
+
+<figure class="fig" id="fig-12-5">
+  <svg viewBox="0 0 960 470" role="img" aria-labelledby="t125"><title id="t125">Envelope encryption sequence between identity-svc, NexaKMS and Postgres</title>
+    <defs>
+      <marker id="b1c12-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c12-arr2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    </defs>
+    <rect class="d-box hl" x="70" y="20" width="180" height="44" rx="8"/><text class="d-text" x="160" y="47" text-anchor="middle">identity-svc</text>
+    <rect class="d-box key" x="390" y="20" width="180" height="44" rx="8"/><text class="d-key-text" x="480" y="47" text-anchor="middle">NexaKMS (KEK)</text>
+    <rect class="d-box store" x="710" y="20" width="180" height="44" rx="8"/><text class="d-text" x="800" y="47" text-anchor="middle">Postgres</text>
+    <path class="d-flow dash" d="M160 64 V 450"/><path class="d-flow dash" d="M480 64 V 450"/><path class="d-flow dash" d="M800 64 V 450"/>
+
+    <text class="d-label" x="20" y="92">write path</text>
+    <path class="d-keyflow" d="M160 110 H 472" marker-end="url(#b1c12-arr2k)" data-tip="Caller authenticates with its Kubernetes workload identity, not a static secret."/>
+    <text class="d-key-text" x="320" y="102" text-anchor="middle">1 GenerateDataKey(KEK, context)</text>
+    <path class="d-keyflow" d="M480 145 H 168" marker-end="url(#b1c12-arr2k)"/>
+    <text class="d-key-text" x="320" y="137" text-anchor="middle">2 plaintext DEK + wrapped DEK</text>
+    <rect class="d-box" x="40" y="160" width="240" height="40" rx="6" data-tip="AES-256-GCM with the row-bound associated data of Figure 12.3."/>
+    <text class="d-text" x="160" y="185" text-anchor="middle">3 AEAD-encrypt fields, wipe DEK</text>
+    <path class="d-flow" d="M160 220 H 792" marker-end="url(#b1c12-arr2)"/>
+    <text class="d-text" x="480" y="212" text-anchor="middle">4 store { field ciphertexts, wrapped DEK, KEK id }</text>
+
+    <text class="d-label" x="20" y="272">read path</text>
+    <path class="d-flow" d="M800 290 H 168" marker-end="url(#b1c12-arr2)"/>
+    <text class="d-text" x="480" y="282" text-anchor="middle">5 load row</text>
+    <path class="d-keyflow" d="M160 330 H 472" marker-end="url(#b1c12-arr2k)" data-tip="KMS checks policy and the encryption context, then logs who asked."/>
+    <text class="d-key-text" x="320" y="322" text-anchor="middle">6 Decrypt(wrapped DEK, context)</text>
+    <rect class="d-box key" x="392" y="345" width="176" height="36" rx="6"/>
+    <text class="d-small" x="480" y="368" text-anchor="middle">policy check + audit entry</text>
+    <path class="d-keyflow" d="M480 400 H 168" marker-end="url(#b1c12-arr2k)"/>
+    <text class="d-key-text" x="320" y="392" text-anchor="middle">7 plaintext DEK</text>
+    <rect class="d-box good" x="40" y="414" width="240" height="36" rx="6"/>
+    <text class="d-ok-text" x="160" y="437" text-anchor="middle">8 AEAD-decrypt the one field needed</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.5</span> Envelope encryption, write and read. Only small DEKs cross to the key service; field data never leaves identity-svc unencrypted.</figcaption>
+</figure>
+<p class="fig-discussion">Follow the gold arrows: they are the only traffic to the key service, and each one carries 32 bytes plus some metadata. Step 6 is where the security lives. NexaKMS decides whether <em>this</em> workload may unwrap <em>this</em> DEK for <em>this</em> purpose, and writes an audit record either way. Steps 1 and 2 happen once, when the DEK is first needed (at profile creation for the identity and contact keys); every later write loads the wrapped DEK, unwraps it as in steps 6 and 7, and encrypts with it, so nobody should read this picture as "a new DEK per write". Notice also what is stored in step 4: the KEK id travels with the data. That is convenient for the reader, and, as the Expert corner explains, dangerous if the reader believes it blindly.</p>
+
+<h3 id="granularity" class="toc">How many DEKs?</h3>
+
+<p>You choose the scope of each DEK, and the choice shapes everything downstream. One DEK per field value means a key-service call per value, which is too many. One DEK for the whole table means one leaked DEK exposes everything. Kabir's first proposal was one DEK per customer, and Priya asked him to trace what <code>notification-svc</code> would hold after sending a single SMS.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>It unwraps the customer's DEK, decrypts <code>phone_ct</code>, sends the message. Done.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>And for those five minutes it holds a key that also opens <code>dob_ct</code> and <code>card_token_ct</code>. The associated data isn't secret. It can build the AAD for any column it likes.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So the table that says "notification-svc reads the phone, nothing else" would be a wish, not a control.</div></div>
+</div>
+
+<p>NexaSphere therefore settled on <b>one DEK per customer per data class</b>. The <code>customer_keys</code> table is keyed by <code>(customer_id, purpose, version)</code>, with <code>purpose</code> one of <code>identity</code> (date of birth), <code>contact</code> (phone) and <code>payment</code> (card token). <code>identity-svc</code> generates the identity and contact DEKs when the profile is created; <code>payments-svc</code> generates the payment DEK when the first card is saved. All three are wrapped under the <code>customer-pii</code> KEK, and the purpose goes into the KMS encryption context, so the KEK's key policy can say exactly who may unwrap what (production-shaped; the account id is the placeholder AWS uses in its documentation):</p>
+
+<pre><code class="language-json">{
+  "Sid": "NotificationSvcContactKeysOnly",
+  "Effect": "Allow",
+  "Principal": { "AWS": "arn:aws:iam::111122223333:role/notification-svc" },
+  "Action": "kms:Decrypt",
+  "Resource": "*",
+  "Condition": { "StringEquals": { "kms:EncryptionContext:purpose": "contact" } }
+}</code></pre>
+
+<p>Similar statements give <code>payments-svc</code> <code>GenerateDataKey</code> and <code>Decrypt</code> for <code>purpose=payment</code> only, and <code>identity-svc</code> both for <code>identity</code> and <code>contact</code> (it must decrypt phone candidates during a blind-index lookup). A team that prefers coarser policies can get the same separation with three KEKs, <code>customer-pii</code>, <code>customer-contact</code> and <code>payment-tokens</code>; the condition-key approach keeps one KEK to rotate and one place to read the policy.</p>
+
+<p>The 4-byte key id in each field blob is the DEK version for that customer and purpose (<code>customer_keys.version</code>), not a global key number. When <code>identity-svc</code> loads a customer, it unwraps that customer's DEK versions for the purpose it needs and builds the field cipher from them (the <code>FieldCipher</code> of the Level 3 section below, <code>fieldcrypt.Cipher</code> in Go), with the newest version as current; <code>needs_rewrap</code> (<code>NeedsRewrap</code> in Go) then means "this field was written under an older DEK version of this customer".</p>
+
+<p>Per-customer DEKs already break Lena's cross-customer swap, since one customer's blob will not even decrypt under another customer's key. Keep the associated data anyway. It still catches swaps under the same DEK, between two columns of one purpose or between tables, and it keeps protecting you if the DEK scope ever changes. Defence in depth, not redundancy.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>DEK scope</th><th>Key-service calls</th><th>Blast radius of one DEK</th><th>Enables per-person deletion?</th></tr></thead>
+<tbody>
+<tr><td>Per value</td><td>One per field read</td><td>One value</td><td>Yes, but costly</td></tr>
+<tr><td>Per customer</td><td>One per customer read (cacheable briefly)</td><td>All of one customer's fields, for every service that can unwrap</td><td>Yes</td></tr>
+<tr><td>Per customer per data class (NexaSphere)</td><td>One per customer read, per class actually needed</td><td>One class of one customer's data</td><td>Yes: delete all of a customer's DEKs to crypto-shred her</td></tr>
+<tr><td>Per tenant (B2B)</td><td>Few</td><td>One tenant</td><td>Per tenant only</td></tr>
+<tr><td>Per table, static</td><td>Almost none</td><td>Everyone</td><td>No</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Per-customer DEKs cost one unwrap per customer read, per data class the request touches. <code>identity-svc</code> keeps unwrapped DEKs in memory for at most five minutes and at most a thousand uses, then forgets them. Without that bound, a "cache" becomes a second, unaudited key store that a heap dump can empty.</p>
+
+<h3 id="envelope-code" class="toc">Envelope code against a real KMS</h3>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>These three create and unwrap a customer's DEK against AWS KMS. In the lab you point the client at LocalStack with an endpoint override; nothing else changes.</p></div>
+
+<p>The snippets below create a customer's DEK and later unwrap it. They use AWS KMS directly so you can run them against LocalStack or a sandbox account; inside NexaSphere the same calls go through the NexaKMS client. Note the <dfn>encryption context</dfn>: a set of non-secret key-value pairs that AWS KMS binds to the wrapped DEK as associated data. Unwrapping with a different context fails. The context says <em>what</em> was unwrapped; it is the same for every caller, which is why it names the data owner and purpose, not the calling service. <em>Who</em> asked comes from elsewhere: CloudTrail records the caller's IAM principal (<code>userIdentity</code>) next to the encryption context, and together they turn "someone decrypted something" into "notification-svc unwrapped the contact key for customer 1007".</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># customer_keys.py  (pip install boto3)
+import boto3
+
+kms = boto3.client("kms", region_name="eu-central-1")
+KEK_ID = "alias/nexa-customer-pii"
+ALLOWED_KEKS = {"arn:aws:kms:eu-central-1:111122223333:key/0f6c…"}  # pinned, not read from data
+PURPOSES = {"identity", "contact", "payment"}   # one DEK per customer per data class
+
+
+def _context(customer_id: str, purpose: str) -&gt; dict[str, str]:
+    # Built from the request, never parsed out of the stored envelope.
+    if purpose not in PURPOSES:
+        raise ValueError("unknown data class")
+    return {"owner": "nexashop-customers", "purpose": purpose, "customer": customer_id}
+
+
+def new_customer_dek(customer_id: str, purpose: str) -&gt; tuple[bytes, bytes, str]:
+    resp = kms.generate_data_key(KeyId=KEK_ID, KeySpec="AES_256",
+                                 EncryptionContext=_context(customer_id, purpose))
+    # resp["KeyId"] is the full key ARN; store it with the wrapped DEK
+    return resp["Plaintext"], resp["CiphertextBlob"], resp["KeyId"]
+
+
+def unwrap_customer_dek(customer_id: str, purpose: str,
+                        wrapped: bytes, kek_arn: str) -&gt; bytes:
+    if kek_arn not in ALLOWED_KEKS:
+        raise PermissionError("unexpected KEK for customer PII")
+    resp = kms.decrypt(CiphertextBlob=wrapped, KeyId=kek_arn,
+                       EncryptionContext=_context(customer_id, purpose))
+    return resp["Plaintext"]
+# Python cannot reliably zero bytes objects; keep DEK lifetimes short instead.
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// customerkeys.go  (github.com/aws/aws-sdk-go-v2/service/kms)
+package customerkeys
+
+import (
+	"context"
+	"errors"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/kms"
+	"github.com/aws/aws-sdk-go-v2/service/kms/types"
+)
+
+type Keys struct {
+	KMS     *kms.Client
+	KEKID   string          // alias for new DEKs
+	Allowed map[string]bool // pinned KEK ARNs accepted on unwrap
+}
+
+// purpose is one of "identity", "contact", "payment"; the key policy
+// restricts each workload role with kms:EncryptionContext:purpose.
+func encCtx(customerID, purpose string) map[string]string {
+	return map[string]string{"owner": "nexashop-customers", "purpose": purpose, "customer": customerID}
+}
+
+func (k *Keys) NewDEK(ctx context.Context, customerID, purpose string) (dek, wrapped []byte, kekARN string, err error) {
+	out, err := k.KMS.GenerateDataKey(ctx, &amp;kms.GenerateDataKeyInput{
+		KeyId:             aws.String(k.KEKID),
+		KeySpec:           types.DataKeySpecAes256,
+		EncryptionContext: encCtx(customerID, purpose),
+	})
+	if err != nil {
+		return nil, nil, "", err
+	}
+	return out.Plaintext, out.CiphertextBlob, aws.ToString(out.KeyId), nil
+}
+
+func (k *Keys) Unwrap(ctx context.Context, customerID, purpose string, wrapped []byte, kekARN string) ([]byte, error) {
+	if !k.Allowed[kekARN] {
+		return nil, errors.New("unexpected KEK for customer PII")
+	}
+	out, err := k.KMS.Decrypt(ctx, &amp;kms.DecryptInput{
+		CiphertextBlob:    wrapped,
+		KeyId:             aws.String(kekARN),
+		EncryptionContext: encCtx(customerID, purpose),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out.Plaintext, nil // caller uses it, then clear(dek) when done
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// customer_keys.rs  (Cargo: aws-config = "1", aws-sdk-kms = "1", tokio)
+use aws_sdk_kms::{primitives::Blob, types::DataKeySpec, Client};
+
+type BoxErr = Box&lt;dyn std::error::Error + Send + Sync&gt;;
+
+/// `purpose` is "identity", "contact" or "payment".
+pub async fn new_customer_dek(
+    kms: &amp;Client, kek: &amp;str, customer: &amp;str, purpose: &amp;str,
+) -&gt; Result&lt;(Vec&lt;u8&gt;, Vec&lt;u8&gt;, String), BoxErr&gt; {
+    let out = kms.generate_data_key()
+        .key_id(kek)
+        .key_spec(DataKeySpec::Aes256)
+        .encryption_context("owner", "nexashop-customers")
+        .encryption_context("purpose", purpose)
+        .encryption_context("customer", customer)
+        .send().await?;
+    // A missing field is an error, never an empty key.
+    let dek = out.plaintext().ok_or("KMS returned no plaintext DEK")?.as_ref().to_vec();
+    let wrapped = out.ciphertext_blob().ok_or("KMS returned no wrapped DEK")?.as_ref().to_vec();
+    let kek_arn = out.key_id().ok_or("KMS returned no key id")?.to_string();
+    Ok((dek, wrapped, kek_arn))
+}
+
+pub async fn unwrap_customer_dek(
+    kms: &amp;Client, allowed: &amp;[&amp;str], kek_arn: &amp;str,
+    customer: &amp;str, purpose: &amp;str, wrapped: Vec&lt;u8&gt;,
+) -&gt; Result&lt;Vec&lt;u8&gt;, BoxErr&gt; {
+    if !allowed.contains(&amp;kek_arn) { return Err("unexpected KEK for customer PII".into()); }
+    let out = kms.decrypt()
+        .key_id(kek_arn)
+        .ciphertext_blob(Blob::new(wrapped))
+        .encryption_context("owner", "nexashop-customers")
+        .encryption_context("purpose", purpose)
+        .encryption_context("customer", customer)
+        .send().await?;
+    Ok(out.plaintext().ok_or("KMS returned no plaintext DEK")?.as_ref().to_vec())
+}
+// Consider the `zeroize` crate for DEK buffers you hold longer than one call.
+</code></pre>
+  </div>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Calling the key service once per field instead of once per DEK. KMS adds network latency to every read, and its request quotas are shared across the account and Region. A nightly batch job on a per-value design can use up the whole quota in its first minutes, and the customer-facing login path, drawing on the same quota, starts failing too. Scope DEKs so that one unwrap serves a whole unit of work, and cache unwrapped DEKs with strict limits on age and use count.</p>
+</div>
+
+<h3 id="rotation-basics" class="toc">Why envelopes make rotation cheap</h3>
+
+<p>Rotating a key means starting to use a new one and, eventually, retiring the old one. With envelopes there are two different rotations, and they cost wildly different amounts.</p>
+
+<ul>
+  <li><b>Rotating the KEK</b> means re-wrapping DEKs. For ten million customers that is ten million 32-byte unwrap-and-wrap operations, and no customer data is touched. Many cloud KMS services do something even cheaper: they keep old KEK versions inside the service and transparently use the right one on unwrap, so "rotation" is a setting.</li>
+  <li><b>Rotating a DEK</b> means decrypting and re-encrypting the data it protects. Do it routinely when the data is rewritten anyway, and urgently when you have reason to believe a DEK leaked.</li>
+</ul>
+
+<p>This is why every blob carries a key id, and why the field cipher below has a <code>needs_rewrap</code> method: on every write, and lazily on reads, the service can notice an old key id and re-encrypt under the current one. Lazy rewrap is fine for routine rotation, but it never finishes: cold rows keep the old key id forever, so you can never destroy the old version. After a suspected DEK compromise, run an eager background sweep that re-encrypts every row under the new version, then destroy the old one. Remember that backups taken earlier stay readable to whoever holds the leaked DEK. NIST SP 800-57 Part 1 calls the period a key may be used its <dfn>cryptoperiod</dfn>, and recommends setting one per key type. It also names the states a key passes through: pre-activation, active, suspended, deactivated, compromised and destroyed. After a routine KEK rotation the old version is <em>deactivated</em>: it may still unwrap existing DEKs but never wraps a new one. Destroying it is a separate, later decision. For NexaSphere's customer KEK, Priya wrote "one year, automatic" into the CADR.</p>
+
+<h2 id="search">Searching what you cannot read: blind indexes <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>On Tuesday morning the support lead, a calm man named Imran who had run call centres for fifteen years, found Priya at the coffee machine.</p>
+
+<div class="dialogue">
+  <div class="line"><span class="who">IK</span><div class="say"><b class="name">Imran (Support)</b>Half our calls start with "I'm calling about my order, my number is…". My agents type the number and the customer's profile comes up. If you encrypt the phone column, how do they find anyone?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>They'll still type the number. They just won't see it on the screen afterwards. Give us a day.</div></div>
+</div>
+
+<p>Randomised encryption is the right default precisely because the same phone number encrypts to a different blob every time. That property hides equality, and hiding equality is exactly what breaks <code>WHERE phone = ?</code>. You cannot index ciphertext that changes on every write.</p>
+
+<p>The standard answer is a <dfn>blind index</dfn>: a second column that stores a keyed hash of the normalised value, computed with HMAC (Chapter 4) under a key that is separate from the encryption key. To search, the service normalises what the agent typed, computes the same HMAC, and looks up rows whose index matches. Then it decrypts only those rows to confirm, because a short index can produce false matches. For phone numbers, normalising means rewriting every spelling into E.164, the international format of a plus sign, country code and number with no spaces or leading zero (<code>+919845012210</code>), which is also why the column is called <code>phone_e164</code>.</p>
+
+<figure class="fig" id="fig-12-6">
+  <svg viewBox="0 0 960 400" role="img" aria-labelledby="t126"><title id="t126">Blind index lookup flow for a phone number</title>
+    <defs>
+      <marker id="b1c12-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c12-arr3k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    </defs>
+    <rect class="d-box" x="20" y="60" width="170" height="56" rx="8" data-tip="Agent types whatever the caller says, in any format."/>
+    <text class="d-text" x="105" y="84" text-anchor="middle">"098450 12210"</text>
+    <text class="d-small" x="105" y="102" text-anchor="middle">typed by support</text>
+    <rect class="d-box hl" x="240" y="60" width="170" height="56" rx="8" data-tip="Parse with libphonenumber and format as E.164 so every spelling of a number gives the same bytes."/>
+    <text class="d-text" x="325" y="84" text-anchor="middle">normalise</text>
+    <text class="d-small" x="325" y="102" text-anchor="middle">+919845012210</text>
+    <rect class="d-box key" x="460" y="60" width="200" height="56" rx="8" data-tip="Index key derived with HKDF from a root index key, separate per table and column."/>
+    <text class="d-key-text" x="560" y="84" text-anchor="middle">HMAC-SHA-256</text>
+    <text class="d-small" x="560" y="102" text-anchor="middle">truncate to 32 bits</text>
+    <rect class="d-box" x="710" y="60" width="220" height="56" rx="8"/>
+    <text class="d-text" x="820" y="84" text-anchor="middle">phone_bidx = 0x9c41e07a</text>
+    <text class="d-small" x="820" y="102" text-anchor="middle">indexed column</text>
+    <path class="d-flow" d="M190 88 H 236" marker-end="url(#b1c12-arr3)"/>
+    <path class="d-flow" d="M410 88 H 456" marker-end="url(#b1c12-arr3)"/>
+    <path class="d-flow" d="M660 88 H 706" marker-end="url(#b1c12-arr3)"/>
+    <rect class="d-box key" x="460" y="150" width="200" height="40" rx="8"/>
+    <text class="d-key-text" x="560" y="175" text-anchor="middle">index key ≠ DEK</text>
+    <path class="d-keyflow" d="M560 150 V 120" marker-end="url(#b1c12-arr3k)"/>
+
+    <rect class="d-box store" x="560" y="230" width="370" height="130" rx="8"/>
+    <text class="d-label" x="576" y="252">customers (excerpt)</text>
+    <text class="d-small" x="580" y="276">id</text><text class="d-small" x="680" y="276">phone_bidx</text><text class="d-small" x="800" y="276">phone_ct (DEK v)</text>
+    <rect class="d-box hl" x="572" y="284" width="350" height="22" rx="4"/>
+    <text class="d-text" x="580" y="300">cust_1007</text><text class="d-text" x="680" y="300">9c41e07a</text><text class="d-small" x="800" y="300">01 00 00 00 02 …</text>
+    <text class="d-text" x="580" y="324">cust_5530</text><text class="d-text" x="680" y="324">2b7fd1c3</text><text class="d-small" x="800" y="324">01 00 00 00 01 …</text>
+    <text class="d-text" x="580" y="348">cust_8812</text><text class="d-text" x="680" y="348">9c41e07a</text><text class="d-small" x="800" y="348">01 00 00 00 01 …</text>
+    <path class="d-flow" d="M820 116 V 226" marker-end="url(#b1c12-arr3)"/>
+    <text class="d-small" x="828" y="200">WHERE phone_bidx = …</text>
+
+    <rect class="d-box good" x="20" y="250" width="420" height="96" rx="8" data-tip="Two candidate rows matched the truncated index; decrypting both shows only one is really this number."/>
+    <text class="d-ok-text" x="230" y="276" text-anchor="middle">identity-svc decrypts the 2 candidates,</text>
+    <text class="d-ok-text" x="230" y="296" text-anchor="middle">compares to +919845012210, keeps cust_1007</text>
+    <text class="d-small" x="230" y="322" text-anchor="middle">support sees: Farah R., +91 98•• ••• 210, age band 35–44</text>
+    <path class="d-flow" d="M560 320 H 444" marker-end="url(#b1c12-arr3)"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.6</span> Finding a customer by phone number without storing it in the clear. The index narrows the search; decryption inside identity-svc confirms the match.</figcaption>
+</figure>
+<p class="fig-discussion">Two rows share the index value <code>9c41e07a</code>. That is deliberate. A 32-bit index on ten million customers produces a stray match now and then, and the service filters it out after decrypting. Notice also who does the filtering: <code>identity-svc</code>, not the support console. The console sends "find by phone", receives a masked profile, and never holds a key. If the agent's laptop is compromised, the attacker gets the same masked view the agent had. The header bytes in the <code>phone_ct</code> column differ per row because the key id is that customer's contact-DEK version: <code>cust_1007</code> changed her number after a DEK rotation and is on version 2, the others are still on version 1.</p>
+
+<h3 id="bidx-code" class="toc">Blind index code</h3>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>The same three-language set as before. Normalisation is the part that needs your own tests; the HMAC is five lines.</p></div>
+
+<p>Each indexed column gets its own index key, derived with HKDF (RFC 5869) from a root index key, with the <code>info</code> input length-prefixed for the same reason the associated data is. HKDF needs the raw key, so the root index key is stored wrapped by NexaKMS and unwrapped into <code>identity-svc</code> memory at start-up; it never touches disk in plaintext. (If you would rather the key never left the key service, AWS KMS offers HMAC keys with a <code>GenerateMac</code> call, at the price of one KMS request per lookup.) Separate keys per column stop someone from correlating a phone index with, say, an emergency-contact phone index in another table.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># blind_index.py  (pip install cryptography phonenumbers)
+import hashlib
+import hmac
+import phonenumbers
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+
+def _lp(*parts: str) -&gt; bytes:
+    """Length-prefix each part so ("a|b", "c") can never equal ("a", "b|c")."""
+    return b"".join(len(b).to_bytes(2, "big") + b for b in (p.encode() for p in parts))
+
+
+def column_index_key(root_key: bytes, table: str, column: str) -&gt; bytes:
+    return HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
+                info=_lp("nexa-bidx-v1", table, column)).derive(root_key)
+
+
+def normalise_phone(raw: str, default_region: str = "IN") -&gt; str:
+    num = phonenumbers.parse(raw, default_region)
+    if not phonenumbers.is_valid_number(num):
+        raise ValueError("not a valid phone number")
+    return phonenumbers.format_number(num, phonenumbers.PhoneNumberFormat.E164)
+
+
+def blind_index(index_key: bytes, normalised: str, bits: int = 32) -&gt; bytes:
+    mac = hmac.new(index_key, normalised.encode("utf-8"), hashlib.sha256).digest()
+    return mac[: bits // 8]
+
+
+# key = column_index_key(root, "customers", "phone")
+# blind_index(key, normalise_phone("098450 12210")).hex()  -&gt; 4 bytes, e.g. "9c41e07a"
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// blindindex.go  (Go 1.24+ for crypto/hkdf; earlier: golang.org/x/crypto/hkdf)
+package blindindex
+
+import (
+	"crypto/hkdf"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/binary"
+)
+
+// lp length-prefixes every part, so ("a|b", "c") never equals ("a", "b|c").
+func lp(parts ...string) string {
+	var out []byte
+	for _, p := range parts {
+		out = binary.BigEndian.AppendUint16(out, uint16(len(p)))
+		out = append(out, p...)
+	}
+	return string(out)
+}
+
+func ColumnKey(root []byte, table, column string) ([]byte, error) {
+	return hkdf.Key(sha256.New, root, nil, lp("nexa-bidx-v1", table, column), 32)
+}
+
+// Index expects an already-normalised value (E.164 for phones,
+// e.g. via github.com/nyaruka/phonenumbers).
+func Index(key []byte, normalised string, bits int) []byte {
+	m := hmac.New(sha256.New, key)
+	m.Write([]byte(normalised))
+	return m.Sum(nil)[:bits/8]
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// blind_index.rs  (Cargo: hmac = "0.12", sha2 = "0.10", hkdf = "0.12")
+use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
+
+/// Length-prefix every part, so ("a|b", "c") never equals ("a", "b|c").
+fn lp(parts: &amp;[&amp;str]) -&gt; Vec&lt;u8&gt; {
+    let mut out = Vec::new();
+    for p in parts {
+        out.extend_from_slice(&amp;(p.len() as u16).to_be_bytes());
+        out.extend_from_slice(p.as_bytes());
+    }
+    out
+}
+
+pub fn column_key(root: &amp;[u8], table: &amp;str, column: &amp;str) -&gt; [u8; 32] {
+    let info = lp(&amp;["nexa-bidx-v1", table, column]);
+    let mut okm = [0u8; 32];
+    Hkdf::&lt;Sha256&gt;::new(None, root)
+        .expand(&amp;info, &amp;mut okm)
+        .expect("32 bytes is a valid HKDF-SHA256 output length");
+    okm
+}
+
+/// `normalised` must already be canonical (E.164 for phone numbers).
+pub fn index(key: &amp;[u8; 32], normalised: &amp;str, bits: usize) -&gt; Vec&lt;u8&gt; {
+    let mut mac = Hmac::&lt;Sha256&gt;::new_from_slice(key).expect("HMAC accepts any key length");
+    mac.update(normalised.as_bytes());
+    mac.finalize().into_bytes()[..bits / 8].to_vec()
+}
+</code></pre>
+  </div>
+</div>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A blind index is a fingerprint of the phone number made with a secret stamp. The database can match fingerprints without knowing whose finger made them. Without the stamp, nobody can make a fingerprint for a guessed number and look it up.</p>
+</div>
+
+<h3 id="bidx-leaks" class="toc">What a blind index gives away</h3>
+
+<p>Kabir liked blind indexes a little too much, so Priya made him list what they leak. The list is short but real.</p>
+
+<ul>
+  <li><b>Equality.</b> Rows with the same index value probably hold the same phone number. Shared family phones become visible as clusters.</li>
+  <li><b>Frequency.</b> If one value appears far more often than others, an observer learns that, even without knowing the value. For a field like "country" or "blood group" this is close to a full leak, which is why you never blind-index low-cardinality fields.</li>
+  <li><b>Everything, if the index key leaks.</b> Phone numbers and birth dates come from small spaces. With the index key, an attacker computes the HMAC of every possible ten-digit number (about 10<sup>10</sup>, an upper bound) and inverts the whole column. HMAC slows nobody down here; the secrecy of the key is the entire defence. Keep the root index key wrapped by NexaKMS, guarded with the same care as the KEK.</li>
+</ul>
+
+<p>Truncation is the one knob that helps against that last leak. If the index keeps only 32 bits, each index value is shared by roughly 2 of the possible ten-digit numbers; at 24 bits, by about 600; at 16 bits, by about 150,000. An attacker holding the index key then learns "it is one of these 600 numbers" rather than the number. The price is false positives at query time: on ten million rows, a 32-bit index returns a stray match in about one query in four hundred, a 24-bit index about one extra row every other query, a 16-bit index about 150 extra rows per query, each of which must be decrypted and discarded. <span class="tag rec">Author recommendation</span> NexaSphere chose 32 bits for phone numbers, a deliberate trade made in the CADR; pick yours from your own input space, not from this chapter. Paragon Initiative's CipherSweet project documents this trade-off in detail and is worth reading before you choose your own numbers.</p>
+
+<details class="math"><summary>Optional math: where those numbers come from</summary>
+<p>Let the input space have <i>N</i> equally likely values and the index keep <i>b</i> bits. The expected number of possible inputs sharing one index value is <i>N</i> / 2<sup><i>b</i></sup>. With <i>N</i> ≈ 10<sup>10</sup>: 2<sup>32</sup> ≈ 4.3 × 10<sup>9</sup> gives ≈ 2.3; 2<sup>24</sup> ≈ 1.7 × 10<sup>7</sup> gives ≈ 600; 2<sup>16</sup> = 65,536 gives ≈ 152,600.</p>
+<p>For false positives, a table of <i>R</i> rows with distinct values returns on average <i>R</i> / 2<sup><i>b</i></sup> unrelated rows per lookup. With <i>R</i> = 10<sup>7</sup>: ≈ 0.0023 at 32 bits, ≈ 0.6 at 24 bits, ≈ 153 at 16 bits. Real phone numbers are not uniformly distributed, so treat these as orders of magnitude, not guarantees.</p>
+</details>
+
+<h2 id="tokenization">Tokenization: keep the real value somewhere else <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>The third field, <code>card_token</code>, already tells a story. NexaShop never stores card numbers. When a customer saves a card, the browser sends it straight to the payment processor's hosted fields, and NexaShop gets back a <dfn>token</dfn>: a random-looking reference such as <code>tok_8Kq2…</code> that only the processor can map back to the real card. That is <dfn>tokenization</dfn>, and it is a different tool from encryption.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>A coat check. You hand over your coat and get a numbered ticket. The ticket has no mathematical relationship to your coat; you cannot work out the colour from the number. The coat is in a room you cannot enter. Lose the ticket and nobody learns anything about your coat; steal the room's ledger and you have everything. Encryption, by contrast, is the locked safe you keep yourself: the contents are right there, scrambled.</p>
+</div>
+
+<figure class="fig art" id="fig-12-7">
+  <svg viewBox="0 0 760 320" role="img" aria-labelledby="t127"><title id="t127">Three tools: a safe, a fingerprint stamp and a coat-check ticket</title>
+    <rect x="0" y="0" width="760" height="320" class="i-paper"/>
+    <rect x="30" y="30" width="220" height="250" rx="16" class="i-sky"/>
+    <rect x="290" y="30" width="190" height="250" rx="16" class="i-mint"/>
+    <rect x="520" y="30" width="210" height="250" rx="16" class="i-sun"/>
+    <rect x="80" y="70" width="120" height="110" rx="10" class="i-violet"/>
+    <rect x="80" y="70" width="120" height="110" rx="10" class="i-line"/>
+    <circle cx="140" cy="125" r="26" class="i-paper"/><circle cx="140" cy="125" r="26" class="i-line"/>
+    <path d="M140 105v40M120 125h40" class="i-line"/>
+    <text x="140" y="212" text-anchor="middle" class="i-text">Encryption</text>
+    <text x="140" y="234" text-anchor="middle" class="i-text sm">value travels with you,</text>
+    <text x="140" y="250" text-anchor="middle" class="i-text sm">scrambled; key opens it</text>
+    <ellipse cx="385" cy="120" rx="44" ry="54" class="i-paper"/>
+    <path d="M360 100 q25 -30 50 0 M352 118 q33 -40 66 0 M356 138 q29 -30 58 0 M366 156 q19 -18 38 0" class="i-line"/>
+    <text x="385" y="212" text-anchor="middle" class="i-text">Blind index</text>
+    <text x="385" y="234" text-anchor="middle" class="i-text sm">a keyed fingerprint:</text>
+    <text x="385" y="250" text-anchor="middle" class="i-text sm">match, never reverse</text>
+    <rect x="565" y="80" width="120" height="76" rx="8" class="i-paper"/>
+    <rect x="565" y="80" width="120" height="76" rx="8" class="i-line"/>
+    <circle cx="565" cy="118" r="9" class="i-sun"/><circle cx="685" cy="118" r="9" class="i-sun"/>
+    <text x="625" y="114" text-anchor="middle" class="i-text lg">No. 4471</text>
+    <text x="625" y="138" text-anchor="middle" class="i-text sm">coat check</text>
+    <text x="625" y="212" text-anchor="middle" class="i-text">Tokenization</text>
+    <text x="625" y="234" text-anchor="middle" class="i-text sm">a ticket; the real value</text>
+    <text x="625" y="250" text-anchor="middle" class="i-text sm">stays in someone's vault</text>
+    <text x="380" y="305" text-anchor="middle" class="i-text sm">Different questions: "who holds the value?", "can I find it?", "where does it live?"</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.7</span> Three tools for one problem. Encryption keeps a scrambled value with you, a blind index lets you match without reading, tokenization replaces the value with a ticket that only a vault can redeem.</figcaption>
+</figure>
+<p class="fig-discussion">The three panels answer different questions, which is why mature systems use all three at once. NexaShop's card data is tokenized by the processor, because the best place for a card number is someone else's PCI-certified vault. The resulting token is then field-encrypted in <code>payments-svc</code>, because a token can still be charged and deserves protection. The phone number is encrypted and blind-indexed, because support must find customers by it. Pick per field, by asking who should hold the real value.</p>
+
+<p>Two flavours of tokenization exist. <b>Vault tokenization</b> generates a random token and stores the mapping in a highly protected database; detokenizing is a lookup. <b>Vaultless tokenization</b> derives the token cryptographically, often with <dfn>format-preserving encryption</dfn> (FPE), which turns a 16-digit number into a different 16-digit number so legacy systems that validate formats keep working. NIST SP 800-38G (2016) specified two FPE modes, FF1 and FF3. After attacks on FF3, the 2019 draft of Rev. 1 replaced it with FF3-1, and the second public draft (February 2025) specifies FF1 only. <span class="tag prop">Proposed</span> At the time of writing Rev. 1 is still a draft, so plan on FF1 and watch the final text. FPE on short inputs has a small domain, so the standard sets minimum domain sizes; read them before you tokenize a four-digit field.</p>
+
+<div class="callout warn"><span class="ct">The assessor decides scope</span>
+<p>Tokenization can shrink PCI DSS scope, because systems that only ever see tokens may fall outside the cardholder data environment (the people, processes and systems that store, process or transmit card data, which is what a PCI DSS assessment covers). "May" is doing work in that sentence. The PCI Security Standards Council's tokenization guidance is clear that any system that can detokenize, or that can reach the vault, stays in scope, and your assessor makes the final call. Do not tell your CISO that tokenization "removes" PCI; tell them it can reduce the number of systems in scope, and show the data flow.</p>
+</div>
+
+<h2 id="field-helper">Building the field cipher <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>With the layout, the key source and the search problem settled, Kabir wrote the cipher for real. This is the version that went into review. It does five things on purpose: it uses AES-256-GCM through a maintained library, generates a fresh random nonce per call, writes a versioned header with a key id, binds the header and the row context as associated data, and refuses to decrypt anything malformed or unknown. The three languages produce byte-identical layouts, which matters at NexaSphere because <code>identity-svc</code> is Go while the support tooling and several batch jobs are Python.</p>
+
+<div class="callout prod"><span class="ct">Production-shaped, with one FIPS caveat</span><p>This is the code NexaSphere reviewed. It draws its own nonce, which is fine for most services and not for one that must run on a validated module; the FIPS box after the tests explains the difference.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># fieldcrypt.py  (pip install cryptography)
+import os
+import struct
+from dataclasses import dataclass
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
+
+VERSION = 1
+HEADER_LEN, NONCE_LEN, TAG_LEN = 5, 12, 16
+
+
+@dataclass(frozen=True)
+class FieldContext:
+    table: str
+    column: str
+    row_id: str          # immutable primary key, never a mutable attribute
+
+
+def _aad(header: bytes, ctx: FieldContext) -&gt; bytes:
+    parts = [b"nexa-fle-v1", ctx.table.encode(), ctx.column.encode(),
+             ctx.row_id.encode(), header]
+    return b"".join(struct.pack("&gt;H", len(p)) + p for p in parts)
+
+
+class FieldCipher:
+    def __init__(self, keys: dict[int, bytes], current_kid: int):
+        if any(len(k) != 32 for k in keys.values()):
+            raise ValueError("field keys must be 256-bit")
+        if current_kid not in keys:
+            raise ValueError("current key id not in keyring")
+        self._aeads = {kid: AESGCM(k) for kid, k in keys.items()}
+        self._current = current_kid
+
+    def encrypt(self, plaintext: str, ctx: FieldContext) -&gt; bytes:
+        header = struct.pack("&gt;BI", VERSION, self._current)
+        nonce = os.urandom(NONCE_LEN)
+        ct = self._aeads[self._current].encrypt(
+            nonce, plaintext.encode("utf-8"), _aad(header, ctx))
+        return header + nonce + ct
+
+    def decrypt(self, blob: bytes, ctx: FieldContext) -&gt; str:
+        if len(blob) &lt; HEADER_LEN + NONCE_LEN + TAG_LEN or blob[0] != VERSION:
+            raise ValueError("malformed field ciphertext")
+        kid = struct.unpack("&gt;I", blob[1:5])[0]
+        aead = self._aeads.get(kid)
+        if aead is None:
+            raise ValueError(f"unknown key id {kid}")
+        header, nonce, ct = blob[:5], blob[5:17], blob[17:]
+        try:
+            return aead.decrypt(nonce, ct, _aad(header, ctx)).decode("utf-8")
+        except InvalidTag:
+            # wrong row, wrong column, tampered or wrong key: one error, no detail
+            raise ValueError("field failed authentication") from None
+
+    def needs_rewrap(self, blob: bytes) -&gt; bool:
+        if len(blob) &lt; HEADER_LEN or blob[0] != VERSION:
+            raise ValueError("malformed field ciphertext")
+        return struct.unpack("&gt;I", blob[1:5])[0] != self._current
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// fieldcrypt.go  (standard library only, Go 1.22+; see the FIPS box below)
+package fieldcrypt
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"encoding/binary"
+	"errors"
+	"fmt"
+)
+
+const (
+	version   = 1
+	headerLen = 5
+	nonceLen  = 12
+	tagLen    = 16
+)
+
+var ErrAuth = errors.New("field failed authentication")
+
+type Context struct{ Table, Column, RowID string }
+
+type Cipher struct {
+	aeads   map[uint32]cipher.AEAD
+	current uint32
+}
+
+func New(keys map[uint32][]byte, current uint32) (*Cipher, error) {
+	c := &amp;Cipher{aeads: make(map[uint32]cipher.AEAD), current: current}
+	for kid, k := range keys {
+		if len(k) != 32 {
+			return nil, fmt.Errorf("key %d: want 32 bytes", kid)
+		}
+		block, err := aes.NewCipher(k)
+		if err != nil {
+			return nil, err
+		}
+		g, err := cipher.NewGCM(block)
+		if err != nil {
+			return nil, err
+		}
+		c.aeads[kid] = g
+	}
+	if _, ok := c.aeads[current]; !ok {
+		return nil, errors.New("current key id not in keyring")
+	}
+	return c, nil
+}
+
+func aad(header []byte, ctx Context) []byte {
+	var out []byte
+	for _, p := range [][]byte{[]byte("nexa-fle-v1"), []byte(ctx.Table),
+		[]byte(ctx.Column), []byte(ctx.RowID), header} {
+		out = binary.BigEndian.AppendUint16(out, uint16(len(p)))
+		out = append(out, p...)
+	}
+	return out
+}
+
+func (c *Cipher) Encrypt(plaintext []byte, ctx Context) ([]byte, error) {
+	header := binary.BigEndian.AppendUint32([]byte{version}, c.current)
+	nonce := make([]byte, nonceLen)
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	out := append(append([]byte{}, header...), nonce...)
+	return c.aeads[c.current].Seal(out, nonce, plaintext, aad(header, ctx)), nil
+}
+
+func (c *Cipher) Decrypt(blob []byte, ctx Context) ([]byte, error) {
+	if len(blob) &lt; headerLen+nonceLen+tagLen || blob[0] != version {
+		return nil, errors.New("malformed field ciphertext")
+	}
+	kid := binary.BigEndian.Uint32(blob[1:5])
+	g, ok := c.aeads[kid]
+	if !ok {
+		return nil, fmt.Errorf("unknown key id %d", kid)
+	}
+	pt, err := g.Open(nil, blob[5:17], blob[17:], aad(blob[:5], ctx))
+	if err != nil {
+		return nil, ErrAuth
+	}
+	return pt, nil
+}
+
+// NeedsRewrap reports whether blob was written under an older key id.
+func (c *Cipher) NeedsRewrap(blob []byte) (bool, error) {
+	if len(blob) &lt; headerLen || blob[0] != version {
+		return false, errors.New("malformed field ciphertext")
+	}
+	return binary.BigEndian.Uint32(blob[1:5]) != c.current, nil
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// fieldcrypt.rs  (Cargo: aes-gcm = "0.10")
+use aes_gcm::aead::{Aead, AeadCore, KeyInit, OsRng, Payload};
+use aes_gcm::{Aes256Gcm, Key, Nonce};
+use std::collections::HashMap;
+
+const VERSION: u8 = 1;
+const MIN_LEN: usize = 5 + 12 + 16;
+
+pub struct Context&lt;'a&gt; { pub table: &amp;'a str, pub column: &amp;'a str, pub row_id: &amp;'a str }
+
+#[derive(Debug)]
+pub enum FieldError { Malformed, UnknownKey(u32), Auth }
+
+pub struct FieldCipher { keys: HashMap&lt;u32, Aes256Gcm&gt;, current: u32 }
+
+fn aad(header: &amp;[u8], ctx: &amp;Context) -&gt; Vec&lt;u8&gt; {
+    let mut out = Vec::new();
+    for p in [b"nexa-fle-v1".as_slice(), ctx.table.as_bytes(),
+              ctx.column.as_bytes(), ctx.row_id.as_bytes(), header] {
+        out.extend_from_slice(&amp;(p.len() as u16).to_be_bytes());
+        out.extend_from_slice(p);
+    }
+    out
+}
+
+impl FieldCipher {
+    pub fn new(raw: HashMap&lt;u32, [u8; 32]&gt;, current: u32) -&gt; Result&lt;Self, FieldError&gt; {
+        if !raw.contains_key(&amp;current) { return Err(FieldError::UnknownKey(current)); }
+        let keys = raw.into_iter()
+            .map(|(kid, k)| (kid, Aes256Gcm::new(Key::&lt;Aes256Gcm&gt;::from_slice(&amp;k))))
+            .collect();
+        Ok(Self { keys, current })
+    }
+
+    pub fn encrypt(&amp;self, pt: &amp;[u8], ctx: &amp;Context) -&gt; Vec&lt;u8&gt; {
+        let mut out = vec![VERSION];
+        out.extend_from_slice(&amp;self.current.to_be_bytes());
+        let nonce = Aes256Gcm::generate_nonce(&amp;mut OsRng);
+        let ct = self.keys[&amp;self.current]
+            .encrypt(&amp;nonce, Payload { msg: pt, aad: &amp;aad(&amp;out, ctx) })
+            .expect("AES-GCM encryption does not fail for short inputs");
+        out.extend_from_slice(&amp;nonce);
+        out.extend_from_slice(&amp;ct);
+        out
+    }
+
+    pub fn decrypt(&amp;self, blob: &amp;[u8], ctx: &amp;Context) -&gt; Result&lt;Vec&lt;u8&gt;, FieldError&gt; {
+        if blob.len() &lt; MIN_LEN || blob[0] != VERSION { return Err(FieldError::Malformed); }
+        let kid = u32::from_be_bytes(blob[1..5].try_into().unwrap());
+        let aead = self.keys.get(&amp;kid).ok_or(FieldError::UnknownKey(kid))?;
+        aead.decrypt(Nonce::from_slice(&amp;blob[5..17]),
+                     Payload { msg: &amp;blob[17..], aad: &amp;aad(&amp;blob[..5], ctx) })
+            .map_err(|_| FieldError::Auth)
+    }
+
+    pub fn needs_rewrap(&amp;self, blob: &amp;[u8]) -&gt; Result&lt;bool, FieldError&gt; {
+        if blob.len() &lt; 5 || blob[0] != VERSION { return Err(FieldError::Malformed); }
+        Ok(u32::from_be_bytes(blob[1..5].try_into().unwrap()) != self.current)
+    }
+}
+</code></pre>
+  </div>
+</div>
+
+<p>Run Lena's row swap against this version and the decrypt for <code>syn_2219</code> raises "field failed authentication". The service logs the failure with the row id (never the value), the checkout refuses, and an alert fires, because a field that fails authentication in production is evidence that somebody who should not be is writing to your table.</p>
+
+<p>Kabir ran his own tests before pushing, and caught himself. <code>test_row_swap</code> failed with the new error, which was the right failure. <code>test_round_trip</code> failed too, because he had passed <code>row_id="cust_1007"</code> to encrypt and <code>row_id="1007"</code> to decrypt. The bug was in his caller, and the cipher had refused to cover for it. The commit message says "binding works; my fixtures were wrong".</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Write the tests that prove the binding, not only the round trip. A good minimum: round trip succeeds; same plaintext encrypted twice gives different blobs; decrypt with a different <code>row_id</code>, <code>column</code> or <code>table</code> fails; flipping any single byte of the blob fails; an unknown key id fails with a distinct error; a blob shorter than 33 bytes fails before touching the cipher. Chapter 14 turns these into a reusable test suite with known-answer vectors.</p>
+</div>
+
+<div class="callout warn"><span class="ct">If the service must run on a FIPS 140-3 validated module</span>
+<p>The three helpers draw the GCM nonce themselves (<code>os.urandom</code>, <code>rand.Read</code>, <code>OsRng</code>) and hand it to the cipher. Under FIPS 140-3 the validated module is expected to generate the GCM IV, so that pattern is not on the approved path. In Go 1.24 and later, <code>cipher.NewGCM</code> returns an error when the process runs with <code>GODEBUG=fips140=only</code>; <code>cipher.NewGCMWithRandomNonce</code> is the call that is allowed. It draws a 96-bit nonce inside the module and puts it in front of the ciphertext, which is the same <code>nonce ‖ ciphertext ‖ tag</code> order this layout already uses, so existing blobs stay readable:</p>
+<pre><code class="language-go">// Go 1.24+, FIPS-friendly variant of New() and Encrypt()/Decrypt() above.
+g, err := cipher.NewGCMWithRandomNonce(block)          // block from aes.NewCipher
+out := g.Seal(header, nil, plaintext, aad(header, ctx)) // header ‖ nonce ‖ ct ‖ tag
+pt, err := g.Open(nil, nil, blob[5:], aad(blob[:5], ctx))
+</code></pre>
+<p>The Python and Rust versions take the nonce from the caller too, and swapping a different wheel or crate under them does not change that. A FIPS build means a validated provider whose security policy says how it generates IVs; Chapter 13 covers choosing one and Book 3 covers the compliance side. The per-key limit of 2<sup>32</sup> random-nonce encryptions still applies, and per-customer DEKs stay far below it.</p>
+</div>
+
+<div class="callout note"><span class="ct">Should you write this at all?</span>
+<p><span class="tag rec">Author recommendation</span> The helper above is about seventy lines and I would accept it in review. But before you write your own, look at what already exists for your stack: Google's Tink (its AEAD primitive and keyset handling cover most of this), the AWS Database Encryption SDK for DynamoDB, MongoDB's Client-Side Field Level Encryption and Queryable Encryption, and libsodium's secretbox and AEAD APIs for C. They have solved the key-id and rotation plumbing and been reviewed by more people than your team. Chapter 13 compares them properly. NexaSphere chose its own thin helper because it needed one layout across Postgres, Cassandra and Kafka payloads. Even so, it only ever calls a vetted AEAD interface (pyca's <code>AESGCM</code>, Go's <code>cipher.NewGCM</code>, RustCrypto's <code>Aes256Gcm</code>); the <code>aes.NewCipher</code> in the Go version is there only to feed <code>NewGCM</code>, never used as a raw block mode.</p>
+</div>
+
+<h2 id="deterministic">Deterministic encryption: when equal must look equal <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>A blind index finds rows. It cannot make the database compare two tables. Tomás, who runs B2B integration, had exactly that case: NexaPartner Hub joins the <code>partner_contacts</code> table with a bank's settlement file on the contact's tax identifier, and the join runs inside the database. For joins and unique constraints you want <dfn>deterministic encryption</dfn>: the same plaintext, under the same key and associated data, always yields the same ciphertext. That makes <code>WHERE</code>, <code>JOIN</code> and <code>UNIQUE</code> work directly on ciphertext, and it leaks equality by design.</p>
+
+<p>The right primitive is a mode built for it. <b>AES-SIV</b> (RFC 5297) derives its internal IV from the key, the associated data and the plaintext, so equal inputs give equal outputs, and it remains a proper authenticated mode with no nonce to get wrong. <b>AES-GCM-SIV</b> (RFC 8452) is a different tool: a nonce-misuse-resistant AEAD, meant for a nonce that is <em>occasionally</em> repeated by accident, where the damage is limited to revealing that two messages were identical. A nonce repeated on purpose is outside what its analysis is written for, and RFC 8452 states usage limits (message sizes, and how many messages one key may protect when nonces are random). If you want determinism, reach for AES-SIV. Either way the leak is the one deterministic encryption must make: two ciphertexts hold the same value.</p>
+
+<div class="callout warn"><span class="ct">Not a FIPS-validated pattern</span>
+<p>Neither AES-SIV nor AES-GCM-SIV is among the block-cipher modes NIST approves in the SP 800-38 series, so a module validated under FIPS 140-3 will not offer them in its approved mode. No approved mode joins on ciphertext at all. A team bound to FIPS keeps randomised AES-GCM for the stored value (with the module generating the IV, as in the FIPS box earlier) and adds an HMAC-SHA-256 blind index, both approved, then enforces uniqueness and joins on the index column. NexaPartner Hub is in this position: its tax-id column uses AES-SIV today, and when its field encryption moves to a validated module (Chapter 13), the column moves to a blind index with it.</p>
+</div>
+
+<p>For a <code>UNIQUE</code> constraint or a join on a blind index, store the full 32-byte HMAC rather than a truncated one, or two legitimate distinct values will eventually collide and be rejected. And the in-database join only matches if the bank's settlement file is run through the same keyed function, with the same key, when it is imported.</p>
+
+<div class="callout edu"><span class="ct">Educational fragments</span><p>The two snippets below are fragments, not modules. They show what AES-SIV looks like in code; they are not the FIPS-friendly design above.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># deterministic.py: a fragment, not a module  (pip install cryptography)
+from cryptography.hazmat.primitives.ciphers.aead import AESSIV
+
+siv = AESSIV(det_key)                      # 64-byte key = AES-256-SIV
+ad = [b"nexa-det-v1/partner_contacts/tax_id"]   # ONE component, no row id
+ct = siv.encrypt(tax_id.encode(), ad)      # same input -&gt; same output
+assert siv.decrypt(ct, ad) == tax_id.encode()
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// deterministic.go  (github.com/tink-crypto/tink-go/v2)
+package detcol
+
+import "github.com/tink-crypto/tink-go/v2/daead/subtle"
+
+func EncryptTaxID(detKey []byte, taxID string) ([]byte, error) {
+	siv, err := subtle.NewAESSIV(detKey) // Tink requires a 64-byte key
+	if err != nil {
+		return nil, err
+	}
+	ad := []byte("nexa-det-v1/partner_contacts/tax_id") // same bytes as the Python fragment
+	return siv.EncryptDeterministically([]byte(taxID), ad)
+}
+</code></pre>
+<p>Tink's AES-SIV takes a single associated-data component, while pyca's <code>AESSIV</code> takes a list and feeds each element to S2V separately, so the Python side must pass a one-element list with exactly the same bytes to stay byte-compatible. That matters when the Go service writes the column and a Python batch job joins on it. The label is one fixed constant, so no delimiter ambiguity can arise. Both fragments assume <code>det_key</code>/<code>detKey</code> (64 bytes from the key service) and the tax id are already in hand. The Go version uses Tink's <code>subtle</code> package to keep it short; for production Tink recommends managing keys as a <code>keyset.Handle</code> and obtaining the primitive with <code>daead.New(handle)</code>, which gives you key ids and rotation for free.</p>
+  </div>
+</div>
+
+<p>Notice what is missing from the associated data: the row id. If it were there, the same tax id in two rows would encrypt differently and the join would fail. Deterministic encryption therefore gives up the row-swap protection from earlier in the chapter. That is one more reason to use it only for the specific columns that must be joined or uniquely constrained, and to keep a separate deterministic key per column.</p>
+
+<p>There is a second cost, and it is rotation. A deterministic column carries no key id, because the join needs equal bytes for equal values, so changing <code>det_key</code> means re-encrypting every row of the column and every system that joins on it, in one planned migration. Record a key version in a neighbouring column (<code>tax_id_det_v</code>) so the migration can tell old from new, and treat <code>det_key</code> as a key you will rotate once, on purpose, not lazily.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Making AES-GCM "deterministic" by fixing the nonce. This is the most dangerous single line in this chapter's subject area. GCM is a stream mode under the hood: two different plaintexts under the same key and nonce produce ciphertexts whose XOR equals the XOR of the plaintexts, and the reused nonce also exposes the authentication subkey, which lets an attacker forge tags (Book 2, Chapter 2 shows the full attack). Try it below. A fixed-nonce GCM column of phone numbers is a column of plaintexts waiting for one known value.</p>
+<p>The "clever" variant derives the nonce from the plaintext, which makes it a home-made SIV. With an unkeyed hash, the nonce stored next to the ciphertext is itself a guessable fingerprint of the value: hash every phone number and match. A keyed derivation is better, but even done perfectly, with an independent key, it carries SIV's proof only up to the 96-bit birthday bound (collisions become likely around 2<sup>48</sup> values), and any slip, such as reusing the GCM key for the derivation, takes you back to nonce reuse. AES-SIV is the reviewed, standardised version of this idea; use it where the platform allows.</p>
+</div>
+
+<div class="widget" data-widget="nonce-reuse"></div>
+
+<p>The same toy as in Chapter 5, now pointed at a phone column. Type a second message and watch the third line. The keystream cancels out completely; an attacker who knows or guesses one plaintext reads the other. AES-SIV has no such cliff, because equal ciphertexts only ever come from equal plaintexts.</p>
+
+<h3 id="det-vs-bidx" class="toc">Blind index or deterministic encryption?</h3>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Need</th><th>Prefer</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Look up a row by exact value</td><td>Randomised AEAD + blind index</td><td>Data column keeps row binding and leaks nothing; index can be truncated</td></tr>
+<tr><td>JOIN or UNIQUE inside the database</td><td>Deterministic (AES-SIV)</td><td>The database must compare ciphertexts itself</td></tr>
+<tr><td>Range queries (dates between X and Y)</td><td>Store a coarse derived value (year, age band) or redesign</td><td>Order-revealing schemes leak far more than they appear to; see the Expert corner</td></tr>
+<tr><td>Full-text or substring search</td><td>Do not encrypt that field at the app layer, or use a dedicated searchable-encryption product with a clear leakage statement</td><td>Hand-made substring indexes leak almost everything</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="rotation-shredding">Rotation, deletion and crypto-shredding <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>On Thursday, legal sent a request that every engineer eventually meets: a customer had asked NexaShop to erase her personal data, as GDPR Article 17 and India's DPDP Act 2023 both allow in their own terms. Deleting her row from Postgres took one statement. Deleting her from five weeks of nightly backups, the data-lake export, a Kafka topic with seven-day retention and a disaster-recovery copy in Azure was a different conversation.</p>
+
+<p>Per-customer DEKs offer a shortcut called <dfn>crypto-shredding</dfn>: destroy all of the customer's DEKs (every purpose, every version), and every copy of her ciphertext, in every backup and replica, becomes permanently unreadable at once. You do not chase the copies; you remove the only thing that can open them.</p>
+
+<div class="layer-toggles" data-target="svg-b1c12-keys">
+  <button data-layer="tiers">Key tiers</button>
+  <button data-layer="shred" data-off>Shred cust_1007</button>
+  <button data-layer="leaks" data-off>What defeats shredding</button>
+</div>
+<figure class="fig" id="fig-12-8">
+  <svg id="svg-b1c12-keys" viewBox="0 0 960 470" role="img" aria-labelledby="t128"><title id="t128">Key hierarchy for customer PII and the effect of crypto-shredding one customer</title>
+    <defs>
+      <marker id="b1c12-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+      <marker id="b1c12-arr4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect class="d-box key" x="370" y="20" width="220" height="50" rx="8" data-tip="Root of the KMS hierarchy, inside the HSM cluster. Book 3 covers it."/>
+    <text class="d-key-text" x="480" y="50" text-anchor="middle">HSM-backed root (NexaKMS)</text>
+    <rect class="d-box key" x="370" y="110" width="220" height="50" rx="8" data-tip="Key-encryption key for customer PII, rotated yearly; older versions kept for unwrap."/>
+    <text class="d-key-text" x="480" y="140" text-anchor="middle">KEK customer-pii v3</text>
+    <path class="d-keyflow" d="M480 70 V 106" marker-end="url(#b1c12-arr4)"/>
+
+    <rect class="d-box key" x="90" y="210" width="190" height="50" rx="8"/>
+    <text class="d-key-text" x="185" y="240" text-anchor="middle">DEKs cust_1007 ×3</text>
+    <rect class="d-box key" x="385" y="210" width="190" height="50" rx="8"/>
+    <text class="d-key-text" x="480" y="240" text-anchor="middle">DEKs cust_2219 ×3</text>
+    <rect class="d-box key" x="680" y="210" width="190" height="50" rx="8"/>
+    <text class="d-key-text" x="775" y="240" text-anchor="middle">DEKs cust_5530 ×3</text>
+    <path class="d-keyflow" d="M440 160 L 200 206" marker-end="url(#b1c12-arr4)"/>
+    <path class="d-keyflow" d="M480 160 V 206" marker-end="url(#b1c12-arr4)"/>
+    <path class="d-keyflow" d="M520 160 L 760 206" marker-end="url(#b1c12-arr4)"/>
+
+    <rect class="d-box store" x="40" y="300" width="130" height="44" rx="6"/><text class="d-small" x="105" y="327" text-anchor="middle">Postgres row</text>
+    <rect class="d-box store" x="180" y="300" width="130" height="44" rx="6"/><text class="d-small" x="245" y="327" text-anchor="middle">backup day −14</text>
+    <rect class="d-box store" x="40" y="354" width="130" height="44" rx="6"/><text class="d-small" x="105" y="381" text-anchor="middle">Azure DR copy</text>
+    <rect class="d-box store" x="180" y="354" width="130" height="44" rx="6"/><text class="d-small" x="245" y="381" text-anchor="middle">Kafka event</text>
+    <path class="d-flow dash" d="M185 260 V 296"/>
+    <rect class="d-box store" x="410" y="300" width="140" height="44" rx="6"/><text class="d-small" x="480" y="327" text-anchor="middle">rows + backups</text>
+    <rect class="d-box store" x="705" y="300" width="140" height="44" rx="6"/><text class="d-small" x="775" y="327" text-anchor="middle">rows + backups</text>
+
+    <g class="layer" data-layer="tiers">
+      <text class="d-label" x="610" y="50">tier 1 · hardware</text>
+      <text class="d-label" x="610" y="140">tier 2 · KMS, few keys</text>
+      <text class="d-label" x="20" y="176">tier 3 · DEK per customer</text>
+      <text class="d-label" x="20" y="192">per purpose</text>
+      <text class="d-label" x="610" y="290">data and all its copies</text>
+    </g>
+    <g class="layer" data-layer="shred">
+      <path class="d-attack" d="M95 215 L 275 255 M275 215 L 95 255"/>
+      <rect class="d-boundary" x="32" y="292" width="286" height="114" rx="8"/>
+      <text class="d-attack-text" x="175" y="426" text-anchor="middle">her 3 wrapped DEKs destroyed: every copy</text>
+      <text class="d-attack-text" x="175" y="442" text-anchor="middle">of cust_1007 is now noise</text>
+    </g>
+    <g class="layer" data-layer="leaks">
+      <rect class="d-box bad" x="370" y="380" width="250" height="70" rx="8" data-tip="If the wrapped DEKs were backed up with the customer_keys table, shredding the live copies is not enough."/>
+      <text class="d-attack-text" x="495" y="402" text-anchor="middle">customer_keys in old backups</text>
+      <text class="d-attack-text" x="495" y="420" text-anchor="middle">cached plaintext DEK</text>
+      <text class="d-attack-text" x="495" y="438" text-anchor="middle">plaintext in logs, exports</text>
+      <rect class="d-box bad" x="650" y="380" width="270" height="70" rx="8" data-tip="Blind indexes and derived values are not covered by the DEK."/>
+      <text class="d-attack-text" x="785" y="402" text-anchor="middle">blind index under global key</text>
+      <text class="d-attack-text" x="785" y="420" text-anchor="middle">age band, region in data lake</text>
+      <text class="d-attack-text" x="785" y="438" text-anchor="middle">copies made before encryption</text>
+      <path class="d-attack" d="M370 410 L 320 380" marker-end="url(#b1c12-arr4a)"/>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 12.8</span> The customer-PII key hierarchy. Each customer has one DEK per purpose (identity, contact, payment). Destroying all of them makes every copy of that customer's encrypted fields unreadable, provided no other copy of the DEKs and no plaintext copy of the data survives.</figcaption>
+</figure>
+<p class="fig-discussion">Turn on "Shred cust_1007" and the red box covers the live row, the backup, the DR copy and the Kafka event at once. That is the appeal. Now turn on "What defeats shredding". If the <code>customer_keys</code> table itself is in last month's backup, her wrapped DEKs survive there and can still be unwrapped with the KEK. If <code>identity-svc</code> has one of her plaintext DEKs in a cache, it survives until eviction. Blind indexes are computed under a column-wide key, not her DEKs, so they still say "this number is in our table". And anything copied in plaintext before encryption arrived, or written to a log, was never under the DEK at all.</p>
+
+<p>NexaSphere's design answers those gaps one at a time. The <code>customer_keys</code> table is backed up separately, with seven days of retention against thirty-five for the data backups (this is requirement R-19 from Chapter 2), so a shredded DEK ages out of every key backup within a week. The DEK cache has a five-minute ceiling. The erasure job deletes the blind-index value and the derived analytics rows explicitly. Legal accepted "deleted from live systems within 24 hours, unreadable everywhere once the seven-day key-backup window has passed" as the documented position. Note the caution in that sentence: regulators have not uniformly declared crypto-shredding equivalent to deletion, so treat it as a strong technical measure that your privacy counsel signs off on, not as a legal conclusion you reach alone.</p>
+
+<h3 id="key-backup" class="toc">Backing up the key table, and a restore drill</h3>
+
+<p>The design leans on one table being backed up differently from everything else, so write that backup down. Requirement R-14 from Chapter 2 asks for backups encrypted under a key the backup role cannot use; the wrapped DEKs are already useless without the KEK, but the key table is small, precious and worth a second lock.</p>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>A shell sketch of the nightly key-table backup and the quarterly drill. It uses <code>age</code> for the file encryption; any tool where the backup role holds only a public recipient works the same way.</p></div>
+
+<pre><code class="language-bash"># nightly, as the backup role: it holds a public recipient, not the private identity,
+# and has no KMS permissions, so it cannot unwrap what it copies
+pg_dump --table=customer_keys nexashop \
+  | age -r "$(cat /etc/nexa/key-backup.pub)" \
+  &gt; "customer_keys-$(date +%F).sql.age"
+# retention: a bucket lifecycle rule deletes files older than 7 days
+
+# quarterly drill, as the restore role, in a scratch database, never in production
+age -d -i restore-identity.txt "$LATEST_KEY_BACKUP" | psql -h scratch-db nexashop_scratch
+</code></pre>
+
+<p>The drill is where the design earns its keep. After the restore, decrypt one canary customer (a synthetic profile seeded for this purpose) through <code>identity-svc</code> and confirm it opens: that proves the backup is readable and that the KEK version which wrapped those DEKs still exists in the key service. Then shred a second canary, wait out the seven days, and confirm that no key backup still holds her wrapped DEKs. Rotating a KEK without keeping the old version available for unwrap quietly turns every older key backup into noise, and the drill is how you find out before an incident does.</p>
+
+<div class="callout note"><span class="ct">Looking ahead</span>
+<p>This is a preview. Book 3, Chapter 8 builds crypto-shredding into a full data-lifecycle design, with retention schedules, recovery keys, KMS deletion waiting periods (AWS KMS, for example, enforces a waiting period of 7 to 30 days before deleting a key, and Google Cloud KMS destroys a key version only after a scheduled delay, 24 hours by default and configurable; both protect against mistakes and both delay erasure) and the evidence auditors ask for.</p>
+</div>
+
+<h3 id="migration" class="toc">Encrypting a live table without downtime</h3>
+
+<p>Nobody gets to design field encryption on an empty database. Marcus's team migrated <code>customers</code> in five steps.</p>
+
+<ol>
+  <li><b>Add columns</b>: <code>dob_ct</code>, <code>phone_ct</code>, <code>phone_bidx</code>, alongside the plaintext columns. Ship code that writes both, reads plaintext.</li>
+  <li><b>Backfill</b> in small batches from a job running as <code>identity-svc</code>'s workload identity, with KMS request rate limits respected and progress checkpointed.</li>
+  <li><b>Switch reads</b> to the encrypted columns behind a feature flag; compare decrypted values with plaintext for a sample and alert on mismatch.</li>
+  <li><b>Stop writing plaintext</b>, then null and drop the plaintext columns.</li>
+  <li><b>Deal with the past</b>: old snapshots, backups and exports still hold plaintext. Let them age out on a known schedule, or re-create them. Write the date when the last plaintext copy expires into the CADR.</li>
+</ol>
+
+<p>Step five is the one teams forget. Until it is done, the honest status is "new copies are encrypted".</p>
+
+<h2 id="expert">Expert corner: leakage, deputies and the fine print <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>By Thursday night the design was solid and the code was in review. On Friday morning, with the first migration batch running behind a feature flag, Priya took what she called "the paranoid hour", and Lena joined from the CryptoRange with a plate of samosas and a list.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>Everything leaks something; write down what.</b> A field-encryption design should come with a one-paragraph leakage statement. Randomised AEAD leaks the plaintext's length (a 10-byte date versus a 7-byte "unknown" placeholder, a short name versus a long one) and the access pattern (which rows <code>identity-svc</code> decrypts, and when). Deterministic encryption adds equality and frequency. A blind index adds equality of the indexed value. If length matters, pad before encrypting. The helper in this chapter does not pad, so <code>phone_ct</code> length still hints at a number's country; padding phone numbers to a fixed 16 bytes would hide that, and it is on NexaSphere's list for the next format version (and in this chapter's lab stretch goals).</p>
+<p><b>Property-preserving encryption is weaker than it looks.</b> Naveed, Kamara and Wright ("Inference Attacks on Property-Preserving Encrypted Databases", ACM CCS 2015) showed that deterministic and order-preserving encrypted columns of realistic hospital data could be largely recovered using only the ciphertexts and publicly available auxiliary statistics. Frequency analysis is old; it still works. Use deterministic encryption only on high-cardinality columns that genuinely must be joined, and avoid order-revealing schemes unless a specialist has reviewed the leakage for your data distribution. Commercial "queryable encryption" products publish leakage profiles; read them as carefully as you read a licence.</p>
+<p><b>The envelope is attacker-controlled input.</b> If your decrypt path reads the KEK identifier out of the stored envelope and passes it straight to the key service, an attacker who can write envelopes can point your service at a different key it is allowed to use, a classic confused-deputy setup. Pin the acceptable KEKs in configuration and build the encryption context from the request, never from the stored blob. It is a common finding in production reviews.</p>
+<p><b>Mind the per-key limits.</b> With random 96-bit nonces, NIST SP 800-38D limits the number of GCM encryptions under one key to 2<sup>32</sup>, to keep the chance of a nonce collision negligible. Per-customer DEKs never come close. A single static table-wide key on a high-write table might, over years, and so might a per-tenant or per-column DEK (the table earlier lists both); track encryption counts or rotate on a schedule. XChaCha20-Poly1305, with its 192-bit nonce, removes the concern if your library offers it.</p>
+<p><b>AES-GCM does not commit to its key.</b> <span class="tag exp">Experimental</span> It is possible to craft one ciphertext that decrypts validly under two different keys (Len, Grubbs and Ristenpart, "Partitioning Oracle Attacks", USENIX Security 2021). With service-held keys this rarely matters for field encryption. It starts to matter when tenants bring their own keys or when a decryptor tries several candidate keys in turn. If either applies, add a key commitment: store a full-length value derived from the key, for example a 32-byte HKDF or HMAC output under the DEK with a fixed label such as <code>"nexa-fle-commit-v1"</code>, and compare it in constant time before decrypting. Do not truncate it; a short commitment can be collided by an attacker who chooses the keys, with birthday-search work of about 2<sup>16</sup> for 32 bits. Or use a committing AEAD construction (Albertini, Duong, Gueron, K&ouml;lbl, Luykx and Schmieg, "How to Abuse and Fix Authenticated Encryption Without Key Commitment", USENIX Security 2022).</p>
+<p><b>Plaintext leaves traces in memory.</b> A decrypted date of birth or DEK sits in process memory until something overwrites it, and runtimes make that harder than it sounds. Python <code>bytes</code> and <code>str</code> are immutable and may be copied by the interpreter, so a wipe is not reliable; keep lifetimes short and keep them out of logs. Go can <code>clear()</code> a slice, but the garbage collector or a stack move may already have copied it. Rust's <code>zeroize</code> crate (and wrappers such as <code>secrecy</code>) wipes a buffer when it is dropped and is the strongest of the three. Around the runtime: disable core dumps for the service, keep swap off or encrypted on nodes that decrypt PII, and treat a heap dump of <code>identity-svc</code> as a plaintext copy of whatever was in flight. None of this stops an attacker who owns the process. It shrinks what a crash dump, a swapped page or a debug endpoint leaves lying around.</p>
+<p><b>Tenants are rows too.</b> In this chapter's <code>FieldContext</code> the customer id plays the row-id role, and there is no tenant field. In multi-tenant data (NexaPartner Hub is the example in this company), add one: a <code>tenant</code> component as one more length-prefixed part of the associated data, and the tenant id in the KMS encryption context, and give each tenant its own KEK when contracts require it. That prevents a cross-tenant row swap and gives each tenant a separate audit trail. Book 3, Chapter 10 extends this to customer-managed keys: BYOK (bring your own key, where the customer supplies key material to the provider's KMS) and HYOK (hold your own key, where it never leaves the customer's own system).</p>
+</div>
+
+<h3 id="reviewers" class="toc">What reviewers look for</h3>
+
+<p>When Kabir's pull request reached Priya, she reviewed it against a list she keeps pinned above her desk. It is short enough to memorise.</p>
+
+<ol>
+  <li>A maintained AEAD (AES-GCM, ChaCha20-Poly1305, AES-SIV for deterministic, which is not FIPS-approved) from a vetted library. No CBC, no ECB, no custom modes.</li>
+  <li>A fresh random nonce per encryption for randomised modes; no counters held only in memory; never a fixed nonce with GCM.</li>
+  <li>Associated data that binds table, column and immutable row id (and the tenant, where rows are shared between tenants), length-prefixed, plus the stored header.</li>
+  <li>A versioned header with a key id, and a tested path for decrypting under old keys.</li>
+  <li>Keys from the key service via workload identity, never from source, config files or environment variables (CADR-B1-15 covers service key custody); KEK ids pinned, encryption context built from the request.</li>
+  <li>Blind-index keys separate from encryption keys and separate per column; normalisation tested with ugly inputs.</li>
+  <li>One generic error on authentication failure, with an alert; no plaintext or key material in logs or exceptions.</li>
+  <li>Tests for row swap, byte flips, unknown key ids and truncated blobs, not only round trips.</li>
+  <li>A list of everything that is deliberately <em>not</em> encrypted, and of every service holding decrypt permission.</li>
+</ol>
+
+<h2 id="lab">Lab: field-level encryption for the customer profile</h2>
+
+<p><b>LAB-B1-12 · Build + Attack · Python, Go or Rust · CryptoRange-lite (Postgres 16 and LocalStack's KMS emulation)</b></p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The attack steps run only against the synthetic data in your local CryptoRange-lite containers. <a href="appendix-c.html">Appendix C</a> explains the range.</p>
+</div>
+
+<p><b>Goal.</b> Protect <code>date_of_birth</code> and <code>phone</code> in a <code>customers</code> table with per-customer envelope-encrypted DEKs, add a blind index for phone lookups, prove that the row swap fails, then rotate a key, practise a key-backup restore and crypto-shred one customer.</p>
+
+<p><b>Setup.</b> The companion lab repository is forthcoming, so this lab runs from the listings printed here. The Compose file is the same Postgres that Appendix C's <code>ch12</code> profile starts, on the same loopback port 15432, plus a LocalStack container for KMS. If you already run CryptoRange-lite, <code>docker compose --profile ch12 up -d</code> in <code>labs/range</code> gives you the Postgres, so keep only the <code>localstack</code> service and do not start both Postgres containers; they want the same port.</p>
+
+<div class="callout edu"><span class="ct">Educational · lab only</span><p>Throwaway passwords, loopback ports and synthetic data. Nothing below belongs on a shared host.</p></div>
+
+<pre><code class="language-yaml"># labs/b1-ch12/compose.yaml  (the path Appendix C uses; create the folder yourself)
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_PASSWORD: lab-only-password, POSTGRES_DB: nexashop }
+    ports: ["127.0.0.1:15432:5432"]
+  localstack:
+    image: localstack/localstack:3.8      # keep this pin: images from 2026.03.0 on need a LocalStack account token
+    environment: { SERVICES: kms }
+    ports: ["127.0.0.1:4566:4566"]
+</code></pre>
+
+<pre><code class="language-sql">-- seed.sql: 1,000 synthetic customers, plaintext on purpose (this is the "before")
+CREATE TABLE customers (
+  id text PRIMARY KEY, date_of_birth date, phone_e164 text,
+  dob_ct bytea, phone_ct bytea, phone_bidx bytea);
+INSERT INTO customers (id, date_of_birth, phone_e164)
+SELECT 'cust_' || lpad(n::text, 4, '0'),
+       date '1960-01-01' + floor(random() * 16000)::int,
+       '+91' || (6 + floor(random() * 4))::int || lpad(floor(random() * 1e9)::bigint::text, 9, '0')
+FROM generate_series(1, 1000) AS n;
+CREATE TABLE customer_keys (
+  customer_id text, purpose text, version int, wrapped_dek bytea, kek_arn text,
+  PRIMARY KEY (customer_id, purpose, version));
+</code></pre>
+
+<pre><code class="language-bash">cd labs/b1-ch12 &amp;&amp; docker compose up -d
+export PGPASSWORD=lab-only-password PSQL="psql -h 127.0.0.1 -p 15432 -U postgres nexashop"
+$PSQL -f seed.sql
+
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=eu-central-1
+KMS="aws --endpoint-url http://127.0.0.1:4566 kms"   # AWS CLI v2
+KEY=$($KMS create-key --query KeyMetadata.KeyId --output text)
+$KMS create-alias --alias-name alias/nexa-customer-pii --target-key-id "$KEY"
+
+# the "before" values, saved so the final check can search for the real thing
+$PSQL -At -c "select substr(phone_e164, 4) from customers union all select date_of_birth::text from customers" > known_values.txt
+</code></pre>
+
+<p>Point your KMS client at LocalStack for the lab: <code>endpoint_url="http://127.0.0.1:4566"</code> in boto3, a <code>BaseEndpoint</code> option on the Go client, <code>.endpoint_url(...)</code> on the Rust config loader. LocalStack accepts the encryption context but does not enforce IAM key policies, so the purpose separation from the policy statement earlier is a design check here, not a test. If you would rather use Vault's transit engine from Appendix C, a derived key's <code>context</code> plays the part of the encryption context.</p>
+
+<ul class="checklist" data-key="b1-ch12-lab">
+  <li><label><input type="checkbox"><span>Write the field cipher from this chapter and the tests from its Production guidance box: round trip, wrong row, column or table, every single-byte flip, unknown key id, short blob.</span></label></li>
+  <li><label><input type="checkbox"><span>Generate one DEK per customer per purpose (<code>identity</code> for DOB, <code>contact</code> for phone) with <code>GenerateDataKey</code> and an encryption context holding owner, purpose and customer id; store the wrapped DEKs in <code>customer_keys</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Write the backfill job: encrypt DOB and phone into <code>dob_ct</code> and <code>phone_ct</code> in batches of 100, checkpointing the last processed id.</span></label></li>
+  <li><label><input type="checkbox"><span>Add <code>phone_bidx</code> (32-bit truncated HMAC over E.164) and a <code>find_by_phone</code> function that decrypts candidates to confirm the match.</span></label></li>
+  <li><label><input type="checkbox"><span>Attack (lab only): run the <code>UPDATE</code> from the row-swap stepper, adapted to copy <code>dob_ct</code> from <code>cust_0001</code> onto <code>cust_0219</code>, and confirm that decrypting the target now fails with an authentication error and an alert line in the log.</span></label></li>
+  <li><label><input type="checkbox"><span>Rotate: for 50 customers, generate a version-2 contact DEK, build their cipher with version 2 as current, and re-encrypt lazily on read when <code>needs_rewrap</code> is true. Count how many of those rows still carry key id 1 after 200 random reads.</span></label></li>
+  <li><label><input type="checkbox"><span>Key-backup drill: dump <code>customer_keys</code> (encrypt it with <code>age</code> if you have it), restore it into a second database and decrypt <code>cust_0001</code> from the restored keys.</span></label></li>
+  <li><label><input type="checkbox"><span>Crypto-shred <code>cust_0042</code>: delete all her wrapped DEKs and her blind-index value, then show that the live row cannot be decrypted. Restore the key dump you took before the shred and show that it still opens her. Write two sentences on why the key backups need a seven-day retention.</span></label></li>
+  <li><label><input type="checkbox"><span>Drop the plaintext columns, take a <code>pg_dump</code>, and run <code>grep -c -F -f known_values.txt</code> over it. Expect <code>0</code>. A pattern such as <code>[6-9][0-9]{9}</code> would fire hundreds of times on the hex that <code>pg_dump</code> prints for <code>bytea</code> columns; searching for the real values cannot.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> Your test run should end with all binding tests passing; the attack step should log a line like <code>WARN field_auth_failed table=customers column=dob row=cust_0219</code> with no value printed; <code>find_by_phone("+91 98450 12210")</code> should return a masked profile in well under a second; the restored key dump should still open <code>cust_0042</code>; the final <code>grep -c</code> should print <code>0</code>.</p>
+
+<p><b>Stretch goals.</b> Pad phone numbers to a fixed length before encryption and measure the storage cost. Replace your DEK cache with one bounded by both age and use count, and write a test that proves eviction. Implement the deterministic tax-id column with AES-SIV and show that a <code>UNIQUE</code> constraint works on it. Then write two sentences describing exactly what that column leaks, and one saying why a FIPS-bound team could not build it.</p>
+
+<h2 id="cadr">Decision record</h2>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-12</span><span class="title">Field-level encryption for NexaShop customer PII</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt>
+    <dd>Customer dates of birth and phone numbers are readable by support tooling, analytics exports and anyone with database read access. Storage encryption (RDS, EBS) protects only against loss of the physical media or raw volumes.</dd>
+    <dt>Requirements</dt>
+    <dd><ul><li>Plaintext DOB only to <code>identity-svc</code>; phone only to <code>identity-svc</code> and <code>notification-svc</code> (at send time); card token only to <code>payments-svc</code>. Enforced by key separation, not by convention: no service may hold a key that opens a field it is not entitled to.</li><li>Support can find customers by phone without seeing it.</li><li>Per-customer erasure: live data deleted within 24 hours, every backup copy unreadable once the seven-day key-backup window has passed.</li><li>Yearly KEK rotation without re-encrypting data.</li></ul></dd>
+    <dt>Threat model</dt>
+    <dd>Database dump or snapshot leak; SQL injection with the application role; over-privileged internal users and BI tools; row-level tampering by a party with write access but no keys; plaintext copies in exports and logs. Out of scope: full compromise of a decrypting service (mitigated by least privilege, audit and rate limits, not by this control).</dd>
+    <dt>Options considered</dt>
+    <dd><ul><li>TDE only: rejected, does not address the threats above.</li><li>Single static table key from an environment variable: rejected, key exposure equals full exposure, no per-customer erasure.</li><li>One DEK per customer covering all fields: rejected, any service that unwraps it to read one field can decrypt the others.</li><li>Per-customer, per-data-class DEKs (identity, contact, payment), envelope-encrypted under a NexaKMS KEK, AES-256-GCM with row-bound AAD: chosen.</li><li>Vendor client-side encryption SDK: considered; deferred until Chapter 13's library review, the field format kept compatible in spirit.</li></ul></dd>
+    <dt>Security trade-offs</dt>
+    <dd>Blind index (32-bit truncated HMAC) leaks phone equality and is fully invertible if the index key leaks; accepted for support lookup, index key stored wrapped by NexaKMS and held only in identity-svc memory. Email stays plaintext under access control, signed off by the CISO. One KMS unwrap per customer read adds latency, bounded by a 5-minute, 1,000-use DEK cache.</dd>
+    <dt>Chosen architecture</dt>
+    <dd>Versioned field format <code>ver ‖ key id ‖ nonce ‖ ciphertext ‖ tag</code>; AAD = length-prefixed (label, table, column, row id, header); <code>customer_keys(customer_id, purpose, version)</code> holding one DEK per customer per purpose (identity, contact, payment), each wrapped by KEK <code>customer-pii</code> with encryption context (owner, purpose, customer id); key policy restricts each workload role with <code>kms:EncryptionContext:purpose</code>; blob key id = that customer's DEK version; KEK ids pinned in configuration; analytics receives age band and region only. Deterministic AES-SIV is allowed only for named join columns and is flagged as outside any FIPS-validated scope.</dd>
+    <dt>Implementation approach</dt>
+    <dd>Shared helpers in Go and Python with identical byte layout; five-step online migration; <code>customer_keys</code> backed up separately with 7-day retention (data backups keep 35 days) and a quarterly restore drill; erasure job deletes all of the customer's wrapped DEKs, the blind-index value and derived rows.</dd>
+    <dt>Validation criteria</dt>
+    <dd>Binding tests (row swap, byte flip, unknown key id, truncation) in CI; cross-language known-answer vectors; quarterly scan of database dumps, data-lake tables and logs for canary values and for boundary-anchored patterns (a bare 10-digit regex fires on the hex of <code>bytea</code> columns); quarterly key-backup restore drill; KMS audit review of unwrap callers monthly; date of last plaintext backup expiry recorded.</dd>
+    <dt>Lifecycle stages</dt>
+    <dd><span class="lc creation">Creation</span> <span class="lc processing">Processing</span> <span class="lc storage">Storage</span> <span class="lc sharing">Sharing</span> <span class="lc backup">Backup</span> <span class="lc deletion">Deletion</span> <span class="lc migration">Migration</span></dd>
+  </dl>
+  <p class="small muted" style="padding:.6rem 1.1rem;margin:0">Owner: Priya Raman · Contributors: Marcus Ohene, Nadia Petrova, Kabir Sethi · Approved by: Grace Liu · Decided: the week after the DPO complaint · Review by: twelve months after go-live, at the first KEK rotation · Supersedes: none (the first field-level control)</p>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Always ask "encrypted against whom?". Disk encryption and TDE stop media theft; they hand plaintext to any query the database accepts.</li>
+  <li>Field-level encryption shrinks the set of processes that can read a value to a short list you can name and audit. It does not protect against a compromised decrypting service.</li>
+  <li>Start with "who needs the real value" and give everyone else a derived value: an age band, a masked number, a yes/no flag.</li>
+  <li>AEAD alone does not stop ciphertext being moved between rows. Bind table, column and immutable row id (plus tenant where rows are shared) as length-prefixed associated data.</li>
+  <li>Store a version and key id in every blob. Rotation and migration depend on it. Under FIPS 140-3 the module, not your helper, generates the GCM nonce.</li>
+  <li>Envelope encryption keeps KEKs inside the key service and makes KEK rotation a re-wrap; scope DEKs per customer (or tenant) and per data class, so a service that reads one field never holds the key to another, and cache them only briefly.</li>
+  <li>Blind indexes (HMAC under a separate per-column key) give equality search. Deterministic encryption means AES-SIV, never GCM with a fixed nonce, and it has no FIPS-approved form.</li>
+  <li>Tokenization moves the value into someone else's vault; it can reduce PCI scope but only an assessor decides by how much.</li>
+  <li>Crypto-shredding works only if no other copy of the DEK, and no plaintext copy of the data, survives anywhere. Back up the key table on its own short schedule and drill the restore.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">NexaShop's RDS Postgres has encryption at rest (storage-level) enabled. Which attacker does it actually stop?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">A support agent opening a customer profile in the console</button>
+      <button class="opt" data-opt="b">Someone who obtains the drive or a raw copy of the volume</button>
+      <button class="opt" data-opt="c">A SQL injection running as the application's database role</button>
+      <button class="opt" data-opt="d">An analyst querying the nightly data-lake export tables</button>
+    </div>
+    <p class="explain">Storage-level encryption decrypts as soon as the volume is mounted, so it stops only someone holding the media or a raw volume image. The other three all go through the engine or through copies made from it.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">Lena copies <code>dob_ct</code> from one customer row to another and the target row decrypts to the copied date. What was missing?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">A larger key, so that copied blobs take longer to attack</button>
+      <button class="opt" data-opt="b">A different random nonce for every row, which it already had</button>
+      <button class="opt" data-opt="c">Base64 encoding of the blob so that it cannot be edited in SQL</button>
+      <button class="opt" data-opt="d">Associated data tying each blob to its table, column and row id</button>
+    </div>
+    <p class="explain">The ciphertext was untampered, so the tag verified. Only associated data tied to the row identity makes the copied blob fail authentication in its new location.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">Why does envelope encryption make KEK rotation cheap?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Only the wrapped DEKs are re-wrapped; bulk ciphertext is untouched</button>
+      <button class="opt" data-opt="b">The KMS transparently re-encrypts every stored field in the background</button>
+      <button class="opt" data-opt="c">DEKs never need rotating, so no stored data is ever touched again</button>
+      <button class="opt" data-opt="d">KEKs are shorter than DEKs, so re-wrapping them is a smaller job</button>
+    </div>
+    <p class="explain">A KEK only protects DEKs. Changing it means unwrapping and re-wrapping 32-byte DEKs. DEKs may still need rotation after suspected compromise, which does mean re-encrypting data.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">A teammate proposes making AES-GCM deterministic with a fixed nonce so a phone column can be indexed. Your response?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Accept it, provided that the fixed nonce is the full 96 bits long and random</button>
+      <button class="opt" data-opt="b">Accept it, provided the key is rotated every month by an automated job</button>
+      <button class="opt" data-opt="c">Reject it: reused nonces leak plaintext XORs; use a blind index or AES-SIV</button>
+      <button class="opt" data-opt="d">Accept it, provided the nonce is derived from a hash of the plaintext</button>
+    </div>
+    <p class="explain">A fixed nonce means every pair of phone numbers shares a keystream, and the repeat also exposes the authentication subkey. The plaintext-hash option is a home-made SIV: an unkeyed hash stored as the nonce is a guessable fingerprint of the value, and a keyed derivation is only as good as its key separation and the 2<sup>48</sup> birthday bound of a 96-bit IV. Use a blind index, or AES-SIV, which was designed for determinism.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">What does a 32-bit truncated blind index over phone numbers leak to someone who has the database but not the index key?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The phone numbers, because 32 bits is too short to hide anything</button>
+      <button class="opt" data-opt="b">Nothing at all, because HMAC output cannot be compared between rows</button>
+      <button class="opt" data-opt="c">The data encryption key of the phone column, through its truncated bits</button>
+      <button class="opt" data-opt="d">Which rows probably share a number, and how often each value repeats</button>
+    </div>
+    <p class="explain">Without the key, the index is an opaque fingerprint, but equal fingerprints still reveal equal values and frequency. With the key, small input spaces make the index invertible, which is why the key must be guarded like a KEK.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">NexaShop crypto-shreds a customer by deleting all of her wrapped DEKs from <code>customer_keys</code>. Which leftover would still expose her data?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">A backup of <code>customer_keys</code> that still holds her wrapped DEKs</button>
+      <button class="opt" data-opt="b">Her encrypted DOB in a five-week-old backup of the customers table</button>
+      <button class="opt" data-opt="c">The version and key id bytes stored in the header of her ciphertext</button>
+      <button class="opt" data-opt="d">The older KEK versions that the key service keeps so it can unwrap</button>
+    </div>
+    <p class="explain">An old copy of the wrapped DEK can still be unwrapped with the KEK. Ciphertext in data backups is exactly what shredding makes useless. That is why key backups need their own, shorter retention.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Field-level encryption</span></div><div class="back"><span>The application encrypts individual values before they reach the database, so the database stores and returns only ciphertext.</span></div></div>
+  <div class="flashcard"><div class="front"><span>TDE</span></div><div class="back"><span>Transparent Data Encryption: the database engine encrypts its files; any accepted query still receives plaintext.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Associated data (AAD)</span></div><div class="back"><span>Context covered by the AEAD tag but not encrypted or stored in the blob; decryption fails if it differs. Binds a value to its row.</span></div></div>
+  <div class="flashcard"><div class="front"><span>DEK</span></div><div class="back"><span>Data encryption key: encrypts the actual data; many, cheap, stored only in wrapped form.</span></div></div>
+  <div class="flashcard"><div class="front"><span>KEK</span></div><div class="back"><span>Key encryption key: wraps DEKs; lives in a KMS or HSM and is used there, never exported.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Encryption context</span></div><div class="back"><span>Non-secret key-value pairs a KMS binds to a wrapped key; must match on unwrap and appears in audit logs.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Blind index</span></div><div class="back"><span>A truncated HMAC of a normalised value under a separate key, stored for equality search over encrypted data.</span></div></div>
+  <div class="flashcard"><div class="front"><span>AES-SIV</span></div><div class="back"><span>RFC 5297 deterministic authenticated encryption: equal inputs give equal ciphertexts, with no catastrophic failure on repetition.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Tokenization</span></div><div class="back"><span>Replacing a value with a surrogate token that only a vault can map back; no mathematical link for vault tokens.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Crypto-shredding</span></div><div class="back"><span>Making data unreadable everywhere by destroying its key; valid only if no copy of the key or plaintext survives.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday, 19:05">
+  <p>The migration's first batch ran clean. Imran's agents typed four hundred phone numbers into the new search that afternoon, on the backfilled rows behind the feature flag, and got four hundred masked profiles back. Nobody complained.</p>
+  <p>Kabir stayed late to do the thing Priya had asked for at the end of the review: "Find every other place we encrypt anything. I want a list by Monday." He started with the obvious search, looped over every checkout of the org's repositories on his laptop.</p>
+<pre><code class="language-bash">$ for r in ~/src/nexa/*/; do git -C "$r" grep -n -i "AES" -- '*.py' '*.go' '*.java'; done | grep -v _test | wc -l
+41
+</code></pre>
+  <p>Forty-one hits. Most were his new helper. Then <code>notification-svc/utils/crypto_helper.py</code>, last touched in 2021, opened with a comment that stopped his scrolling.</p>
+<div class="callout edu"><span class="ct">Educational · what not to write</span><p>The defects here are the lesson. Do not copy any line of it.</p></div>
+<pre><code class="language-python"># AES helper - adapted from a forum answer, works great!!
+KEY = hashlib.sha256(b"nexa-secret-2021").digest()
+IV = b"\x00" * 16
+def encrypt(s): return base64.b64encode(AES.new(KEY, AES.MODE_CBC, IV).encrypt(pad(s)))
+</code></pre>
+  <p>A hard-coded passphrase, a zero IV, CBC with no MAC, and an unmaintained library underneath. It was used to "encrypt" phone numbers before they went onto the SMS queue, which meant every phone number Kabir had just protected in Postgres was sitting on a Kafka topic under a key anyone with the repository could compute.</p>
+  <p>He messaged Priya. Her reply arrived in under a minute, which meant she had been expecting it.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>How many helpers like that?</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Eleven, so far. Three different AES libraries. One of them hasn't had a release since 2018.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Then we stop writing crypto helpers and start choosing crypto libraries. Put the list in the review channel and mark which ones touch customer data.</div></div>
+</div>
+
+<div class="scene">
+<pre><code class="language-plaintext">repo,file,primitive,key_source,owner
+notification-svc,utils/crypto_helper.py,AES-CBC,hard-coded passphrase,?
+</code></pre>
+  <p>Eleven rows by the time the cleaners arrived. In the owner column he typed a question mark eleven times, saved the file as <code>crypto-inventory.csv</code> and went home.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST SP 800-38D, <i>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</i>, 2007 (nonce requirements and invocation limits). A revision is at pre-draft stage at the time of writing.</li>
+  <li>NIST SP 800-38G, <i>Recommendation for Block Cipher Modes of Operation: Methods for Format-Preserving Encryption</i>, 2016 (FF1 and FF3), and SP 800-38G Rev. 1: the 2019 draft (FF3-1) and the February 2025 second public draft (FF1 only).</li>
+  <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management: Part 1 – General</i>, 2020 (cryptoperiods, key hierarchy, key states).</li>
+  <li>NIST FIPS 140-3, <i>Security Requirements for Cryptographic Modules</i>, 2019; Go documentation, "FIPS 140-3 Compliance" and the <code>crypto/cipher</code> package (<code>NewGCMWithRandomNonce</code>).</li>
+  <li>RFC 5297, <i>Synthetic Initialization Vector (SIV) Authenticated Encryption Using AES</i>, 2008.</li>
+  <li>RFC 8452, <i>AES-GCM-SIV: Nonce Misuse-Resistant Authenticated Encryption</i>, 2019.</li>
+  <li>RFC 5116, <i>An Interface and Algorithms for Authenticated Encryption</i>, 2008; RFC 8439, <i>ChaCha20 and Poly1305 for IETF Protocols</i>, 2018.</li>
+  <li>RFC 2104, <i>HMAC</i>, 1997; RFC 5869, <i>HKDF</i>, 2010.</li>
+  <li>OWASP Cryptographic Storage Cheat Sheet (application-level encryption, key management guidance).</li>
+  <li>PCI Security Standards Council, <i>PCI DSS v4.0.1</i>, 2024; <i>Information Supplement: PCI DSS Tokenization Guidelines</i>, 2011.</li>
+  <li>Regulation (EU) 2016/679 (GDPR), Articles 4(5) pseudonymisation, 17 right to erasure, 32 security of processing; India's Digital Personal Data Protection Act, 2023.</li>
+  <li>M. Naveed, S. Kamara, C. V. Wright, "Inference Attacks on Property-Preserving Encrypted Databases", ACM CCS 2015.</li>
+  <li>J. Len, P. Grubbs, T. Ristenpart, "Partitioning Oracle Attacks", USENIX Security 2021.</li>
+  <li>A. Albertini, T. Duong, S. Gueron, S. K&ouml;lbl, A. Luykx, S. Schmieg, "How to Abuse and Fix Authenticated Encryption Without Key Commitment", USENIX Security 2022.</li>
+  <li>AWS KMS Developer Guide: GenerateDataKey, Decrypt, GenerateMac, encryption context, the <code>kms:EncryptionContext:</code> condition key, request quotas, CloudTrail logging, key deletion waiting period. Google Cloud KMS and Azure Key Vault documentation: envelope encryption with locally generated DEKs (Encrypt, wrapKey/unwrapKey).</li>
+  <li>Google Tink documentation (Deterministic AEAD, AES-SIV); pyca/cryptography documentation (AESGCM, AESSIV, HKDF); the <code>age</code> file-encryption tool (age-encryption.org).</li>
+  <li>Paragon Initiative Enterprises, CipherSweet documentation: blind indexes and truncation planning.</li>
+  <li>MongoDB documentation: Client-Side Field Level Encryption and Queryable Encryption.</li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/14-key-management-hsm-and-kms.md</em></li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/05_platform_and_secdev.md</em></li>
+</ul>
+
+<div class="chapter-nav">
+  <a class="prev" href="ch11.html"><small>← Previous</small>Chapter 11 · Tokens, JOSE/JWT and Secure API Authentication</a>
+  <a class="next" href="ch13.html"><small>Next →</small>Chapter 13 · Choosing and Using Cryptographic Libraries</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

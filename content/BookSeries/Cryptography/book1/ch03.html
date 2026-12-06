@@ -1,0 +1,1597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 3 — Randomness, Keys and Nonces</title>
+<meta name="description" content="Chapter 3 of Cryptography for Modern Developers: why predictable random numbers break everything, how CSPRNGs work, and how to generate keys, nonces, IVs, salts and tokens correctly in Python, Go and Rust.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener leaf">
+  <div class="ch-label">Chapter 3 · Part I · Foundations</div>
+  <h1>Randomness, Keys and Nonces</h1>
+  <p class="epigraph">commit 7be41d0 · "promo-svc: seed the generator from the clock so QA can replay a batch" <br>— git log for promo-svc/app/codes.py, the line that cost 2,311 redemptions</p>
+  <div class="opener-meta">
+    <span>≈ 45 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-03</span><span>CADR-B1-03 · CADR-B1-15</span><span>Python · Go · Rust</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 260 220" aria-hidden="true">
+    <rect x="30" y="60" width="90" height="90" rx="16"/>
+    <rect x="140" y="20" width="80" height="80" rx="14" transform="rotate(14 180 60)"/>
+    <circle cx="200" cy="170" r="30"/>
+    <rect x="60" y="165" width="70" height="26" rx="13"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 2, Monday 09:12">
+  <p class="dropcap">The promo-code complaint from last Friday had grown teeth over the weekend. Kabir found Nadia Petrova already at Priya's desk, laptop open, a chart on screen that looked like a ski slope drawn backwards. Nadia ran the data platform, and Nadia did not come upstairs before ten unless a number was wrong.</p>
+  <p>"WINTER40," Nadia said, without hello. "Forty percent off anything in NexaShop. Marketing generated two hundred thousand single-use codes on the Saturday before last and emailed them to newsletter subscribers. Marcus told you people are redeeming codes we never sent. Here's the size of it: since Thursday, 2,311 redemptions of codes that went to nobody."</p>
+  <p>"Marketing's first guess was a stolen list," she went on. "It never left the batch bucket, and the access logs are clean." Nadia turned the laptop around. On screen was a thread from a coupon forum, posted Thursday night by a user called <code>dealsDaddy_404</code>, whose profile said he was a second-year engineering student in Pune. The title read: <em>NexaShop WINTER40, infinite codes, here's a generator, have fun lol</em>. Under it was a Python script short enough to read without scrolling.</p>
+  <p>Priya read it once, slowly, and put her mug of cardamom tea down, very gently.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>He didn't steal the list. He grew his own copy of it. Kabir, open <code>promo-svc</code> and find the function that makes codes.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>You said it would import <code>random</code>. It does: <code>generate_batch()</code> calls <code>random.Random(int(time.time()))</code>, seeded with the current time. But the codes look completely random to me.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>They look random to you because you're a person. To a computer that knows the recipe, they're about as surprising as a bus timetable.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>But he only had one code. How does one code give him the other 199,999?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>He guessed roughly when the batch ran and tried every second of that day as a seed until his own code came out.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>A day is only 86,400 seconds.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Eight characters from 32 symbols sounds like a trillion possibilities. The real number of batches was 86,400. Get a whiteboard marker, and somebody tell Marcus to switch WINTER40 off before lunch.</div></div>
+</div>
+
+<p>Kabir went quiet. In his first week he had written a referral-code helper with <code>random.choices</code>, now merged into <code>identity-svc</code>. He would come back to that.</p>
+
+<p>This chapter is about the quietest dependency in cryptography: the random numbers underneath everything else. Chapter 1 listed "bad randomness" among the classic failure modes. Keys, nonces, initialisation vectors, salts, session IDs, reset links, promo codes and API tokens are each only as strong as the unpredictability of the bytes they came from. Get this wrong and AES-256 becomes a very expensive way of writing your secret down in public.</p>
+
+<h3 id="outcomes" class="toc">What you'll be able to do</h3>
+<ul>
+  <li>Explain, with a dice-and-lottery picture, why "looks random" and "is unpredictable" are different properties, and estimate how many bits of entropy a value really has.</li>
+  <li>Tell a general-purpose PRNG from a CSPRNG, and name the correct API in Python (<code>secrets</code>, <code>os.urandom</code>), Go (<code>crypto/rand</code>) and Rust (<code>getrandom</code>, or a matching <code>OsRng</code>).</li>
+  <li>Generate keys, nonces, IVs, salts and tokens with the right size and the right property for each, and say why they are not interchangeable.</li>
+  <li>Say what a nonce is and the one rule it obeys, and use the birthday estimate to tell when random values start to collide.</li>
+  <li>Recognise the traps: modulo bias, UUIDv4 used as a secret, time-based seeds, randomness cloned by VM snapshots and container images.</li>
+  <li>Keep keys out of source control, images and logs, and say what to do first when one leaks.</li>
+  <li>Review a pull request for randomness bugs and write team policies (CADR-B1-03, CADR-B1-15) that make the right choice the easy one.</li>
+</ul>
+
+<h2 id="dice" data-toc="Dice, lotteries and music boxes">Dice, lotteries and music boxes <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Picture two ways of choosing a winning lottery number.</p>
+
+<p>In the first, a glass drum full of numbered balls is spun by a machine on live television. Air jets bounce the balls around until one falls into the chute. Nobody, not even the machine's builder, can say in advance which ball it will be.</p>
+
+<p>In the second, the lottery company owns a brass music box. Someone turns a little dial on its side to a starting position, winds it up, and the box plays a tune; each note maps to a digit. The tune sounds lively, with no note repeating too often. Yet if you own the same model and know where the dial was set, you can play the same tune at home, note for note, before the televised draw has started.</p>
+
+<p>That brass box is what programmers call a <b>pseudo-random number generator</b>, or PRNG. The dial position is the <b>seed</b>. The tune is the stream of "random" numbers your program receives. A PRNG is deterministic: same seed in, same sequence out, every time. That is a feature when you replay a game level or reproduce a simulation, and a disaster when the numbers are supposed to be secret.</p>
+
+<figure class="fig art" id="fig-3-1">
+  <svg viewBox="0 0 900 360" role="img" aria-labelledby="t3-1">
+    <title id="t3-1">A lottery drum compared with a music box that replays the same tune from a known dial setting</title>
+    <rect x="10" y="10" width="420" height="340" rx="22" class="i-sky" opacity="0.25"/>
+    <rect x="470" y="10" width="420" height="340" rx="22" class="i-sand"/>
+    <text x="220" y="44" text-anchor="middle" class="i-text lg">The lottery drum</text>
+    <text x="680" y="44" text-anchor="middle" class="i-text lg">The music box</text>
+    <circle cx="220" cy="175" r="105" class="i-paper"/>
+    <circle cx="220" cy="175" r="105" class="i-line"/>
+    <circle cx="170" cy="140" r="20" class="i-sun"/><text x="170" y="145" text-anchor="middle" class="i-text sm">7</text>
+    <circle cx="230" cy="120" r="20" class="i-coral"/><text x="230" y="125" text-anchor="middle" class="i-text sm">31</text>
+    <circle cx="275" cy="170" r="20" class="i-mint"/><text x="275" y="175" text-anchor="middle" class="i-text sm">12</text>
+    <circle cx="190" cy="200" r="20" class="i-violet"/><text x="190" y="205" text-anchor="middle" class="i-text sm">44</text>
+    <circle cx="245" cy="230" r="20" class="i-rose"/><text x="245" y="235" text-anchor="middle" class="i-text sm">3</text>
+    <circle cx="150" cy="235" r="20" class="i-leaf"/><text x="150" y="240" text-anchor="middle" class="i-text sm">19</text>
+    <path d="M120 150 q-20 -40 10 -70" class="i-line thin"/>
+    <path d="M320 200 q25 30 -5 70" class="i-line thin"/>
+    <path d="M200 280 l0 30 l40 0" class="i-line"/>
+    <circle cx="258" cy="310" r="16" class="i-sun"/><text x="258" y="315" text-anchor="middle" class="i-text sm">?</text>
+    <text x="220" y="340" text-anchor="middle" class="i-text sm">Physical chaos: nobody can predict the next ball</text>
+    <rect x="540" y="130" width="190" height="120" rx="12" class="i-coral"/>
+    <rect x="540" y="130" width="190" height="120" rx="12" class="i-line"/>
+    <rect x="560" y="100" width="150" height="34" rx="8" class="i-sun"/>
+    <rect x="560" y="100" width="150" height="34" rx="8" class="i-line"/>
+    <circle cx="755" cy="190" r="22" class="i-paper"/>
+    <circle cx="755" cy="190" r="22" class="i-line"/>
+    <path d="M755 190 l0 -16" class="i-line"/>
+    <text x="755" y="232" text-anchor="middle" class="i-text sm">seed dial</text>
+    <path d="M600 200 l0 -30 m30 30 l0 -40 m30 40 l0 -25 m30 25 l0 -35" class="i-line"/>
+    <circle cx="600" cy="204" r="6" class="i-ink"/><circle cx="630" cy="204" r="6" class="i-ink"/>
+    <circle cx="660" cy="204" r="6" class="i-ink"/><circle cx="690" cy="204" r="6" class="i-ink"/>
+    <text x="635" y="285" text-anchor="middle" class="i-text">7 · 31 · 12 · 44 · 3 · 19</text>
+    <text x="630" y="306" text-anchor="middle" class="i-text sm">same dial → same tune, every time</text>
+    <rect x="782" y="250" width="100" height="60" rx="10" class="i-mint"/>
+    <text x="832" y="276" text-anchor="middle" class="i-text sm">A copy at</text>
+    <text x="832" y="292" text-anchor="middle" class="i-text sm">home plays it</text>
+    <text x="832" y="306" text-anchor="middle" class="i-text sm">first</text>
+    <text x="680" y="340" text-anchor="middle" class="i-text sm">Clockwork: lively, varied, and fully predictable</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.1</span> The drum and the music box. Both produce numbers that look random; only one produces numbers nobody can predict.</figcaption>
+</figure>
+<p class="fig-discussion">The right-hand panel holds the security question: <em>could someone else build the same box and set the same dial?</em> If yes, the tune is public however varied it sounds. NexaShop's dial was set to "the time the batch job ran", which is about as secret as the time a train leaves.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>A good password-reset token is a ball drawn from a drum the size of a planet. A token from a time-seeded PRNG is a ball drawn from a drum the size of a teacup, painted to look like a planet. The paint is the 32-character alphabet and the eight-character length. The teacup is the 86,400 seconds in a day.</p>
+</div>
+
+<h3 id="looks-vs-is" class="toc">"Looks random" is not "is unpredictable"</h3>
+
+<p>Kabir's instinct, that the codes looked random, is one almost every developer shares. It hides two very different ideas inside one word.</p>
+
+<p>The first idea is <b>statistical randomness</b>. The output has no obvious patterns: each character turns up about as often as the others, there are no long runs of repeats, a chart of the values looks like static. Python's <code>random</code> module, Go's <code>math/rand</code>, JavaScript's <code>Math.random()</code> and Java's <code>java.util.Random</code> are built for this and are good enough for games, simulations and shuffling. (Some, like <code>java.util.Random</code>, are statistically mediocre too, and even the Mersenne Twister fails a couple of the hardest academic test batteries.)</p>
+
+<p>The second idea is <b>unpredictability</b>: even someone who has seen lots of previous outputs, who knows exactly which algorithm you used and who has a fast computer, cannot guess the next output with any useful advantage over pure chance. This is the property cryptography needs, and it is the one ordinary PRNGs do not even try to provide.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Statistical randomness is about how numbers <em>look</em> to someone who does not know where they came from. Unpredictability is about what an informed attacker can <em>work out</em>. Security only cares about the attacker.</p>
+</div>
+
+<p>Here is a sentence I would like you to be able to say out loud in a code review: <b>a value is only as unpredictable as the least unpredictable thing that went into making it.</b> Eight characters from a 32-symbol alphabet is, on paper, 32<sup>8</sup> ≈ 1.1 trillion possibilities. But every WINTER40 code was a pure function of one seed, a Unix timestamp from a known day, so the variety collapsed to 86,400 possible batches.</p>
+
+<h3 id="entropy" class="toc">Entropy: counting surprise in bits</h3>
+
+<p>Security engineers measure unpredictability with a word borrowed from information theory: <b>entropy</b>. For our purposes, entropy is the number of fair coin flips it would take to produce as much uncertainty as a value has. We count it in bits.</p>
+
+<ul>
+  <li>One fair coin flip: 1 bit. Two equally likely outcomes.</li>
+  <li>One roll of a fair six-sided die: log<sub>2</sub>(6) ≈ 2.58 bits.</li>
+  <li>One character chosen uniformly from a 32-symbol alphabet: exactly 5 bits.</li>
+  <li>Eight such characters, chosen independently: 40 bits.</li>
+  <li>A Unix timestamp known to fall somewhere in one particular day: log<sub>2</sub>(86,400) ≈ 16.4 bits.</li>
+  <li>A 256-bit AES key drawn from a proper source: 256 bits.</li>
+</ul>
+
+<p>Every extra bit doubles the number of guesses an attacker must make in the worst case. Going from 16.4 to 40 bits multiplies the attacker's work by 2<sup>23.6</sup>, about twelve million. Going to 128 bits takes you beyond anything any attacker on Earth can brute-force, now or in any future you need to plan for.</p>
+
+<p>"Uniformly" and "independently" carry all the weight in that arithmetic. Entropy describes <em>how a value was chosen</em>; the value itself carries no label. The string <code>K7QX2PDM</code> has 40 bits of entropy if it came from a good generator and about 16 if it came from the WINTER40 batch job, and you cannot tell by looking at it. Humans are poor entropy sources too. Ask a room of people for a "random" number between 1 and 10 and seven turns up far more often than chance would predict.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Thinking that encoding adds entropy. A 16-byte random value has 128 bits of entropy. Written as 32 hex characters it still has 128 bits. Base64-encoded, it still has 128 bits. Hashing it with SHA-256 gives you 64 hex characters and still 128 bits. Encoding changes how a secret is spelled, never how hard it is to guess. The reverse is also true: running a timestamp through SHA-256 produces something that looks fearsome and remains a timestamp.</p>
+</div>
+
+<h3 id="promo-attack" class="toc">How the student actually did it</h3>
+
+<p>Lena Kowalski, the in-house pentester, had already cloned <code>promo-svc</code> into the <b>NexaSphere CryptoRange</b>, her isolated lab where replicas can be attacked safely and with permission. "Reproduce first, panic later," she said.</p>
+
+<p>The vulnerable code was short enough to fit on the whiteboard:</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>This is the broken generator, reconstructed for the CryptoRange lab. Never copy it.</p>
+</div>
+<pre><code class="language-python"># promo-svc/app/codes.py  (BROKEN: kept for the lab only)
+import random
+import time
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # 32 symbols, no I/O/0/1
+
+def generate_batch(campaign: str, n: int) -&gt; list[str]:
+    rng = random.Random(int(time.time()))     # seed = current second (QA wanted replayable batches)
+    return [f"{campaign}-" + "".join(rng.choices(ALPHABET, k=8))
+            for _ in range(n)]
+</code></pre>
+
+<p>And here is what the attack looked like in Lena's lab log, reconstructed against the replica:</p>
+
+<div class="callout edu"><span class="ct">Educational output: CryptoRange replica only</span>
+<p>Lab log, reconstructed. Do not point tooling like this at a service you do not own.</p>
+</div>
+
+<pre><code class="language-bash">[cryptorange 10:02:11] target   promo-svc replica (WINTER40 batch, n=200000)
+[cryptorange 10:02:11] known    WINTER40-7KQXPD4M   (one code from a test inbox)
+[cryptorange 10:02:11] window   send day 00:00 IST .. +24h  (86400 seeds, 8 workers, C port of MT19937)
+[cryptorange 10:14:37] match    seed=1789158600 (02:00:00 IST) at index 18233
+[cryptorange 10:14:38] rebuilt  200000/200000 codes, 100% overlap with replica DB
+</code></pre>
+
+<p>Twelve and a half minutes on a laptop, using a small C port of Python's generator over eight cores. Pure Python would have taken an evening, which is still nothing. The forum script was the easy half: given the seed, print the batch. The seed, 1789158600, is 02:00 IST on the day of the send, the hour the marketing job runs for every campaign. Anyone who had looked at a cron file could have guessed it.</p>
+
+<div class="layer-toggles" data-target="svg-c3-attack" data-exclusive>
+  <button data-layer="attack">Show the attacker</button>
+  <button data-layer="fix" data-off>Show the fix</button>
+</div>
+<figure class="fig" id="fig-3-2">
+  <svg id="svg-c3-attack" viewBox="0 0 960 470" role="img" aria-labelledby="t3-2">
+    <title id="t3-2">Attack path from a time-seeded promo generator to forged redemptions, with the fix layer</title>
+    <defs>
+      <marker id="c3-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="c3-arr-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+      <marker id="c3-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect class="d-zone" x="20" y="30" width="560" height="200" rx="12"/>
+    <text class="d-label" x="36" y="50">NexaSphere production cluster</text>
+    <rect class="d-box" x="40" y="80" width="150" height="56" rx="8" data-tip="Kubernetes CronJob that runs at 02:00 IST for every campaign"/>
+    <text class="d-text" x="115" y="104" text-anchor="middle">marketing cron</text>
+    <text class="d-small" x="115" y="122" text-anchor="middle">02:00 IST daily</text>
+    <rect class="d-box bad" x="240" y="80" width="150" height="56" rx="8" data-tip="random.Random(int(time.time())): Mersenne Twister seeded with the current second"/>
+    <text class="d-text" x="315" y="104" text-anchor="middle">promo-svc</text>
+    <text class="d-small" x="315" y="122" text-anchor="middle">seed = time()</text>
+    <rect class="d-box store" x="430" y="80" width="130" height="56" rx="8" data-tip="200,000 codes stored in PostgreSQL, one row each"/>
+    <text class="d-text" x="495" y="104" text-anchor="middle">codes DB</text>
+    <text class="d-small" x="495" y="122" text-anchor="middle">200k WINTER40</text>
+    <rect class="d-box" x="240" y="160" width="150" height="50" rx="8" data-tip="notification-svc sends one code per subscriber"/>
+    <text class="d-text" x="315" y="190" text-anchor="middle">notification-svc</text>
+    <rect class="d-box" x="430" y="160" width="130" height="50" rx="8" data-tip="orders-svc checks the code exists and is unused, then applies 40%"/>
+    <text class="d-text" x="495" y="190" text-anchor="middle">checkout</text>
+    <path class="d-flow" d="M190 108 H236" marker-end="url(#c3-arr)"/>
+    <path class="d-flow" d="M390 108 H426" marker-end="url(#c3-arr)"/>
+    <path class="d-flow" d="M315 136 V156" marker-end="url(#c3-arr)"/>
+    <path class="d-flow dash" d="M495 160 V140" marker-end="url(#c3-arr)"/>
+    <path class="d-boundary" d="M600 20 V450"/>
+    <text class="d-label" x="612" y="40">Internet</text>
+    <rect class="d-box" x="640" y="160" width="140" height="50" rx="8" data-tip="Real subscriber inbox: receives exactly one code"/>
+    <text class="d-text" x="710" y="190" text-anchor="middle">student's inbox</text>
+    <path class="d-flow" d="M390 200 C 410 250, 600 250, 650 214" marker-end="url(#c3-arr)"/>
+    <g class="layer" data-layer="attack">
+      <rect class="d-box bad" x="640" y="270" width="290" height="70" rx="8" data-tip="Try all 86,400 seconds of the send date until the known code reappears"/>
+      <text class="d-attack-text" x="785" y="298" text-anchor="middle">seed search: 86,400 candidates</text>
+      <text class="d-small" x="785" y="318" text-anchor="middle">known code found at seed 1789158600</text>
+      <path class="d-attack" d="M710 210 V266" marker-end="url(#c3-arr-att)"/>
+      <rect class="d-box bad" x="640" y="370" width="290" height="56" rx="8" data-tip="Regenerated batch posted to a coupon forum"/>
+      <text class="d-attack-text" x="785" y="403" text-anchor="middle">all 200,000 codes regenerated</text>
+      <path class="d-attack" d="M785 340 V366" marker-end="url(#c3-arr-att)"/>
+      <path class="d-attack" d="M640 380 C 590 370, 585 260, 540 214" marker-end="url(#c3-arr-att)"/>
+      <text class="d-attack-text" x="785" y="450" text-anchor="middle">2,311 forged redemptions</text>
+    </g>
+    <g class="layer" data-layer="fix">
+      <rect class="d-box good" x="40" y="270" width="520" height="150" rx="10"/>
+      <text class="d-ok-text" x="300" y="296" text-anchor="middle">After the fix</text>
+      <text class="d-small" x="60" y="322">1. Codes from the OS CSPRNG via secrets: 16 chars × 5 bits = 80 bits each</text>
+      <text class="d-small" x="60" y="344">2. No seed exists: one code says nothing about any other code</text>
+      <text class="d-small" x="60" y="366">3. Server stores a hash of each code; single use; bound to the subscriber</text>
+      <text class="d-small" x="60" y="388">4. Redemption rate limits + alert on unknown-code bursts at checkout</text>
+      <text class="d-small" x="60" y="410">5. Semgrep rule bans random / math/rand in security-relevant packages</text>
+      <path class="d-okflow" d="M315 230 V266" marker-end="url(#c3-arr-ok)"/>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.2</span> The WINTER40 attack path. Switch between the attacker's seed search and the redesigned flow.</figcaption>
+</figure>
+<p class="fig-discussion">The team treated the codes as internal data that happened to be mailed out. The moment one code crossed the red dashed line into a stranger's inbox it became a <em>sample of the generator's output</em> in an attacker's hands, and anyone who receives a random value will collect samples and study them. The fix layer adds no firewall rule. It changes where the unpredictability comes from, then adds the server-side controls (single use, binding, rate limits) that Chapter 2's method would have asked for anyway.</p>
+
+<h3 id="root-cause" class="toc">Root cause</h3>
+
+<p>The failing line is easy to name: <code>random.Random(int(time.time()))</code>. Its author was not careless. The commit message says QA wanted to replay a batch, and a seed from the clock does exactly that. The root cause sits one step earlier. Nothing in the design said that a code must stay unguessable to someone who holds other codes, so a convenience met no requirement and won. The register from Chapter 2 had no row for promo codes, which is why nobody was asked.</p>
+
+<div class="callout note"><span class="ct">Threat card · WINTER40</span>
+<ul>
+  <li><b>Asset and boundary:</b> 200,000 single-use codes; each one crosses TB1 into a subscriber's inbox.</li>
+  <li><b>Attacker:</b> A2, the link swapper, here a genuine recipient with one sample and a patient laptop.</li>
+  <li><b>Threat and gap:</b> spoofing (STRIDE S) of valid codes. The register had no requirement for code unpredictability; Kabir adds that row the same evening.</li>
+</ul>
+</div>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So if they'd used a seed nobody knew, like a big random number from config, it would've been fine?</div></div>
+  <div class="line"><span class="who lena">LK</span><div class="say"><b class="name">Lena</b>Better, not fine. The Mersenne Twister inside Python's <code>random</code> doesn't hide its state. Watch enough raw outputs, rebuild it and run it forward; published tools do exactly that. The seed was the cheap door, and there's a second one behind it.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>So "pick a better seed" is the wrong fix. We need a generator built to be unpredictable, seeded by the operating system. Let's draw one.</div></div>
+</div>
+
+<h2 id="prng" data-toc="Inside the music box: how PRNGs work">Inside the music box: how PRNGs work <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya wiped the left half of the whiteboard and wrote a single line.</p>
+
+<pre><code class="nohighlight">next = (5 × current + 3) mod 16</code></pre>
+
+<p>"This is a complete random number generator," she said. "A bad one, but a real one. It's called a linear congruential generator, and for decades something very close to it sat inside the C library's <code>rand()</code>. Give me a seed."</p>
+
+<p>Kabir said seven. Priya worked it out loud: five times seven plus three is 38, and 38 mod 16 is 6. Five times six plus three is 33, mod 16 is 1. Then 8, 11, 10, 5, 12, through every number from 0 to 15 before the cycle repeats. <code>6, 1, 8, 11, 10, 5, 12</code> looks scattered, but the machine has one moving part, the current number, and that number is the output. See one output and you know the next.</p>
+
+<p>Every general-purpose PRNG has the same shape, only bigger: an internal <b>state</b>, a <b>transition function</b> that produces the next state, an <b>output function</b> that turns state into the numbers you see, and a <b>seed</b> that sets the starting state. Python's <code>random</code> module uses the Mersenne Twister, MT19937, whose state is 624 words of 32 bits. It has a vast period (2<sup>19937</sup>−1) and was never designed to resist an adversary: its output function, called tempering, is invertible. Collect 624 consecutive 32-bit outputs and you can rebuild the state and predict every future output. Truncated outputs, such as promo-code characters, just mean more algebra, which published tools already do.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>An ordinary PRNG is a recipe with a secret starting ingredient. Guess the ingredient, or taste enough of the dish to work out where the recipe is, and you can cook every future serving yourself. Its designers wanted speed. Resistance to reverse-engineering was simply not on their list.</p>
+</div>
+
+<h3 id="csprng" class="toc">What makes a generator cryptographically secure</h3>
+
+<p>A <b>cryptographically secure pseudo-random number generator</b> (CSPRNG) still has a state, a transition function and a seed. It is still deterministic underneath. What changes is the promise. A CSPRNG is built from primitives like ChaCha20, AES or HMAC so that it keeps three properties even against an attacker who knows the algorithm:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Property</th><th>What it means</th><th>Everyday picture</th></tr></thead>
+<tbody>
+<tr><td><b>Unpredictability</b> (the "next-bit test")</td><td>Given any amount of past output, no efficient algorithm can predict the next bit with probability meaningfully better than ½.</td><td>Watching a thousand lottery draws teaches you nothing about tomorrow's.</td></tr>
+<tr><td><b>Backtracking resistance</b></td><td>If the attacker steals the internal state today, they still cannot reconstruct outputs produced before the theft.</td><td>Breaking into the lottery office on Friday does not reveal Tuesday's numbers.</td></tr>
+<tr><td><b>Prediction resistance</b> (recovery)</td><td>After a state compromise, the generator heals once it mixes in enough fresh entropy from outside. In SP 800-90A this is optional and needs a live entropy source on request.</td><td>The drum gets refilled with new balls the burglar never saw.</td></tr>
+</tbody>
+</table></div>
+
+<p>Those last two terms come from NIST SP 800-90A Rev.1, which defines the approved deterministic random bit generators (DRBGs): Hash_DRBG, HMAC_DRBG and CTR_DRBG. A DRBG is NIST's name for a CSPRNG, and you will meet the vocabulary in audits. The Expert corner shows how its partner standards fit around it.</p>
+
+<p>Fresh entropy does not come from mathematics. A computer is deterministic, so unpredictability is harvested from the physical world: nanosecond timing of interrupts, tiny variations in how long a CPU takes to run the same loop (jitter), and hardware noise sources such as RDRAND/RDSEED, a TPM, or a <code>virtio-rng</code> device passed through by a hypervisor. Each is imperfect: slow, biased, or hard to fully trust. The operating system mixes many of them into a pool and uses it to seed, and keep reseeding, a CSPRNG.</p>
+
+<figure class="fig" id="fig-3-3">
+  <svg viewBox="0 0 960 430" role="img" aria-labelledby="t3-3">
+    <title id="t3-3">Entropy flows from physical noise sources into the kernel pool, through the kernel CSPRNG, out to system calls and language APIs</title>
+    <defs>
+      <marker id="c3-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="c3-arr2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    </defs>
+    <text class="d-label" x="40" y="30">1 · Noise sources</text>
+    <text class="d-label" x="270" y="30">2 · Kernel</text>
+    <text class="d-label" x="520" y="30">3 · System interface</text>
+    <text class="d-label" x="760" y="30">4 · Your language</text>
+    <rect class="d-box" x="20" y="50" width="190" height="44" rx="8" data-tip="Nanosecond timing of disk, network and keyboard interrupts"/>
+    <text class="d-text" x="115" y="77" text-anchor="middle">interrupt timing</text>
+    <rect class="d-box" x="20" y="110" width="190" height="44" rx="8" data-tip="Variation in CPU execution time, harvested by the jitter entropy collector"/>
+    <text class="d-text" x="115" y="137" text-anchor="middle">CPU jitter</text>
+    <rect class="d-box" x="20" y="170" width="190" height="44" rx="8" data-tip="RDRAND / RDSEED on x86, RNDR on Armv8.5: mixed in, never trusted alone"/>
+    <text class="d-text" x="115" y="197" text-anchor="middle">CPU hardware RNG</text>
+    <rect class="d-box" x="20" y="230" width="190" height="44" rx="8" data-tip="TPM or a virtio-rng device passed in by the hypervisor"/>
+    <text class="d-text" x="115" y="257" text-anchor="middle">TPM / virtio-rng</text>
+    <rect class="d-box hl" x="250" y="80" width="200" height="70" rx="10" data-tip="On Linux 5.17+ inputs are mixed with BLAKE2s into the input pool"/>
+    <text class="d-text" x="350" y="110" text-anchor="middle">entropy pool</text>
+    <text class="d-small" x="350" y="130" text-anchor="middle">mix &amp; condition</text>
+    <rect class="d-box key" x="250" y="190" width="200" height="70" rx="10" data-tip="ChaCha20-based CRNG on Linux; periodically reseeded from the pool"/>
+    <text class="d-text" x="350" y="220" text-anchor="middle">kernel CSPRNG</text>
+    <text class="d-small" x="350" y="240" text-anchor="middle">seed → fast keystream</text>
+    <path class="d-flow" d="M210 72 L246 100" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M210 132 L246 120" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M210 192 L246 140" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M210 252 L250 150" marker-end="url(#c3-arr2)"/>
+    <path class="d-keyflow" d="M350 150 V186" marker-end="url(#c3-arr2k)"/>
+    <text class="d-key-text" x="360" y="174">reseed</text>
+    <rect class="d-box" x="500" y="60" width="210" height="40" rx="8" data-tip="Linux 3.17+: blocks only until the pool is first initialised at boot"/>
+    <text class="d-text" x="605" y="85" text-anchor="middle">getrandom(2) · Linux</text>
+    <rect class="d-box" x="500" y="112" width="210" height="40" rx="8" data-tip="Same generator as getrandom; fine once the system has booted"/>
+    <text class="d-text" x="605" y="137" text-anchor="middle">/dev/urandom</text>
+    <rect class="d-box" x="500" y="164" width="210" height="40" rx="8" data-tip="BCryptGenRandom with the system-preferred RNG; ProcessPrng on Windows 10+"/>
+    <text class="d-text" x="605" y="189" text-anchor="middle">BCryptGenRandom · Win</text>
+    <rect class="d-box" x="500" y="216" width="210" height="40" rx="8" data-tip="getentropy(3), arc4random_buf(3), SecRandomCopyBytes"/>
+    <text class="d-text" x="605" y="241" text-anchor="middle">getentropy · macOS/iOS</text>
+    <path class="d-flow" d="M450 225 C 475 225, 470 80, 496 80" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M450 225 C 478 225, 474 132, 496 132" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M450 225 C 480 225, 480 184, 496 184" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M450 225 C 480 225, 480 236, 496 236" marker-end="url(#c3-arr2)"/>
+    <rect class="d-box good" x="750" y="60" width="190" height="40" rx="8" data-tip="secrets.token_bytes, token_urlsafe, choice, randbelow; os.urandom"/>
+    <text class="d-text" x="845" y="85" text-anchor="middle">Python: secrets</text>
+    <rect class="d-box good" x="750" y="112" width="190" height="40" rx="8" data-tip="crypto/rand.Read, rand.Int, rand.Text (Go 1.24+)"/>
+    <text class="d-text" x="845" y="137" text-anchor="middle">Go: crypto/rand</text>
+    <rect class="d-box good" x="750" y="164" width="190" height="40" rx="8" data-tip="getrandom::fill, or rand::rngs::OsRng"/>
+    <text class="d-text" x="845" y="189" text-anchor="middle">Rust: getrandom</text>
+    <rect class="d-box good" x="750" y="216" width="190" height="40" rx="8" data-tip="Java SecureRandom, Node crypto.randomBytes, browser crypto.getRandomValues"/>
+    <text class="d-text" x="845" y="241" text-anchor="middle">Java · Node · Web</text>
+    <path class="d-flow" d="M710 80 H746" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M710 132 H746" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M710 184 H746" marker-end="url(#c3-arr2)"/>
+    <path class="d-flow" d="M710 236 H746" marker-end="url(#c3-arr2)"/>
+    <rect class="d-zone" x="250" y="300" width="690" height="110" rx="12"/>
+    <text class="d-label" x="270" y="322">5 · What the application makes from those bytes</text>
+    <rect class="d-box key" x="270" y="338" width="120" height="52" rx="8"/><text class="d-text" x="330" y="369" text-anchor="middle">keys</text>
+    <rect class="d-box" x="404" y="338" width="120" height="52" rx="8"/><text class="d-text" x="464" y="369" text-anchor="middle">nonces / IVs</text>
+    <rect class="d-box" x="538" y="338" width="120" height="52" rx="8"/><text class="d-text" x="598" y="369" text-anchor="middle">salts</text>
+    <rect class="d-box" x="672" y="338" width="120" height="52" rx="8"/><text class="d-text" x="732" y="369" text-anchor="middle">tokens</text>
+    <rect class="d-box" x="806" y="338" width="120" height="52" rx="8"/><text class="d-text" x="866" y="369" text-anchor="middle">promo codes</text>
+    <path class="d-flow dash" d="M845 256 V296" marker-end="url(#c3-arr2)"/>
+    <rect class="d-box bad" x="20" y="320" width="200" height="80" rx="8" data-tip="Not connected to any of the pipeline above"/>
+    <text class="d-attack-text" x="120" y="348" text-anchor="middle">random · math/rand</text>
+    <text class="d-attack-text" x="120" y="366" text-anchor="middle">Math.random · rand()</text>
+    <text class="d-small" x="120" y="386" text-anchor="middle">off the pipeline entirely</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.3</span> The randomness pipeline. Physical noise is mixed and conditioned by the kernel, which runs the CSPRNG that every correct language API draws from. Hover the boxes for detail.</figcaption>
+</figure>
+<p class="fig-discussion">Debugging runs right to left. Every value in row 5 should trace back through a green box to the kernel CSPRNG. The red box is off the pipeline: a general-purpose PRNG may be seeded from it once, then runs on its own clockwork.</p>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>My college notes say <code>/dev/random</code> is the "real" one and <code>/dev/urandom</code> is the weaker one that doesn't block. Should we be using <code>/dev/random</code> for keys?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Your college notes are a few kernel releases out of date.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>The blocking thing?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Since Linux 5.6, <code>/dev/random</code> blocks once, at boot, until the generator has been seeded. After that it is <code>/dev/urandom</code> under another name. Reading entropy never used it up, either; that was always a misreading.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So which one do I open?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Neither. Call <code>getrandom()</code>, or whatever your language wraps it in.</div></div>
+</div>
+
+<h3 id="platform-calls" class="toc">The right call on every platform</h3>
+
+<p>You will rarely call the operating system directly. Your language's standard library or a well-maintained crate does it for you. Pin this table up:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Where you are</th><th>Use this</th><th>Never this, for secrets</th></tr></thead>
+<tbody>
+<tr><td>Python 3.6+</td><td><code>secrets.token_bytes()</code>, <code>token_hex()</code>, <code>token_urlsafe()</code>, <code>secrets.choice()</code>, <code>secrets.randbelow()</code>; <code>os.urandom()</code> for raw bytes</td><td><code>random.*</code> (Mersenne Twister), <code>numpy.random</code></td></tr>
+<tr><td>Go</td><td><code>crypto/rand.Read</code>, <code>rand.Int(rand.Reader, max)</code>, <code>rand.Text()</code> (Go 1.24+)</td><td><code>math/rand</code>, <code>math/rand/v2</code> (even though v2 uses ChaCha8 internally, its documentation rules it out for security work)</td></tr>
+<tr><td>Rust</td><td><code>getrandom::fill()</code> (getrandom 0.3); for RustCrypto key types use the crate's re-exported <code>OsRng</code> (e.g. <code>aes_gcm::aead::OsRng</code>) so the <code>rand_core</code> versions match; rand 0.9's <code>rand::rngs::OsRng</code> (feature <code>os_rng</code>) for the rand ecosystem</td><td>Small fast PRNGs such as <code>SmallRng</code>, or any generator you seed yourself with a constant or the time</td></tr>
+<tr><td>Java</td><td><code>new SecureRandom()</code>, shared and reused. <code>getInstanceStrong()</code> maps to <code>NativePRNGBlocking</code> (<code>/dev/random</code>) on Linux, which could stall start-up on pre-5.6 kernels or in very early boot. It brings no extra security on modern kernels</td><td><code>java.util.Random</code>, <code>Math.random()</code>, <code>SecureRandom</code> constructed with a fixed seed</td></tr>
+<tr><td>Node.js / browsers</td><td><code>crypto.randomBytes()</code>, <code>crypto.randomInt()</code>, <code>crypto.getRandomValues()</code></td><td><code>Math.random()</code>; <code>crypto.randomUUID()</code> as a secret (it names things, see below)</td></tr>
+<tr><td>C</td><td><code>getrandom(2)</code> on Linux, <code>getentropy(3)</code>, <code>BCryptGenRandom</code> on Windows, or libsodium's <code>randombytes_buf()</code></td><td><code>rand()</code>, <code>srand(time(NULL))</code></td></tr>
+</tbody>
+</table></div>
+
+<p>Rust has two wrinkles. Mismatched <code>rand_core</code> versions are the usual reason <code>generate_key(OsRng)</code> fails to compile, which is why the table points at the crate's own re-export. Separately, rand 0.9's <code>OsRng</code> implements the fallible <code>TryRngCore</code>, not <code>RngCore</code>; where an API insists on an infallible <code>RngCore</code>, <code>OsRng.unwrap_err()</code> adapts it and panics if the OS source fails.</p>
+
+<div class="callout note"><span class="ct">Go 1.24 changed the contract</span>
+<p>From Go 1.24, <code>crypto/rand.Read</code> is documented as never returning an error: if the OS cannot supply randomness, the program crashes rather than carry on with an empty buffer. Keep checking the <code>error</code> anyway so your code stays correct on older toolchains. Go 1.24 also added <code>rand.Text()</code>, a 26-character base32 string with at least 128 bits of randomness, ideal for tokens.</p>
+</div>
+
+<h3 id="seed-widget" class="toc">Try it: crack a time-seeded generator</h3>
+
+<p>Watch it happen. The widget below runs a toy promo generator in your browser. In "music box" mode it seeds a small fast PRNG with a hidden second of one day, like <code>promo-svc</code>, and shows you one code. Press <b>Crack</b> and the page tries every second of the day. Then switch to the browser's CSPRNG (<code>crypto.getRandomValues</code>) and try again.</p>
+
+<div class="widget" id="w-seed"></div>
+
+<p class="small muted">The toy uses a 32-bit generator called Mulberry32 as a stand-in for the Mersenne Twister so the search finishes in a second or two. The principle is identical: a seed with 16 bits of uncertainty gives the whole batch 16 bits of uncertainty.</p>
+
+<p>With the CSPRNG selected the search always fails, because <em>there is no seed to find</em>. Each code is fresh output from a generator the kernel keeps reseeding with physical noise, and one output says nothing useful about another.</p>
+
+<h2 id="four-values" data-toc="Keys, nonces, IVs and salts are different animals">Keys, nonces, IVs and salts are different animals <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>After lunch Marcus Ohene, who leads backend engineering for payments and orders, came by with the question everyone else was too polite to ask.</p>
+
+<div class="dialogue">
+  <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>Fine, WINTER40 is off. But I've got encryption code all over <code>payments-svc</code> that takes a "key", an "IV", a "nonce" and sometimes a "salt". Half my engineers think they're four names for the same random blob. Are they?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>They're all bytes and usually random. That's where the family resemblance ends. Each has its own job, its own rule and its own way of going wrong.</div></div>
+</div>
+
+<p>A <b>key</b> is the secret. It is the only value in the system that must stay hidden for the cryptography to work. Its rule: <em>uniformly random, full length, and secret</em>. A 256-bit AES key is 32 bytes straight from a CSPRNG, or derived from another high-entropy secret by a proper key-derivation function (Chapter 4). Never a password, a hash of one, or a hash of a timestamp (password-derived keys need a slow, salted KDF; Chapter 8, SP 800-132).</p>
+
+<p>A <b>nonce</b>, short for "number used once", is a public value fed into an encryption operation alongside the key so that encrypting the same message twice gives different ciphertexts. Its rule: <em>never repeat under the same key</em>. It does not have to be secret. For AES-GCM and ChaCha20-Poly1305 it does not even have to be unpredictable; a simple counter is fine, as long as it never repeats. Break the no-repeat rule once and, as Chapter 5 shows, an attacker can recover plaintext and forge messages.</p>
+
+<p>A fresh nonce is what makes encryption <b>randomized</b>: the same order encrypted twice gives two different ciphertexts, so an observer cannot tell they match. Deterministic encryption gives up that property on purpose so a field can be searched (Chapter 12); it is a deliberate trade-off, and the usual constructions for it are not FIPS-approved modes. And a nonce is not replay protection. An attacker can resend a valid ciphertext with its nonce and it will decrypt perfectly, so freshness needs a timestamp window or a sequence number (Chapters 4 and 11).</p>
+
+<p>An <b>IV</b>, or initialisation vector, is the nonce's older cousin, used by modes like AES-CBC. Its rule is stricter: <em>unique and unpredictable</em>. A CBC IV an attacker can guess before you encrypt enables chosen-plaintext attacks; BEAST (2011) exploited TLS 1.0's use of the previous record's last ciphertext block as the next IV. Libraries often call a nonce parameter "IV" too, so check which property the mode needs.</p>
+
+<p>A <b>salt</b> is a public random value mixed into a password hash or a key derivation so that two users with the same password get different results, and so that an attacker cannot precompute one giant table for everyone. Its rule: <em>unique per secret, random, not secret</em>. Chapter 8 makes salts the hero of the password story; here they are 16 random bytes stored next to the hash.</p>
+
+<figure class="fig art" id="fig-3-4">
+  <svg viewBox="0 0 900 330" role="img" aria-labelledby="t3-4">
+    <title id="t3-4">Four characters: a key in a safe, a single-use ticket for a nonce, a shuffled-deck card for an IV, and a salt shaker with a name tag</title>
+    <rect x="10" y="10" width="205" height="310" rx="18" class="i-violet" opacity="0.25"/>
+    <rect x="232" y="10" width="205" height="310" rx="18" class="i-sun" opacity="0.35"/>
+    <rect x="454" y="10" width="205" height="310" rx="18" class="i-sky" opacity="0.3"/>
+    <rect x="676" y="10" width="214" height="310" rx="18" class="i-mint" opacity="0.35"/>
+    <text x="112" y="42" text-anchor="middle" class="i-text lg">Key</text>
+    <rect x="47" y="70" width="130" height="110" rx="12" class="i-ink"/>
+    <rect x="57" y="80" width="110" height="90" rx="8" class="i-paper"/>
+    <circle cx="90" cy="125" r="16" class="i-sun"/><circle cx="90" cy="125" r="16" class="i-line"/>
+    <rect x="104" y="120" width="44" height="10" rx="3" class="i-sun"/>
+    <rect x="134" y="130" width="6" height="10" class="i-sun"/><rect x="144" y="130" width="4" height="7" class="i-sun"/>
+    <text x="112" y="212" text-anchor="middle" class="i-text">Secret</text>
+    <text x="112" y="232" text-anchor="middle" class="i-text sm">uniform · full length</text>
+    <text x="112" y="250" text-anchor="middle" class="i-text sm">32 bytes from a CSPRNG</text>
+    <text x="112" y="290" text-anchor="middle" class="i-text sm">Leak it = lose everything</text>
+    <text x="334" y="42" text-anchor="middle" class="i-text lg">Nonce</text>
+    <path d="M272 80 h124 v34 a10 10 0 0 0 0 20 v34 h-124 v-34 a10 10 0 0 0 0 -20 z" class="i-coral"/>
+    <path d="M272 80 h124 v34 a10 10 0 0 0 0 20 v34 h-124 v-34 a10 10 0 0 0 0 -20 z" class="i-line"/>
+    <path d="M352 82 v84" class="i-line thin" stroke-dasharray="4 4"/>
+    <text x="312" y="120" text-anchor="middle" class="i-text sm">ADMIT</text>
+    <text x="312" y="136" text-anchor="middle" class="i-text sm">ONE</text>
+    <text x="374" y="128" text-anchor="middle" class="i-text sm">#41</text>
+    <text x="334" y="212" text-anchor="middle" class="i-text">Public</text>
+    <text x="334" y="232" text-anchor="middle" class="i-text sm">never repeat per key</text>
+    <text x="334" y="250" text-anchor="middle" class="i-text sm">counter or random</text>
+    <text x="334" y="290" text-anchor="middle" class="i-text sm">Reuse = Chapter 5 disaster</text>
+    <text x="556" y="42" text-anchor="middle" class="i-text lg">IV (CBC)</text>
+    <rect x="500" y="80" width="70" height="96" rx="8" class="i-paper" transform="rotate(-10 535 128)"/>
+    <rect x="500" y="80" width="70" height="96" rx="8" class="i-line" transform="rotate(-10 535 128)"/>
+    <rect x="530" y="78" width="70" height="96" rx="8" class="i-rose"/>
+    <rect x="530" y="78" width="70" height="96" rx="8" class="i-line"/>
+    <text x="565" y="132" text-anchor="middle" class="i-text lg">?</text>
+    <text x="556" y="212" text-anchor="middle" class="i-text">Public</text>
+    <text x="556" y="232" text-anchor="middle" class="i-text sm">unique AND</text>
+    <text x="556" y="250" text-anchor="middle" class="i-text sm">unpredictable</text>
+    <text x="556" y="290" text-anchor="middle" class="i-text sm">Guessable = BEAST-style bugs</text>
+    <text x="783" y="42" text-anchor="middle" class="i-text lg">Salt</text>
+    <rect x="752" y="96" width="62" height="84" rx="14" class="i-paper"/>
+    <rect x="752" y="96" width="62" height="84" rx="14" class="i-line"/>
+    <path d="M752 108 q31 -30 62 0" class="i-sand"/><path d="M752 108 q31 -30 62 0" class="i-line"/>
+    <circle cx="772" cy="92" r="2.5" class="i-ink"/><circle cx="783" cy="88" r="2.5" class="i-ink"/><circle cx="794" cy="92" r="2.5" class="i-ink"/>
+    <rect x="810" y="130" width="54" height="24" rx="5" class="i-sun"/><rect x="810" y="130" width="54" height="24" rx="5" class="i-line thin"/>
+    <text x="837" y="147" text-anchor="middle" class="i-text sm">user 41</text>
+    <text x="783" y="212" text-anchor="middle" class="i-text">Public</text>
+    <text x="783" y="232" text-anchor="middle" class="i-text sm">unique per secret</text>
+    <text x="783" y="250" text-anchor="middle" class="i-text sm">16 random bytes</text>
+    <text x="783" y="290" text-anchor="middle" class="i-text sm">Missing = one table cracks all</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.4</span> Four random values, four different jobs. Only the key is secret; the other three are public but each has its own non-negotiable rule.</figcaption>
+</figure>
+<p class="fig-discussion">The icons carry the rules. The key lives in a safe because secrecy is its whole job. The nonce is a ticket stub: once torn, never used again with that key, though anyone may read its number. The IV is a face-down card from a fresh deck: public once played, unknowable before. The salt shaker wears a name tag because each user gets their own pinch. When a function asks for "an IV", ask which picture it means.</p>
+
+<h3 id="sizes" class="toc">How many bytes? A table you can defend in review</h3>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Value</th><th>Size</th><th>Property</th><th>Source</th><th>Why that size</th></tr></thead>
+<tbody>
+<tr><td>AES-256 / ChaCha20 key</td><td>32 bytes</td><td>Secret, uniform</td><td>CSPRNG or KDF</td><td>256-bit keys are the modern default; 128-bit AES is still secure today. <span class="tag rec">Author recommendation</span> Prefer 256 for new designs.</td></tr>
+<tr><td>HMAC-SHA-256 key</td><td>32 bytes</td><td>Secret, uniform</td><td>CSPRNG</td><td>Matches the hash output; RFC 2104 suggests at least the output length</td></tr>
+<tr><td>Nonce for the authenticated ciphers of Chapter 5 (AES-GCM, ChaCha20-Poly1305)</td><td>12 bytes</td><td>Unique per key</td><td>CSPRNG (Chapter 5 covers counters)</td><td>96 bits is the size these algorithms are designed for (SP 800-38D, RFC 8439)</td></tr>
+<tr><td>AES-CBC IV</td><td>16 bytes</td><td>Unique, unpredictable</td><td>CSPRNG only</td><td>One AES block</td></tr>
+<tr><td>Password-hash / KDF salt</td><td>16 bytes</td><td>Unique, public</td><td>CSPRNG</td><td>128 bits makes accidental reuse vanishingly unlikely</td></tr>
+<tr><td>Session ID, reset token, API key</td><td>≥ 16 bytes (32 typical)</td><td>Secret, unguessable</td><td>CSPRNG</td><td>OWASP asks for at least 64 bits of entropy for session IDs; 128 bits removes the debate</td></tr>
+<tr><td>Promo / invite / gift code (human-typed)</td><td>≥ 12–16 chars of base32</td><td>Unguessable</td><td>CSPRNG</td><td>60–80 bits plus rate limits; see the worked example below</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="build-tokens" data-toc="Building it right: tokens and codes">Building it right: tokens and codes <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>The fix for <code>promo-svc</code> fits on a sticky note, and the same lines fix Kabir's referral-code helper in <code>identity-svc</code>. He opened that pull request himself, with "my bug, found while fixing WINTER40" in the description. Priya approved it with one comment: <em>"This is the job. Well done."</em></p>
+
+<p>Codes a human reads aloud and types on a phone suit the Crockford base32 alphabet: digits plus capitals without the easily confused I, L, O and U. It has exactly 32 symbols, and 32 divides 256, so (as the modulo-bias box below explains) keeping a random byte's low five bits picks a symbol with no bias at all.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>These snippets are suitable for production as written. Pair them with server-side controls: store a hash of each code (Chapter 4), mark codes single-use in the same database transaction that applies the discount, bind targeted codes to the account they were sent to, and rate-limit redemption attempts per account and per IP.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># promo-svc/app/codes.py  (fixed)
+import secrets
+
+# Crockford base32: 0-9 and A-Z without I, L, O, U  -&gt; exactly 32 symbols
+ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+assert len(ALPHABET) == 32
+
+def new_promo_code(length: int = 16) -&gt; str:
+    """Return a code with length * 5 bits of entropy (80 bits by default)."""
+    # secrets.choice draws from the OS CSPRNG and is free of modulo bias.
+    return "".join(secrets.choice(ALPHABET) for _ in range(length))
+
+def new_reset_token() -&gt; str:
+    """URL-safe token with 256 bits of entropy (32 random bytes)."""
+    return secrets.token_urlsafe(32)
+
+if __name__ == "__main__":
+    code = new_promo_code()
+    print("WINTER40-" + "-".join(code[i:i + 4] for i in range(0, 16, 4)))
+    print(new_reset_token())
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">// Package promo generates unguessable promotion codes.
+package promo
+
+import (
+	"crypto/rand"
+	"encoding/base64"
+)
+
+// Crockford base32: 0-9 and A-Z without I, L, O, U -&gt; exactly 32 symbols.
+const alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+// NewCode returns a code with n*5 bits of entropy (use n &gt;= 16).
+func NewCode(n int) (string, error) {
+	buf := make([]byte, n)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err // fail closed: never fall back to math/rand
+	}
+	for i, b := range buf {
+		buf[i] = alphabet[b&amp;31] // 256 is a multiple of 32, so no modulo bias
+	}
+	return string(buf), nil
+}
+
+// NewResetToken returns a URL-safe token carrying 256 bits of entropy.
+// On Go 1.24+ rand.Text() is a fine alternative (at least 128 bits).
+func NewResetToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">// Cargo.toml: getrandom = "0.3", base64 = "0.22"
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+
+/// Crockford base32: 0-9 and A-Z without I, L, O, U -&gt; exactly 32 symbols.
+const ALPHABET: &amp;[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/// A code with `len * 5` bits of entropy (use len &gt;= 16).
+pub fn new_code(len: usize) -&gt; Result&lt;String, getrandom::Error&gt; {
+    let mut buf = vec![0u8; len];
+    getrandom::fill(&amp;mut buf)?; // OS CSPRNG; returns Err instead of guessing
+    // 256 is a multiple of 32, so masking to 5 bits is unbiased.
+    Ok(buf.iter().map(|b| ALPHABET[(b &amp; 31) as usize] as char).collect())
+}
+
+/// URL-safe token carrying 256 bits of entropy.
+pub fn new_reset_token() -&gt; Result&lt;String, getrandom::Error&gt; {
+    let mut b = [0u8; 32];
+    getrandom::fill(&amp;mut b)?;
+    Ok(URL_SAFE_NO_PAD.encode(b))
+}
+
+fn main() -&gt; Result&lt;(), getrandom::Error&gt; {
+    println!("{}", new_code(16)?);
+    println!("{}", new_reset_token()?);
+    Ok(())
+}
+</code></pre></div>
+</div>
+
+<p>When the random source fails, every version returns an error and stops. The worst version of this I ever reviewed wrapped <code>os.urandom</code> in a <code>try</code> with the comment <code># urandom fails in some containers</code> and fell back to <code>random.random()</code>. That one <code>except</code> block undid every other security decision in the service.</p>
+
+<h3 id="promo-maths" class="toc">How long should a promo code be?</h3>
+
+<p>Kabir's next question was the right one: "Is sixteen characters overkill for something people type in?" Defend the answer with numbers.</p>
+
+<p>Suppose 200,000 valid codes are alive at once and an attacker guesses against checkout. With 8 characters of real base32 entropy (40 bits), each guess hits with probability 200,000 / 2<sup>40</sup>, about 1 in 5.5 million. A modest botnet making a billion guesses over a long weekend would expect around 180 free discounts, a line item in next month's fraud report. With 16 characters (80 bits), the same billion guesses expect about 1.7 × 10<sup>−10</sup> hits.</p>
+
+<p>Rate limiting helps at 40 bits but is fragile: limits get relaxed during sales, attackers rotate IPs, and new endpoints forget the limiter. My rule of thumb <span class="tag rec">Author recommendation</span>: anything a human types gets at least 60 bits plus rate limits; anything a machine handles (link tokens, API keys, session IDs) gets 128 bits or more. Grouped in fours, as in <code>WINTER40-7KQX-PD4M-R2HN-8VTC</code>, sixteen characters stop feeling long.</p>
+
+<div class="mistake"><span class="bt">Common mistake: modulo bias</span>
+<p>The tempting way to pick a character from a 36-symbol alphabet (A–Z plus 0–9) is <code>alphabet[random_byte % 36]</code>. But 256 is not a multiple of 36: 256 = 7 × 36 + 4. The first four symbols each come up 8 times in 256 and the other 32 only 7 times: a 14% preference for <code>A</code>–<code>D</code>. For a promo code the damage is small; for a signature nonce, biases like this are what lattice attacks feed on (Book 2, Chapter 8). Use bias-free helpers (<code>secrets.choice</code>, <code>secrets.randbelow</code>, Go's <code>rand.Int</code>), an alphabet whose size divides 256, or rejection sampling: discard bytes of 252 or above, then take the rest mod 36.</p>
+</div>
+
+<h3 id="uuid" class="toc">UUIDv4 is an identifier, not a secret</h3>
+
+<p>Aiko Tanaka (she/her), the mobile lead, wandered over when she heard the word "token". NexaGo's locker-pickup links used <code>https://go.nexasphere.example/pickup/{uuid4}</code>. Same mistake?</p>
+
+<p>A close cousin. A version 4 UUID (RFC 9562, which replaced RFC 4122 in 2024) has 122 random bits and 6 fixed bits. Filled from a CSPRNG, it is very hard to guess. The catch is "filled from a CSPRNG": RFC 9562 §6.9 says implementations <em>should</em> use one, not must, and §8 states that UUIDs must not be used as security capabilities. Some older libraries used ordinary PRNGs. UUIDv7, popular as a time-sortable database key, puts a 48-bit millisecond timestamp in front, leaving up to 74 bits of randomness (RFC 9562 lets implementations spend some on sub-millisecond precision or a counter) and broadcasting when the record was created.</p>
+
+<div class="callout warn"><span class="ct">Rule</span>
+<p>Use UUIDs to <em>name</em> things and <code>secrets.token_urlsafe(32)</code> or equivalent to <em>authorise</em> them. A URL that grants access on its own (pickup link, password reset, invoice download) is a bearer secret: CSPRNG token, expiry, ideally single use. Aiko's pickup links got a 32-byte token alongside the UUID, and the UUID stayed as the database key.</p>
+</div>
+
+<h2 id="build-keys" data-toc="Building it right: keys, nonces and salts">Building it right: keys, nonces and salts <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Marcus wanted one snippet his team could copy for the boring cases: make a key, a nonce, a salt. The key is generated once and handed to a secrets manager or NexaKMS, never per request and never into source control (the next section is about where it lives). Key management proper is Chapter 12 and Book 3. Here we care about birth: the right number of bytes from the right source.</p>
+
+<div class="callout edu"><span class="ct">Educational code — key handling simplified</span><p>Real keys come from NexaKMS or a secrets manager (Chapter 12); the seal/open helpers are production-shaped.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># pip install cryptography
+import os
+import secrets
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+key = AESGCM.generate_key(bit_length=256)   # 32 bytes from os.urandom
+salt = secrets.token_bytes(16)              # per-user salt for a KDF / password hash
+aad = b"orders-svc|v1"                      # context, authenticated not encrypted
+
+def seal(key: bytes, plaintext: bytes, aad: bytes) -&gt; bytes:
+    nonce = os.urandom(12)                  # fresh 96-bit nonce per message
+    return nonce + AESGCM(key).encrypt(nonce, plaintext, aad)
+
+def open_(key: bytes, blob: bytes, aad: bytes) -&gt; bytes:
+    nonce, ct = blob[:12], blob[12:]
+    return AESGCM(key).decrypt(nonce, ct, aad)   # raises InvalidTag if tampered
+
+blob = seal(key, b"order 88412: 2 x headphones", aad)
+assert open_(key, blob, aad) == b"order 88412: 2 x headphones"
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">package main
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log"
+)
+
+func randomBytes(n int) ([]byte, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+func seal(key, plaintext, aad []byte) ([]byte, error) {
+	block, err := aes.NewCipher(key) // 32-byte key selects AES-256
+	if err != nil {
+		return nil, err
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	nonce, err := randomBytes(aead.NonceSize()) // 12 bytes
+	if err != nil {
+		return nil, err
+	}
+	return aead.Seal(nonce, nonce, plaintext, aad), nil // nonce || ciphertext || tag
+}
+
+func open(key, blob, aad []byte) ([]byte, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	if len(blob) &lt; aead.NonceSize() {
+		return nil, errors.New("ciphertext too short")
+	}
+	return aead.Open(nil, blob[:aead.NonceSize()], blob[aead.NonceSize():], aad)
+}
+
+func main() {
+	key, err := randomBytes(32)
+	if err != nil {
+		log.Fatal(err) // no key without a working CSPRNG: fail closed
+	}
+	salt, err := randomBytes(16)
+	if err != nil {
+		log.Fatal(err)
+	}
+	aad := []byte("orders-svc|v1")
+	blob, err := seal(key, []byte("order 88412: 2 x headphones"), aad)
+	if err != nil {
+		panic(err)
+	}
+	pt, err := open(key, blob, aad)
+	fmt.Println(string(pt), err, len(salt))
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">// Cargo.toml: aes-gcm = "0.10", getrandom = "0.3"
+use aes_gcm::aead::{Aead, KeyInit, Payload};
+use aes_gcm::{Aes256Gcm, Key, Nonce};
+
+fn random_array&lt;const N: usize&gt;() -&gt; Result&lt;[u8; N], getrandom::Error&gt; {
+    let mut b = [0u8; N];
+    getrandom::fill(&amp;mut b)?;
+    Ok(b)
+}
+
+fn seal(key: &amp;[u8; 32], pt: &amp;[u8], aad: &amp;[u8]) -&gt; Vec&lt;u8&gt; {
+    let cipher = Aes256Gcm::new(Key::&lt;Aes256Gcm&gt;::from_slice(key));
+    let nonce: [u8; 12] = random_array().expect("OS RNG unavailable");
+    let ct = cipher
+        .encrypt(Nonce::from_slice(&amp;nonce), Payload { msg: pt, aad })
+        .expect("encryption failure");
+    [nonce.as_slice(), ct.as_slice()].concat() // nonce || ciphertext || tag
+}
+
+fn open(key: &amp;[u8; 32], blob: &amp;[u8], aad: &amp;[u8]) -&gt; Option&lt;Vec&lt;u8&gt;&gt; {
+    if blob.len() &lt; 12 {
+        return None;
+    }
+    let (nonce, ct) = blob.split_at(12);
+    let cipher = Aes256Gcm::new(Key::&lt;Aes256Gcm&gt;::from_slice(key));
+    cipher.decrypt(Nonce::from_slice(nonce), Payload { msg: ct, aad }).ok()
+}
+
+fn main() {
+    let key: [u8; 32] = random_array().expect("OS RNG unavailable");
+    let _salt: [u8; 16] = random_array().expect("OS RNG unavailable");
+    let aad = b"orders-svc|v1";
+    let blob = seal(&amp;key, b"order 88412: 2 x headphones", aad);
+    assert_eq!(open(&amp;key, &amp;blob, aad).unwrap(), b"order 88412: 2 x headphones");
+}
+</code></pre></div>
+</div>
+
+<p>You have just used AES-GCM before Chapter 5 introduces it, on purpose. Only the shape matters for now, and nothing in it comes from the clock:</p>
+
+<ul>
+  <li>the key comes from the CSPRNG once and then lives somewhere safe;</li>
+  <li>a fresh nonce comes from the CSPRNG for every message and travels in the clear, in front of the ciphertext;</li>
+  <li>the salt is random and stored next to whatever it salts;</li>
+  <li>the context string <code>orders-svc|v1</code> is authenticated but not encrypted, so a blob sealed for one purpose does not open for another.</li>
+</ul>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Nonce bugs that keep turning up in review, roughly in order of how often:</p>
+<ul>
+  <li>a constant (<code>nonce = b"\x00" * 12</code>) "because the key is random anyway";</li>
+  <li>a nonce derived from a hash of the plaintext, so identical messages get identical nonces;</li>
+  <li>a nonce from <code>time.Now().UnixNano()</code>, which collides on busy hosts and across machines;</li>
+  <li>a counter kept in memory and reset to zero when the pod restarts;</li>
+  <li>one random nonce generated at start-up, stored in a struct field and reused for every message.</li>
+</ul>
+<p>Each one lets an attacker unpick AES-GCM.</p>
+</div>
+
+<p>Marcus asked the obvious follow-up: would a counter be simpler than random nonces? "Maybe," Priya said. "It depends how many messages you send under one key and what happens when a pod restarts. That is a Chapter 5 question. Today the rule is one line: a nonce never repeats under a key."</p>
+
+<h3 id="birthday" class="toc">The birthday bound: random values collide sooner than you think</h3>
+
+<p>How many people need to be in a room before there is a better-than-even chance that two share a birthday? Most people guess somewhere near half of 365. The answer is 23, and the surprise has a name, the <b>birthday paradox</b>. It matters here because every random identifier, token and nonce you generate is a birthday in a very large year.</p>
+
+<p>You are not asking whether anyone shares <em>your</em> birthday. You are asking whether <em>any pair</em> in the room matches, and the number of pairs grows with the square of the number of people: twenty-three people make 253 pairs. Draw q random values of b bits each and the chance that some pair collides is approximately</p>
+
+<p style="text-align:center;font-family:var(--font-mono)">P(collision) ≈ q<sup>2</sup> / 2<sup>b+1</sup></p>
+
+<p>while that probability is small. A collision becomes likely once q nears 2<sup>b/2</sup>, the square root of the space. For 64-bit random IDs that is about 2<sup>32</sup>, roughly four billion values. For 96-bit values it is about 2<sup>48</sup>, and for 128-bit values 2<sup>64</sup>, far more than any service will ever generate. Chapter 5 turns this arithmetic into a per-key limit for nonces and shows why NIST sets that limit well short of the point where a collision becomes likely. Here the lesson is about identifiers: if uniqueness matters, 64 random bits will not last at scale.</p>
+
+<figure class="fig" id="fig-3-5">
+  <svg viewBox="0 0 960 360" role="img" aria-labelledby="t3-6">
+    <title id="t3-6">Collision probability against the number of random values drawn, for 64-bit, 96-bit and 128-bit values</title>
+    <path class="d-flow" d="M80 300 H890"/>
+    <path class="d-flow" d="M80 300 V30"/>
+    <text class="d-small" x="80" y="320" text-anchor="middle">2^0</text>
+    <text class="d-small" x="240" y="320" text-anchor="middle">2^16</text>
+    <text class="d-small" x="400" y="320" text-anchor="middle">2^32</text>
+    <text class="d-small" x="560" y="320" text-anchor="middle">2^48</text>
+    <text class="d-small" x="720" y="320" text-anchor="middle">2^64</text>
+    <text class="d-small" x="880" y="320" text-anchor="middle">2^80</text>
+    <text class="d-label" x="485" y="345" text-anchor="middle">number of random values drawn under one key (log scale)</text>
+    <text class="d-small" x="70" y="304" text-anchor="end">0</text>
+    <text class="d-small" x="70" y="174" text-anchor="end">0.5</text>
+    <text class="d-small" x="70" y="44" text-anchor="end">1</text>
+    <path class="d-flow dash" d="M80 170 H890"/>
+    <path class="d-attack" d="M80,300 L362,299 L365,299 L368,299 L370,298 L372,297 L375,296 L378,294 L380,292 L382,289 L385,284 L388,278 L390,269 L392,258 L395,242 L398,223 L400,198 L402,168 L405,136 L408,103 L410,75 L412,55 L415,45 L418,41 L880,40" data-tip="64-bit values: collisions likely after about 2^32 draws"/>
+    <path class="d-keyflow" d="M80,300 L522,299 L525,299 L528,299 L530,298 L532,297 L535,296 L538,294 L540,292 L542,289 L545,284 L548,278 L550,269 L552,258 L555,242 L558,223 L560,198 L562,168 L565,136 L568,103 L570,75 L572,55 L575,45 L578,41 L880,40" data-tip="96-bit values: collisions likely after about 2^48 draws"/>
+    <path class="d-okflow" d="M80,300 L682,299 L685,299 L688,299 L690,298 L692,297 L695,296 L698,294 L700,292 L702,289 L705,284 L708,278 L710,269 L712,258 L715,242 L718,223 L720,198 L722,168 L725,136 L728,103 L730,75 L732,55 L735,45 L738,41 L880,40" data-tip="128-bit values: collisions likely after about 2^64 draws"/>
+    <text class="d-attack-text" x="330" y="90" text-anchor="end">64-bit</text>
+    <text class="d-key-text" x="590" y="100">96-bit</text>
+    <text class="d-ok-text" x="748" y="140">128-bit</text>
+    <path class="d-boundary" d="M400 300 V30" data-tip="2^32 draws: a 64-bit value is already at risk, a 96-bit value is still at about 2^-33"/>
+    <rect class="d-box bad" x="415" y="190" width="125" height="62" rx="6"/>
+    <text class="d-attack-text" x="477" y="210" text-anchor="middle">2^32 draws</text>
+    <text class="d-small" x="477" y="228" text-anchor="middle">64-bit: at risk</text>
+    <text class="d-small" x="477" y="244" text-anchor="middle">96-bit: ≈ 2^-33</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.5</span> The birthday curve. Each extra 32 bits of value size pushes the cliff 2<sup>16</sup> times further out (16 steps right on the log axis).</figcaption>
+</figure>
+<p class="fig-discussion">Each curve is flat for a long way, then climbs suddenly near the square root of its space. A 64-bit random identifier (red) starts colliding after a few billion values, so use 96 bits or more where uniqueness matters and 128 for tokens. (Guessing resistance for rate-limited, human-typed codes is a separate calculation; see the promo-code section.) The dashed vertical line marks 2<sup>32</sup> draws. The 96-bit curve is still flat there, and that gap is the margin Chapter 5 builds on.</p>
+
+<p>Try the numbers yourself. Choose a value size and slide the number of values drawn:</p>
+
+<div class="widget" id="w-bday"></div>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Does anything at NexaSphere really produce four billion random values?</div></div>
+  <div class="line"><span class="who nadia">NP</span><div class="say"><b class="name">Nadia</b>My pipeline did. We tagged every event with a random 64-bit request ID. At about 400 million events a day, the odds of a first duplicate pass fifty-fifty after twelve days, and two unrelated requests get joined into one trace. Nobody notices until a dashboard turns strange.</div></div>
+</div>
+
+<h3 id="vm-containers" class="toc">Clones, snapshots and containers: when randomness gets copied</h3>
+
+<p>Diego Alvarez (he/him), who runs the platform team, had been listening from the next desk. "You're all assuming the random generator's state is unique," he said. "On my side of the house, we copy machines for a living."</p>
+
+<p>He is right. A CSPRNG is only unpredictable if its state is unique to one running instance. Anything that copies the state copies the future output:</p>
+
+<ul>
+  <li><b>VM snapshots and clones.</b> Restore one snapshot twice and both copies wake with identical generator state, producing the same bytes until fresh entropy arrives. Linux 5.18+ reseeds at once when the hypervisor signals a clone through a VM Generation ID device, where the platform provides one.</li>
+  <li><b>Userspace generators after <code>fork()</code>.</b> Seed your own generator, then fork workers, and every worker may get the same stream. <code>getrandom()</code> and modern OpenSSL handle forks; a hand-rolled generator does not.</li>
+  <li><b>Serverless snapshots.</b> AWS Lambda SnapStart and similar platforms resume functions from a memory snapshot, so anything random generated during initialisation is shared by every resumed copy.</li>
+  <li><b>Golden images.</b> Keys generated while building an image are baked into every machine started from it, such as SSH host keys in a VM template.</li>
+  <li><b>First boot of small devices.</b> A device that makes keys seconds after power-on, before collecting entropy, can produce the same key as thousands of siblings. Samir's NexaLocker team has a procedure for this (Book 4).</li>
+</ul>
+
+<div class="layer-toggles" data-target="svg-c3-clone" data-exclusive>
+  <button data-layer="bad">Cloned state</button>
+  <button data-layer="good" data-off>The fix</button>
+</div>
+<figure class="fig" id="fig-3-6">
+  <svg id="svg-c3-clone" viewBox="0 0 960 380" role="img" aria-labelledby="t3-7">
+    <title id="t3-7">A golden image with generator state is cloned into two instances that emit the same random bytes; the fix layer shows fresh kernel randomness and first-boot key generation</title>
+    <defs>
+      <marker id="c3-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="c3-arr3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+      <marker id="c3-arr3o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect class="d-box store" x="30" y="130" width="220" height="110" rx="10" data-tip="VM template, container image built with secrets inside, or a warmed-up function snapshot"/>
+    <text class="d-text" x="140" y="162" text-anchor="middle">golden image / snapshot</text>
+    <text class="d-small" x="140" y="186" text-anchor="middle">generator state S</text>
+    <text class="d-small" x="140" y="204" text-anchor="middle">SSH host key K</text>
+    <text class="d-small" x="140" y="222" text-anchor="middle">cached ID prefix P</text>
+    <rect class="d-box" x="380" y="50" width="200" height="80" rx="10"/>
+    <text class="d-text" x="480" y="82" text-anchor="middle">instance A</text>
+    <text class="d-small" x="480" y="104" text-anchor="middle">restored from snapshot</text>
+    <rect class="d-box" x="380" y="250" width="200" height="80" rx="10"/>
+    <text class="d-text" x="480" y="282" text-anchor="middle">instance B</text>
+    <text class="d-small" x="480" y="304" text-anchor="middle">restored from snapshot</text>
+    <path class="d-flow" d="M250 165 C 310 150, 320 95, 376 92" marker-end="url(#c3-arr3)"/>
+    <path class="d-flow" d="M250 205 C 310 220, 320 285, 376 288" marker-end="url(#c3-arr3)"/>
+    <g class="layer" data-layer="bad">
+      <rect class="d-box bad" x="680" y="50" width="250" height="80" rx="10" data-tip="Same state in, same bytes out"/>
+      <text class="d-attack-text" x="805" y="82" text-anchor="middle">next(): 9f 3a 61 c0 ...</text>
+      <text class="d-small" x="805" y="104" text-anchor="middle">same key K, same prefix P</text>
+      <rect class="d-box bad" x="680" y="250" width="250" height="80" rx="10" data-tip="Identical output: duplicate nonces, duplicate tokens, duplicate keys"/>
+      <text class="d-attack-text" x="805" y="282" text-anchor="middle">next(): 9f 3a 61 c0 ...</text>
+      <text class="d-small" x="805" y="304" text-anchor="middle">same key K, same prefix P</text>
+      <path class="d-attack" d="M580 90 H676" marker-end="url(#c3-arr3a)"/>
+      <path class="d-attack" d="M580 290 H676" marker-end="url(#c3-arr3a)"/>
+      <text class="d-attack-text" x="805" y="190" text-anchor="middle">identical "random" output</text>
+    </g>
+    <g class="layer" data-layer="good">
+      <rect class="d-box good" x="680" y="40" width="250" height="100" rx="10" data-tip="Ask the kernel every time; VM Generation ID lets the kernel reseed after a clone"/>
+      <text class="d-ok-text" x="805" y="66" text-anchor="middle">getrandom() on every call</text>
+      <text class="d-small" x="805" y="88" text-anchor="middle">kernel reseeds (vmgenid, virtio-rng)</text>
+      <text class="d-small" x="805" y="106" text-anchor="middle">host key made at first boot</text>
+      <text class="d-small" x="805" y="124" text-anchor="middle">no secrets in the image</text>
+      <rect class="d-box good" x="680" y="240" width="250" height="100" rx="10"/>
+      <text class="d-ok-text" x="805" y="266" text-anchor="middle">distinct output per instance</text>
+      <text class="d-small" x="805" y="288" text-anchor="middle">instance IDs assigned at start</text>
+      <text class="d-small" x="805" y="306" text-anchor="middle">by a coordinator, not baked in</text>
+      <text class="d-small" x="805" y="324" text-anchor="middle">SnapStart: re-generate after restore</text>
+      <path class="d-okflow" d="M580 90 H676" marker-end="url(#c3-arr3o)"/>
+      <path class="d-okflow" d="M580 290 H676" marker-end="url(#c3-arr3o)"/>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.6</span> Copying a machine copies its future. Switch between the cloned-state failure and the fix.</figcaption>
+</figure>
+<p class="fig-discussion">The fix layer is a list of habits. Ask the kernel for randomness at the moment you need it; keep secrets out of images; create per-instance identities at first boot; hand out instance IDs from a coordinator at start-up. Ordinary Kubernetes containers share the host kernel, so <code>getrandom()</code> in a pod is the host's CSPRNG (sandboxed runtimes differ; see the Expert corner). The container risk is secrets or generator state baked in at build time.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Diego's platform checklist: scan every VM image for private keys at build time; create host keys and instance certificates at first boot; expose <code>virtio-rng</code> and VM Generation ID where supported; regenerate random material in a SnapStart post-restore hook; generate nothing before the kernel reports its generator initialised.</p>
+</div>
+
+<h3 id="testing" class="toc">Testing randomness (and what tests cannot tell you)</h3>
+
+<p>Kabir's instinct after all this was to add a statistical test suite to CI. Priya stopped him, kindly.</p>
+
+<p>Statistical test suites such as NIST SP 800-22 and dieharder help people <em>building</em> generators and are almost useless for application code. Output from the Debian OpenSSL bug of 2006 to 2008 would have sailed through them: each key looked perfectly random, yet there were only 32,768 possible keys for each key type, size and CPU architecture. A time-seeded Mersenne Twister passes too. Statistical tests catch a generator that returns all zeros, never one that is predictable.</p>
+
+<p>What you <em>can</em> test is the wiring: that your code calls the blessed source, produces the right size and format, never returns duplicates in a large sample, and fails closed when the source fails. Then you back it up with static analysis that forbids the wrong source.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>The tests and the Semgrep rule below are meant to be used as written. Keep the exemption comment mandatory.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button><button>Semgrep</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># tests/test_codes.py  (pytest)
+import secrets
+import pytest
+from app import codes
+
+def test_codes_are_well_formed_and_distinct():
+    sample = [codes.new_promo_code() for _ in range(20_000)]
+    assert len(set(sample)) == len(sample)            # 80-bit codes never collide here
+    assert all(len(c) == 16 and set(c) &lt;= set(codes.ALPHABET) for c in sample)
+
+def test_fails_closed_when_rng_fails(monkeypatch):
+    def broken(*args, **kwargs):
+        raise OSError("entropy source unavailable")
+    monkeypatch.setattr(secrets, "choice", broken)
+    with pytest.raises(OSError):
+        codes.new_promo_code()                        # no silent fallback
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">package promo
+
+import "testing"
+
+func TestCodesWellFormedAndDistinct(t *testing.T) {
+	seen := make(map[string]struct{}, 20000)
+	for i := 0; i &lt; 20000; i++ {
+		c, err := NewCode(16)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(c) != 16 {
+			t.Fatalf("bad length %d", len(c))
+		}
+		if _, dup := seen[c]; dup {
+			t.Fatalf("duplicate code %q", c)
+		}
+		seen[c] = struct{}{}
+	}
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn codes_are_well_formed_and_distinct() {
+        let mut seen = HashSet::new();
+        for _ in 0..20_000 {
+            let c = new_code(16).expect("OS RNG");
+            assert_eq!(c.len(), 16);
+            assert!(c.bytes().all(|b| ALPHABET.contains(&amp;b)));
+            assert!(seen.insert(c), "duplicate code");
+        }
+    }
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-yaml"># .semgrep/randomness.yml  (enforces CADR-B1-03 in CI)
+rules:
+  - id: nexa-python-insecure-random
+    languages: [python]
+    severity: ERROR
+    message: "random.* is not a CSPRNG. Use the secrets module (CADR-B1-03)."
+    patterns:
+      - pattern: random.$FUNC(...)
+      - pattern-not: random.SystemRandom(...)
+  - id: nexa-go-math-rand
+    languages: [go]
+    severity: ERROR
+    message: "math/rand is not a CSPRNG. Use crypto/rand (CADR-B1-03)."
+    pattern-either:
+      - pattern: import "math/rand"
+      - pattern: import "math/rand/v2"
+</code></pre></div>
+</div>
+
+<p>The Semgrep rule is the part that changes behaviour. Tests check the code you remembered to test; a CI rule checks the code someone writes next year at 11 p.m. before a sale. Teams that need a fast PRNG (load generators, retry jitter, shuffling a carousel) get a reviewed exemption with a comment saying why the value is not security-relevant.</p>
+
+<h2 id="custody" data-toc="Building it right: where keys live">Building it right: where keys live <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>A key made correctly still has to live somewhere, and Kabir's afternoon showed how quickly that goes wrong. To run the seal and open demo he had put its 32-byte key in <code>lab/.env</code> and committed it, "just for the lab". Diego's secret scanner answered within a minute of the push:</p>
+
+<pre><code class="nohighlight">gitleaks  generic-api-key  lab/.env:2  commit 9c1d7e3  author kabir.sethi  pushed 14:07:52</code></pre>
+
+<p>Kabir's first move was <code>git rm</code> and a new commit. Diego stopped him. "Deleting the file changes nothing. The key is in history, in the CI cache, in every clone, and in the fork of anyone who pulled in the last minute. Rotate first. Then clean up. Then write down what happened." It was only a demo key and the rotation took ninety seconds, but Priya made him put the three steps on the whiteboard anyway.</p>
+
+<h3 id="secret-zero" class="toc">Secret zero and the places a key can sit</h3>
+
+<p>Every service needs one credential before it can fetch any other. That bootstrap problem has a name, <b>secret zero</b>, and the best answer is to have no long-lived password at all: the platform vouches for the workload (a cloud IAM role, a Kubernetes service-account identity) and hands it short-lived access. Where that is not possible, use a file or an injected value that the build never saw. Book 3 builds the full picture; this table is the version for a code review. <span class="tag rec">Author recommendation</span></p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Where the key sits</th><th>Verdict</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>Source code, a committed <code>.env</code>, a default such as <code>os.environ.get("KEY", "dev-secret")</code></td><td>Never</td><td>Lives on in history, forks and CI logs. A default quietly becomes the production key the day the variable goes missing.</td></tr>
+<tr><td>Container image layer or build argument</td><td>Never</td><td>Anyone who can pull the image can read it (<code>docker history</code>), and images get copied everywhere.</td></tr>
+<tr><td>Environment variable</td><td>Low-value settings only</td><td>Visible to anyone who can inspect the process or container, inherited by child processes, and often dumped into crash reports.</td></tr>
+<tr><td>File on a memory-backed mount, mode <code>0400</code>, owned by the service user</td><td>Good default</td><td>Not in the image or the environment, and rotated by replacing one file.</td></tr>
+<tr><td>Secrets manager or KMS, fetched at start-up with the workload's own identity</td><td>Best</td><td>Central audit and rotation, and the key never touches disk. Book 3 covers the operations.</td></tr>
+<tr><td>CI/CD pipeline</td><td>Short-lived federated credentials over stored keys</td><td>A leaked build log or a forked pipeline should hand an attacker nothing that is still valid an hour later.</td></tr>
+</tbody>
+</table></div>
+
+<p>The loader below implements the fourth row. Notice what is missing: any default value. A key that cannot be read is a fatal error, never a reason to fall back to something that works.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Suitable as written on Linux and macOS; Windows does not report POSIX modes. In Kubernetes set <code>defaultMode: 0400</code> on the secret volume. A pod-level <code>fsGroup</code> adds group read access to mounted secret files, so if you use one, relax the mask on purpose rather than by accident.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># keyfile.py: load a 32-byte key from a mounted secret file, or refuse to start
+import os
+
+def load_key(path: str, length: int = 32) -&gt; bytes:
+    fd = os.open(path, os.O_RDONLY)           # no default value: a missing file is fatal
+    try:
+        if os.fstat(fd).st_mode &amp; 0o077:      # POSIX modes: owner-only, like 0400
+            raise PermissionError(f"{path}: key file must be private to its owner")
+        key = os.read(fd, length + 1)         # one byte too many exposes a wrong-size file
+    finally:
+        os.close(fd)
+    if len(key) != length:
+        raise ValueError(f"{path}: expected {length} bytes, got {len(key)}")
+    return key
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">package keyfile
+
+import (
+	"fmt"
+	"io"
+	"os"
+)
+
+// Load reads an n-byte key from a mounted secret file, or fails. There is no default.
+func Load(path string, n int) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if fi.Mode().Perm()&amp;0o077 != 0 { // POSIX modes: owner-only, like 0400
+		return nil, fmt.Errorf("%s: key file must be private to its owner", path)
+	}
+	key, err := io.ReadAll(io.LimitReader(f, int64(n)+1)) // one byte too many exposes a wrong-size file
+	if err != nil {
+		return nil, err
+	}
+	if len(key) != n {
+		return nil, fmt.Errorf("%s: expected %d bytes, got %d", path, n, len(key))
+	}
+	return key, nil
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">// Unix only: std::os::unix exposes the permission bits.
+use std::fs::File;
+use std::io::{self, Read};
+use std::os::unix::fs::PermissionsExt;
+
+/// Load a 32-byte key from a mounted secret file, or fail. There is no default.
+pub fn load_key(path: &amp;str) -&gt; io::Result&lt;[u8; 32]&gt; {
+    let mut f = File::open(path)?;
+    if f.metadata()?.permissions().mode() &amp; 0o077 != 0 {
+        return Err(io::Error::new(io::ErrorKind::PermissionDenied, "key file must be private to its owner"));
+    }
+    let mut buf = Vec::with_capacity(33);
+    f.by_ref().take(33).read_to_end(&amp;mut buf)?; // one byte too many exposes a wrong-size file
+    <[u8; 32]>::try_from(buf.as_slice())
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "key file must hold exactly 32 bytes"))
+}
+</code></pre></div>
+</div>
+
+<div class="plain"><span class="bt">A key has a life</span>
+<p>NIST SP 800-57 gives every key the same short biography. <span class="tag est">Established</span> It is generated but not yet in use (<em>pre-activation</em>), then <em>active</em> and protecting new data, then <em>deactivated</em>: retired, allowed to decrypt or verify what it already protected, never to protect anything new. At the end it is <em>destroyed</em>. Rotation is the move from active to deactivated with a new key activated beside it. <em>Compromised</em> is a different door. Everything the key protected is now readable or forgeable by someone else, so the data is re-protected or re-issued and the old key never comes back. Chapter 14's review checklist asks whether that rotation has ever been rehearsed, and Book 3 builds the full key-compromise runbook.</p>
+</div>
+
+<p>One last question is what the process does with the key once it has it. Keep it out of logs, error messages and <code>repr()</code> output, turn off core dumps for services that hold keys, and wipe the buffer when you are done, as far as the language lets you. That is not very far in some of them. A Python <code>bytes</code> object is immutable and cannot be wiped (a <code>bytearray</code> can, though copies may already exist), Go lets you overwrite a slice but not the copies made by a string conversion, and Rust's <code>zeroize</code> crate overwrites on drop. Treat all of it as shrinking the window, not closing it.</p>
+
+<h2 id="expert" data-toc="Expert corner: standards, history and the review checklist">Expert corner: standards, history and the review checklist <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>On Thursday Priya ran a lunchtime session for the senior engineers who review everyone else's code. Kabir sat at the back, taking notes.</p>
+
+<h3 id="drbg-standards" class="toc">How the standards fit together</h3>
+
+<p>NIST describes a complete random bit generator in three layers. An <b>entropy source</b> (SP 800-90B) digitises physical noise, health-tests it and conservatively estimates its min-entropy. A <b>DRBG</b> (SP 800-90A Rev.1) expands that seed, reseeding at defined intervals. SP 800-90C chains the two. Under FIPS 140-3 the cryptography must run inside a validated module, and that module must use an approved DRBG seeded by a validated entropy source. SP 800-38D also expects AES-GCM IVs to be generated inside that module, a rule that shapes API design in Chapter 13 and Book 3. Go 1.24 and later ship a native FIPS 140-3 module, and its first version holds CMVP certificate #5247 (issued in 2026); later module versions are validated separately, so check which one your toolchain pins before you claim compliance. In FIPS mode <code>crypto/rand</code> draws from an SP 800-90A DRBG seeded by the operating system.</p>
+
+<p>Revision 1 of SP 800-90A (2015) has a missing member. <b>Dual_EC_DRBG</b> appeared in the original SP 800-90 (2006) and again in SP 800-90A (January 2012). Cryptographers had criticised it since 2006–2007: slow, biased, and built on two unexplained constants whose secret relationship would let its holder predict output. NIST withdrew it after the 2013 disclosures. In December 2015 Juniper disclosed unauthorised code in ScreenOS; analysis showed its Dual_EC constant had been changed, letting whoever held the matching secret decrypt VPN traffic. Juniper shows why a generator is a trust anchor: prefer designs whose constants nobody had to choose.</p>
+
+<h3 id="linux-rng" class="toc">The Linux kernel generator, briefly</h3>
+
+<p>Enough history to spot stale advice: <code>getrandom(2)</code> arrived in 3.17 (2014); a ChaCha20 output generator in 4.8; non-blocking <code>/dev/random</code> after initialisation in 5.6 (2020); Jason Donenfeld's 5.17–5.18 rewrite (2022) brought BLAKE2s extraction and VM Generation ID reseeding; a vDSO <code>getrandom()</code> came in 6.11. Tips such as "use <code>/dev/random</code>, it is safer" or "check <code>entropy_avail</code> before making keys" belong to older kernels.</p>
+
+<h3 id="ecdsa-nonce" class="toc">Preview: when a nonce is also a secret</h3>
+
+<p>ECDSA, which we meet properly in Chapter 7, is the important exception to "nonces are public". Each signature uses a per-signature value <code>k</code>, also called a nonce, that must be <em>unique, secret and uniformly random</em>. Reuse it for two signatures and simple algebra yields the private key; that is how the PlayStation 3 signing key fell in 2010. Leaking even a few bits of <code>k</code> per signature, through bias or timing, lets lattice techniques recover the key over many signatures (Book 2).</p>
+
+<p>Modern practice removes this randomness dependency entirely. RFC 6979 derives ECDSA's <code>k</code> deterministically from the private key and the message hash using HMAC_DRBG, and Ed25519 (RFC 8032) is deterministic by design. In signing-code review, "where does <code>k</code> come from?" is one of the first questions.</p>
+
+<h3 id="history" class="toc">A short history of randomness going wrong</h3>
+
+<div class="timeline">
+  <div class="tl-item"><h4>1995 · Netscape SSL <span class="tag hist">Historical</span></h4><p>Ian Goldberg and David Wagner showed Netscape seeded its SSL key generator from the time of day and process IDs; session keys fell in minutes. WINTER40, thirty-one years early.</p></div>
+  <div class="tl-item"><h4>2008 · Debian OpenSSL, CVE-2008-0166 <span class="tag hist">Historical</span></h4><p>A 2006 packaging change, made to silence a memory-checker warning, left the process ID as nearly the only input to OpenSSL's generator on Debian and Ubuntu: 32,768 possible keys per type and size. Two years of keys had to be regenerated and blocklisted.</p></div>
+  <div class="tl-item"><h4>2012 · "Mining your Ps and Qs" <span class="tag hist">Historical</span></h4><p>Heninger, Durumeric, Wustrow and Halderman found embedded devices that had made keys at first boot with too little entropy; shared RSA primes gave up private keys for tens of thousands of hosts. Lenstra's team reported similar findings the same year.</p></div>
+  <div class="tl-item"><h4>2013 · Android SecureRandom <span class="tag hist">Historical</span></h4><p>Improper initialisation of Android's Java <code>SecureRandom</code> implementation led to repeated ECDSA nonces in Bitcoin wallet apps, and coins were stolen.</p></div>
+  <div class="tl-item"><h4>2017 · ROCA, CVE-2017-15361 <span class="tag hist">Historical</span></h4><p>Often filed under randomness failures, but strictly a flaw in how an Infineon library <em>constructed</em> RSA primes: their special structure made keys factorable. The random source itself was fine.</p></div>
+</div>
+
+<p>Almost none of these failures involved a broken cipher.</p>
+
+<details class="math"><summary>Optional maths: deriving the birthday bound and the modulo bias</summary>
+<p><b>Birthday bound.</b> Draw q values uniformly from N = 2<sup>b</sup>. All are distinct with probability (1 − 1/N)(1 − 2/N)···(1 − (q−1)/N) ≈ e<sup>−q(q−1)/(2N)</sup>, using 1 − x ≈ e<sup>−x</sup>. So P(collision) ≈ 1 − e<sup>−q²/(2N)</sup> ≈ q²/2<sup>b+1</sup> when small. Setting P = ½ gives q ≈ 1.18 · 2<sup>b/2</sup>, which is where "about 2<sup>48</sup> for 96-bit values" comes from. With b = 192 and q = 2<sup>64</sup>, P ≈ 2<sup>128</sup>/2<sup>193</sup> = 2<sup>−65</sup>.</p>
+<p><b>Modulo bias.</b> Map a uniform k-bit integer r to the range [0, n) with r mod n. Write 2<sup>k</sup> = m·n + t with 0 ≤ t &lt; n. The values 0 … t−1 occur m+1 times each; the rest occur m times. The relative excess for the favoured values is 1/m. For k = 8 and n = 36, m = 7 and t = 4, giving a 14.3% excess for four symbols. With k = 64 the bias is negligible for most purposes; rejection sampling (discard r ≥ m·n) removes it exactly.</p>
+<p><b>Mersenne Twister state recovery.</b> Each output is a tempered state word, and tempering is a fixed, invertible sequence of shifts, ANDs and XORs. Untempering 624 consecutive outputs gives the whole state. Truncated outputs leak fewer bits each, so the attacker solves linear equations over GF(2) instead, which remains practical.</p>
+</details>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>What reviewers look for.</b> Priya's checklist, which went into the team's review template that afternoon:</p>
+<ul>
+  <li>Every security-relevant random value traces to a CSPRNG helper: grep for <code>random.</code>, <code>math/rand</code>, <code>Math.random</code>, <code>java.util.Random</code>, <code>rand()</code>, <code>SmallRng</code>, and any generator constructed with a seed.</li>
+  <li>Fail closed: errors from the random source propagate; nothing catches them and falls back to a weaker generator "so the request succeeds".</li>
+  <li>Sizes: keys at full algorithm length; tokens at least 128 bits; human-typed codes at least 60 bits plus rate limits; salts 16 bytes.</li>
+  <li>Nonces: fresh per message, never constant, never derived from plaintext or the clock. Chapter 5 sets the per-key volume limits and the rules for counters.</li>
+  <li>CBC IVs (in legacy code) random and unpredictable, never the previous ciphertext block or a counter.</li>
+  <li>No UUIDs, database IDs, timestamps or hashes of them used as bearer secrets.</li>
+  <li>No modulo bias in key, nonce or token derivation; use library helpers.</li>
+  <li>No secrets or generator state captured in images, snapshots or module-level caches that survive a fork or a SnapStart restore.</li>
+  <li>Keys come from the secrets manager or an owner-only file, never from source, an image layer or a default value; a missing key stops the service.</li>
+  <li>Signatures: ECDSA uses RFC 6979 or a vetted library default; prefer Ed25519 for new designs.</li>
+</ul>
+<p><b>Platform footnotes.</b> OpenSSL 1.1.1 and later detect a fork and reseed their DRBG in the child, which closes the classic pre-fork-cache bug for code that calls OpenSSL directly but not for your own cached state. Linux 5.6 added <code>GRND_INSECURE</code> to <code>getrandom(2)</code>, which returns output even before the generator is seeded; it exists for boot-time tools and has no place in key generation. And "a pod uses the host's CSPRNG" assumes ordinary containers: sandboxed runtimes such as gVisor (its own user-space kernel) and Kata Containers (a lightweight VM per pod) supply randomness through their own layer, so check how they seed it.</p>
+</div>
+
+<h2 id="lab" data-toc="Lab LAB-B1-03: break and fix the promo generator">Lab LAB-B1-03: break and fix the promo generator</h2>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The attack steps run only against a batch you generate yourself, on your own machine. Never test guessing or seed-recovery techniques against a real service you do not own and have no written permission to test.</p>
+</div>
+
+<dl class="kv">
+  <dt>Goal</dt><dd>Recover a time-seeded promo batch from one known code, replace the generator with a CSPRNG version and prove the same search finds nothing; then measure random-value collisions against the birthday estimate and load a key the safe way.</dd>
+  <dt>Type</dt><dd>Attack + Defend + Build</dd>
+  <dt>Languages</dt><dd>Python (attack and fix), Go or Rust (port the fix)</dd>
+  <dt>Environment</dt><dd>Python 3.11 or newer and the short files below; nothing else. The companion lab repository is forthcoming. When it ships, the same service runs as <code>b1-03-promo</code> (profile <code>ch03</code>, port 8103) in the CryptoRange-lite compose file of Appendix C, but this lab does not depend on it.</dd>
+  <dt>Time</dt><dd>60–90 minutes</dd>
+</dl>
+
+<div class="callout edu"><span class="ct">Educational code: lab scripts</span>
+<p><code>weak_codes.py</code> is the broken generator from this chapter on purpose. Do not copy it anywhere that matters.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>weak_codes.py</button><button>make_batch.py</button><button>seed_search.py</button><button>collide.py</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># lab03/weak_codes.py  (BROKEN on purpose)
+import random
+import time
+
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # 32 symbols, no I/O/0/1
+
+def generate_batch(campaign: str, n: int) -&gt; list[str]:
+    rng = random.Random(int(time.time()))     # seed = current second
+    return [f"{campaign}-" + "".join(rng.choices(ALPHABET, k=8))
+            for _ in range(n)]
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-python"># lab03/make_batch.py: play the marketing job, then play the newsletter
+import json
+import secrets
+from weak_codes import generate_batch
+
+batch = generate_batch("LAB40", 20_000)        # the "codes DB"
+with open("batch.json", "w") as f:
+    json.dump(batch, f)
+print("your inbox code:", secrets.choice(batch))
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-python"># lab03/seed_search.py: recover the batch from one known code
+import random
+import sys
+import time
+from weak_codes import ALPHABET
+
+def batch_from_seed(seed: int, campaign: str, n: int) -&gt; list[str]:
+    rng = random.Random(seed)
+    return [f"{campaign}-" + "".join(rng.choices(ALPHABET, k=8)) for _ in range(n)]
+
+known = sys.argv[1]
+now = int(time.time())
+window = range(now - 600, now + 60)            # "sometime in the last ten minutes"
+for seed in window:
+    batch = batch_from_seed(seed, "LAB40", 20_000)
+    if known in batch:
+        print(f"match seed={seed} index={batch.index(known)}")
+        break
+else:
+    print(f"no match in {len(window)} seeds")
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-python"># lab03/collide.py: how many random b-bit values until the first repeat?
+import secrets
+import statistics
+
+def first_repeat(bits: int) -&gt; int:
+    seen, draws = set(), 0
+    while True:
+        v = secrets.randbits(bits)
+        draws += 1
+        if v in seen:
+            return draws
+        seen.add(v)
+
+for bits in (24, 32):
+    runs = [first_repeat(bits) for _ in range(1000)]
+    print(f"{bits}-bit: mean {statistics.mean(runs):9.0f}   estimate {1.2533 * 2 ** (bits / 2):9.0f}")
+</code></pre></div>
+</div>
+
+<ul class="checklist" data-key="b1-ch03-lab">
+  <li><label><input type="checkbox"><span>Create <code>lab03/</code> and save the four files above. Run <code>python make_batch.py</code>: it writes <code>batch.json</code> (the "codes DB") and prints one inbox code. Leave <code>batch.json</code> alone until step 4.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>python seed_search.py LAB40-XXXXXXXX</code> with your inbox code, within a few minutes of step 1. Record the seed and the index.</span></label></li>
+  <li><label><input type="checkbox"><span>Add the line <code>print(batch_from_seed(seed, "LAB40", 20_000) == json.load(open("batch.json")))</code> after the match (and <code>import json</code>). It must print <code>True</code>: you have rebuilt every code in the batch.</span></label></li>
+  <li><label><input type="checkbox"><span>Work out the real entropy of the old codes (log<sub>2</sub> of your search window, about 9 bits here and 16.4 for a full day) and of the new design (16 × 5 bits).</span></label></li>
+  <li><label><input type="checkbox"><span>Replace <code>generate_batch()</code> with the <code>secrets</code>-based <code>new_promo_code()</code> from this chapter, rerun <code>make_batch.py</code>, and rerun the search. It must report <code>no match</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Add the pytest file and the Semgrep rule from this chapter (<code>pip install semgrep</code>, then <code>semgrep --config .semgrep/randomness.yml .</code>). Make CI fail when you reintroduce <code>random.choices(...)</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>collide.py</code> and compare the means with the estimate printed beside them.</span></label></li>
+  <li><label><input type="checkbox"><span>Save the key loader from the key-custody section, write a test that it rejects a <code>0644</code> file and a 31-byte file, and confirm it has no default.</span></label></li>
+  <li><label><input type="checkbox"><span>Port <code>new_promo_code()</code> to Go or Rust and add a duplicate-detection test.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> <code>make_batch.py</code> prints an inbox code such as <code>LAB40-DKPJGL2B</code>. Run <code>seed_search.py</code> soon afterwards and it prints <code>match seed=&lt;Unix time of the batch&gt; index=&lt;n&gt;</code>. On a recent laptop each seed costs about 20 ms, so even the whole ten-minute window takes well under a minute. A full-day search takes about half an hour for these 20,000 codes in pure Python and about five hours for the real 200,000, which is why Lena used a C port. After the fix the same script prints <code>no match in 660 seeds</code>, the Semgrep job reports <code>nexa-python-insecure-random</code> on the old code, and the new tests pass. <code>collide.py</code> takes under a minute and prints means near 5,000 draws for 24-bit values and 83,000 for 32-bit, within a few percent of the estimate. Your numbers will differ slightly from run to run.</p>
+
+<p><b>Stretch goals.</b> (1) Collect 624 consecutive outputs from your own <code>random.Random()</code> with <code>getrandbits(32)</code> and forecast the next with an open-source Mersenne Twister predictor such as <code>randcrack</code>. (2) Commit a fake key to a scratch repository, run <code>gitleaks detect</code>, then walk through the rotate-first order from the key-custody section. (3) Use the birthday widget to find how many 64-bit random request IDs give a one-in-a-million chance of a duplicate. (4) After Chapter 4, derive per-purpose subkeys with HKDF and check them against the RFC 5869 test vectors.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-03</span><span class="title">One blessed source: randomness, token and nonce policy</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>WINTER40 promo codes were generated with a time-seeded Mersenne Twister and fully regenerated by an outsider, causing 2,311 fraudulent redemptions. The CI rule then found nine more uses of <code>random</code> beyond Kabir's referral-code helper; two of them were security-relevant.</dd>
+    <dt>Requirements</dt><dd><ul><li>All security-relevant random values come from the OS CSPRNG.</li><li>Defined minimum sizes per value type.</li><li>Nonces are generated inside a shared AEAD wrapper, not by callers.</li><li>Enforced automatically in CI, not only in review.</li></ul></dd>
+    <dt>Threat model</dt><dd>External users collecting samples of codes and tokens (A2); insiders reading logs (A4); cloned VMs and snapshot-restored functions sharing state; developers under time pressure choosing the convenient API.</dd>
+    <dt>Options considered</dt><dd><ul><li>A. Guidance document only.</li><li>B. Internal <code>nexa-rand</code> helper libraries for Python, Go and Rust, plus a CI ban on general-purpose PRNGs in service code.</li><li>C. A central "randomness service" over the network.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>A relies on memory and fails under deadline pressure. C adds latency, a network dependency and a single point of failure for something every OS already does well. B keeps randomness local, makes the right call the shortest call, and makes the wrong call fail the build.</dd>
+    <dt>Chosen architecture</dt><dd>Option B. Helpers wrap <code>secrets</code>, <code>crypto/rand</code> and <code>getrandom</code>, expose <code>token()</code> (256-bit, URL-safe), <code>human_code(n≥16)</code> (Crockford base32), <code>key(32)</code> and <code>salt(16)</code>. Nonces are generated inside the AEAD wrapper that Chapter 5 introduces (CADR-B1-05), never by callers. UUIDs are identifiers only. Keys for different purposes are never shared; derive per-purpose subkeys from a root with HKDF and distinct info labels (Chapter 4).</dd>
+    <dt>Implementation approach</dt><dd>Publish helpers; Semgrep rules in the shared CI template; exemptions by annotated comment reviewed by AppSec; one-off sweep of existing repositories; platform checklist for images and snapshots (Diego's team).</dd>
+    <dt>Validation criteria</dt><dd>Zero Semgrep findings on main branches; a LAB-B1-03 regression test in <code>promo-svc</code>; quarterly sample review by AppSec.</dd>
+    <dt>Owner and dates</dt><dd>Owner: Priya Raman. Decided: week 2. Review by: month 6, and when the Chapter 5 AEAD wrapper ships. Supersedes: none.</dd>
+    <dt>Status &amp; lifecycle</dt><dd>Accepted. Lifecycle stages: <span class="lc creation">Creation</span> <span class="lc processing">Processing</span> <span class="lc storage">Storage</span>. Revisit at the Book 5 provider-abstraction work.</dd>
+  </dl>
+</div>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-15</span><span class="title">Service key custody and secret hygiene</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>Keys that were generated correctly still leaked: a demo key committed to Git, secrets baked into image layers, and a habit of <code>os.environ.get("KEY", "...")</code> defaults that quietly turn a missing production key into a known one.</dd>
+    <dt>Requirements</dt><dd><ul><li>No key, token or password in source, images, build arguments or logs.</li><li>A missing or malformed key stops the service; there are no default values.</li><li>Every secret has an owner, a rotation path and a known blast radius.</li><li>A leak is detected within minutes and handled by rotating first.</li></ul></dd>
+    <dt>Threat model</dt><dd>A4, the trusted insider with repository access; A3, the bucket browser reading registry layers, CI logs or backups; a developer choosing the convenient place under deadline pressure.</dd>
+    <dt>Options considered</dt><dd><ul><li>A. Wiki rules and code review.</li><li>B. Secrets manager with workload identity, owner-only key files, secret scanning in pre-commit and CI, a shared key-loader helper.</li><li>C. Dynamic, per-request secrets everywhere from day one.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>A depends on memory. C is the right destination for database and cloud credentials, but it is a platform project of its own (Book 3). B removes the common failures now and does not block C later.</dd>
+    <dt>Chosen architecture</dt><dd>Option B. Production secrets are issued by the secrets manager to a workload identity and mounted as owner-only files on a memory-backed volume; environment variables carry low-value settings only. The loader refuses wrong modes and sizes and has no defaults. CI uses short-lived federated credentials. Secret scanning runs as a pre-commit hook and as a required CI check (the pipeline is in Chapter 14). A suspected leak is handled in a fixed order: rotate, re-protect what the key protected, then clean up the repository. Chapter 14's review checklist asks whether that sequence has been rehearsed.</dd>
+    <dt>Implementation approach</dt><dd>One-off history scan of every repository, rotating whatever it finds; the loader added to the shared helper packages; Diego's team owns the scanner and its allow-list; image builds fail on private-key material.</dd>
+    <dt>Validation criteria</dt><dd>A canary key committed to a scratch repository raises an alert within five minutes (tested quarterly); zero Semgrep findings for default-valued secret lookups; every production key is in the register with an owner and a rotation date.</dd>
+    <dt>Owner and dates</dt><dd>Owner: Diego Alvarez, with Priya Raman. Decided: week 2. Review by: month 6. Supersedes: none.</dd>
+    <dt>Status &amp; lifecycle</dt><dd>Accepted. Lifecycle stages: <span class="lc creation">Creation</span> <span class="lc storage">Storage</span> <span class="lc deletion">Deletion</span>. Book 3 extends it to HSM-backed custody.</dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>A value is only as unpredictable as the least unpredictable input that produced it. Eight characters seeded from a timestamp carry about 16 bits, not 40.</li>
+  <li>General-purpose PRNGs (<code>random</code>, <code>math/rand</code>, <code>Math.random</code>) are music boxes: statistically lively and fully predictable. They are never acceptable for secrets.</li>
+  <li>Use the OS CSPRNG through your language: <code>secrets</code> / <code>os.urandom</code>, <code>crypto/rand</code>, <code>getrandom</code> (or the crate's re-exported <code>OsRng</code>). If it fails, fail closed.</li>
+  <li>Keys are secret and uniform; a nonce never repeats under a key; CBC IVs must also be unpredictable; salts are unique and public. Do not swap them. Chapter 5 shows how to keep nonces unique at volume.</li>
+  <li>Tokens that grant access get at least 128 bits; human-typed codes at least 60 bits plus rate limits. Encoding never adds entropy, and UUIDs name things without authorising them.</li>
+  <li>Random values collide sooner than intuition says: a 64-bit random ID is at risk after about four billion draws.</li>
+  <li>Copying a machine copies its random future: watch snapshots, forks, golden images and early boot.</li>
+  <li>Keys live in a secrets manager or an owner-only file, never in source, images or defaults. When one leaks, rotate first, then clean up.</li>
+  <li>Statistical tests do not prove unpredictability. Test the wiring, and ban the wrong APIs in CI.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="d">
+    <p class="q">1. A service generates 10-character codes from a 32-symbol alphabet using a PRNG seeded with the Unix time in seconds, and attackers know which day the batch ran. Roughly how much entropy does each code really have?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">50 bits: ten characters at 5 bits each</button>
+      <button class="opt" data-opt="b">32 bits: the width of a Unix timestamp</button>
+      <button class="opt" data-opt="c">10 bits: one bit of surprise per character</button>
+      <button class="opt" data-opt="d">About 16 bits: one of 86,400 seeds</button>
+    </div>
+    <p class="explain">The codes are a deterministic function of the seed, and the seed is one of 86,400 seconds: log<sub>2</sub>(86,400) ≈ 16.4 bits. The alphabet and the length only describe what the codes look like.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">2. Which property does the nonce of an authenticated cipher such as AES-GCM strictly require?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It never repeats under the same key.</button>
+      <button class="opt" data-opt="b">It stays secret until the message is sent.</button>
+      <button class="opt" data-opt="c">It is derived from a hash of the plaintext.</button>
+      <button class="opt" data-opt="d">It is unpredictable to the attacker in advance.</button>
+    </div>
+    <p class="explain">GCM needs uniqueness per key, and a counter would do. Unpredictability is the extra requirement for CBC IVs. Deriving a nonce from the plaintext makes identical messages share one, which is a repeat.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">3. A tracing system gives every request a random 64-bit ID. Around how many IDs can it mint before a duplicate becomes likely?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">About 2<sup>64</sup>, the size of the whole space</button>
+      <button class="opt" data-opt="b">About 2<sup>63</sup>, half of the whole space</button>
+      <button class="opt" data-opt="c">About 2<sup>32</sup>, the square root of the space</button>
+      <button class="opt" data-opt="d">About 2<sup>16</sup>, the fourth root of the whole space</button>
+    </div>
+    <p class="explain">This is the birthday bound: collisions become likely near 2<sup>b/2</sup> draws, because the number of pairs grows with the square of the number of values. For 64 bits that is about four billion.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">4. A pickup link is <code>/pickup/{uuid4}</code> and grants access on its own. What is the best fix?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Move to UUIDv7, whose timestamp prefix makes the links sortable by date.</button>
+      <button class="opt" data-opt="b">Add a 256-bit random token with expiry; keep the UUID as the key.</button>
+      <button class="opt" data-opt="c">Hash the UUID with SHA-256 and put the digest in the link.</button>
+      <button class="opt" data-opt="d">Leave it: 122 random bits are always enough to authorise.</button>
+    </div>
+    <p class="explain">RFC 9562 says UUIDs must not be used as security capabilities, and the randomness of v4 depends on the library. UUIDv7 leaks a timestamp, and hashing adds no entropy.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">5. A team proposes adding a NIST SP 800-22 statistical test suite to CI to "prove" their token generator is secure. What is wrong with that?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The suites need over a gigabyte of output before they run.</button>
+      <button class="opt" data-opt="b">The suites are too slow to fit inside a CI pipeline.</button>
+      <button class="opt" data-opt="c">The suites only make sense for hardware noise sources.</button>
+      <button class="opt" data-opt="d">A time-seeded Twister passes them just as easily.</button>
+    </div>
+    <p class="explain">Debian's broken keys and WINTER40's codes would both have looked statistically fine. Test the wiring and enforce the blessed source with static analysis.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">6. Two VMs are restored from the same memory snapshot and immediately generate API tokens using a generator object cached in the application. What is the risk?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Both may emit the same tokens, because the state was copied.</button>
+      <button class="opt" data-opt="b">No risk at all, as long as the generator is a proper CSPRNG.</button>
+      <button class="opt" data-opt="c">The tokens come out shorter, because the clones share entropy.</button>
+      <button class="opt" data-opt="d">The second clone refuses to boot until it is reseeded.</button>
+    </div>
+    <p class="explain">A CSPRNG with copied state produces copied output until it reseeds. Ask the kernel at the moment of use, and rely on VM Generation ID reseeding where the platform supports it.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">7. A developer commits a 32-byte key to a repository, notices within minutes and force-pushes a cleaned history. What is the right next step?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Nothing more: the key was exposed for only minutes.</button>
+      <button class="opt" data-opt="b">Treat the key as compromised: rotate it, then clean up.</button>
+      <button class="opt" data-opt="c">Move the key into an environment variable in the next commit.</button>
+      <button class="opt" data-opt="d">Rename the key file and add it to <code>.gitignore</code>.</button>
+    </div>
+    <p class="explain">Clones, CI caches and forks may already hold the old history, so the key is burned. Rotate first, then rewrite history as hygiene, not as the remedy.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Entropy (bits)</span></div><div class="back"><span>The number of fair coin flips' worth of uncertainty in how a value was chosen. It describes the process that picked the value, not the value.</span></div></div>
+  <div class="flashcard"><div class="front"><span>PRNG</span></div><div class="back"><span>A deterministic generator built for speed and statistical quality. Same seed, same output. Predictable to anyone who knows or recovers the state.</span></div></div>
+  <div class="flashcard"><div class="front"><span>CSPRNG / DRBG</span></div><div class="back"><span>A generator whose output cannot be predicted from past output, with backtracking resistance; it can also provide prediction resistance when reseeded from a live entropy source. NIST calls it a DRBG (SP 800-90A).</span></div></div>
+  <div class="flashcard"><div class="front"><span>Nonce</span></div><div class="back"><span>"Number used once": public, and never repeated under the same key. A counter is fine for GCM and ChaCha20-Poly1305.</span></div></div>
+  <div class="flashcard"><div class="front"><span>CBC IV</span></div><div class="back"><span>One block, unique and unpredictable. Must come from a CSPRNG; a guessable IV enables chosen-plaintext attacks such as BEAST.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Salt</span></div><div class="back"><span>A public, unique, random value (16 bytes) mixed into password hashing or key derivation so equal inputs give different outputs.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Birthday bound</span></div><div class="back"><span>For q random b-bit values, P(collision) ≈ q²/2<sup>b+1</sup>. Collisions become likely near 2<sup>b/2</sup> values.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Modulo bias</span></div><div class="back"><span>Reducing a random byte with <code>% n</code> when n does not divide 256 favours some outcomes. Use library helpers or rejection sampling.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Leaked key</span></div><div class="back"><span>Rotate first, then re-protect what it protected, then clean up the repository. Deleting the file fixes nothing.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday 18:40">
+  <p>By Friday the WINTER40 story had an ending of sorts. Grace Liu, the CISO, decided NexaShop would honour orders already shipped, cap the loss, and write to <code>dealsDaddy_404</code>. The letter asked him to take the post down and to report the next one through the bug bounty, which pays better than forty percent off headphones. He replied within the hour. "honestly thought u would sue," he wrote. "the timestamp thing was too obvious lol." Priya printed the reply and pinned it above the tea station.</p>
+  <p>The Semgrep rule had gone live on Wednesday and found nine more uses of <code>random</code> that the manual sweep had missed. Seven were harmless jitter. Two were not. Kabir fixed both and added them to the lab as extra exercises.</p>
+  <p>At 18:40 a message landed in <code>#partner-integrations</code>. Tomás Reyes, who looks after every partner integration at NexaSphere, had pasted a ticket and added no comment of his own, which was how Kabir knew it was bad.</p>
+<pre><code class="nohighlight">PARTNER-212  Kestrel Freight: delivery fee mismatch         priority: high
+Kestrel webhook (their log):   fee = 4.20 EUR    pallet to Lyon
+NexaSphere ledger:             fee = 42.00 EUR
+Payload signature:             none
+Path:                          Kestrel -&gt; partner relay (terminates TLS) -&gt; NexaEdge
+Who changed it:                unknown</code></pre>
+</div>
+
+<div class="dialogue">
+  <div class="line"><span class="who tomas">TR</span><div class="say"><b class="name">Tomás</b>Kestrel swears they sent four-twenty. Our logs say we received forty-two. Either somebody changed the price in transit, or somebody is lying.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Isn't it over HTTPS?</div></div>
+  <div class="line"><span class="who tomas">TR</span><div class="say"><b class="name">Tomás</b>Mostly. A partner relay in the middle terminates TLS. And the payload itself has no signature, no MAC, nothing. Just JSON.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Then we can't prove anything either way, and that is the real problem.</div></div>
+</div>
+
+<div class="scene">
+  <p>Kabir assigned PARTNER-212 to himself, opened a blank file, and typed one line at the top, the way Priya had taught him: <em>Who could have changed it, and how would we know?</em></p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST SP 800-90A Rev.1, <em>Recommendation for Random Number Generation Using Deterministic Random Bit Generators</em> (2015).</li>
+  <li>NIST SP 800-90B, <em>Recommendation for the Entropy Sources Used for Random Bit Generation</em> (2018).</li>
+  <li>NIST SP 800-90C, <em>Recommendation for Random Bit Generator (RBG) Constructions</em> (2025).</li>
+  <li>NIST SP 800-38D, <em>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</em> (2007), on IV generation inside the module.</li>
+  <li>NIST SP 800-57 Part 1 Rev.5, <em>Recommendation for Key Management: General</em> (2020), key states and transitions; Rev.6 was in draft at the time of writing.</li>
+  <li>NIST SP 800-22 Rev.1a, <em>A Statistical Test Suite for Random and Pseudorandom Number Generators for Cryptographic Applications</em>.</li>
+  <li>FIPS 140-3, <em>Security Requirements for Cryptographic Modules</em> (2019).</li>
+  <li>RFC 4086, <em>Randomness Requirements for Security</em> (BCP 106, 2005).</li>
+  <li>RFC 9562, <em>Universally Unique IDentifiers (UUIDs)</em> (2024), §6.9 (unguessability) and §8 (security considerations).</li>
+  <li>RFC 8439, <em>ChaCha20 and Poly1305 for IETF Protocols</em>.</li>
+  <li>RFC 6979, <em>Deterministic Usage of DSA and ECDSA</em> (2013); RFC 8032, <em>Edwards-Curve Digital Signature Algorithm (EdDSA)</em> (2017).</li>
+  <li>OWASP Session Management Cheat Sheet (session ID entropy), OWASP Cryptographic Storage Cheat Sheet (secure random number generation) and OWASP Secrets Management Cheat Sheet.</li>
+  <li>Gitleaks documentation (secret scanning of repositories and history); GitHub documentation on secret scanning and push protection.</li>
+  <li>Python documentation: <code>secrets</code> (generate secure random numbers for managing secrets), <code>os.urandom</code>, and <code>random</code> (with its warning against security use).</li>
+  <li>Go documentation: <code>crypto/rand</code> (including <code>Text</code> and the Go 1.24 <code>Read</code> guarantee), <code>math/rand/v2</code>, and the Go 1.24 FIPS 140-3 module documentation; CMVP certificate #5247.</li>
+  <li>Rust crate documentation: <code>getrandom</code> 0.3, <code>rand</code> 0.9 (<code>OsRng</code>, <code>ThreadRng</code>), <code>aes-gcm</code> 0.10, <code>zeroize</code>.</li>
+  <li>Linux man pages <code>getrandom(2)</code> and <code>random(7)</code>; J. A. Donenfeld, kernel random.c changes for Linux 5.17 and 5.18.</li>
+  <li>AWS Lambda documentation, "Handling uniqueness with Lambda SnapStart".</li>
+  <li>I. Goldberg and D. Wagner, "Randomness and the Netscape Browser", <em>Dr. Dobb's Journal</em>, January 1996.</li>
+  <li>Debian Security Advisory DSA-1571-1 and CVE-2008-0166 (OpenSSL predictable random number generator, 2008).</li>
+  <li>N. Heninger, Z. Durumeric, E. Wustrow, J. A. Halderman, "Mining Your Ps and Qs: Detection of Widespread Weak Keys in Network Devices", USENIX Security 2012.</li>
+  <li>S. Checkoway et al., "A Systematic Analysis of the Juniper Dual EC Incident", ACM CCS 2016.</li>
+  <li>M. Nemec, M. Sys, P. Svenda, D. Klinec, V. Matyas, "The Return of Coppersmith's Attack: Practical Factorization of Widely Used RSA Moduli" (ROCA, CVE-2017-15361), ACM CCS 2017.</li>
+</ul>
+
+<nav class="chapter-nav">
+  <a class="prev" href="ch02.html"><small>← Previous</small>Chapter 2 · Threat Modeling for Cryptographic Decisions &amp; the Data Lifecycle</a>
+  <a class="next" href="ch04.html"><small>Next →</small>Chapter 4 · Hashing, MACs and Integrity</a>
+</nav>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script>
+/* Chapter 3 widgets: seed cracker and birthday-bound calculator (self-contained) */
+(function () {
+  "use strict";
+  var ALPHA = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var DAY0 = 1794594600; // an arbitrary day boundary (00:00 IST) for the toy
+  var BATCH = 50;
+  var inputStyle = "font:500 .9rem var(--font-mono);padding:.35rem .5rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)";
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function toyBatch(seed, n) {
+    var r = mulberry32(seed), out = [];
+    for (var i = 0; i < n; i++) {
+      var s = "";
+      for (var j = 0; j < 8; j++) s += ALPHA[Math.floor(r() * 32)];
+      out.push(s);
+    }
+    return out;
+  }
+  function csprngCode() {
+    var b = new Uint8Array(8), s = "";
+    window.crypto.getRandomValues(b);
+    for (var i = 0; i < 8; i++) s += ALPHA[b[i] & 31];
+    return s;
+  }
+  function hms(sec) {
+    var h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return [h, m, s].map(function (x) { return String(x).padStart(2, "0"); }).join(":");
+  }
+
+  function seedWidget(w) {
+    w.innerHTML = '<div class="card">' +
+      '<p class="small"><b>Generator:</b> <label><input type="radio" name="c3gen" value="prng" checked> music box (seeded with one second of the send day)</label> ' +
+      '<label><input type="radio" name="c3gen" value="csprng"> CSPRNG (crypto.getRandomValues)</label></p>' +
+      '<p class="small"><b>Your code from the newsletter:</b> <code class="c3code" style="' + inputStyle + '"></code> ' +
+      '<button type="button" class="icon-btn c3new">New batch</button> <button type="button" class="icon-btn c3crack">Crack</button></p>' +
+      '<pre class="c3out" style="white-space:pre-wrap;word-break:break-word;min-height:4.5em"></pre></div>';
+    var codeEl = w.querySelector(".c3code"), out = w.querySelector(".c3out");
+    var secret = null, mode = "prng", running = false;
+    function setBusy(b) {
+      running = b;
+      w.querySelector(".c3new").disabled = b;
+      Array.prototype.forEach.call(w.querySelectorAll('input[name="c3gen"]'), function (r) { r.disabled = b; });
+    }
+    function fresh() {
+      if (running) return;
+      mode = w.querySelector('input[name="c3gen"]:checked').value;
+      if (mode === "prng") {
+        var off = Math.floor(Math.random() * 86400), idx = Math.floor(Math.random() * BATCH);
+        var batch = toyBatch(DAY0 + off, BATCH);
+        secret = { off: off, idx: idx, batch: batch };
+        codeEl.textContent = "WINTER40-" + batch[idx];
+      } else {
+        secret = null;
+        codeEl.textContent = "WINTER40-" + csprngCode();
+      }
+      out.textContent = "Press Crack to try every second of the day as a seed.";
+    }
+    function crack() {
+      if (running) return;
+      setBusy(true);
+      var target = codeEl.textContent.replace("WINTER40-", ""), off = 0, t0 = performance.now();
+      function chunk() {
+        var end = Math.min(off + 2000, 86400);
+        for (; off < end; off++) {
+          var b = toyBatch(DAY0 + off, BATCH), k = b.indexOf(target);
+          if (k >= 0) {
+            var ok = secret && secret.batch.join() === b.join();
+            out.textContent = "Found seed " + (DAY0 + off) + " (" + hms(off) + " IST) after " + (off + 1).toLocaleString() +
+              " tries in " + Math.round(performance.now() - t0) + " ms.\nYour code is #" + k + " in the batch. Other codes in the same batch:\n  " +
+              b.filter(function (_, i) { return i !== k; }).slice(0, 4).join("  ") +
+              "\nCompared with the hidden batch: " + (ok ? "identical. Every code is now known." : "mismatch.");
+            setBusy(false); return;
+          }
+        }
+        out.textContent = "Searching... " + off.toLocaleString() + " / 86,400 seeds";
+        if (off < 86400) { setTimeout(chunk, 0); return; }
+        out.textContent = "Tried all 86,400 seeds x " + BATCH + " positions: no match.\nThere is no seed to find. This code came straight from the browser's CSPRNG.";
+        setBusy(false);
+      }
+      chunk();
+    }
+    w.querySelector(".c3new").addEventListener("click", fresh);
+    w.querySelector(".c3crack").addEventListener("click", crack);
+    Array.prototype.forEach.call(w.querySelectorAll('input[name="c3gen"]'), function (r) { r.addEventListener("change", fresh); });
+    fresh();
+  }
+
+  function bdayWidget(w) {
+    w.innerHTML = '<div class="card">' +
+      '<label class="small"><b>Value size</b> <select class="c3bits" style="' + inputStyle + '">' +
+      '<option value="32">32 bits</option><option value="64">64 bits (request IDs)</option>' +
+      '<option value="96" selected>96 bits (the size of an AEAD nonce)</option><option value="122">122 bits (UUIDv4)</option>' +
+      '<option value="128">128 bits (tokens)</option><option value="192">192 bits</option></select></label>' +
+      '<label class="small" style="display:block;margin-top:.6rem"><b>Values drawn:</b> 2^<output class="c3q">32</output>' +
+      '<input type="range" min="0" max="100" value="32" class="c3x" style="width:100%"></label>' +
+      '<p class="c3v" style="font-family:var(--font-ui);font-weight:700;margin:.6rem 0 0"></p></div>';
+    var bits = w.querySelector(".c3bits"), x = w.querySelector(".c3x"), q = w.querySelector(".c3q"), v = w.querySelector(".c3v");
+    function run() {
+      var b = +bits.value, e = +x.value, lg = 2 * e - b - 1, p;
+      q.textContent = e;
+      if (e === 0) {
+        v.style.color = "var(--ok)";
+        v.textContent = "Collision probability: 0 (one value cannot collide with itself).";
+        return;
+      }
+      if (lg < -40) {
+        p = "about 2^" + lg + " (roughly 1 in " + Math.pow(2, -lg).toExponential(1) + ")";
+      } else {
+        var lam = Math.pow(2, lg), pr = lam > 50 ? 1 : -Math.expm1(-lam);
+        p = pr >= 0.999999 ? "essentially certain" : (pr < 1e-4 ? pr.toExponential(2) : (100 * pr).toFixed(4) + "%");
+      }
+      var note = "";
+      if (b === 96) note = "  (Chapter 5 explains why NIST caps random AES-GCM nonces at 2^32 per key.)";
+      v.style.color = lg > -32 ? "var(--bad)" : "var(--ok)";
+      v.textContent = "Collision probability: " + p + "." + note;
+    }
+    bits.addEventListener("change", run); x.addEventListener("input", run); run();
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    var s = document.getElementById("w-seed"); if (s) seedWidget(s);
+    var b = document.getElementById("w-bday"); if (b) bdayWidget(b);
+  });
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

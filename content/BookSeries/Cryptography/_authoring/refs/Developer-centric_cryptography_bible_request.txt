@@ -1,0 +1,1120 @@
+
+Cryptography Unlocked for Developers
+A practical cryptography bible for web applications, mobile platforms, APIs, microservices, and IoT systems.
+Audience: application developers, security engineers, platform teams, DevSecOps, PKI operators, mobile engineers, embedded engineers, and security architects.
+Goal: provide safe, opinionated, implementation-focused guidance for building and operating cryptographic systems in 2025.
+761999157927
+
+Table of Contents
+Why Cryptography Exists
+3100260149904Core Concepts and Terminology
+Threat Models for Real Systems
+2673570149904Symmetric Cryptography
+2758178149904Asymmetric Cryptography
+Hashing, MACs, KDFs, and Password Handling
+Digital Signatures and Non-Repudiation
+Public Key Infrastructure PKI
+2736896149904X509 Certificate Anatomy
+Certificate Ty p es, Restrictions, and Profiles
+Certificate Lifecycle Management
+TLS 1.2 and TLS 1.3
+Use Cases for Web, Mobile, APIs, and IoT
+Code Snippets
+Operational Runbooks and Checklists
+Common Anti-Patterns and Failure Modes
+2025 Algorithm and Parameter Recommendations
+Opinionated Defaults
+761999157532
+
+Why Cryptography Exists
+Cryptography exists because systems must communicate, authenticate, store, and prove information in the presence of attackers.
+Security properties
+
+Confidentiality: only authorized parties can read the data.
+Integrity: unauthorized modification is detectable.
+Availability: services and data remain accessible when needed.
+Authenticity: an entity is who it claims to be.
+Non-repudiation: a signer cannot plausibly deny a signature later.
+Privacy: data use is minimized and protected from inference where possible.
+Forward secrecy: compromise of long-term keys does not reveal past session data.
+Critical: cryptography does not replace authorization, secure coding, monitoring, or operational discipline. It only reduces specific classes of risk.
+
+Why developers care
+Browsers need HTTPS.
+Mobile apps need secure API channels and secure local storage.
+
+Microservices need service identity and mTLS.
+IoT devices need device identity, secure boot, and signed updates.
+Platforms need key management, certificate rotation, and auditability.
+761999157534
+
+Core Concepts and Terminology
+
+Concept
+Purpose
+Reversible
+Example
+Encoding
+Change representation
+Yes
+Base64, UTF-8
+Encryption
+Protect confidentiality
+Yes, with key
+AES-GCM
+Hashing
+Fixed-size digest
+No
+SHA-256
+MAC
+Integrity + authenticity with shared secret
+No
+HMAC-SHA-256
+Digital signature
+Integrity + authenticity with public/private keys
+Verification only
+Ed25519
+KDF
+Derive keys from secret input
+N/A
+HKDF, PBKDF2,
+Argon2id
+Tokenization
+Replace sensitive data with surrogate token
+Usually via mapping
+Payment token vault
+Secrets management
+Secure storage/distribution of secrets
+N/A
+KMS, Vault, Keychain
+Frequently confused terms
+Encoding
+
+Used for transport or representation. Base64 is not encryption.
+
+Encryption
+
+Used when data must later be decrypted.
+
+Hashing
+
+Used when you need a one-way fingerprint or integrity input.
+
+MACs
+
+Used when both sides share a secret and need tamper detection.
+
+Digital signatures
+
+Used when many verifiers need to validate one signer without sharing a secret.
+
+Tokenization
+
+Useful when you want systems to handle non-sensitive substitutes instead of the real value.
+
+Secrets management
+
+This covers secret generation, storage, access control, rotation, and audit logging.
+761999157813
+
+Threat Models for Real Systems
+Before choosing algorithms, define:
+
+Assets: passwords, API tokens, PII, firmware images, keys, certificates.
+Adversaries: external attackers, malicious insiders, supply-chain attackers, device thieves.
+Capabilities: network interception, replay, DB theft, code execution, physical extraction.
+Trust boundaries: browser to edge, app to API, service to service, factory to device.
+Failure impact: fraud, impersonation, outage, privacy breach, remote takeover.
+
+Common attacker models
+Passive eavesdropper on public networks
+Active MITM on Wi-Fi or enterprise network
+Attacker with database dump
+Attacker with source code or mobile app binary
+Attacker with stolen device
+Attacker with physical access to embedded hardware
+Compromised CI/CD pipeline
+Insider with excessive PKI privileges
+Best practice: write the threat model first. Crypto decisions without a threat model become superstition.
+761999158270
+
+Symmetric Cryptography
+Symmetric cryptography uses the same secret key for encryption and decryption.
+
+Recommended modes
+
+AES-256-GCM or AES-128-GCM for general-purpose AEAD
+ChaCha20-Poly1305 when hardware AES acceleration is weak or absent
+AES-SIV / misuse-resistant modes in niche cases where nonce misuse risk is high
+Avoid or restrict
+
+AES-CBC: legacy only; must be paired with separate integrity protection and padding-safe handling
+AES-ECB: never use
+Raw stream ciphers without authentication: unsafe in most app contexts
+
+Authenticated encryption Use AEAD whenever possible. AEAD gives:
+confidentiality
+integrity
+authenticity of ciphertext and associated data
+Nonces and IVs
+
+GCM and ChaCha20-Poly1305 require unique nonces per key.
+Nonce reuse can catastrophically break security.
+Prefer library-generated nonces unless protocol format requires explicit handling.
+
+Padding
+GCM and ChaCha20-Poly1305 do not use block padding.
+CBC uses padding and historically caused padding oracle issues.
+
+Critical: never invent your own encrypt-then-maybe-hash construction. Use well-
+reviewed AEAD APIs.
+761999157533
+
+Asymmetric Cryptography
+Asymmetric cryptography uses a public/private key pair.
+
+Main uses
+TLS authentication
+Digital signatures
+Key agreement
+Code signing
+Device identity
+Certificate hierarchies
+
+Common algorithms
+
+Primitive
+Good uses
+Notes
+RSA-2048/3072
+Legacy signatures, compatibility
+Avoid RSA key exchange; prefer RSA-PSS for signatures
+ECDSA P-256/P-384
+X.509 ecosystems, compliance-heavy environments
+Nonce quality matters
+Ed25519
+Modern signatures
+Excellent ergonomics and robustness
+X25519
+Key agreement
+Preferred modern ECDH curve in many systems
+ECDH P-256
+Compatibility
+Widely supported in TLS and PKI
+
+Practical guidance
+
+Use Ed25519 for application-level signatures when ecosystem support allows.
+Use X25519 for key agreement when protocol and library support are strong.
+Use ECDSA P-256 or RSA when interoperability with enterprise PKI or regulators requires it.
+Prefer hybrid key exchange readiness in long-lived architectures where future PQ migration is expected.
+761999157560
+
+Hashing, MACs, KDFs, and Password Handling
+Hash functions
+
+SHA-256 / SHA-384: strong defaults for compatibility
+SHA-3: good alternative family
+BLAKE2 / BLAKE3: high performance, especially in application-level tooling
+HMAC
+Use HMAC when two parties share a secret and you need integrity and authenticity. Common uses:
+webhook signing
+stateless token integrity
+API request signing
+message queue authenticity
+
+KDFs
+
+HKDF: derive multiple keys from one secret
+PBKDF2: legacy compatibility, still acceptable in some regulated settings
+scrypt: memory-hard password hashing
+Argon2id: best default for passwords in 2025
+Password storage
+
+
+Use:
+990599224183990599395633990599567083
+
+
+
+
+unique random salt per password Argon2id with tuned memory/time settings
+optional server-side pepper stored in HSM/KMS or secret store
+
+Never use:
+SHA-256 alone
+MD5
+bcrypt with outdated cost in new designs if Argon2id is available
+reversible encryption for password storage
+
+Password reset token design
+
+Use high-entropy random tokens
+Store only hashed token server-side
+Bind token to user, purpose, and expiry
+One-time use only
+Short TTL
+Invalidate on password change or suspicious account events
+761999157935
+
+Digital Signatures and Non-Repudiation
+Digital signatures prove that a holder of a private key approved a message.
+
+Typical uses
+
+JWT or detached payload signing
+software release signing
+firmware signing
+document signing
+certificate signing
+
+Signature guidance
+Prefer Ed25519 for application protocols.
+In X.509-heavy systems, ECDSA P-256 is often the practical choice.
+For RSA, prefer RSA-PSS over PKCS#1 v1.5 in new designs.
+Warning: a signature proves possession of a private key, not business authorization by itself. You still need identity, policy, audit, and approval controls.
+761999158330
+
+Public Key Infrastructure PKI
+PKI is the organizational and technical system that binds identities to public keys.
+
+Core PKI components
+
+Offline Root CA: trust anchor; signs only intermediates; ideally air-gapped.
+Intermediate CA: isolates risk; root should rarely be used.
+Issuing CA: signs end-entity certificates.
+Registration Authority RA: validates identity/eligibility before issuance.
+OCSP Responder: provides revocation status.
+CRL Publisher: distributes certificate revocation lists.
+Time Stamping Authority TSA: provides trusted time assertions.
+HSM: protects CA or signing keys in hardened hardware.
+KMS: managed key lifecycle and cryptographic operations.
+Secret Store: distributes credentials and app secrets securely.
+
+Trust chain diagram
+flowchart TD R[Offline Root CA] --> I1[Intermediate CA - Prod] R --> I2[Intermediate CA - Corp] I1 --> C1[Issuing CA - Server TLS] I1 --> C2[Issuing CA - Client Auth] I1 --> C3[Issuing CA - Device Identity] C1 --> S1[Web/API Server Cert] C2 --> M1[Service mTLS Cert] C3 --> D1[IoT Device Cert]
+
+Why layered PKI matters
+
+Limits blast radius if an issuing CA is compromised
+Supports policy separation by environment and purpose
+Enables shorter operational cycles for leaf issuance without touching root
+
+Management perspective
+Define certificate owners for every profile
+Separate dev, staging, prod, and corporate trust domains
+Enforce dual control for CA policy changes
+Maintain approval matrices for high-risk issuance
+Keep issuance profiles versioned and auditable
+
+Development perspective
+
+Know which EKUs and SAN forms your services require
+Automate CSR generation and renewal
+Validate certificate chains correctly
+Avoid bypass flags like insecureSkipVerify except in tightly controlled tests
+Operations perspective
+
+Maintain inventory of all certs and keys
+Track issuer, profile, expiry, owner, environment, and automation path
+Monitor OCSP, CRL publication, CT visibility, and renewal failures
+Practice CA compromise and mass-rotation drills
+761999157801
+
+X509 Certificate Anatomy
+An X.509 certificate is a signed data structure containing identity, public key, constraints, and policy metadata.
+
+Essential fields
+
+Field
+Meaning
+Developer relevance
+Subject
+Distinguished Name of entity
+Legacy identity field; often secondary to SAN
+Issuer
+DN of signer
+Chain building
+Serial Number
+Unique certificate identifier
+Revocation, inventory, incident response
+
+Field	Meaning	Developer relevance
+
+Validity
+NotBefore / NotAfter
+Expiry checks, clock skew handling
+Signature Algorithm
+Algorithm used by issuer
+Compliance and interoperability
+Subject Public Key Info
+Public key and key algorithm
+Verification and key usage
+SAN
+DNS, URI, IP, email, UPN, etc.
+Primary identity matching in TLS
+Key Usage
+Allowed cryptographic operations
+Prevent misuse
+Extended Key Usage
+Intended application purposes
+Server auth, client auth, code signing
+Basic Constraints
+CA status and path length
+Chain safety
+Name Constraints
+Restrict subordinate namespace
+Important for subordinate CAs
+Certificate Policies
+Policy OIDs and CPS pointers
+Governance and relying-party rules
+SKI
+Subject key identifier
+Chain construction
+AKI
+Authority key identifier
+Chain construction
+CRL Distribution Points
+Where to fetch CRLs
+Revocation processing
+AIA
+Issuer cert URLs and OCSP endpoints
+Chain discovery and status
+
+SAN versus CN
+Modern TLS validates SAN, not CN.
+Do not rely on Common Name for hostname validation.
+Use DNS SANs for web services, URI SANs for SPIFFE-style identities, and IP SANs only when truly necessary.
+
+Key Usage examples
+
+digitalSignature
+keyEncipherment (legacy RSA server cert use)
+keyAgreement
+keyCertSign
+cRLSign
+
+EKU examples
+
+serverAuth
+clientAuth
+codeSigning
+emailProtection
+timeStamping
+OCSPSigning
+
+Basic Constraints
+
+CA certificates must have CA=true
+Leaf certificates must have CA=false
+pathLenConstraint limits subordinate depth beneath a CA
+Certificate Policies and OIDs
+Use policy OIDs to distinguish issuance regimes, such as:
+public web TLS
+internal service identity
+human client auth
+code signing
+
+manufacturing device identity
+This becomes valuable for governance, audit evidence, and restricted trust decisions.
+761999157546
+
+Certificate Types, Restrictions, and Profiles
+Common end-entity certificate types
+
+Type
+Typical EKU
+Typical SAN
+Restrictions
+Public/Private server TLS
+serverAuth
+DNS/IP
+No CA bit; hostname scoped
+Client auth
+clientAuth
+email/UPN/URI
+Short lifetime recommended
+mTLS workload identity
+clientAuth, sometimes serverAuth
+URI SPIFFE/DNS
+Strong namespace rules
+Code signing
+codeSigning
+Subject often org-centric
+Private key must be strongly protected
+Document signing
+digital signature profile
+Subject/email
+Often with TSA support
+S/MIME
+emailProtection
+RFC822 email SAN
+User lifecycle critical
+OCSP signing
+OCSPSigning
+Responder identity
+Dedicated profile only
+Device identity
+clientAuth/custom
+serial/URI
+Hardware-bound keys preferred
+IoT provisioning
+clientAuth/custom
+manufacturing ID
+Restricted issuance pipeline
+Short-lived cert
+serverAuth/clientAuth
+workload-specific
+Favor automation over revocation
+
+Subordinate CA restrictions
+For subordinate CAs:
+constrain permitted namespaces where possible
+restrict policy OIDs
+limit path length
+restrict EKUs if ecosystem supports profile separation
+keep separate intermediates for public TLS, internal TLS, client auth, and code signing where feasible
+Best practice: never use a general-purpose subordinate CA when separate constrained intermediates can reduce blast radius.
+761999158193
+
+Certificate Lifecycle Management
+A certificate program fails operationally long before it fails cryptographically.
+
+Lifecycle stages
+Policy definition
+Identity proofing / approval
+Key generation
+CSR creation
+Issuance
+Deployment / enrollment
+Monitoring
+Renewal or rotation
+
+Revocation or expiration
+Archival and destruction
+
+Secure key generation
+Generate CA keys in HSMs.
+Generate server keys in hardened hosts, HSMs, TPMs, mobile secure enclaves, or secure elements when possible.
+Never email private keys.
+Never export root keys from hardware protection.
+
+CSR handling
+CSR should include:
+correct subject or empty subject where profile dictates
+all required SANs
+expected key algorithm and size
+requested extensions only if your CA policy allows them
+
+Renewal versus rotation
+Renewal: new certificate for same key or identity profile
+Rotation: new certificate and new key pair
+For most modern programs, prefer new key pair on renewal.
+
+Revocation
+Revoke when:
+private key is suspected compromised
+subject identity no longer valid
+certificate was mis-issued
+device or user is decommissioned
+CA policy requires emergency invalidation
+Expiration
+Expiration is not revocation. It is predictable loss of validity and should be handled by automation.
+
+Archival and destruction
+
+Archive what regulation requires
+Protect old private keys if signature validation needs historical evidence
+Destroy retired secrets according to policy and evidence standards
+Key ceremony
+For root and high-risk intermediate CA operations:
+defined participants and roles
+documented steps
+dual control / M of N approvals where required
+video, logs, and signed ceremony records when policy demands
+
+Audit logging
+Log:
+
+who requested issuance
+what profile was used
+approval chain
+serial number
+SAN contents
+key origin if known
+deployment target
+renewal result
+revocation requester and reason
+
+Key rotation lifecycle
+flowchart LR A[Generate new key] --> B[Create CSR] B --> C[Issue certificate] C --> D[Deploy to service/device] D --> E[Verify health and trust] E --> F[Shift traffic/use] F --> G[Revoke or
+retire old cert] G --> H[Archive metadata and audit evidence]
+
+PKI operational protocols and status services
+CRL vs OCSP vs stapling
+
+Mechanism
+Strengths
+Weaknesses
+Good fit
+CRL
+Simple distribution, offline-friendly
+Can become large and stale
+Closed environments, periodic validation
+OCSP
+Near-real-time status
+Privacy, latency, responder availability
+Public TLS and interactive clients
+OCSP
+stapling
+Better privacy and
+performance for clients
+Depends on server freshness
+Web-facing TLS servers
+Short-lived certs
+Reduces revocation dependence
+Requires robust automation
+Internal workloads, service mesh, devices
+
+Practical guidance:
+For public web TLS, use OCSP stapling where supported.
+For internal platforms with strong automation, prefer short-lived certificates.
+For constrained or intermittently connected environments, retain CRL capability if online status is unrealistic.
+
+Certificate Transparency CT logs
+
+CT logs provide append-only visibility into publicly trusted certificate issuance. Use CT to:
+detect mis-issuance
+monitor unexpected SANs or subdomains
+support incident response for public certificates
+provide audit evidence that issuance is observable
+
+Enrollment and automation protocols
+
+ACME: best for automated server certificate issuance and renewal in modern web/infrastructure environments.
+EST: useful for enterprise and device enrollment with stronger management workflows.
+SCEP: legacy but still common in device management ecosystems.
+CMP: flexible PKI management protocol used in some enterprise and telecom environments.
+
+Operational scenario: internal service certificate automation
+
+A typical production pattern is:
+workload generates key pair locally
+workload identity is attested by platform metadata
+enrollment agent requests certificate from issuing CA
+CA issues short-lived mTLS certificate
+service mesh or sidecar reloads cert without restart
+monitoring alerts on renewal failure before expiry window
+Best practice: optimize for automated reissuance and reload, not for heroic manual revocation events.
+761999158234
+
+TLS 1.2 and TLS 1.3
+TLS protects data in transit and authenticates endpoints.
+
+TLS 1.2 versus TLS 1.3
+
+Area
+TLS 1.2
+TLS 1.3
+Key exchange
+RSA and (EC)DHE possible
+Only ephemeral Diffie-Hellman style key exchange
+Forward secrecy
+Optional
+Mandatory in practice
+Cipher suites
+Broader, includes legacy constructions
+Simplified, AEAD-only
+Handshake round trips
+More
+Fewer
+0-RTT
+No
+Yes, optional, replay-sensitive
+RSA key exchange
+Allowed
+Removed
+CBC ciphers
+Possible
+Removed
+Renegotiation
+Exists with history of issues
+Removed
+Configuration complexity
+Higher
+Lower
+Security posture
+Can be strong if carefully configured
+Stronger defaults
+
+TLS 1.3 handshake overview
+
+ClientHello advertises supported versions, groups, cipher suites, SNI, ALPN
+ServerHello selects parameters and establishes ephemeral key agreement
+EncryptedExtensions, Certificate, CertificateVerify, Finished complete authentication
+Application traffic starts sooner than in TLS 1.2
+TLS 1.3 handshake sequence
+sequenceDiagram participant C as Client participant S as Server C->>S: ClientHello + key_share
++ SNI + ALPN S->>C: ServerHello + key_share S->>C: EncryptedExtensions S->>C: Certificate S->>C: CertificateVerify S->>C: Finished C->>S: Finished C->>S: Application Data S->>C: Application Data
+
+TLS 1.2 notes
+TLS 1.2 is still common and can be safe if configured with:
+ECDHE key exchange
+AEAD suites such as AES-GCM or ChaCha20-Poly1305
+secure certificate validation
+disabled weak ciphers and legacy protocol versions
+
+Do not use TLS 1.2 with RSA key exchange in new deployments.
+
+TLS 1.3 notes
+Removes insecure and obsolete options
+Requires AEAD ciphers
+Improves performance and simplifies secure config
+Supports 0-RTT, which must be used carefully
+
+0-RTT guidance
+
+
+Pros:
+990599224627
+
+Cons:
+990599224194990599395644
+
+
+
+lower latency on resumed sessions
+
+
+replay risk
+not safe for non-idempotent requests
+
+Use 0-RTT only for clearly replay-tolerant operations such as safe GET-like requests or highly constrained internal patterns.
+
+Session resumption
+Improves performance
+Must be protected against ticket theft risks
+Consider ticket lifetime and rotation policies
+
+ALPN, SNI, ECH
+
+ALPN: negotiates protocols such as HTTP/1.1 or HTTP/2
+SNI: indicates target hostname in multi-tenant TLS
+ECH: emerging privacy improvement to reduce visible SNI leakage; support is growing but not universal
+Certificate validation in TLS
+Clients should validate:
+chain to a trusted root
+signature integrity
+validity period
+SAN hostname or URI match
+EKU suitability
+revocation or short-lived cert policy as appropriate
+name constraints and policy constraints where relevant
+
+OCSP stapling
+Good for server-side performance and privacy improvements compared with direct OCSP queries, but still not a complete substitute for overall revocation strategy.
+mTLS
+Mutual TLS authenticates both peers and is ideal for service-to-service identity.
+sequenceDiagram participant A as Service A participant B as Service B participant CA as Internal CA A->>B: ClientHello B->>A: ServerHello + Server Certificate A->>B: Client Certificate +
+
+CertificateVerify Note over A,B: Both validate chain, SAN, EKU, issuer policy A->>B: Encrypted
+request B->>A: Encrypted response
+
+Migration guidance
+Prefer TLS 1.3 everywhere feasible
+Keep TLS 1.2 enabled only where compatibility requires it
+Disable TLS 1.0 and 1.1
+Remove weak and legacy suites
+Test middleboxes, API gateways, and old SDKs before cutover
+
+Recommendations by environment
+
+Public web: TLS 1.3 + TLS 1.2 fallback; strong server config; HSTS where appropriate
+Mobile API: TLS 1.3 preferred; careful pinning strategy; robust rotation support
+Internal services: mTLS, short-lived workload certs, SPIFFE-like identities if possible
+Service mesh: automated workload identity and rotation; observability for cert failures
+IoT gateways: TLS 1.2 or 1.3 depending device constraints; device identity certs; strict ciphers and mutual auth where possible
+761999158320
+
+Use Cases for Web, Mobile, APIs, and IoT
+Web applications
+HTTPS with TLS 1.3
+Secure cookies, not localStorage, for session tokens when possible
+CSRF and session management still matter
+Sign webhooks with HMAC or asymmetric signatures
+
+Mobile applications
+
+Use platform keystore/keychain APIs
+Protect offline secrets with hardware-backed storage when available
+Avoid brittle certificate pinning unless you own the operational maturity to rotate safely
+
+APIs and microservices
+Use mTLS or token-based auth with signed tokens
+Separate transport security from application auth decisions
+Rotate workload certificates automatically
+
+Service mesh
+
+Ideal for short-lived certs and automated mTLS
+Ensure trust domain design and workload identity naming are explicit
+Do not treat mesh encryption as authorization by itself
+IoT device onboarding
+
+Provision bootstrap identity at factory or secure first boot
+Bind device identity to hardware when possible
+Enforce secure boot and signed firmware validation
+sequenceDiagram participant M as Manufacturer CA participant D as Device participant P as Provisioning Service participant K as KMS/HSM M->>D: Inject bootstrap key or device cert D-
+>>P: Authenticate with bootstrap identity P->>K: Request operational credentials K->>P: Issue/unwrap device operational key material P->>D: Deliver short-lived cert or enrollment response D->>P: Establish mTLS with operational identity
+
+Firmware signing and secure updates
+
+Sign every firmware image
+Verify signatures before install
+Enforce anti-rollback version policy
+Separate build signing from release approval
+Data at rest
+
+Use platform disk/database encryption plus app-layer controls where needed
+Prefer envelope encryption with DEKs protected by KEKs in KMS/HSM
+
+Token signing
+
+Use asymmetric signatures for broad verification ecosystems
+Use HMAC only when all verifiers can safely share the secret
+Secrets distribution
+
+Use KMS or a secret manager, not config files or source repos
+Rotate secrets with owners and automation
+761999157935
+
+Code Snippets
+AES-GCM in JavaScript / Node.js
+import { randomBytes, createCipheriv, createDecipheriv } from 'crypto';
+
+const key = randomBytes(32); // AES-256
+const iv = randomBytes(12); // 96-bit GCM nonce const aad = Buffer.from('context');
+const plaintext = Buffer.from('secret message');
+
+const cipher = createCipheriv('aes-256-gcm', key, iv); cipher.setAAD(aad);
+const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final()]); const tag = cipher.getAuthTag();
+
+const decipher = createDecipheriv('aes-256-gcm', key, iv); decipher.setAAD(aad);
+decipher.setAuthTag(tag);
+const recovered = Buffer.concat([decipher.update(ciphertext), decipher.final()]); console.log(recovered.toString());
+
+HMAC signing in Python
+import hmac, hashlib
+
+key = b'shared-secret-from-kms'
+message = b'POST\n/api/payments\n1700000000'
+mac = hmac.new(key, message, hashlib.sha256).hexdigest() print(mac)
+
+Argon2id password hashing pseudocode
+salt = CSPRNG(16 bytes)
+pepper = secret_manager.get("password_pepper")
+hash = Argon2id(password || pepper, salt, memory=64-256MB, iterations=2-4, parallelism=1-4) store {algorithm, params, salt, hash}
+
+Ed25519 signing in Go
+
+package main
+
+import (
+"crypto/ed25519" "crypto/rand" "fmt"
+)
+
+func main() {
+pub, priv, _ := ed25519.GenerateKey(rand.Reader) msg := []byte("release-manifest-v1")
+sig := ed25519.Sign(priv, msg)
+ok := ed25519.Verify(pub, msg, sig) fmt.Println("verified:", ok)
+}
+
+Kotlin Android Keystore signing example
+val kpg = KeyPairGenerator.getInstance( KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore"
+)
+
+kpg.initialize( KeyGenParameterSpec.Builder(
+"signing-key",
+KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+)
+.setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+.setDigests(KeyProperties.DIGEST_SHA256)
+.setUserAuthenticationRequired(false)
+.build()
+)
+
+val keyPair = kpg.generateKeyPair()
+val sig = Signature.getInstance("SHA256withECDSA") sig.initSign(keyPair.private) sig.update("payload".toByteArray())
+val signatureBytes = sig.sign()
+
+X25519 concept example in Python
+from cryptography.hazmat.primitives.asymmetric import x25519
+
+alice_priv = x25519.X25519PrivateKey.generate() bob_priv = x25519.X25519PrivateKey.generate()
+
+alice_shared = alice_priv.exchange(bob_priv.public_key()) bob_shared = bob_priv.exchange(alice_priv.public_key())
+
+assert alice_shared == bob_shared
+
+Swift CryptoKit signing example
+import CryptoKit
+
+let privateKey = Curve25519.Signing.PrivateKey() let data = Data("payload".utf8)
+let signature = try privateKey.signature(for: data)
+let ok = privateKey.publicKey.isValidSignature(signature, for: data) print(ok)
+
+Go TLS server configuration example
+srv := &http.Server{ Addr: ":8443",
+TLSConfig: &tls.Config{ MinVersion: tls.VersionTLS12,
+PreferServerCipherSuites: true,
+CurvePreferences: []tls.CurveID{tls.X25519, tls.CurveP256},
+},
+
+}
+log.Fatal(srv.ListenAndServeTLS("server.crt", "server.key"))
+
+Node.js HTTPS hardening example
+import https from 'https'; import fs from 'fs';
+
+https.createServer({
+key: fs.readFileSync('server.key'), cert: fs.readFileSync('server.crt'), minVersion: 'TLSv1.2'
+}, (req, res) => { res.writeHead(200); res.end('ok');
+}).listen(8443);
+
+NGINX TLS example
+server {
+listen 443 ssl http2; server_name api.example.com;
+
+ssl_certificate	/etc/tls/fullchain.pem; ssl_certificate_key /etc/tls/privkey.pem; ssl_protocols TLSv1.2 TLSv1.3; ssl_prefer_server_ciphers off; ssl_session_timeout 1d;
+ssl_session_cache shared:SSL:10m; ssl_stapling on; ssl_stapling_verify on;
+}
+
+CSR generation example with OpenSSL
+openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+-keyout server.key -out server.csr \
+-subj "/CN=ignored.example" \
+-addext  "subjectAltName=DNS:api.example.com,DNS:api.internal.example.com"
+
+Certificate validation checklist pseudocode
+Build chain to trusted root
+Check NotBefore/NotAfter with sane clock skew
+Match expected SAN (DNS/URI/IP)
+Check EKU includes required purpose
+Check Basic Constraints for CA vs leaf
+Check revocation or rely on short-lived cert policy
+Enforce trust store/environment segregation
+761999116167
+
+Operational Runbooks and Checklists
+Design review checklist
+What asset is being protected?
+What attacker is in scope?
+Why is encryption needed instead of hashing or tokenization?
+Where are keys generated, stored, rotated, and destroyed?
+Are AEAD and modern key agreement used?
+Is certificate validation explicit and tested?
+Is there a revocation and expiry strategy?
+Is the design automatable?
+
+Code review checklist
+
+No custom crypto implementations
+Uses vetted libraries only
+No hardcoded secrets or keys
+Nonces are unique and generated correctly
+Passwords use Argon2id/scrypt/PBKDF2 as required
+Signature verification covers the right payload and context
+TLS validation is not bypassed
+Errors do not leak sensitive material
+
+Deployment checklist
+Keys sourced from HSM/KMS/secret store
+Cert owner assigned
+Expiry monitoring enabled
+Renewal automation tested
+Trust store pinned to correct environment
+TLS min version set
+Legacy ciphers disabled
+Incident runbook linked
+
+Runbook: certificate expiry
+Identify impacted certs and services
+Confirm whether automation failed or ownership failed
+Re-issue with same profile or rotate keys if required
+Deploy and validate chain and hostname match
+Review monitoring gaps and ownership
+
+Runbook: compromised private key
+Contain affected system
+Revoke impacted certs if revocation model applies
+Generate fresh keys in clean environment
+Re-issue and redeploy
+Hunt for misuse in logs and signatures
+Rotate related secrets and tokens if blast radius overlaps
+Preserve evidence for forensics
+
+Runbook: CA compromise
+Stop issuance immediately
+Assess scope: root, intermediate, issuing CA, or responder key
+Notify relying parties and stakeholders
+Stand up replacement CA hierarchy if needed
+Re-issue affected intermediates and leaf certs
+Update trust stores and revocation data
+Produce formal incident report and compliance evidence
+Runbook: failed automated renewal
+Check ACME/EST/SCEP/CMP enrollment path
+Verify DNS/HTTP challenge or RA approval dependencies
+Confirm CA availability and policy acceptance
+Redeploy fixed automation
+Add alerting on days-to-expiry thresholds
+761999157748
+
+Common Anti-Patterns and Failure Modes
+
+Building custom cryptographic protocols without expert review
+
+Reusing nonces in GCM or ChaCha20-Poly1305
+Using AES-ECB
+Using AES-CBC without safe integrity handling
+Storing passwords with SHA-256
+Weak randomness on embedded devices
+Shipping private keys in mobile apps or firmware images
+Hardcoding JWT HMAC secrets in source repos
+Turning off certificate validation in production
+Overusing certificate pinning without a rotation strategy
+Using the same certificate profile for every purpose
+Treating mTLS as sufficient authorization
+Rolling your own KMS or secret manager casually
+Ignoring time synchronization for certificate validation
+Using long-lived device credentials without renewal paths
+Critical: most real-world cryptography failures are caused by lifecycle and integration mistakes, not by attackers breaking AES or SHA-256.
+761999158217
+
+Environment-Specific Guidance
+Web / Browser
+
+Use the Web Crypto API where client crypto is truly needed
+Avoid storing long-lived bearer tokens in localStorage
+Prefer secure, HttpOnly cookies for session tokens when feasible
+Do not expose private signing keys to browser JavaScript unless the design explicitly requires user-held keys
+Mobile
+
+
+
+
+990599124459990599295909990599467359
+
+
+
+IoT
+Use iOS Keychain / Secure Enclave and Android Keystore / StrongBox when available Handle device backup and restore implications
+Design pinning with backup pins and remote rotation planning if you use it Plan for offline verification and clock issues in disconnected environments
+
+Prefer secure elements, TPMs, or equivalent hardware roots of trust
+Provision bootstrap identity at manufacturing or secure first enrollment
+Use signed firmware, anti-rollback counters, and secure boot
+Tune algorithms for CPU, RAM, power, and entropy constraints
+Use gateway-assisted enrollment if direct PKI operations are too expensive on device
+761999157548
+
+2025 Algorithm and Parameter Recommendations
+Good defaults
+
+Use case
+Recommended default
+Notes
+Symmetric encryption
+AES-256-GCM or ChaCha20-
+Poly1305
+Pick based on platform performance
+Hashing
+SHA-256 / SHA-384
+Broad support
+Fast app hashing
+BLAKE2 or BLAKE3
+Great for non-password use
+Password hashing
+Argon2id
+Tune memory aggressively
+Shared-secret integrity
+HMAC-SHA-256
+Strong and simple
+Signatures
+Ed25519 or ECDSA P-256
+Choose based on ecosystem
+
+Use case	Recommended default	Notes
+
+Key agreement
+X25519 or ECDHE P-256
+X25519 preferred where supported
+Transport security
+TLS 1.3
+Keep TLS 1.2 only if needed
+PKI leaf lifetime
+Short-lived where automation exists
+Reduces revocation dependence
+
+Deprecation guidance
+Deprecate TLS 1.0 and 1.1
+Deprecate SHA-1 for signatures and certificates
+Avoid RSA key exchange completely
+Avoid MD5, DES, 3DES, RC4, and ECB
+Phase out very long-lived leaf certificates where automation is possible
+761999157894
+
+Opinionated Defaults
+If you want practical defaults for new systems, use these unless a strong compatibility or regulatory requirement says otherwise.
+
+Public web app
+
+TLS 1.3 preferred, TLS 1.2 fallback
+AES-GCM or ChaCha20-Poly1305
+Signed, secure, HttpOnly cookies
+HMAC-signed webhooks
+Centralized secret store
+Internal microservices
+
+mTLS everywhere
+Short-lived workload certificates
+Automated issuance and rotation
+SPIFFE-like URI SANs where possible
+Authorization separate from identity
+
+Mobile backend
+
+TLS 1.3
+Key material in server KMS/HSM
+Device-bound tokens only when necessary
+Minimal local secret storage in app
+IoT platform
+
+Hardware-backed device identity if feasible
+Secure boot + signed firmware + anti-rollback
+Manufacturing bootstrap identity, then operational cert rotation
+Gateway-assisted enrollment for constrained devices
+
+Password-based user auth
+Argon2id with per-user salt
+Optional pepper in HSM/KMS or secret manager
+Short-lived reset tokens stored hashed server-side
+MFA for sensitive accounts
+
+PKI program
+
+Offline root
+Separate intermediates by purpose and environment
+Issuing keys in HSM
+Automated inventory, renewal, and expiry alerting
+Written issuance policy and regular incident exercises
+761999157526
+
+Final Notes
+Cryptography should be boring, automated, observable, and policy-driven. The safest systems are usually the ones that:
+use standard protocols
+use well-reviewed libraries
+minimize secret sprawl
+automate rotation and renewal
+make trust relationships explicit
+separate development convenience from production security
+Rule of thumb: if a design requires custom cryptography, hidden trust assumptions, or manual certificate handling at scale, redesign it before shipping.

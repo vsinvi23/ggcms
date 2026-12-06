@@ -1,0 +1,136 @@
+What is a Digital Certificate?
+	A digital certificate is an X.509–based data structure that binds a public key to an identity, issued and signed by a Certificate Authority (CA).
+	It enables authentication, encryption, and integrity in PKI systems.
+	
+Important Fields in an X.509 Certificate
+| Field                       | Purpose                                            |
+| --------------------------- | -------------------------------------------------- |
+| **Version**                 | Certificate format version (usually v3)            |
+| **Serial Number**           | Unique ID assigned by the CA                       |
+| **Signature Algorithm**     | Algorithm used by CA to sign (e.g., SHA256withRSA) |
+| **Issuer**                  | CA that issued the certificate                     |
+| **Validity**                | `Not Before` and `Not After` dates                 |
+| **Subject**                 | Entity the certificate belongs to                  |
+| **Subject Public Key Info** | Public key + algorithm                             |
+| **Signature**               | CA’s digital signature                             |
+
+Common X.509 Extensions
+	Key Usage
+		Defines what cryptographic operations the key can perform.
+			Examples:
+			Digital Signature
+			Key Encipherment
+			Key Agreement
+			Certificate Signing
+			CRL Signing
+			
+Extended Key Usage (EKU)
+	Defines application-level purpose.
+	EKU						Usage
+	Server Authentication	HTTPS server cert
+	Client Authentication	mTLS client cert
+	Code Signing			Signing executables
+	Email Protection		S/MIME
+	
+Subject Alternative Name (SAN)
+	Used to list DNS names, IPs, emails.
+		Modern TLS ignores CN and uses SAN only.
+		
+What is AIA (Authority Information Access)
+	AIA tells where to find issuer-related information.
+	Common AIA entries:
+		CA Issuers URL → download issuer certificate
+		OCSP URL → check certificate revocation status
+		
+What is CRL?
+	CRL (Certificate Revocation List) is a CA-published list of revoked certificates.
+	Key points:
+		Periodically downloaded
+		Can become large
+		Introduces latency and bandwidth overhead
+
+What is OCSP?
+	OCSP (Online Certificate Status Protocol) provides real-time revocation status of a single certificate.
+	Compared to CRL:
+
+	CRL							OCSP
+	Bulk list					Per-certificate check
+	Offline after download		Online query
+	Slower updates				Near real-time
+	
+	OCSP Stapling improves performance by letting the server attach the OCSP response during TLS handshake.
+	
+Client Authentication  AKA(mTLS)
+	Client authentication uses mutual TLS, where both server and client present certificates.
+
+	Flow:
+		Server sends CertificateRequest
+		Client presents client certificate
+		Server validates:
+		Issuer
+		EKU = Client Authentication
+		Key Usage
+		Revocation (OCSP/CRL)
+		Client signs handshake data using private key
+		
+Which Certificate Is Used for Which Purpose?
+	Purpose					Certificate Type
+	HTTPS website			Server Authentication cert
+	API authentication		Client Authentication cert
+	Mutual TLS				Client + Server certs
+	Code signing			Code Signing cert
+	Email security			S/MIME cert
+	CA signing				CA certificate
+	OCSP signing			OCSP Responder cert
+	
+Difference Between Root CA and Intermediate CA
+	Root CA: Self-signed, trust anchor
+	Intermediate CA: Issued by root, signs end-entity certs
+	Improves security by keeping root offline
+	
+-----------------------------------------------------------------------------
+Common PKI Interview Questions
+1. What happens if EKU is missing?
+	If Extended Key Usage (EKU) is missing, the certificate does not clearly say what it is allowed to be used for.
+	Technically, it may be allowed for multiple uses
+	In real systems, servers and browsers often reject it
+	For example, HTTPS usually requires Server Authentication EKU
+	In short: Missing EKU can cause authentication failures.
+
+2. Can a certificate be valid but untrusted?
+	Yes.
+	Valid means:
+	Certificate is not expired
+	Signature is correct
+	Not revoked
+	Untrusted means:
+	The issuing CA is not in the trust store
+	Example:
+	A self-signed certificate is valid but not trusted by browsers.
+
+3. Difference between trust and validity?
+	Validity checks whether the certificate is technically correct.
+	Trust checks whether the system accepts the issuer.
+	Validity = rules and checks
+	Trust = decision and policy
+	Simple way to remember:
+	Validity is “Is this certificate correct?”
+	Trust is “Do I believe this certificate?”
+
+4. How does revocation affect the TLS handshake?
+	During TLS, the client may check if the certificate is revoked.
+	If revoked → connection fails
+	If status is good → connection continues
+	If revocation server is unreachable:
+	Most browsers allow the connection
+	High-security systems block the connection
+	OCSP stapling helps by sending revocation proof during handshake.
+
+5. What breaks if SAN is missing?
+	Modern TLS requires Subject Alternative Name (SAN).
+	If SAN is missing:
+	Hostname verification fails
+	Browser rejects the certificate
+	HTTPS does not work
+	Note: Common Name (CN) is no longer used for verification.
+-----------------------------------------------------------------------------	

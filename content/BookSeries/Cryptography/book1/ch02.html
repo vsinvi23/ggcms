@@ -1,0 +1,1394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 2 — Threat Modeling for Crypto</title>
+<meta name="description" content="Chapter 2 of Cryptography for Modern Developers: Priya and Kabir follow one parcel order from checkout to deletion, finding its assets, trust boundaries and attackers, and turn threats into testable cryptographic requirements.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Chapter 2 · Part I · Foundations</div>
+  <h1>Threat Modeling for Cryptographic Decisions and the Data Lifecycle</h1>
+  <p class="epigraph"><code>#sec-arch · Priya Raman · Fri 09:05</code> “Moved to Saturday, 10:00. Deploy ate the day. Long wall on 4. Come with a question that is not about AES.”</p>
+  <div class="opener-meta">
+    <span>≈ 60 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-02</span><span>CADR-B1-02</span><span>Python · Go · Rust</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="58" y="78" width="84" height="70" rx="6"/>
+    <path d="M58 100 H142 M100 78 V148" fill="none" stroke-width="6"/>
+    <path d="M30 120 a72 72 0 1 1 26 58" fill="none" stroke-width="8"/>
+    <path d="M44 186 L56 178 L46 168 z"/>
+    <circle cx="160" cy="40" r="14"/>
+    <rect x="156" y="52" width="8" height="30" rx="2"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 1, Saturday 10:05">
+<p class="dropcap">Two days after the order-link incident, the fourth floor was empty except for a vacuum cleaner humming somewhere beyond the partition. Priya had promised the whiteboard for Friday, but the deploy ate Friday and the fix shipped late that night, so it was Saturday. The tokens that had let a customer called F. swap pieces of one link into another and land on a stranger’s order in Pune were dead, replaced by a stopgap: random, opaque handles looked up in the database. Nobody had been fired. Kabir Sethi had expected to feel relieved, and instead felt like someone who had passed an exam by guessing.</p>
+<p>Priya Raman was already in the corner room, the one with a whiteboard that ran the full length of the wall, eleven metres of white enamel that the facilities team had tried twice to replace with “something more modern”. She had a fresh pack of markers, a roll of masking tape, and a single sheet of paper taped dead centre: a printed order confirmation. <code>ORD-24-118734</code>. One child’s raincoat, one water bottle, delivery to a NexaLocker in Koramangala, paid with a saved card.</p>
+<div class="dialogue">
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>On Thursday morning you asked what we should have built. I’ve been reading about AES-GCM since. Is that the answer?</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Part of it. But you’ve picked the lock before you know what’s in the house or who’s coming for it. That’s how we got ECB: somebody needed “encryption”, so they found some.</div></div>
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>So what do we do instead?</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>We follow this one. Meera Iyer’s raincoat, from the moment she taps “Pay” to the day her data is supposed to stop existing. Every place it lives, every hand it passes through. Algorithms come last. Grab a marker.</div></div>
+</div>
+<p>Kabir took the green one. Priya took the purple one and drew a long arrow across the top of the board, from one end almost to the other, and wrote above it in small neat capitals: <b>THE LIFE OF ONE PARCEL ORDER</b>.</p>
+</div>
+
+<p>This chapter is that Saturday: one piece of data, followed through a real system, with the same questions asked at every step. By the end you will have a method you can run on any feature before writing cryptographic code. NexaSphere, its products and its people are fictional, as Chapter 1 explained; the method and the standards are real.</p>
+
+<div class="callout note"><span class="ct">Who and what is on the whiteboard</span><p>A refresher in case Chapter 1 was a while ago. <b>Priya Raman</b> is the principal security architect and Kabir’s mentor; <b>Marcus Ohene</b> leads backend engineering, <b>Nadia Petrova</b> runs the data platform and <b>Lena Kowalski</b> is the in-house pentester. <b>NexaShop</b> is the web store, <b>NexaGo</b> the mobile app and <b>NexaLocker</b> the parcel locker. <b>NexaEdge</b> is the gateway that terminates TLS and checks tokens, <b>NexaStream</b> is the Kafka event bus and <b>NexaKMS</b> is the internal key service. Names like <code>orders-svc</code> and <code>payments-svc</code> are backend services.</p></div>
+
+<h3 id="outcomes" class="toc">What you’ll be able to do</h3>
+<ul>
+  <li>Explain what a threat model is and why cryptography chosen without one protects the wrong thing.</li>
+  <li>Walk any piece of data through the eight lifecycle stages and name the risk at each.</li>
+  <li>Draw a data-flow diagram with trust boundaries and spot every place where data changes hands.</li>
+  <li>Describe attackers by their capabilities instead of their hoodies, and match them to cryptography’s formal attack models.</li>
+  <li>Apply STRIDE to a single data flow and translate each threat into a security property.</li>
+  <li>Write cryptographic requirements that name a property, a lifetime, a key owner and a test, and lint them in CI.</li>
+  <li>Recognise when encryption is protecting a compliance checkbox rather than the data.</li>
+</ul>
+
+<h2 id="algorithms-last" data-toc="Why the algorithm comes last">Why the algorithm comes last <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Imagine you are going away for a month and a friend offers to lend you a safe. A good one, heavy, rated, the kind with a dial that clicks satisfyingly. Do you take it?</p>
+
+<p>It depends on what you are worried about. For your grandmother’s gold bangles, the safe helps, provided you bolt it to the floor so burglars cannot carry it away. Against a teenage nephew with your spare key and plans for a party, it does nothing for the sofa. Against a burst pipe, you need a plumber. And while the bangles travel to Chennai for your cousin’s wedding, the safe at home protects nothing at all.</p>
+
+<p>Software teams take the safe all the time. “We need encryption” arrives as a requirement, somebody finds an encryption function, and the ticket closes. Thursday’s order-link tokens were encrypted. The encryption was even AES, a cipher nobody has broken. It protected the bytes from being <em>read</em>, which nobody cared much about, and did nothing to stop them being <em>rearranged</em>, which was the attack that mattered.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A <b>threat model</b> is a written answer to four questions about something you are building: what it is, what could go wrong, what you will do about it, and whether you did a good enough job. In cryptography the second question gets very specific: <em>who</em> is the adversary, what can they <em>see</em>, what can they <em>change</em>, what do they already <em>hold</em>, and for how <em>long</em> must the protection last?</p>
+</div>
+
+<p><span class="tag est">Established practice</span> Those four questions are not Priya’s invention. Adam Shostack, who spent years running threat modeling at Microsoft, framed them this way, and the community-written Threat Modeling Manifesto of 2020 adopted them almost word for word. They fit on a sticky note, and the fourth one stops a threat model from becoming a document that someone writes once and nobody opens again.</p>
+
+<figure class="fig art" id="fig-2-1">
+  <svg viewBox="0 0 820 340" role="img" aria-labelledby="t21"><title id="t21">Priya and Kabir at the long whiteboard with four sticky notes holding the four threat-modeling questions</title>
+    <rect x="150" y="26" width="540" height="280" rx="10" class="i-paper"/>
+    <rect x="150" y="26" width="540" height="280" rx="10" class="i-line"/>
+    <rect x="150" y="306" width="540" height="10" rx="3" class="i-sand"/>
+    <text x="420" y="62" text-anchor="middle" class="i-text">THE LIFE OF ONE PARCEL ORDER</text>
+    <path d="M180 78 H660" class="i-line thin"/>
+    <path d="M650 72 L662 78 L650 84" class="i-line thin"/>
+    <g>
+      <rect x="180" y="100" width="112" height="112" rx="4" class="i-sun"/>
+      <text x="236" y="146" text-anchor="middle" class="i-text sm">1 · What are we</text>
+      <text x="236" y="162" text-anchor="middle" class="i-text sm">working on?</text>
+    </g>
+    <g>
+      <rect x="310" y="112" width="112" height="112" rx="4" class="i-mint"/>
+      <text x="366" y="158" text-anchor="middle" class="i-text sm">2 · What can</text>
+      <text x="366" y="174" text-anchor="middle" class="i-text sm">go wrong?</text>
+    </g>
+    <g>
+      <rect x="440" y="100" width="112" height="112" rx="4" class="i-sky"/>
+      <text x="496" y="146" text-anchor="middle" class="i-text sm">3 · What will we</text>
+      <text x="496" y="162" text-anchor="middle" class="i-text sm">do about it?</text>
+    </g>
+    <g>
+      <rect x="570" y="112" width="104" height="112" rx="4" class="i-rose"/>
+      <text x="622" y="158" text-anchor="middle" class="i-text sm">4 · Did we do</text>
+      <text x="622" y="174" text-anchor="middle" class="i-text sm">enough?</text>
+    </g>
+    <rect x="370" y="244" width="100" height="44" rx="4" class="i-paper"/>
+    <rect x="370" y="244" width="100" height="44" rx="4" class="i-line thin"/>
+    <text x="420" y="264" text-anchor="middle" class="i-text sm">ORD-24-</text>
+    <text x="420" y="279" text-anchor="middle" class="i-text sm">118734</text>
+    <!-- Priya -->
+    <circle cx="80" cy="120" r="24" class="i-sand"/>
+    <circle cx="80" cy="120" r="24" class="i-line"/>
+    <path d="M58 112 q22 -30 44 0" class="i-ink"/>
+    <path d="M44 300 V196 q0 -40 36 -40 q36 0 36 40 V300 z" class="i-violet"/>
+    <path d="M44 300 V196 q0 -40 36 -40 q36 0 36 40 V300 z" class="i-line"/>
+    <path d="M112 190 L162 150" class="i-line"/>
+    <rect x="156" y="140" width="22" height="8" rx="2" transform="rotate(-38 167 144)" class="i-violet"/>
+    <text x="80" y="326" text-anchor="middle" class="i-text sm">Priya</text>
+    <!-- tea -->
+    <rect x="18" y="268" width="20" height="24" rx="3" class="i-coral"/>
+    <path d="M38 274 q8 0 8 7 q0 7 -8 7" class="i-line thin"/>
+    <path d="M24 262 q4 -6 0 -12 M32 262 q4 -6 0 -12" class="i-line thin"/>
+    <!-- Kabir -->
+    <circle cx="756" cy="132" r="22" class="i-sand"/>
+    <circle cx="756" cy="132" r="22" class="i-line"/>
+    <path d="M736 124 q20 -26 40 0 q-20 -8 -40 0z" class="i-ink"/>
+    <path d="M722 300 V204 q0 -38 34 -38 q34 0 34 38 V300 z" class="i-leaf"/>
+    <path d="M722 300 V204 q0 -38 34 -38 q34 0 34 38 V300 z" class="i-line"/>
+    <path d="M724 210 L700 176" class="i-line"/>
+    <circle cx="700" cy="168" r="9" class="i-sun"/>
+    <text x="700" y="172" text-anchor="middle" class="i-text sm">?</text>
+    <text x="756" y="326" text-anchor="middle" class="i-text sm">Kabir</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.1</span> Four questions on a long wall. Priya’s board for the Saturday session: one printed order in the middle, the four threat-modeling questions on sticky notes above it.</figcaption>
+</figure>
+<p class="fig-discussion">The order sits in the middle, below the questions, because they are asked <em>about that order</em> rather than about NexaShop in general. A threat model of “the platform” turns into a list of everything bad that has ever happened to anyone; one concrete piece of data, followed through one concrete system, produces decisions. The fourth sticky note is smaller only because Priya ran out of room. She says teams skip it more than any other.</p>
+
+<p><span class="tag hist">Historical</span> Kerckhoffs's rule from Chapter 1 belongs here too: only the key is secret. For a threat model, that means assuming the attacker has read your source code, your diagrams and this book. F. noticed the token format in about four minutes.</p>
+
+
+
+<h2 id="life-of-an-order" data-toc="The life of one parcel order">The life of one parcel order <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya drew eight circles along the arrow and numbered them. “Data is born, it travels, it gets worked on, it rests, it gets shown to other people, it gets copied for safety, it is supposed to die, and sometimes it gets moved to a new home before it dies. Eight stages. Every one of them is a place where cryptography either helps or doesn’t.”</p>
+
+<figure class="fig art" id="fig-2-2">
+  <svg viewBox="0 0 820 420" role="img" aria-labelledby="t22"><title id="t22">A parcel order at the centre of a loop with eight numbered lifecycle stations around it</title>
+    <ellipse cx="410" cy="210" rx="300" ry="150" class="i-line" stroke-dasharray="6 7"/>
+    <rect x="350" y="172" width="120" height="78" rx="6" class="i-sand"/>
+    <rect x="350" y="172" width="120" height="78" rx="6" class="i-line"/>
+    <path d="M350 194 H470 M410 172 V250" class="i-line thin"/>
+    <rect x="372" y="204" width="76" height="22" rx="3" class="i-paper"/>
+    <text x="410" y="219" text-anchor="middle" class="i-text sm">ORD-118734</text>
+    <circle cx="410" cy="60" r="34" class="i-leaf"/><circle cx="410" cy="60" r="34" class="i-line"/>
+    <text x="410" y="66" text-anchor="middle" class="i-text lg">1</text>
+    <text x="410" y="114" text-anchor="middle" class="i-text">Creation</text>
+    <text x="410" y="128" text-anchor="middle" class="i-text sm">checkout form</text>
+    <circle cx="622" cy="104" r="34" class="i-sky"/><circle cx="622" cy="104" r="34" class="i-line"/>
+    <text x="622" y="110" text-anchor="middle" class="i-text lg">2</text>
+    <text x="622" y="158" text-anchor="middle" class="i-text">Transmission</text>
+    <text x="622" y="172" text-anchor="middle" class="i-text sm">phone to edge</text>
+    <circle cx="710" cy="210" r="34" class="i-violet"/><circle cx="710" cy="210" r="34" class="i-line"/>
+    <text x="710" y="216" text-anchor="middle" class="i-text lg">3</text>
+    <text x="738" y="264" text-anchor="middle" class="i-text">Processing</text>
+    <text x="738" y="278" text-anchor="middle" class="i-text sm">orders-svc</text>
+    <circle cx="622" cy="316" r="34" class="i-sun"/><circle cx="622" cy="316" r="34" class="i-line"/>
+    <text x="622" y="322" text-anchor="middle" class="i-text lg">4</text>
+    <text x="606" y="258" text-anchor="middle" class="i-text">Storage</text>
+    <text x="606" y="272" text-anchor="middle" class="i-text sm">PostgreSQL</text>
+    <circle cx="410" cy="360" r="34" class="i-coral"/><circle cx="410" cy="360" r="34" class="i-line"/>
+    <text x="410" y="366" text-anchor="middle" class="i-text lg">5</text>
+    <text x="410" y="302" text-anchor="middle" class="i-text">Sharing</text>
+    <text x="410" y="316" text-anchor="middle" class="i-text sm">carrier, locker</text>
+    <circle cx="198" cy="316" r="34" class="i-mint"/><circle cx="198" cy="316" r="34" class="i-line"/>
+    <text x="198" y="322" text-anchor="middle" class="i-text lg">6</text>
+    <text x="214" y="258" text-anchor="middle" class="i-text">Backup</text>
+    <text x="214" y="272" text-anchor="middle" class="i-text sm">nightly copies</text>
+    <circle cx="110" cy="210" r="34" class="i-rose"/><circle cx="110" cy="210" r="34" class="i-line"/>
+    <text x="110" y="216" text-anchor="middle" class="i-text lg">7</text>
+    <text x="82" y="264" text-anchor="middle" class="i-text">Deletion</text>
+    <text x="82" y="278" text-anchor="middle" class="i-text sm">“forget me”</text>
+    <circle cx="198" cy="104" r="34" class="i-paper"/><circle cx="198" cy="104" r="34" class="i-line"/>
+    <text x="198" y="110" text-anchor="middle" class="i-text lg">8</text>
+    <text x="198" y="158" text-anchor="middle" class="i-text">Migration</text>
+    <text x="198" y="172" text-anchor="middle" class="i-text sm">new home, new keys</text>
+    <path d="M512 58 l14 6 l-14 6" class="i-line"/>
+    <path d="M296 362 l-14 -6 l14 -6" class="i-line"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.2</span> The life of one parcel order. Eight stations, one loop: the order is created, travels, is processed, rests, is shared, is copied, should be deleted, and may be migrated into a new format before it is.</figcaption>
+</figure>
+<p class="fig-discussion">The loop is deliberate. Drawn as a straight line ending at “delete”, a lifecycle hides why deletion is the hardest stage: copies made at stages 5 and 6 are still alive somewhere. Station 8 sits next to station 1 because migration is a kind of rebirth: data is written again in a new format, under new keys, and every question from station 1 applies again.</p>
+
+<p>They walked the order around the loop, and Kabir kept his notes to one line per station.</p>
+
+<p><span class="lc creation">Creation</span> Meera taps “Pay” in the NexaGo app and NexaShop mints an order number, an order-link token and a payment intent. <em>What can go wrong?</em> The new identifiers might be guessable, and the data might be born without anyone deciding how sensitive it is.</p>
+
+<p><span class="lc transmission">Transmission</span> The order travels over her building’s Wi-Fi to NexaEdge, then inside the cluster to <code>orders-svc</code> and out to NexaStream. <em>What can go wrong?</em> Someone watches, or changes, the traffic on any of those hops.</p>
+
+<p><span class="lc processing">Processing</span> <code>orders-svc</code> validates the basket, calls <code>payments-svc</code> and reserves a locker slot, logging as it goes. <em>What can go wrong?</em> The data is plaintext here, so memory, logs and crash dumps become the exposure.</p>
+
+<p><span class="lc storage">Storage</span> The order lands in PostgreSQL, with a processor token instead of the card number. <em>What can go wrong?</em> A stolen disk, a leaked dump, an injected query and a curious engineer are four different attackers.</p>
+
+<p><span class="lc sharing">Sharing</span> The carrier, the locker, the support console and analytics each get a piece. <em>What can go wrong?</em> Every recipient keeps a copy under its own rules, and the carrier’s “delivered” webhook coming back might be forged.</p>
+
+<p><span class="lc backup">Backup</span> Nadia’s team snapshots PostgreSQL every night and keeps thirty-five days of copies. <em>What can go wrong?</em> A backup holds every secret in the database, often behind a weaker lock.</p>
+
+<p><span class="lc deletion">Deletion</span> A year later Meera closes her account and asks to be erased. <em>What can go wrong?</em> The row is easy; the backups, extracts, tickets and log lines are not.</p>
+
+<p><span class="lc migration">Migration</span> In two years the database moves region, or a token format or algorithm is retired. <em>What can go wrong?</em> Old keys get thrown away too early, or never.</p>
+
+<p>Kabir looked at his notes. “That’s a lot of places for one raincoat.”</p>
+<p>“It’s a small number,” Priya said. “We haven’t counted the app’s local cache, the push notification, or the email. But eight stations is enough to start. Now: what in this order is actually worth protecting?”</p>
+
+<h2 id="assets" data-toc="Assets: what is worth protecting">Assets: what is worth protecting <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>An <b>asset</b> is anything whose loss, exposure or corruption would hurt someone: the customer, the company, a partner. Kabir’s first list read: name, phone, address, card. Priya added to it until it filled a column of the whiteboard.</p>
+
+<ul>
+  <li><b>Data that identifies or locates a person.</b> Name, phone, delivery address, the locker she uses every week (which says roughly where she lives or works), and her order history (which says a child in her household wears a size-six raincoat).</li>
+  <li><b>Data whose integrity matters more than its secrecy.</b> The order total, the refund status, the “delivered” flag, the locker unlock code. Changing the price is harm enough, and Thursday’s token was dangerous because it could be rearranged.</li>
+  <li><b>Credentials and keys.</b> The TLS private key on NexaEdge, the key that will protect order-link tokens, the shared secret for the carrier’s webhooks, database passwords, the payment processor’s API key. Losing one usually means losing every asset it protects.</li>
+  <li><b>Derived and incidental data.</b> Logs, metrics labels, crash dumps, analytics extracts, search indexes, caches. Nobody classifies side effects, so they end up holding sensitive values with the least protection.</li>
+  <li><b>Metadata.</b> Who ordered, when, how often, how large the response was. Encryption usually hides contents and leaves these visible.</li>
+</ul>
+
+<p><span class="tag rec">Author recommendation</span> The next step is to say <em>how much</em> each asset matters. NexaSphere uses four classification levels, few enough that developers remember them.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Level</th><th>Meaning at NexaSphere</th><th>Examples from ORD-24-118734</th><th>Baseline cryptographic handling</th></tr></thead>
+<tbody>
+<tr><td><b>Public</b></td><td>Intended for anyone</td><td>Product name, raincoat price in the catalogue</td><td>Integrity where it is served (TLS); no confidentiality needed</td></tr>
+<tr><td><b>Internal</b></td><td>Fine for any employee, harmless if leaked alone</td><td>Order status, warehouse code</td><td>TLS in transit; platform encryption at rest</td></tr>
+<tr><td><b>Confidential</b></td><td>Harms a person or the business if exposed</td><td>Customer ID, order history, order total</td><td>TLS everywhere including inside the cluster; access logging; minimised in logs and analytics</td></tr>
+<tr><td><b>Restricted</b></td><td>Serious harm, regulated, or a key to other assets</td><td>Phone, delivery address, card token, all keys and secrets</td><td>All of the above plus field-level encryption or tokenisation, key in NexaKMS, never in logs, deletion plan written down</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Beyond its level, every asset has two properties that drive the cryptography. One is <b>which security goal is at stake</b>. For each asset, write down which of Chapter 1’s goals you need. The locker unlock code needs confidentiality (only Meera should know it) and integrity (nobody should be able to swap it). The catalogue price needs integrity and nothing else. The “delivered” webhook from the carrier needs authenticity: was it really the carrier who said so?</p>
+
+<p>The other is <b>how long the protection must last</b>. An order-link token must be unforgeable for its seven-day life; the key that mints tokens must stay secret for its whole cryptoperiod; and whatever the token hides inherits the lifetime of that data, not of the token. A delivery address is sensitive for as long as Meera lives there, which could be decades. A signed invoice may need to prove its origin for eight years, the period India’s Companies Act 2013 (section 128(5)) sets for keeping books of account. This lifetime decides more about algorithm choice than anything else in the model, and most teams never write it down. The Expert corner returns to it.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Forgetting that keys are assets. Teams carefully classify customer data as Restricted, then store the key that encrypts it in an environment variable that is printed by the crash reporter. The data’s classification is the <em>minimum</em> classification of every key that protects it, and of every system that holds that key.</p>
+</div>
+
+
+<h2 id="trust-boundaries" data-toc="Trust boundaries: where data changes hands">Trust boundaries: where data changes hands <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya rubbed out the eight circles (Kabir photographed them first) and drew boxes instead: the app, the gateway, the services, the databases, the outside companies. Then she took a red marker and drew dashed lines between some of the boxes.</p>
+
+<div class="dialogue">
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>The red lines are trust boundaries. A trust boundary is anywhere the data crosses from one owner, one privilege level or one set of assumptions to another. On one side we control things. On the other side we hope.</div></div>
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>So the internet is a boundary. Is the line between <code>orders-svc</code> and the database one? They’re both ours.</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Good question, and yes. Different processes, different credentials, different people with access, different failure modes. The database is ours, but the backup bucket it feeds is watched by different people and kept for a different length of time. Most of the interesting bugs I’ve seen sat between two things we owned.</div></div>
+</div>
+
+<p>A <b>data-flow diagram</b> (DFD) is the standard picture for this: boxes for processes, cylinders or shaded boxes for data stores, arrows for flows, and dashed lines for trust boundaries. It leaves out load balancers and availability zones unless they change who can see or touch the data. Figure 2.3 is the cleaned-up version of Priya’s board; switch the layers on one at a time (attackers start hidden).</p>
+
+<div class="layer-toggles" data-target="svg-b1c2-dfd"><button data-layer="boundaries">Trust boundaries</button><button data-layer="keys">Keys</button><button data-layer="attacks" data-off>Attackers</button></div>
+<figure class="fig" id="fig-2-3">
+  <svg id="svg-b1c2-dfd" viewBox="0 0 960 590" role="img" aria-labelledby="t23"><title id="t23">Data-flow diagram of a NexaShop order with trust boundaries, keys and attacker entry points</title>
+    <defs>
+      <marker id="b1c2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c2-arr-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect class="d-zone" x="20" y="50" width="180" height="240" rx="10"/><text class="d-label" x="30" y="68">Internet</text>
+    <rect class="d-zone" x="20" y="305" width="180" height="105" rx="10"/><text class="d-label" x="30" y="323">Corporate network</text>
+    <rect class="d-zone" x="228" y="110" width="166" height="140" rx="10"/><text class="d-label" x="238" y="128">Edge</text>
+    <rect class="d-zone" x="420" y="50" width="345" height="320" rx="10"/><text class="d-label" x="430" y="68">K8s cluster · AWS ap-south-1</text>
+    <rect class="d-zone" x="420" y="430" width="345" height="110" rx="10"/><text class="d-label" x="430" y="448">Data</text>
+    <rect class="d-zone" x="790" y="150" width="160" height="160" rx="10"/><text class="d-label" x="800" y="168">Third parties</text>
+    <rect class="d-zone" x="790" y="430" width="160" height="110" rx="10"/><text class="d-label" x="800" y="448">Analytics</text>
+
+    <rect class="d-box" x="40" y="90" width="140" height="46" rx="8" data-tip="Customer's browser on NexaShop. Untrusted: the customer controls everything in it, including tokens and URLs."/><text class="d-text" x="110" y="117" text-anchor="middle">Browser · NexaShop</text>
+    <rect class="d-box" x="40" y="190" width="140" height="46" rx="8" data-tip="NexaGo mobile app. Runs on a device NexaSphere does not control."/><text class="d-text" x="110" y="217" text-anchor="middle">NexaGo app</text>
+    <rect class="d-box" x="40" y="335" width="140" height="46" rx="8" data-tip="Support agents' workstation. Legitimate access to customer orders through the support console."/><text class="d-text" x="110" y="362" text-anchor="middle">Support agent</text>
+    <rect class="d-box hl" x="250" y="150" width="120" height="56" rx="8" data-tip="NexaEdge: terminates TLS from the internet, runs the WAF, validates OAuth tokens, then forwards into the cluster."/><text class="d-text" x="310" y="174" text-anchor="middle">NexaEdge</text><text class="d-small" x="310" y="192" text-anchor="middle">TLS · WAF · OAuth</text>
+    <rect class="d-box" x="440" y="80" width="140" height="46" rx="8" data-tip="orders-svc: creates orders, issues order-link tokens, sees plaintext addresses while processing."/><text class="d-text" x="510" y="107" text-anchor="middle">orders-svc</text>
+    <rect class="d-box" x="440" y="180" width="140" height="46" rx="8" data-tip="payments-svc: talks to the payment processor; only ever handles card tokens, never card numbers."/><text class="d-text" x="510" y="207" text-anchor="middle">payments-svc</text>
+    <rect class="d-box" x="620" y="80" width="130" height="46" rx="8" data-tip="NexaStream (Kafka): carries order events to other services. Anyone who can read the topic reads the events."/><text class="d-text" x="685" y="101" text-anchor="middle">NexaStream</text><text class="d-small" x="685" y="117" text-anchor="middle">Kafka</text>
+    <rect class="d-box" x="620" y="180" width="130" height="50" rx="8" data-tip="partner-integration-svc: sends shipment requests to carriers and receives their status webhooks."/><text class="d-text" x="685" y="201" text-anchor="middle">partner-</text><text class="d-text" x="685" y="217" text-anchor="middle">integration-svc</text>
+    <rect class="d-box" x="620" y="290" width="130" height="46" rx="8" data-tip="notification-svc: sends the confirmation email containing the order-link token."/><text class="d-text" x="685" y="317" text-anchor="middle">notification-svc</text>
+    <rect class="d-box" x="800" y="182" width="140" height="46" rx="8" data-tip="Carrier: a separate company with its own staff, systems and retention rules."/><text class="d-text" x="870" y="209" text-anchor="middle">Carrier (partner)</text>
+    <rect class="d-box" x="800" y="252" width="140" height="46" rx="8" data-tip="Payment processor: holds the real card number; NexaShop keeps only its token."/><text class="d-text" x="870" y="279" text-anchor="middle">Payment processor</text>
+    <rect class="d-box store" x="440" y="460" width="140" height="50" rx="8" data-tip="PostgreSQL: orders and ledger. Rows hold addresses and phone numbers."/><text class="d-text" x="510" y="481" text-anchor="middle">PostgreSQL</text><text class="d-small" x="510" y="497" text-anchor="middle">orders, ledger</text>
+    <rect class="d-box store" x="620" y="460" width="130" height="50" rx="8" data-tip="Object storage: nightly database snapshots kept for 35 days. A full copy of every row."/><text class="d-text" x="685" y="481" text-anchor="middle">Object storage</text><text class="d-small" x="685" y="497" text-anchor="middle">nightly backups</text>
+    <rect class="d-box store" x="800" y="460" width="140" height="50" rx="8" data-tip="Data lake: analytics copy of order events. Different team, different access model."/><text class="d-text" x="870" y="481" text-anchor="middle">Data lake</text><text class="d-small" x="870" y="497" text-anchor="middle">analytics-svc</text>
+
+    <path class="d-flow" d="M180,113 L250,166" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M180,213 L250,190" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M180,358 L262,206" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M370,166 L440,108" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M510,126 L510,180" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M580,215 L600,215 L600,266 L800,266" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M580,103 L620,103" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M685,126 L685,180" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M622,118 C604,140 604,300 620,310" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M750,198 L800,198" marker-end="url(#b1c2-arr)"/>
+    <rect class="d-box hl" x="772" y="344" width="84" height="38" rx="6" data-tip="NexaEdge partner ingress: sits on TB3, terminates the carrier's TLS, rate-limits per partner and verifies the webhook MAC before forwarding into the cluster."/><text class="d-small" x="814" y="360" text-anchor="middle">NexaEdge</text><text class="d-small" x="814" y="374" text-anchor="middle">ingress</text>
+    <path class="d-flow dash" d="M800,220 L792,220 L792,344" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow dash" d="M772,370 L762,370 L762,250 L735,250 L735,230" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M440,112 L428,112 L428,485 L440,485" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M580,485 L620,485" marker-end="url(#b1c2-arr)"/>
+    <path class="d-flow" d="M750,92 L772,92 L772,470 L800,470" marker-end="url(#b1c2-arr)"/>
+
+    <g class="layer" data-layer="boundaries">
+      <path class="d-boundary" d="M214,50 V412"/><text class="d-attack-text" x="214" y="44" text-anchor="middle">TB1</text>
+      <path class="d-boundary" d="M407,50 V545"/><text class="d-attack-text" x="407" y="44" text-anchor="middle">TB2</text>
+      <path class="d-boundary" d="M780,50 V338 M780,388 V545"/><text class="d-attack-text" x="780" y="44" text-anchor="middle">TB3</text>
+      <path class="d-boundary" d="M407,400 H780"/><text class="d-attack-text" x="438" y="394">TB4</text>
+      <rect class="d-boundary" x="612" y="452" width="146" height="66" rx="6"/><text class="d-attack-text" x="612" y="534">TB5 · time</text>
+    </g>
+    <g class="layer" data-layer="keys">
+      <text class="d-key-text" x="310" y="232" text-anchor="middle">TLS private key</text>
+      <text class="d-key-text" x="516" y="152">token key</text>
+      <text class="d-key-text" x="870" y="244" text-anchor="middle">webhook secret</text>
+      <text class="d-key-text" x="510" y="528" text-anchor="middle">disk / DB key</text>
+      <text class="d-key-text" x="870" y="327" text-anchor="middle">mTLS cert (partner)</text>
+      <text class="d-key-text" x="685" y="352" text-anchor="middle">service certs</text>
+    </g>
+    <g class="layer" data-layer="attacks">
+      <path class="d-attack" d="M262,272 L218,146" marker-end="url(#b1c2-arr-atk)"/>
+      <text class="d-attack-text" x="300" y="286" text-anchor="middle">A1 café listener</text>
+      <path class="d-attack" d="M110,90 C180,20 370,24 446,80" marker-end="url(#b1c2-arr-atk)"/>
+      <text class="d-attack-text" x="300" y="22" text-anchor="middle">A2 link swapper</text>
+      <path class="d-attack" d="M685,570 L685,514" marker-end="url(#b1c2-arr-atk)"/>
+      <text class="d-attack-text" x="685" y="584" text-anchor="middle">A3 bucket browser</text>
+      <path class="d-attack" d="M110,428 L110,384" marker-end="url(#b1c2-arr-atk)"/>
+      <text class="d-attack-text" x="110" y="440" text-anchor="middle">A4 trusted insider</text>
+      <path class="d-attack" d="M820,140 L765,200" marker-end="url(#b1c2-arr-atk)"/>
+      <text class="d-attack-text" x="840" y="134" text-anchor="middle">A5 middlebox</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.3</span> One order, five trust boundaries. The NexaShop checkout as a data-flow diagram. Toggle the layers to see where trust changes, where keys live, and where each attacker persona enters.</figcaption>
+</figure>
+<p class="fig-discussion">Count the arrows that cross a red line. Each crossing is a question with a cryptographic answer: TB1 (internet to edge) needs TLS and, for the order-link token, integrity the customer cannot forge. TB2 (edge to cluster) is where many teams stop encrypting because “it’s inside”; the arrow to NexaStream shows why that matters, since anything that can read the topic reads every order. TB3 (to and from partners) needs mutual authentication and, for the webhook coming back, message authenticity. That webhook lands first on NexaEdge’s partner ingress, the small box sitting on TB3, which terminates the carrier’s TLS before anything reaches <code>partner-integration-svc</code>; TLS ends there and says nothing about who wrote the JSON. TB4 separates services from storage. TB5 is the odd one: it is a boundary in <em>time</em>. The backup holds today’s data under tomorrow’s access policy, for thirty-five days. Switch on the keys layer and notice that every key sits next to a boundary: the TLS key on TB1, the token key just inside TB2, the webhook secret and partner certificate on TB3.</p>
+
+<p>Boundary types that show up in every system:</p>
+<ul>
+  <li><b>Network boundaries</b>: device to edge, edge to cluster, cluster to partner.</li>
+  <li><b>Privilege boundaries</b>: a request that came from a customer reaches code running with database credentials. The order-link bug crossed this one.</li>
+  <li><b>Organisational boundaries</b>: carrier, payment processor, cloud provider. Their staff, their incidents, their subpoenas.</li>
+  <li><b>Time boundaries</b>: backups, archives, logs kept for years, read by people and threats you do not have yet.</li>
+  <li><b>Jurisdiction boundaries</b>: NexaSphere’s primary region is <code>ap-south-1</code> and its data is replicated to <code>eu-central-1</code>, which moves it under different laws. Cryptography alone does not solve this, but where keys live often decides who can be compelled to use them.</li>
+</ul>
+
+<div class="callout note"><span class="ct">Author’s note</span><p>When I review designs, I ask for the DFD before I ask for anything else, and I look first at the arrows that cross no red line on the team’s drawing. In my experience the finding usually sits on a boundary nobody drew. Teams draw the internet boundary because they have been told to. They forget the one between their service and their own message bus.</p></div>
+
+<h2 id="adversaries" data-toc="Meet the adversaries">Meet the adversaries <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>“Who are we defending against?” Kabir asked. “Hackers?”</p>
+<p>Priya sighed into her tea. “The word ‘hacker’ has done more damage to threat modeling than any hacker. It makes you picture one clever person in a hoodie, and then you build defences against the picture. Describe attackers by what they can <em>do</em>. Then your defences are about capabilities too.”</p>
+
+<p>She drew a short list of personas. They are invented for this book and you should invent your own for your system, but these six, plus a seventh in the table below, cover a surprising fraction of real incidents. Each one is described by what it can observe, what it can modify, what it already holds and how much time it has.</p>
+
+<figure class="fig art" id="fig-2-4">
+  <svg viewBox="0 0 840 400" role="img" aria-labelledby="t24"><title id="t24">Six attacker persona cards: café listener, link swapper, bucket browser, trusted insider, middlebox, patient archivist</title>
+    <g>
+      <rect x="20" y="20" width="250" height="170" rx="14" class="i-paper"/><rect x="20" y="20" width="250" height="170" rx="14" class="i-line"/>
+      <circle cx="62" cy="64" r="26" class="i-sky"/><circle cx="62" cy="64" r="26" class="i-line"/>
+      <ellipse cx="62" cy="64" rx="15" ry="9" class="i-paper"/><circle cx="62" cy="64" r="5" class="i-ink"/>
+      <text x="98" y="70" class="i-text">A1 Café Listener</text>
+      <text x="38" y="120" class="i-text sm">Reads traffic on shared Wi-Fi</text>
+      <text x="38" y="138" class="i-text sm">Cannot change packets</text>
+      <text x="38" y="156" class="i-text sm">Has one evening and a laptop</text>
+    </g>
+    <g>
+      <rect x="295" y="20" width="250" height="170" rx="14" class="i-paper"/><rect x="295" y="20" width="250" height="170" rx="14" class="i-line"/>
+      <circle cx="337" cy="64" r="26" class="i-coral"/><circle cx="337" cy="64" r="26" class="i-line"/>
+      <path d="M323 56 H351 M345 50 L351 56 L345 62 M351 72 H323 M329 66 L323 72 L329 78" class="i-line"/>
+      <text x="373" y="70" class="i-text">A2 Link Swapper</text>
+      <text x="313" y="120" class="i-text sm">A genuine customer account</text>
+      <text x="313" y="138" class="i-text sm">Edits tokens, URLs, IDs</text>
+      <text x="313" y="156" class="i-text sm">Wants someone else’s data</text>
+    </g>
+    <g>
+      <rect x="570" y="20" width="250" height="170" rx="14" class="i-paper"/><rect x="570" y="20" width="250" height="170" rx="14" class="i-line"/>
+      <circle cx="612" cy="64" r="26" class="i-sun"/><circle cx="612" cy="64" r="26" class="i-line"/>
+      <path d="M598 54 H626 L621 80 H603 z" class="i-paper"/><path d="M598 54 H626 L621 80 H603 z" class="i-line"/>
+      <text x="648" y="70" class="i-text">A3 Bucket Browser</text>
+      <text x="588" y="120" class="i-text sm">Finds a leaked dump or backup</text>
+      <text x="588" y="138" class="i-text sm">Reads storage, works offline</text>
+      <text x="588" y="156" class="i-text sm">Unlimited time, no alarms</text>
+    </g>
+    <g>
+      <rect x="20" y="210" width="250" height="170" rx="14" class="i-paper"/><rect x="20" y="210" width="250" height="170" rx="14" class="i-line"/>
+      <circle cx="62" cy="254" r="26" class="i-violet"/><circle cx="62" cy="254" r="26" class="i-line"/>
+      <rect x="51" y="240" width="22" height="28" rx="3" class="i-paper"/><rect x="51" y="240" width="22" height="28" rx="3" class="i-line thin"/>
+      <circle cx="62" cy="250" r="4" class="i-ink"/><path d="M55 262 H69" class="i-line thin"/>
+      <text x="98" y="260" class="i-text">A4 Trusted Insider</text>
+      <text x="38" y="310" class="i-text sm">Legitimate console access</text>
+      <text x="38" y="328" class="i-text sm">May already hold some keys</text>
+      <text x="38" y="346" class="i-text sm">Looks exactly like normal work</text>
+    </g>
+    <g>
+      <rect x="295" y="210" width="250" height="170" rx="14" class="i-paper"/><rect x="295" y="210" width="250" height="170" rx="14" class="i-line"/>
+      <circle cx="337" cy="254" r="26" class="i-rose"/><circle cx="337" cy="254" r="26" class="i-line"/>
+      <rect x="325" y="244" width="24" height="20" rx="2" class="i-paper"/><rect x="325" y="244" width="24" height="20" rx="2" class="i-line thin"/>
+      <path d="M314 254 H325 M349 254 H360" class="i-line"/>
+      <text x="373" y="260" class="i-text">A5 Middlebox</text>
+      <text x="313" y="310" class="i-text sm">Sits on a partner or office link</text>
+      <text x="313" y="328" class="i-text sm">Drops, replays, modifies</text>
+      <text x="313" y="346" class="i-text sm">Indistinguishable from network</text>
+    </g>
+    <g>
+      <rect x="570" y="210" width="250" height="170" rx="14" class="i-paper"/><rect x="570" y="210" width="250" height="170" rx="14" class="i-line"/>
+      <circle cx="612" cy="254" r="26" class="i-mint"/><circle cx="612" cy="254" r="26" class="i-line"/>
+      <path d="M601 238 H623 L612 254 L623 270 H601 L612 254 z" class="i-sand"/><path d="M601 238 H623 L612 254 L623 270 H601 L612 254 z" class="i-line thin"/>
+      <text x="648" y="260" class="i-text">A6 Patient Archivist</text>
+      <text x="588" y="310" class="i-text sm">Records ciphertext today</text>
+      <text x="588" y="328" class="i-text sm">Decrypts it years from now</text>
+      <text x="588" y="346" class="i-text sm">Bets on keys or maths failing</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.4</span> The NexaSphere adversary deck. Six original personas, each defined by capability: what it can see, what it can change, what it holds, and how long it can wait.</figcaption>
+</figure>
+<p class="fig-discussion">Time, the bottom line of each card, is the capability most often forgotten: the Café Listener has an evening, the Bucket Browser has forever with no alarm, the Patient Archivist has a decade. A defence that costs an attacker an hour helps only against the first. Two of the six (the Link Swapper and the Trusted Insider) are <em>authorised users</em>; F. was a logged-in customer using her own links.</p>
+
+<p>Here is the same deck as a capability table, with one row added that Priya insisted on, because it is the one that ends companies.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Persona</th><th>Observe network</th><th>Modify network</th><th>Read storage</th><th>Run code in our systems</th><th>Holds our keys</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>A1 Café Listener</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>No</td><td>Hours</td></tr>
+<tr><td>A2 Link Swapper</td><td>Own traffic</td><td>Own requests</td><td>No</td><td>No</td><td>No</td><td>Days</td></tr>
+<tr><td>A3 Bucket Browser</td><td>No</td><td>No</td><td>Yes (a copy)</td><td>No</td><td>Only if stored beside the data</td><td>Unlimited</td></tr>
+<tr><td>A4 Trusted Insider</td><td>Some</td><td>Some</td><td>Via tools</td><td>Via tools</td><td>Some</td><td>Years</td></tr>
+<tr><td>A5 Middlebox</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td><td>No</td><td>Weeks</td></tr>
+<tr><td>A6 Patient Archivist</td><td>Yes (recorded)</td><td>No</td><td>Maybe</td><td>No</td><td>Hopes to, later</td><td>Decades</td></tr>
+<tr><td>A7 Pipeline Poisoner</td><td>No</td><td>No</td><td>Yes</td><td>Yes, through CI/CD</td><td>Whatever the pipeline holds</td><td>Months</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The Pipeline Poisoner compromises the build system and ships code inside yours, running <em>as</em> your service with your keys, so most cryptography in this book does not touch it. The defences are in Book 4 (supply-chain signing) and Book 2 (where Lena demonstrates it in CryptoRange); it stays in the table so the model does not pretend otherwise.</p>
+
+<p>Kabir pointed at the locker in Meera’s order. “What about someone who steals a phone with NexaGo on it, or unscrews a NexaLocker panel?” A fair gap: device thieves, people with physical access to hardware, and anyone with the app binary belong in the deck for flows touching NexaGo or NexaLocker. Book 4 gives them their own personas.</p>
+
+<p>Lena Kowalski, NexaSphere’s in-house pentester (she/her), wandered in at this point with a croissant and read the table over Kabir’s shoulder. “You’ve made the Bucket Browser sound passive,” she said. “During last month’s authorised cloud-configuration review I found a staging snapshot in a bucket with a public-read ACL in about twenty minutes. Passive isn’t the same as rare.” She drew a small skull next to A3 and left.</p>
+
+
+<h2 id="stride-lite" data-toc="STRIDE-lite: six questions at every boundary">STRIDE-lite: six questions at every boundary <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p><span class="tag est">Established practice</span> Next comes asking “what could go wrong?” systematically, so the answer does not depend on who is in the room. The oldest widely used checklist for this is <b>STRIDE</b>, named by Loren Kohnfelder and Praerit Garg at Microsoft in 1999. Each letter is a category of threat, and each category is the violation of one security property.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Letter</th><th>Threat</th><th>Property violated</th><th>Typical cryptographic answer</th><th>What crypto will <em>not</em> fix</th></tr></thead>
+<tbody>
+<tr><td><b>S</b></td><td>Spoofing: pretending to be someone or something else</td><td>Authenticity</td><td>TLS server authentication, mutual TLS (both sides present certificates), signatures, MACs on messages</td><td>Weak login flows, phishing, bad session handling, a genuine sender coerced into signing</td></tr>
+<tr><td><b>T</b></td><td>Tampering: changing data in transit or at rest</td><td>Integrity</td><td>AEAD, MACs, digital signatures</td><td>A legitimate user changing data they are allowed to change</td></tr>
+<tr><td><b>R</b></td><td>Repudiation: denying you did something</td><td>Non-repudiation, accountability</td><td>Digital signatures with protected private keys; signed or hash-chained audit logs; trusted timestamps</td><td>Shared accounts, missing logs, a MAC (both sides hold the key)</td></tr>
+<tr><td><b>I</b></td><td>Information disclosure: data seen by the wrong party</td><td>Confidentiality</td><td>Encryption in transit and at rest, field-level encryption, forward secrecy (stealing today’s long-term key does not decrypt yesterday’s recorded sessions)</td><td>Over-broad access, data in logs, metadata and length leaks, side channels, a broken random number generator</td></tr>
+<tr><td><b>D</b></td><td>Denial of service: making the system unavailable</td><td>Availability</td><td>Mostly not crypto. Crypto can <em>cause</em> it: put rate limits before expensive operations like signature checks or password hashing</td><td>Almost all of it</td></tr>
+<tr><td><b>E</b></td><td>Elevation of privilege: doing more than you are allowed</td><td>Authorisation</td><td>Unforgeable tokens with pinned algorithms and checked claims; capability tokens</td><td>Missing authorisation checks in the code that reads the token</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Priya tapped the right-hand column twice with her marker. STRIDE lists six <em>kinds</em> of problem, and cryptography fixes only some parts of each. A threat model that answers every row with “encryption” has misunderstood at least four of them.</p>
+
+<p>I call what follows <b>STRIDE-lite</b> because we apply it in the smallest useful unit: one data flow crossing one boundary, six questions, five minutes. The full Microsoft methodology applies STRIDE per element type and produces large tables; for a developer protecting one feature, the lite version catches most of what matters and actually gets done.</p>
+
+<p>STRIDE tables hide one thing: the threats are not independent. Attackers chain them. One spoofed request leads to a tampered record, which leads to a disclosure, which leads to more access. The Thursday incident was such a chain, and drawing it is the fastest way to see which single requirement would have broken it.</p>
+
+<figure class="fig" id="fig-2-5">
+  <svg viewBox="0 0 900 320" role="img" aria-labelledby="t25"><title id="t25">STRIDE categories with the Chapter 1 order-link incident drawn as a chain of tampering, disclosure and elevation of privilege</title>
+    <defs>
+      <marker id="b1c2-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+      <marker id="b1c2-arr2ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect class="d-box" x="30" y="24" width="120" height="50" rx="8" data-tip="Spoofing: not used in this incident; F. used her own genuine account."/><text class="d-text" x="90" y="47" text-anchor="middle">S · Spoofing</text><text class="d-small" x="90" y="63" text-anchor="middle">authenticity</text>
+    <rect class="d-box hl" x="175" y="24" width="120" height="50" rx="8" data-tip="Tampering: ciphertext blocks from two tokens were swapped and recombined."/><text class="d-text" x="235" y="47" text-anchor="middle">T · Tampering</text><text class="d-small" x="235" y="63" text-anchor="middle">integrity</text>
+    <rect class="d-box" x="320" y="24" width="120" height="50" rx="8" data-tip="Repudiation: logs could not show which tokens had been forged, so the team could not prove the scope."/><text class="d-text" x="380" y="47" text-anchor="middle">R · Repudiation</text><text class="d-small" x="380" y="63" text-anchor="middle">accountability</text>
+    <rect class="d-box hl" x="465" y="24" width="120" height="50" rx="8" data-tip="Information disclosure: another customer's name, address and basket were shown."/><text class="d-text" x="525" y="47" text-anchor="middle">I · Disclosure</text><text class="d-small" x="525" y="63" text-anchor="middle">confidentiality</text>
+    <rect class="d-box" x="610" y="24" width="120" height="50" rx="8" data-tip="Denial of service: not part of this chain."/><text class="d-text" x="670" y="47" text-anchor="middle">D · DoS</text><text class="d-small" x="670" y="63" text-anchor="middle">availability</text>
+    <rect class="d-box hl" x="755" y="24" width="120" height="50" rx="8" data-tip="Elevation of privilege: a customer gained access to an order outside her own account (horizontal escalation)."/><text class="d-text" x="815" y="47" text-anchor="middle">E · Elevation</text><text class="d-small" x="815" y="63" text-anchor="middle">authorisation</text>
+
+    <rect class="d-box bad" x="60" y="150" width="210" height="64" rx="10"/><text class="d-text" x="165" y="176" text-anchor="middle">Swap ECB blocks</text><text class="d-small" x="165" y="194" text-anchor="middle">between two order-link tokens</text>
+    <rect class="d-box bad" x="345" y="150" width="210" height="64" rx="10"/><text class="d-text" x="450" y="176" text-anchor="middle">Server decrypts happily</text><text class="d-small" x="450" y="194" text-anchor="middle">no integrity check, new order ID</text>
+    <rect class="d-box bad" x="630" y="150" width="210" height="64" rx="10"/><text class="d-text" x="735" y="176" text-anchor="middle">Order page renders</text><text class="d-small" x="735" y="194" text-anchor="middle">no “is this your order?” check</text>
+    <path class="d-attack" d="M270,182 L345,182" marker-end="url(#b1c2-arr2)"/>
+    <path class="d-attack" d="M555,182 L630,182" marker-end="url(#b1c2-arr2)"/>
+    <path class="d-flow dash" d="M235,74 L180,150"/>
+    <path class="d-flow dash" d="M525,74 L470,150"/>
+    <path class="d-flow dash" d="M815,74 L760,150"/>
+    <path class="d-flow dash" d="M380,74 L430,150"/>
+    <path class="d-okflow" d="M165,232 V262 H450 V232" marker-end="url(#b1c2-arr2ok)"/>
+    <text class="d-ok-text" x="307" y="282" text-anchor="middle">Break here: authenticated token (AEAD or MAC)</text>
+    <path class="d-okflow" d="M735,266 V220" marker-end="url(#b1c2-arr2ok)"/>
+    <text class="d-ok-text" x="735" y="282" text-anchor="middle">…and here: ownership check</text>
+    <text class="d-small" x="450" y="306" text-anchor="middle">Two independent breaks: one cryptographic, one plain authorisation code. Defence in depth means both.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.5</span> The Thursday incident as a STRIDE chain. Tampering enabled disclosure, which amounted to elevation of privilege. Repudiation joined in afterwards, when nobody could tell how many tokens had been forged.</figcaption>
+</figure>
+<p class="fig-discussion">Follow the green lines. An authenticated token (we choose the construction in Chapter 5) would have made the swapped token fail verification at the first box, so the chain never starts. An ownership check (“does this order belong to the logged-in customer?”) would have stopped it at the last box even with broken cryptography. A Restricted asset needs both, because each fails in its own way. The dashed line from R marks a threat that appears only <em>after</em> an incident: if logs cannot tell a forged token from a real one, you cannot say who was affected.</p>
+
+<p>Now let us run STRIDE-lite on a flow that has not failed yet. Priya chose the carrier’s “parcel delivered” webhook, the dashed arrow coming back across TB3 in Figure 2.3. When it arrives, <code>partner-integration-svc</code> marks the order delivered, releases payment to the carrier, and tells Meera her raincoat is in the locker. Step through the six questions.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>S · Spoofing</button><button>T · Tampering</button><button>R · Repudiation</button><button>I · Disclosure</button><button>D · DoS</button><button>E · Elevation</button></div>
+  <div class="tab-panel">
+    <p><b>Question:</b> could someone who is not the carrier send this webhook?</p>
+    <p>Anyone who learns the URL can POST to it. Today the only check is an IP allow-list, which breaks whenever the carrier changes cloud regions and says nothing about a compromised machine inside the carrier. <b>Threat:</b> a forged “delivered” event releases payment for a parcel that never arrived. <b>Property needed:</b> authenticity of the message origin. <b>Candidate mechanisms:</b> mutual TLS on the connection, plus a MAC or signature over the payload so authenticity survives proxies and queues. Chapter 4 builds the MAC; Chapter 7 the signature version.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Question:</b> could a genuine webhook be altered on the way?</p>
+    <p>TLS protects the bytes between the carrier’s client and NexaEdge; after that the payload is parsed, re-serialised and handed between services inside the cluster. A middlebox in the partner’s network, or a compromised service along that path, could change <code>"status":"delivered"</code> or the <code>"order_ref"</code>. <b>Property:</b> integrity end to end, not just per hop. <b>Mechanism:</b> verify the payload MAC at the edge of trust, then carry the verified result, or the original signed payload, forward. <b>Replay</b> is tampering with time: put a timestamp and a unique event ID inside the authenticated data and reject duplicates.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Question:</b> if the carrier later says “we never sent that”, can we prove otherwise?</p>
+    <p>With a shared-secret MAC, no: NexaSphere holds the same key and could have produced the MAC itself. That matters for messages that move money. <b>Property:</b> non-repudiation. <b>Mechanism:</b> the carrier signs with a private key only it holds (Ed25519, Chapter 7), and NexaSphere stores the original signed bytes in an append-only audit log. Priya marked this one “decide with Tomás and legal”.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Question:</b> what does the webhook reveal, and to whom?</p>
+    <p>The payload contains the order reference, the locker ID and a delivery photo URL. In transit TLS covers it. At rest it lands in logs: <code>partner-integration-svc</code> logs full request bodies at DEBUG, and DEBUG was switched on in production during a carrier onboarding months ago and never switched off. <b>Property:</b> confidentiality, mostly in processing and storage. <b>Mechanism:</b> not cryptography at all. Classified fields are redacted before logging (you will see code for this shortly), and the photo URL must be a short-lived link (an expiring token, the kind Chapter 5 builds) instead of a permanent one.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Question:</b> can the webhook be used to exhaust us?</p>
+    <p>A flood of junk webhooks forces the service to verify each one. HMAC is cheap, signatures cost more, and password-style hashing would be ruinous. <b>Mechanism:</b> rate-limit per partner at NexaEdge <em>before</em> the cryptographic check, reject oversized bodies early, and verify before parsing large JSON.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Question:</b> can a webhook make the system do something its sender should not be allowed to do?</p>
+    <p>A genuine, correctly authenticated webhook from Carrier A could name an order shipped by Carrier B. Authentication proves who sent it; it does not prove they are allowed to talk about that order. <b>Property:</b> authorisation. <b>Mechanism:</b> after verifying the MAC with Carrier A’s key, check that the order is assigned to Carrier A. Use one key per partner, never one shared key for all carriers, so the key identity <em>is</em> the partner identity.</p>
+  </div>
+</div>
+
+<p>Six questions, and the flow now has five concrete requirements and one open business decision. Mutual TLS, a payload MAC with replay checks, log redaction, a rate limit before verification and a per-partner authorisation check, with the signature question left to Tomás and legal. No new cipher anywhere.</p>
+
+<h2 id="requirements" data-toc="From threats to cryptographic requirements">From threats to cryptographic requirements <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Kabir’s pages were now full of threats. “How do I turn these into something I can build?”</p>
+<p>“A ladder,” said Priya, and drew one.</p>
+
+<figure class="fig" id="fig-2-6">
+  <svg viewBox="0 0 900 270" role="img" aria-labelledby="t26"><title id="t26">The requirement ladder from threat statement to test, with an example for the order-link token</title>
+    <defs><marker id="b1c2-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c2-arr3ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+    <rect class="d-box bad" x="15" y="40" width="130" height="56" rx="8" data-tip="Who does what to which asset, through which flow, with which capability."/><text class="d-text" x="80" y="64" text-anchor="middle">Threat</text><text class="d-small" x="80" y="82" text-anchor="middle">statement</text>
+    <rect class="d-box" x="163" y="40" width="130" height="56" rx="8" data-tip="Confidentiality, integrity, authenticity, non-repudiation, plus lifetime."/><text class="d-text" x="228" y="64" text-anchor="middle">Property</text><text class="d-small" x="228" y="82" text-anchor="middle">+ lifetime</text>
+    <rect class="d-box hl" x="311" y="40" width="130" height="56" rx="8" data-tip="A MUST statement that is testable and names the attacker it defeats."/><text class="d-text" x="376" y="64" text-anchor="middle">Requirement</text><text class="d-small" x="376" y="82" text-anchor="middle">MUST, testable</text>
+    <rect class="d-box" x="459" y="40" width="130" height="56" rx="8" data-tip="The construction: chosen later, from a short approved list."/><text class="d-text" x="524" y="64" text-anchor="middle">Mechanism</text><text class="d-small" x="524" y="82" text-anchor="middle">from approved list</text>
+    <rect class="d-box key" x="607" y="40" width="130" height="56" rx="8" data-tip="Which key, where it lives, who owns rotation and revocation."/><text class="d-text" x="672" y="64" text-anchor="middle">Key + owner</text><text class="d-small" x="672" y="82" text-anchor="middle">where, who, how long</text>
+    <rect class="d-box good" x="755" y="40" width="130" height="56" rx="8" data-tip="An automated test that fails if the requirement is not met, including negative cases."/><text class="d-text" x="820" y="64" text-anchor="middle">Test</text><text class="d-small" x="820" y="82" text-anchor="middle">negative cases too</text>
+    <path class="d-flow" d="M145,68 L163,68" marker-end="url(#b1c2-arr3)"/>
+    <path class="d-flow" d="M293,68 L311,68" marker-end="url(#b1c2-arr3)"/>
+    <path class="d-flow" d="M441,68 L459,68" marker-end="url(#b1c2-arr3)"/>
+    <path class="d-flow" d="M589,68 L607,68" marker-end="url(#b1c2-arr3)"/>
+    <path class="d-flow" d="M737,68 L755,68" marker-end="url(#b1c2-arr3)"/>
+    <text class="d-label" x="44" y="126">Example: order-link token</text>
+    <text class="d-small" x="80" y="148" text-anchor="middle">customer edits</text><text class="d-small" x="80" y="162" text-anchor="middle">token to reach</text><text class="d-small" x="80" y="176" text-anchor="middle">another order</text>
+    <text class="d-small" x="228" y="148" text-anchor="middle">unforgeable: 7 days</text><text class="d-small" x="228" y="162" text-anchor="middle">contents: as long</text><text class="d-small" x="228" y="176" text-anchor="middle">as the IDs</text>
+    <text class="d-small" x="376" y="148" text-anchor="middle">R-07: tokens MUST</text><text class="d-small" x="376" y="162" text-anchor="middle">be unforgeable,</text><text class="d-small" x="376" y="176" text-anchor="middle">opaque, expiring</text>
+    <text class="d-small" x="524" y="148" text-anchor="middle">opaque handle (Ch 1);</text><text class="d-small" x="524" y="162" text-anchor="middle">AEAD token, purpose</text><text class="d-small" x="524" y="176" text-anchor="middle">label as AAD (Ch 5)</text>
+    <text class="d-small" x="672" y="148" text-anchor="middle">orders-svc key in</text><text class="d-small" x="672" y="162" text-anchor="middle">NexaKMS, rotated</text><text class="d-small" x="672" y="176" text-anchor="middle">on a schedule</text>
+    <text class="d-small" x="820" y="148" text-anchor="middle">tampered or swapped</text><text class="d-small" x="820" y="162" text-anchor="middle">token returns 404</text><text class="d-small" x="820" y="176" text-anchor="middle">and is logged</text>
+    <path class="d-okflow" d="M820,196 V236 H28 V104" marker-end="url(#b1c2-arr3ok)"/>
+    <text class="d-ok-text" x="450" y="256" text-anchor="middle">A failing test sends you back to the threat statement</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.6</span> The requirement ladder. Each threat climbs six rungs before it is closed; the mechanism is only the fourth.</figcaption>
+</figure>
+<p class="fig-discussion">The algorithm shows up on rung four, after the property and the requirement are fixed. The ECB token was a mechanism with no rung three above it, so nobody could say what it guaranteed or write the rung-six test that would have caught the block swap. The green return path says that when a test fails a year from now, you reopen the threat on rung one before anyone patches code. One term on rung four is new: <b>AAD</b>, associated data, is context such as a purpose label that an AEAD scheme authenticates but does not encrypt, so a token minted for one purpose fails verification when presented for another. Because AAD stays readable, R-07’s “no IDs visible to the holder” rule keeps the IDs inside the encrypted payload instead. Chapter 5 builds it. In the worked example, Chapter 1’s opaque handle already meets R-07 wherever the server can look the token up; the AEAD token is for the stateless cases.</p>
+
+<p>Good cryptographic requirements share a shape. They use <b>MUST</b> and <b>MUST NOT</b> in the sense of RFC 2119, they name the <b>property</b> and the <b>attacker</b> it defeats, they state a <b>lifetime</b>, and they are <b>testable</b>. Compare:</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Weak requirement</th><th>Strong requirement</th></tr></thead>
+<tbody>
+<tr><td>Order links must be encrypted.</td><td>R-07: Order-link tokens MUST be rejected if any byte is modified or if they are presented for an order not owned by the session’s customer (defeats A2). Tokens MUST NOT reveal the order ID or customer ID to the holder, and MUST expire within 7 days.</td></tr>
+<tr><td>Use secure webhooks.</td><td>R-11: Carrier webhooks MUST carry a per-partner MAC over the raw body, a timestamp and an event ID; the service MUST reject messages older than 5 minutes or seen before (defeats A5 and replay).</td></tr>
+<tr><td>Backups must be encrypted.</td><td>R-14: Database backups MUST be encrypted under a key that the backup storage role cannot use, so that read access to the bucket alone yields no plaintext (defeats A3). Restore MUST be tested monthly.</td></tr>
+<tr><td>Delete customer data on request.</td><td>R-19: Restricted fields MUST be encrypted under a per-customer DEK, wrapped by a NexaKMS KEK and stored in a key table whose backups are retained for no more than 7 days (separately from the 35-day data backups). An erasure request MUST delete the DEK row within 24 hours, making every copy unreadable once the 7-day key-table backup window has passed.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>R-19 uses two terms you have not met yet. A <b>DEK</b> is the data-encryption key that actually touches the data, and a <b>KEK</b> is the key-encryption key that locks DEKs so they can be stored safely. Chapter 12 builds both. Until then, read R-19 as the target the design is heading for.</p>
+
+<p><span class="tag rec">Author recommendation</span> The first thing a machine can check is that the threat model itself is complete. NexaSphere keeps its threat register as a JSON file next to the service code, reviewed in the same pull request as the feature. A small linter in CI refuses to merge when a flow crosses a boundary with no threats recorded, when a threat points at a requirement that does not exist, or when a requirement has no key owner, test, lifetime or stated properties. It is about forty lines and has nothing to do with cryptography, so the code lives in the lab at the end of the chapter, in Python, Go and Rust.</p>
+
+<p>The register for the webhook flow looks like this (trimmed). The <code>lifetime</code> is an ISO 8601 duration: for R-11, how long a “delivered” event must stay provably authentic, here the 90-day payment-dispute window.</p>
+
+<div class="callout edu"><span class="ct">Educational data — trimmed</span><p>One flow, one threat, one requirement: enough to show the shape. The lab has a fuller register with gaps for you to close.</p></div>
+<pre><code class="language-json">{
+  "flows": [
+    { "id": "F9", "name": "carrier webhook to partner-integration-svc",
+      "from": "carrier", "to": "partner-integration-svc",
+      "crosses": ["TB3"], "data": ["order_ref", "status", "locker_id"] }
+  ],
+  "threats": [
+    { "id": "T-F9-1", "flow": "F9", "stride": ["S", "T"],
+      "statement": "A party other than the carrier forges or alters a delivered event to release payment",
+      "requirement": "R-11" }
+  ],
+  "requirements": [
+    { "id": "R-11", "properties": ["authenticity", "integrity"],
+      "lifetime": "P90D",
+      "key_owner": "partner-integration-svc (NexaKMS, one key per partner)",
+      "test": "tests/test_webhooks.py::test_forged_and_replayed_rejected" }
+  ]
+}</code></pre>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>The linter checks completeness. Only review can tell you that R-11 picked the wrong mechanism. What the linter does is fail the build when a new boundary-crossing flow has no recorded threats, so the conversation happens in the pull request, where it is cheapest. Keep the register in the service repository, not in a wiki, where nobody edits it in the same pull request as the code. Where a requirement genuinely involves no key (a rate limit, say), write <code>"key_owner": "n/a"</code> on purpose: an explicit “none” is a decision, an empty field is an omission.</p></div>
+
+<p>The second thing a machine can enforce is classification at birth. If every field carries its classification in code, logging, analytics export and serialisers can decide without a human remembering which fields are sensitive. Here is NexaSphere’s Python pattern; its Go and Rust services use struct tags and a derive macro.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>A minimal sketch of classification-aware logging. Production versions also cover nested objects, exceptions and structured-logging libraries. Note <code>repr=False</code>: the repr that <code>@dataclass</code> generates would print every field, so the class routes it through <code>loggable()</code> instead.</p></div>
+<pre><code class="language-python">from dataclasses import dataclass, field, fields
+from enum import IntEnum
+
+
+class Cls(IntEnum):
+    PUBLIC = 0
+    INTERNAL = 1
+    CONFIDENTIAL = 2
+    RESTRICTED = 3
+
+
+def tagged(level: Cls):
+    return field(metadata={"cls": level})
+
+
+@dataclass(repr=False)
+class ParcelOrder:
+    order_ref: str = tagged(Cls.INTERNAL)
+    customer_id: str = tagged(Cls.CONFIDENTIAL)
+    locker_id: str = tagged(Cls.CONFIDENTIAL)
+    phone: str = tagged(Cls.RESTRICTED)
+    delivery_address: str = tagged(Cls.RESTRICTED)
+    card_token: str = tagged(Cls.RESTRICTED)
+    status: str = tagged(Cls.INTERNAL)
+
+    def __repr__(self) -&gt; str:
+        # The generated repr would print every field. Route it through loggable().
+        return f"{type(self).__name__}({loggable(self)})"
+
+
+def loggable(obj, ceiling: Cls = Cls.INTERNAL) -&gt; dict:
+    """Return a dict safe to log: anything above `ceiling` is redacted.
+    Untagged fields are treated as RESTRICTED, so forgetting a tag fails closed."""
+    out = {}
+    for f in fields(obj):
+        level = f.metadata.get("cls", Cls.RESTRICTED)
+        out[f.name] = getattr(obj, f.name) if level &lt;= ceiling else "[redacted]"
+    return out</code></pre>
+
+<p>The last line of the docstring is the design decision that matters. When someone adds a field next quarter and forgets to tag it, the field is redacted, not leaked. The same filter sits behind <code>repr</code>, because the usual leak is not a deliberate <code>loggable()</code> call but a stray <code>logger.info("%s", order)</code> or an exception message that formats the object.</p>
+
+
+<h2 id="lifecycle-decisions" data-toc="The lifecycle, stage by stage: cryptographic decisions">The lifecycle, stage by stage: cryptographic decisions <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>After lunch (dosa from the place downstairs, eaten standing up), Priya went back to the eight stations with a different question: what is the default decision at this stage, and which chapter of the book builds it? This is the part of the chapter to come back to when you design a feature. Each stage gets the threats in more detail, the decisions, the traps and a pointer forward.</p>
+
+<h3 id="lc-creation" class="toc"><span class="lc creation">Creation</span> Classify at birth, generate unpredictably</h3>
+<p>Classification and unpredictability both have to be settled at creation, because neither can be added later. The data gets its classification, as code, on the model (you saw the pattern above); data born unclassified stays unclassified, because every later stage assumes someone earlier decided. And any identifier or secret created here must come from a cryptographically secure random number generator if guessing it would help an attacker: order-link tokens, password-reset codes, locker unlock codes, promo codes, session IDs. “Unique” is not the same as “unpredictable”, and an auto-incrementing order number or a timestamp-based ID is unique and trivially predictable. Chapter 3 is entirely about getting this right.</p>
+<p>Ask also: <em>do we need to create this at all?</em> Data minimisation is the cheapest security control there is. NexaShop used to collect date of birth at checkout “for marketing”. Nobody used it. It is now a Restricted field that has to be protected, backed up, deleted and audited for nothing. (It causes trouble again in Chapters 11 and 12.)</p>
+
+<h3 id="lc-transmission" class="toc"><span class="lc transmission">Transmission</span> TLS everywhere, and know where it ends</h3>
+<p>Meera’s order crosses three hops, and each has its own listener: a neighbour on her building’s Wi-Fi, a compromised router that can change packets, and, inside the cluster, a compromised service listening to its neighbours. The default is TLS 1.3 on every hop, including inside the cluster, with certificates validated properly; Chapters 9 and 10 cover both. The engineering subtlety is that TLS protects a <em>connection</em>, not a <em>message</em>. It ends wherever the connection ends: at NexaEdge, at the partner’s load balancer, at the Kafka broker. When a message must stay authentic across several hops, through queues and retries and re-serialisation, it needs message-level protection on top: a MAC or signature over the payload (Chapters 4 and 7), or message-level encryption when intermediaries should not read it (Chapter 12 and Book 4).</p>
+<p>Who are we talking to? TLS without certificate validation authenticates nobody; it protects you from the Café Listener and hands you to the Middlebox. And what does the connection still reveal? TLS hides the content but not the size, the timing, the IP addresses, or (unless Encrypted Client Hello is deployed, which at time of writing is far from universal) the server name.</p>
+
+<h3 id="lc-processing" class="toc"><span class="lc processing">Processing</span> Plaintext is unavoidable, so shrink it</h3>
+<p>Every byte that is processed is plaintext in some process’s memory. You cannot compute a delivery route over an encrypted address with the tools in this book, so the question becomes who else can see this process’s memory, logs, crash dumps and debug endpoints. Enclaves and homomorphic encryption change that only in narrow cases, at real cost. The practical controls shrink the plaintext’s footprint:</p>
+<ul>
+  <li>Decrypt as late as possible, and only the fields that are needed.</li>
+  <li>Never log Restricted values, and strip secrets from error messages and stack traces.</li>
+  <li>Where possible, ask a key service to perform operations instead of loading raw key bytes into every pod.</li>
+  <li>Disable core dumps, or treat them as Restricted data.</li>
+  <li>Verify any MAC or signature <em>before</em> parsing or acting on the content, and treat a failure as a hard stop, never as a warning to log and continue.</li>
+</ul>
+<p>Be modest about wiping memory. Python’s immutable <code>bytes</code> cannot be erased at all, and runtimes that move or copy buffers (Go’s garbage collector, for one) may leave stray copies behind. In managed languages the realistic controls are short key lifetimes, no core dumps and no swap on hosts that hold keys. The Rust <code>zeroize</code> crate is the usual tool where you control the buffers.</p>
+
+<h3 id="lc-storage" class="toc"><span class="lc storage">Storage</span> Know which attacker each layer stops</h3>
+<p>More money is wasted at this station than at any other on encryption that protects nothing, so slow down here. Kabir’s first proposal was the obvious one: “Encrypt the whole <code>orders</code> table and we’re done.” Priya asked which attacker that stopped, and with which key, and he realised he did not know whether he meant the disk, the database or the application. The candidates: a stolen disk, a leaked dump, a SQL injection through the application’s own connection, an engineer running <code>SELECT *</code> on production “just to check something”. “Encrypted” can mean at least four different things, and only three of them are about data at rest. Figure 2.7 lines them up.</p>
+
+<div class="layer-toggles" data-target="svg-b1c2-layers"><button data-layer="attacks">Attack paths</button><button data-layer="stops">Where each stops</button></div>
+<figure class="fig" id="fig-2-7">
+  <svg id="svg-b1c2-layers" viewBox="0 0 900 435" role="img" aria-labelledby="t27"><title id="t27">Four layers of encryption and which attacker each one actually stops</title>
+    <defs><marker id="b1c2-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+    <rect class="d-zone" x="200" y="58" width="100" height="341" rx="8" data-tip="TLS: protects data while it travels between machines. Gone once the bytes arrive."/>
+    <rect class="d-zone" x="310" y="58" width="100" height="341" rx="8" data-tip="Disk or volume encryption: protects the physical medium or a raw volume snapshot. Transparent to anything running on the host."/>
+    <rect class="d-zone" x="420" y="58" width="100" height="341" rx="8" data-tip="Transparent database encryption: protects data files and native backups; the database decrypts for every query. Community PostgreSQL has no built-in TDE; some distributions and vendors add it."/>
+    <rect class="d-zone" x="530" y="58" width="100" height="341" rx="8" data-tip="Field-level encryption in the application: the database only ever sees ciphertext for that column. The key lives in the application or key service."/>
+    <text class="d-text" x="250" y="48" text-anchor="middle">TLS</text>
+    <text class="d-text" x="360" y="48" text-anchor="middle">Disk / volume</text>
+    <text class="d-text" x="470" y="48" text-anchor="middle">Database TDE</text>
+    <text class="d-text" x="580" y="48" text-anchor="middle">Field-level</text>
+    <rect class="d-box store" x="660" y="58" width="210" height="341" rx="10" data-tip="The asset: Restricted fields such as phone and delivery address."/>
+    <text class="d-text" x="765" y="218" text-anchor="middle">Plaintext</text>
+    <text class="d-text" x="765" y="236" text-anchor="middle">phone + address</text>
+    <text class="d-text" x="20" y="94">A1 café listener</text>
+    <text class="d-text" x="20" y="149">Stolen disk image</text>
+    <text class="d-text" x="20" y="204">Copied data files</text>
+    <text class="d-text" x="20" y="259">Leaked SQL dump</text>
+    <text class="d-text" x="20" y="314">SQL injection</text>
+    <text class="d-text" x="20" y="369">Compromised app</text>
+    <g class="layer" data-layer="attacks">
+      <path class="d-attack" d="M150,90 L244,90" marker-end="url(#b1c2-arr4)"/>
+      <path class="d-attack" d="M160,145 L354,145" marker-end="url(#b1c2-arr4)"/>
+      <path class="d-attack" d="M160,200 L464,200" marker-end="url(#b1c2-arr4)"/>
+      <path class="d-attack" d="M150,255 L574,255" marker-end="url(#b1c2-arr4)"/>
+      <path class="d-attack" d="M130,310 L574,310" marker-end="url(#b1c2-arr4)"/>
+      <path class="d-attack" d="M150,365 L660,365" marker-end="url(#b1c2-arr4)"/>
+      <text class="d-attack-text" x="765" y="355" text-anchor="middle">app holds the key</text>
+      <text class="d-attack-text" x="765" y="371" text-anchor="middle">→ plaintext reached</text>
+    </g>
+    <g class="layer" data-layer="stops">
+      <path class="d-okflow" d="M250,76 V104"/><text class="d-ok-text" x="258" y="118">stops</text>
+      <path class="d-okflow" d="M360,131 V159"/><text class="d-ok-text" x="368" y="173">stops</text>
+      <path class="d-okflow" d="M470,186 V214"/><text class="d-ok-text" x="478" y="228">stops</text>
+      <path class="d-okflow" d="M580,241 V269"/><text class="d-ok-text" x="588" y="283">stops</text>
+      <path class="d-okflow" d="M580,296 V324"/><text class="d-ok-text" x="588" y="338">partial</text>
+    </g>
+    <text class="d-small" x="450" y="423" text-anchor="middle">A layer stops an attacker only if the attacker meets the layer’s ciphertext without meeting its key.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.7</span> Four meanings of “encrypted”. Each layer defeats only the attackers who encounter its ciphertext without its key. Toggle the layers to see where each attack stops, or doesn’t.</figcaption>
+</figure>
+<p class="fig-discussion">Disk encryption stops someone who walks off with the disk; it does nothing against a leaked SQL dump, because the dump was produced by the database, which reads through the disk encryption transparently. Transparent database encryption stops someone who copies the data files or a native backup; a logical dump or a SQL injection gets plaintext because the database decrypts for every legitimate query, and an injected query looks legitimate. Field-level encryption stops the dump outright, because the database never held the key, and it turns an injected <code>SELECT *</code> into ciphertext. If the injection makes the application itself fetch and decrypt another customer’s row, it protects only when the associated data (Chapter 5) that the application checks comes from the authenticated request (the session’s customer ID), not from the row the query returned. Then a transplanted or foreign ciphertext fails verification. That is why the figure says “partial”: the real fix for injection is still parameterised queries. And nothing on this diagram stops the compromised application, which holds every key it needs by design. Against that attacker the controls are least privilege, per-request authorisation, audit logs and the ability to rotate keys fast.</p>
+
+<p>So the storage decision for a Restricted field starts from the list of attackers in your model. For NexaShop’s phone and address columns, A3 (the Bucket Browser with a leaked dump) and a SQL injection were both in the model, which pushed the team towards field-level encryption, built in Chapter 12. For the order status, platform volume encryption is plenty.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Ticking “encryption at rest: yes” on a security questionnaire because the cloud volume is encrypted, and believing the data is protected against breaches. In the incident write-ups I have read, the attacker almost never stole a disk. They stole credentials, or a dump, or a backup, or used the application itself. Volume encryption is a sensible default that costs nothing; just do not let it end the conversation.</p>
+</div>
+
+<h3 id="lc-sharing" class="toc"><span class="lc sharing">Sharing</span> Send less, prove origin, bind the recipient</h3>
+<p>Each recipient of Meera’s order (the carrier, the locker, the support console, the analytics pipeline) keeps it under its own security and its own retention policy, so the first decision is what <em>not</em> to send. The carrier needs a name, a phone number and a locker address. It does not need the basket contents or the order total, and before this Saturday it was getting both, because the integration serialised the whole order object. The second is integrity and origin in both directions: mutual TLS or signed payloads outbound, verified webhooks inbound. The third is binding: a locker unlock code or a download link should work only for the intended recipient, for a short time, for one purpose. Tokenisation (replacing a value with a meaningless reference, as NexaShop already does with card numbers through its processor) is often the best sharing control of all, because the recipient never gets the sensitive value.</p>
+
+<h3 id="lc-backup" class="toc"><span class="lc backup">Backup</span> A backup is a copy of every secret</h3>
+<p>Nadia Petrova (she/her), the data platform lead, joined for this station, because backups are hers. Her worry is the bucket whose access policy was last reviewed by someone who has since left. Her rules are short. A backup must be encrypted under a key that the backup storage role cannot use, so that read access to the bucket gives an attacker ciphertext and nothing else. The backup key must outlive the longest-lived backup it protects. Restores must be rehearsed, because an untested backup encrypted under a key nobody can find is indistinguishable from no backup. And the backup inherits the classification of the most sensitive thing inside it, however routine the nightly job feels.</p>
+<div class="dialogue">
+  <div class="line"><div class="who nadia">NP</div><div class="say"><b class="name">Nadia</b>The trap nobody sees is that backups make deletion a lie. You delete Meera’s row today; it lives on in thirty-five snapshots for another five weeks. Restore one for an unrelated reason and she comes back from the dead.</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Which is why the deletion station is the one I want the key decision for.</div></div>
+</div>
+
+<h3 id="lc-deletion" class="toc"><span class="lc deletion">Deletion</span> Delete the key, not the copies</h3>
+<p>When Meera asks to be erased, the row in <code>orders</code> is the easy part. The thirty-five nightly backups, the analytics extract, the carrier’s copy, the support ticket where an agent pasted her address and the log line from processing are harder, and some of them nobody remembers exist. Most organisations cannot prove they have deleted every copy. Cryptography offers an elegant shortcut called <b>crypto-shredding</b>: encrypt a customer’s Restricted fields under a key specific to that customer (or to a group of records with the same retention), keep that key in one controlled place, and when the data must die, destroy the key. Every copy of the ciphertext, wherever it is, becomes unreadable at once.</p>
+
+<figure class="fig art" id="fig-2-8">
+  <svg viewBox="0 0 860 320" role="img" aria-labelledby="t28"><title id="t28">One customer key linked to six copies of her data; destroying the key in a shredder makes every copy unreadable</title>
+    <circle cx="370" cy="62" r="24" class="i-sun"/><circle cx="370" cy="62" r="24" class="i-line"/>
+    <circle cx="370" cy="62" r="8" class="i-paper"/>
+    <rect x="392" y="56" width="80" height="12" rx="3" class="i-sun"/><rect x="392" y="56" width="80" height="12" rx="3" class="i-line"/>
+    <rect x="446" y="68" width="8" height="14" class="i-sun"/><rect x="460" y="68" width="8" height="10" class="i-sun"/>
+    <text x="420" y="110" text-anchor="middle" class="i-text sm">Meera’s data key (wrapped by NexaKMS)</text>
+    <g class="i-line thin" stroke-dasharray="4 5">
+      <path d="M370 120 L70 168"/><path d="M370 120 L190 168"/><path d="M370 120 L310 168"/>
+      <path d="M370 120 L430 168"/><path d="M370 120 L550 168"/><path d="M370 120 L670 168"/>
+    </g>
+    <g>
+      <rect x="38" y="170" width="64" height="78" rx="6" class="i-paper"/><rect x="38" y="170" width="64" height="78" rx="6" class="i-line"/>
+      <rect x="60" y="206" width="20" height="16" rx="3" class="i-sun"/><path d="M64 206 v-6 a6 6 0 0 1 12 0 v6" class="i-line thin"/>
+      <text x="70" y="270" text-anchor="middle" class="i-text sm">primary DB</text>
+    </g>
+    <g>
+      <rect x="158" y="170" width="64" height="78" rx="6" class="i-paper"/><rect x="158" y="170" width="64" height="78" rx="6" class="i-line"/>
+      <rect x="180" y="206" width="20" height="16" rx="3" class="i-sun"/><path d="M184 206 v-6 a6 6 0 0 1 12 0 v6" class="i-line thin"/>
+      <text x="190" y="270" text-anchor="middle" class="i-text sm">replica</text>
+    </g>
+    <g>
+      <rect x="278" y="170" width="64" height="78" rx="6" class="i-sky"/><rect x="278" y="170" width="64" height="78" rx="6" class="i-line"/>
+      <rect x="300" y="206" width="20" height="16" rx="3" class="i-sun"/><path d="M304 206 v-6 a6 6 0 0 1 12 0 v6" class="i-line thin"/>
+      <text x="310" y="270" text-anchor="middle" class="i-text sm">backup Mon</text>
+    </g>
+    <g>
+      <rect x="398" y="170" width="64" height="78" rx="6" class="i-sky"/><rect x="398" y="170" width="64" height="78" rx="6" class="i-line"/>
+      <rect x="420" y="206" width="20" height="16" rx="3" class="i-sun"/><path d="M424 206 v-6 a6 6 0 0 1 12 0 v6" class="i-line thin"/>
+      <text x="430" y="270" text-anchor="middle" class="i-text sm">backup Tue</text>
+    </g>
+    <g>
+      <rect x="518" y="170" width="64" height="78" rx="6" class="i-mint"/><rect x="518" y="170" width="64" height="78" rx="6" class="i-line"/>
+      <rect x="540" y="206" width="20" height="16" rx="3" class="i-sun"/><path d="M544 206 v-6 a6 6 0 0 1 12 0 v6" class="i-line thin"/>
+      <text x="550" y="270" text-anchor="middle" class="i-text sm">archive</text>
+    </g>
+    <g>
+      <rect x="638" y="170" width="64" height="78" rx="6" class="i-violet"/><rect x="638" y="170" width="64" height="78" rx="6" class="i-line"/>
+      <rect x="660" y="206" width="20" height="16" rx="3" class="i-sun"/><path d="M664 206 v-6 a6 6 0 0 1 12 0 v6" class="i-line thin"/>
+      <text x="670" y="270" text-anchor="middle" class="i-text sm">analytics copy</text>
+    </g>
+    <rect x="742" y="70" width="80" height="58" rx="8" class="i-coral"/><rect x="742" y="70" width="80" height="58" rx="8" class="i-line"/>
+    <path d="M756 84 H808" class="i-line"/>
+    <rect x="770" y="50" width="24" height="34" rx="3" class="i-sun" transform="rotate(12 782 67)"/>
+    <path d="M754 128 v26 M766 128 v32 M778 128 v24 M790 128 v30 M802 128 v26 M814 128 v20" class="i-line i-stroke-sun"/>
+    <text x="782" y="182" text-anchor="middle" class="i-text sm">destroy one key…</text>
+    <text x="782" y="198" text-anchor="middle" class="i-text sm">every copy goes dark</text>
+    <path d="M30 296 H812" class="i-line"/><path d="M802 290 L814 296 L802 302" class="i-line"/>
+    <text x="40" y="314" class="i-text sm">day 0</text><text x="790" y="314" text-anchor="end" class="i-text sm">day 35 and beyond</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 2.8</span> Crypto-shredding. Six copies of one customer’s Restricted fields, all encrypted under one key. Deleting six copies is a project; destroying one key is an operation.</figcaption>
+</figure>
+<p class="fig-discussion">The picture hides conditions that have each defeated a real design. The key must never have been copied anywhere you cannot also destroy it (tickets, laptops, a pod cache). No downstream system may hold a decrypted copy, so the analytics box goes dark only if analytics received ciphertext. And the algorithm must stay unbroken for as long as the ciphertext exists. When all of that holds, deleting one row in a key table replaces a weeks-long hunt through backups.</p>
+
+<p><span class="tag prop">Proposed architecture</span> Which row, in which table? Millions of customers cannot each have their own KMS key; cost and quotas forbid it. The usual pattern is a per-customer data key (DEK) stored in a key table, wrapped by one key-encryption key (KEK) that lives in NexaKMS. Shredding Meera means deleting her DEK row. That takes effect only when <em>every</em> copy of the row has gone: the key table’s replicas, any service that caches unwrapped DEKs, and the key table’s own backups. If the key table rides along in the thirty-five nightly database snapshots, her “destroyed” key survives for five more weeks. So the key table gets its own backup schedule with a much shorter retention than the data backups. Not none, though. The key table is now the single thing that makes every customer’s data readable; lose it without a backup and you have crypto-shredded the whole company. It needs its own replicated, short-retention backup, guarded as carefully as the KEK. The matching pitfall: re-wrapping a DEK under a new KEK does not re-encrypt the data, so a DEK that has leaked stays useful until the records under it are re-encrypted with a fresh one.</p>
+<p>Crypto-shredding is not a legal guarantee. The EU’s GDPR (Article 17) and India’s Digital Personal Data Protection Act 2023 both give individuals a right to erasure, and whether destroying the key counts as erasure while the ciphertext still exists is a legal judgement on which views differ. Let your privacy team decide what it means legally. KMS keys have their own deletion lifecycle: cloud key services often impose a waiting period before a key is actually destroyed (AWS KMS, for example, requires 7 to 30 days). That wait does not slow down shredding one customer, because no KMS key is deleted, but it matters when you retire a KEK, or in designs that do give each large tenant its own KMS key. And some records must <em>not</em> be deleted on request, such as invoices kept for tax law, which is a good reason to use separate keys for data with different retention rules.</p>
+
+<h3 id="lc-migration" class="toc"><span class="lc migration">Migration</span> Algorithms are data, and old keys have a funeral date</h3>
+<p>Migrations happen for boring reasons (a new region) and urgent ones (a deprecated algorithm, a compromised key), and go smoothly only if the design anticipated them. One pattern is worth adopting from day one: every ciphertext carries a small header naming its format version, algorithm and key ID, so the algorithm is <em>data</em> the code reads. Services then follow “decrypt many, encrypt one”: they can read every supported old format but write only the current one. A migration becomes a sequence of safe steps: ship readers for the new format everywhere, switch writers, re-encrypt old records in the background, and only then retire the old key, after confirming no backup still needs it. Get the order wrong and you meet one of two failures: old ciphertext nobody can read because the key was thrown away too early, or old ciphertext anybody with the stale key can still read because it was never thrown away. Chapter 5 builds this envelope; Book 5 turns it into an enterprise programme.</p>
+<p>Migration is also where data travels in bulk across boundaries it does not normally cross: an export to a new region, a copy to a test environment for “realistic data”. Both deserve their own line on the DFD. Production data copied to staging has a long record of leaks, because staging environments usually get looser access controls, shared credentials and less monitoring.</p>
+
+<p>Here is the whole loop on one page. Keep it beside you when you design a feature.</p>
+
+<div class="table-wrap">
+<table class="lc-matrix">
+<thead><tr><th>Stage</th><th>Main threats (personas)</th><th>Default cryptographic decision</th><th>Non-crypto partner control</th><th>Built in</th></tr></thead>
+<tbody>
+<tr><td><span class="lc creation">Creation</span></td><td>Guessable IDs and codes (A2)</td><td>CSPRNG for every secret or capability; classification tag on every field</td><td>Collect less</td><td>Ch 3</td></tr>
+<tr><td><span class="lc transmission">Transmission</span></td><td>Eavesdropping (A1, A6), modification (A5)</td><td>TLS 1.3 everywhere with validation; message MAC or signature across hops</td><td>Network segmentation</td><td>Ch 4, 7, 9, 10</td></tr>
+<tr><td><span class="lc processing">Processing</span></td><td>Logs, dumps, insider tools (A4, A7)</td><td>Decrypt late; verify before parsing; keys stay in the key service</td><td>Log redaction, least privilege</td><td>Ch 12, 13</td></tr>
+<tr><td><span class="lc storage">Storage</span></td><td>Dumps, injection, stolen media (A3)</td><td>Volume encryption by default; field-level AEAD for Restricted fields</td><td>Access review, query auditing</td><td>Ch 5, 8, 12</td></tr>
+<tr><td><span class="lc sharing">Sharing</span></td><td>Over-sharing, forged inbound data (A5)</td><td>mTLS or signed payloads; per-partner keys; expiring links (random or AEAD tokens)</td><td>Minimise fields, contracts</td><td>Ch 4, 5, 7</td></tr>
+<tr><td><span class="lc backup">Backup</span></td><td>Leaked snapshots (A3)</td><td>Separate backup key the storage role cannot use; key retained as long as backups</td><td>Restore drills, retention limits</td><td>Ch 12; Book 3</td></tr>
+<tr><td><span class="lc deletion">Deletion</span></td><td>Copies that never die</td><td>Crypto-shredding with per-subject or per-retention keys</td><td>Data map, legal review</td><td>Ch 12; Book 3</td></tr>
+<tr><td><span class="lc migration">Migration</span></td><td>Bulk exports, stale keys, broken algorithms (A6)</td><td>Versioned ciphertext header; decrypt many, encrypt one</td><td>No prod data in staging</td><td>Ch 5, 13; Book 5</td></tr>
+</tbody>
+</table>
+</div>
+
+
+<h2 id="expert" data-toc="Expert corner: attack models, time and drift">Expert corner: attack models, time and drift <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>By four o’clock the whiteboard was full and Kabir was flagging. Priya made fresh tea and said the last hour was “for when you’re reviewing other people’s designs”. On a first read, skim this part and come back after Chapter 8. If you review designs for a living, start here.</p>
+
+<h3 id="formal-models" class="toc">Personas meet the formal attack models</h3>
+<p>A cryptographic scheme is proven secure against a stated <b>attack model</b>, and using it where the real attacker is stronger than that model is a misuse, however good the algorithm. A reviewer translates personas into these terms. The classic ladder, from weakest attacker to strongest:</p>
+<ul>
+  <li><b>Ciphertext-only</b>: sees ciphertexts. Any modern cipher shrugs this off.</li>
+  <li><b>Known-plaintext</b>: sees some plaintext and ciphertext pairs. Order confirmations with predictable templates hand this to everyone.</li>
+  <li><b>Chosen-plaintext (CPA)</b>: can get chosen messages encrypted. The Link Swapper has this: she can type any order number into the guest tracking page, and NexaShop encrypts it, under the same key and layout, into a tracking token she can read. That is exactly how F. got the block she pasted. Security against this attacker is called IND-CPA, and ECB famously does not have it, because equal blocks give equal ciphertext.</li>
+  <li><b>Chosen-ciphertext (CCA2)</b>: can submit modified ciphertexts and observe <em>anything</em> about how the system reacts, before and after seeing the target. This sounds exotic until you notice that every web endpoint that decrypts a token and returns a different status code, error message or response time depending on what went wrong is a decryption oracle. Padding-oracle attacks, Bleichenbacher’s attack on RSA encryption and Lucky Thirteen all exploited systems whose designers thought they faced only CPA. Strictly, those oracles leak less than full CCA2 access (often a single bit per query), but they are defended the same way. Book 2 shows each in CryptoRange.</li>
+</ul>
+<p>The practical rule follows directly: if an attacker can send you ciphertext, assume CCA2 and require authenticated encryption (AEAD), which combines IND-CPA confidentiality with ciphertext integrity, so tampered inputs are rejected before they can teach the attacker anything. Thursday’s Link Swapper was a chosen-ciphertext attacker against a scheme that did not even reach CPA security, which is the precise reply to “but it’s AES”.</p>
+
+<h3 id="time" class="toc">Time is a capability: lifetimes, cryptoperiods and the Mosca inequality</h3>
+<p>The Patient Archivist exploits the gap between how long data must stay protected and how long the protection actually lasts. Two different clocks are involved. The <b>data lifetime</b> comes from the business: seven days of unforgeability for an order-link token, years for an address, eight years for a signed invoice. The <b>protection lifetime</b> comes from the key and the algorithm: how long until the key is likely to be exposed (NIST SP 800-57 Part 1 Rev. 5 calls the authorised usage period of a key its <em>cryptoperiod</em>) and how long until the algorithm itself is weakened.</p>
+<p>For algorithms, the clock everyone is watching is the quantum one. A large enough quantum computer would break RSA and elliptic-curve key exchange, and the Patient Archivist does not need it today; it records traffic now and decrypts later, which is why the attack is called <em>harvest now, decrypt later</em>. Michele Mosca put the planning question as an inequality. If <i>x</i> is how long your data must stay confidential, <i>y</i> is how long it will take you to migrate to quantum-resistant cryptography, and <i>z</i> is how long until a cryptographically relevant quantum computer exists, then you have a problem whenever <i>x</i> + <i>y</i> &gt; <i>z</i>. Nobody knows <i>z</i>. NIST finalised its transition guidance, IR 8547, on 27 October 2026, replacing the November 2024 draft. It deprecates quantum-vulnerable public-key algorithms after 2030 and disallows them after 2035, and the final text applies those dates to every approved algorithm of that kind, not only the 112-bit-strength ones the draft named. Check the current text before you quote a date to an auditor. Try your own numbers.</p>
+
+<div class="widget" data-widget="mosca"></div>
+
+<p>Kabir left the sliders where they were (ten years for Meera’s address, seven to migrate, twelve until a quantum computer) and watched the verdict turn red. “So the address is the problem?” “The recording of it is,” said Priya. “Nobody will keep a seven-day token for a decade.”</p>
+
+<p>NexaShop’s order-link tokens are symmetric (AEAD), which a quantum computer weakens only modestly, so the tokens themselves are not the problem. The exposure is the TLS key exchange that carried Meera’s address to NexaEdge: a recording of that session is worth decrypting for as long as she lives there, so its <i>x</i> is years. The engineering takeaway for Book 1 is modest: write the data lifetime into every requirement, as R-07 does, so that the people running Book 5’s migration programme can find the long-lived data first.</p>
+
+<details class="math"><summary>Optional math: how much randomness does a token need?</summary>
+<p>Lifetimes also tell you how big secrets must be. Suppose an order-link token contains 128 bits from a CSPRNG and an attacker can test a billion (about 2<sup>30</sup>) guesses per second against your endpoint, which is absurdly generous; your rate limiter should allow a tiny fraction of that. In 100 years there are about 3.16 × 10<sup>9</sup> seconds, so the attacker makes about 3.16 × 10<sup>18</sup> ≈ 2<sup>61.5</sup> guesses. If there are, say, 2<sup>30</sup> valid tokens alive at once (about a billion), each guess succeeds with probability 2<sup>30</sup> / 2<sup>128</sup> = 2<sup>−98</sup>, so the chance of any success over the century is roughly 2<sup>61.5</sup> × 2<sup>−98</sup> = 2<sup>−36.5</sup>, about one in a hundred billion. Drop to 64 bits and the same arithmetic gives 2<sup>61.5</sup> × 2<sup>30</sup> / 2<sup>64</sup> = 2<sup>27.5</sup> expected successes: the attacker wins constantly. Notice that the number of live tokens matters, because the attacker is happy to hit <em>anyone’s</em> order. That is why 128 bits is a widely used floor for unguessable identifiers (OWASP’s session guidance asks for at least 64 bits of entropy; 128 is the conservative choice this book adopts), and why Chapter 3 insists on it.</p>
+</details>
+
+<h3 id="metadata" class="toc">What encryption leaves visible</h3>
+<p>Encryption, as normally deployed, hides content and leaves the shape. An AEAD ciphertext is exactly the plaintext length plus a fixed overhead, so a one-raincoat basket looks shorter than a forty-item one. Timing and traffic patterns leak too: an IoT tracker that transmits every five minutes while moving and hourly while parked tells a listener when the parcel moves. RFC 7258, “Pervasive Monitoring Is an Attack” (2014), treats this as a real threat. List metadata as an asset when it does, and decide deliberately: pad to fixed sizes, batch, or accept the leak in writing.</p>
+
+<h3 id="drift" class="toc">Threat models drift, and keys have their own lifecycle</h3>
+<p>A threat model describes a system at a moment, so it needs <b>re-run triggers</b>: a new trust boundary (partner, region, bus consumer), a new data class, a change in who holds a key, an algorithm deprecation, a relevant industry incident, or twelve months passing. The CADR below makes them concrete. Live signals also show when reality has drifted from the model: key age per key ID, TLS versions seen at the edge, and signature-verification failures by reason.</p>
+<p>Keys deserve their own rows in the register. Each one runs through generation, distribution, use, storage, backup, rotation, revocation and destruction, and NIST SP 800-57 names the states it passes through (pre-activation, active, suspended, deactivated, compromised, destroyed). Every transition is a place where something can go wrong. Book 3 is largely about that second lifecycle.</p>
+
+<h3 id="other-methods" class="toc">Beyond STRIDE: privacy threats and attack trees</h3>
+<p><b>LINDDUN</b>, from KU Leuven, does for privacy what STRIDE does for security: linking, identifying, non-repudiation (as a privacy harm), detecting, data disclosure, unawareness and non-compliance. Run it on the same DFD for data covered by GDPR or the DPDP Act; it catches analytics joins and over-retention that STRIDE never asks about. For a narrow question, such as exactly how A3 could get plaintext addresses, an <b>attack tree</b> (popularised by Bruce Schneier in 1999) beats a checklist: the goal at the root, routes as branches, each leaf marked with its cost or blocking control.</p>
+
+<h3 id="compliance-trap" class="toc">The compliance trap</h3>
+<p>Regulations ask for encryption in general terms. GDPR Article 32 lists “the pseudonymisation and encryption of personal data” among appropriate measures; PCI DSS v4.0.1 requires the primary account number (PAN) to be rendered unreadable wherever it is stored (Requirement 3.5.1) and forbids storing sensitive authentication data after authorisation. The trap is meeting them with the layer that is cheapest to evidence (usually volume encryption, Figure 2.7) instead of the layer that stops the attackers in your model. When compliance and your threat model point at different layers, do both, and know which one is protecting the customer. Retention numbers carry a smaller trap of their own, because figures get copied between policies and drift. “Audit evidence: 7 years (PCI)” is a line I have seen in more than one policy, yet PCI DSS v4.0.1 requirement 10.5.1 asks for at least twelve months of audit-log history, with the most recent three months immediately available. Longer periods come from other laws or contracts. Check retention figures against the current standard before key lifetimes inherit them.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>What reviewers look for</b> in a design that uses cryptography:</p>
+<ul>
+  <li>A DFD with every trust boundary, including bus consumers, backups (time) and staging copies.</li>
+  <li>For every boundary crossing: the property needed, the attacker defeated, and the data lifetime.</li>
+  <li>Requirements in MUST form that name a key owner and a test, including negative tests (tampered, replayed, expired, wrong recipient).</li>
+  <li>Any endpoint that decrypts attacker-supplied input: AEAD, uniform errors, no plaintext feedback before verification.</li>
+  <li>Integrity separated from authorisation: “the token verified” and “this user may see this order” are two checks.</li>
+  <li>A MAC where non-repudiation was required, or a signature where a MAC would do: both are design smells.</li>
+  <li>Key storage, rotation and destruction described as concretely as the algorithm.</li>
+  <li>A versioned ciphertext format and a stated plan for algorithm change.</li>
+  <li>Honest gaps: threats accepted, with an owner and a review date.</li>
+</ul>
+</div>
+
+<h2 id="lab">Lab LAB-B1-02: threat-model the checkout flow and turn it into tests</h2>
+
+<dl class="kv">
+  <dt>Type</dt><dd>Audit and Build</dd>
+  <dt>Languages</dt><dd>Python 3.10+ (required); Go or Rust (optional, linter port)</dd>
+  <dt>Environment</dt><dd>Any workstation with Python and <code>pytest</code>. This lab attacks nothing, so CryptoRange is not needed. The companion lab repository is forthcoming (<a href="appendix-c.html">Appendix C</a> describes it), so every file this lab uses is printed below.</dd>
+  <dt>Time</dt><dd>90 to 120 minutes</dd>
+</dl>
+
+<p><b>Goal.</b> Produce a threat register for NexaShop’s order-link flow and the carrier webhook flow, make the CI linter pass, and write the first negative tests that prove two requirements.</p>
+
+<p><b>Setup.</b> Create a folder <code>b1-ch02/</code> with an empty <code>tests/</code> folder inside it, and save the files below into it. Run everything from <code>b1-ch02/</code>. Run pytest as <code>python -m pytest -q</code> so the modules beside the tests can be imported.</p>
+
+<p>First, <code>register.json</code>, the starting threat register. Its flows come from Figure 2.3, and its gaps are planted.</p>
+<div class="callout edu"><span class="ct">Educational data</span><p>A starter register that fails the linter on purpose. Closing the gaps is the exercise.</p></div>
+<pre><code class="language-json">{
+  "flows": [
+    { "id": "F3", "name": "order link, browser to NexaEdge",
+      "from": "browser", "to": "NexaEdge",
+      "crosses": ["TB1"], "data": ["order_handle"] },
+    { "id": "F9", "name": "carrier webhook to partner-integration-svc",
+      "from": "carrier", "to": "partner-integration-svc",
+      "crosses": ["TB3"], "data": ["order_ref", "status", "locker_id"] },
+    { "id": "F12", "name": "nightly backup to object storage",
+      "from": "postgres", "to": "object-storage",
+      "crosses": ["TB4", "TB5"], "data": ["orders table"] }
+  ],
+  "threats": [
+    { "id": "T-F3-1", "flow": "F3", "stride": ["T"],
+      "statement": "A customer edits a token to reach another customer's order",
+      "requirement": "R-07" },
+    { "id": "T-F9-1", "flow": "F9", "stride": ["S", "T"],
+      "statement": "A party other than the carrier forges or alters a delivered event",
+      "requirement": "R-11" }
+  ],
+  "requirements": [
+    { "id": "R-11", "properties": ["authenticity", "integrity"],
+      "key_owner": "partner-integration-svc (NexaKMS, one key per partner)" }
+  ]
+}</code></pre>
+
+<p>Second, <code>orderlinks.py</code>, the stopgap that has been live since Friday night: random handles, looked up in a table. It is the system under test for R-07.</p>
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>A dictionary stands in for PostgreSQL, and there is no expiry yet (you add one in the stretch goals). Only the hash of each handle is stored, as in Chapter 1.</p></div>
+<pre><code class="language-python"># orderlinks.py: the Friday stopgap, reduced to its essentials. Python 3.10+
+import hashlib
+import secrets
+
+# sha256(handle) -&gt; (customer_id, order_ref). Only the hash is stored,
+# so a leaked table does not hand out working links.
+_table: dict[str, tuple[str, str]] = {}
+
+
+def _key(handle: str) -&gt; str:
+    return hashlib.sha256(handle.encode()).hexdigest()
+
+
+def issue(customer_id: str, order_ref: str) -&gt; str:
+    handle = secrets.token_urlsafe(24)  # 192 bits from the OS CSPRNG
+    _table[_key(handle)] = (customer_id, order_ref)
+    return handle
+
+
+def resolve(handle: str, session_customer: str) -&gt; str | None:
+    """Return the order_ref, or None. 'Unknown' and 'not yours' look the same."""
+    owner, order_ref = _table.get(_key(handle), (None, None))
+    if owner != session_customer:
+        return None
+    return order_ref</code></pre>
+
+<p>Third, the linter itself, <code>tmlint.py</code> or its Go or Rust twin. It reads the register and exits non-zero when anything is missing.</p>
+<div class="callout edu"><span class="ct">Educational code — a starting point, not a hardened tool</span><p>It checks that fields exist, not that they are sensible, and it knows nothing about your boundaries beyond the IDs in the file. Pick the language your CI already runs.</p></div>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># tmlint.py: fail CI when the threat register is incomplete. Python 3.10+
+import json
+import sys
+from pathlib import Path
+
+STRIDE = set("STRIDE")
+
+
+def lint(reg: dict) -&gt; list[str]:
+    errors: list[str] = []
+    reqs = {r.get("id", ""): r for r in reg.get("requirements", [])}
+    for r in reqs.values():
+        for field in ("key_owner", "test", "lifetime", "properties"):
+            if not r.get(field):
+                errors.append(f"{r.get('id', '')}: missing {field}")
+
+    per_flow: dict[str, int] = {}
+    for t in reg.get("threats", []):
+        flow = t.get("flow", "")
+        per_flow[flow] = per_flow.get(flow, 0) + 1
+        letters = t.get("stride", [])
+        if not letters:
+            errors.append(f"{t.get('id', '')}: empty stride")
+        for s in letters:
+            if s not in STRIDE:
+                errors.append(f"{t.get('id', '')}: bad stride letter {s!r}")
+        if t.get("requirement") not in reqs:
+            errors.append(f"{t.get('id', '')}: unknown requirement {t.get('requirement')!r}")
+
+    for f in reg.get("flows", []):
+        if f.get("crosses") and per_flow.get(f.get("id", ""), 0) == 0:
+            errors.append(f"{f.get('id', '')}: crosses {f['crosses']} but has no threats")
+    return errors
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("usage: python tmlint.py &lt;register.json&gt;")
+    register = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    problems = lint(register)
+    for p in problems:
+        print("FAIL", p)
+    print(f"{len(problems)} problem(s)")
+    sys.exit(1 if problems else 0)</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// tmlint: fail CI when the threat register is incomplete. Go 1.22+
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+)
+
+type Flow struct {
+	ID      string   `json:"id"`
+	Crosses []string `json:"crosses"`
+}
+
+type Threat struct {
+	ID          string   `json:"id"`
+	Flow        string   `json:"flow"`
+	Stride      []string `json:"stride"`
+	Requirement string   `json:"requirement"`
+}
+
+type Requirement struct {
+	ID         string   `json:"id"`
+	KeyOwner   string   `json:"key_owner"`
+	Test       string   `json:"test"`
+	Lifetime   string   `json:"lifetime"`
+	Properties []string `json:"properties"`
+}
+
+type Register struct {
+	Flows        []Flow        `json:"flows"`
+	Threats      []Threat      `json:"threats"`
+	Requirements []Requirement `json:"requirements"`
+}
+
+func lint(reg Register) []string {
+	var errs []string
+	reqs := make(map[string]Requirement, len(reg.Requirements))
+	for _, r := range reg.Requirements {
+		reqs[r.ID] = r
+		if r.KeyOwner == "" {
+			errs = append(errs, fmt.Sprintf("%s: missing key_owner", r.ID))
+		}
+		if r.Test == "" {
+			errs = append(errs, fmt.Sprintf("%s: missing test", r.ID))
+		}
+		if r.Lifetime == "" {
+			errs = append(errs, fmt.Sprintf("%s: missing lifetime", r.ID))
+		}
+		if len(r.Properties) == 0 {
+			errs = append(errs, fmt.Sprintf("%s: missing properties", r.ID))
+		}
+	}
+	perFlow := map[string]int{}
+	for _, t := range reg.Threats {
+		perFlow[t.Flow]++
+		if len(t.Stride) == 0 {
+			errs = append(errs, fmt.Sprintf("%s: empty stride", t.ID))
+		}
+		for _, s := range t.Stride {
+			if len(s) != 1 || !strings.Contains("STRIDE", s) {
+				errs = append(errs, fmt.Sprintf("%s: bad stride letter %q", t.ID, s))
+			}
+		}
+		if _, ok := reqs[t.Requirement]; !ok {
+			errs = append(errs, fmt.Sprintf("%s: unknown requirement %q", t.ID, t.Requirement))
+		}
+	}
+	for _, f := range reg.Flows {
+		if len(f.Crosses) &gt; 0 &amp;&amp; perFlow[f.ID] == 0 {
+			errs = append(errs, fmt.Sprintf("%s: crosses %v but has no threats", f.ID, f.Crosses))
+		}
+	}
+	return errs
+}
+
+func main() {
+	if len(os.Args) != 2 {
+		fmt.Fprintln(os.Stderr, "usage: tmlint &lt;register.json&gt;")
+		os.Exit(2)
+	}
+	raw, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	var reg Register
+	if err := json.Unmarshal(raw, &amp;reg); err != nil {
+		fmt.Fprintln(os.Stderr, "parse:", err)
+		os.Exit(2)
+	}
+	errs := lint(reg)
+	for _, e := range errs {
+		fmt.Println("FAIL", e)
+	}
+	fmt.Printf("%d problem(s)\n", len(errs))
+	if len(errs) &gt; 0 {
+		os.Exit(1)
+	}
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// tmlint: fail CI when the threat register is incomplete.
+// Cargo.toml: serde = { version = "1", features = ["derive"] }, serde_json = "1"
+use serde::Deserialize;
+use std::collections::HashMap;
+use std::{env, fs, process};
+
+#[derive(Deserialize)]
+struct Flow { id: String, #[serde(default)] crosses: Vec&lt;String&gt; }
+
+#[derive(Deserialize)]
+struct Threat {
+    id: String,
+    flow: String,
+    #[serde(default)] stride: Vec&lt;String&gt;,
+    #[serde(default)] requirement: String,
+}
+
+#[derive(Deserialize)]
+struct Requirement {
+    id: String,
+    #[serde(default)] key_owner: String,
+    #[serde(default)] test: String,
+    #[serde(default)] lifetime: String,
+    #[serde(default)] properties: Vec&lt;String&gt;,
+}
+
+#[derive(Deserialize)]
+struct Register {
+    #[serde(default)] flows: Vec&lt;Flow&gt;,
+    #[serde(default)] threats: Vec&lt;Threat&gt;,
+    #[serde(default)] requirements: Vec&lt;Requirement&gt;,
+}
+
+fn lint(reg: &amp;Register) -&gt; Vec&lt;String&gt; {
+    let mut errs = Vec::new();
+    let reqs: HashMap&lt;&amp;str, &amp;Requirement&gt; =
+        reg.requirements.iter().map(|r| (r.id.as_str(), r)).collect();
+    for r in &amp;reg.requirements {
+        if r.key_owner.is_empty() { errs.push(format!("{}: missing key_owner", r.id)); }
+        if r.test.is_empty() { errs.push(format!("{}: missing test", r.id)); }
+        if r.lifetime.is_empty() { errs.push(format!("{}: missing lifetime", r.id)); }
+        if r.properties.is_empty() { errs.push(format!("{}: missing properties", r.id)); }
+    }
+    let mut per_flow: HashMap&lt;&amp;str, usize&gt; = HashMap::new();
+    for t in &amp;reg.threats {
+        *per_flow.entry(t.flow.as_str()).or_default() += 1;
+        if t.stride.is_empty() { errs.push(format!("{}: empty stride", t.id)); }
+        for s in &amp;t.stride {
+            if s.len() != 1 || !"STRIDE".contains(s.as_str()) {
+                errs.push(format!("{}: bad stride letter {:?}", t.id, s));
+            }
+        }
+        if !reqs.contains_key(t.requirement.as_str()) {
+            errs.push(format!("{}: unknown requirement {:?}", t.id, t.requirement));
+        }
+    }
+    for f in &amp;reg.flows {
+        if !f.crosses.is_empty() &amp;&amp; per_flow.get(f.id.as_str()).copied().unwrap_or(0) == 0 {
+            errs.push(format!("{}: crosses {:?} but has no threats", f.id, f.crosses));
+        }
+    }
+    errs
+}
+
+fn main() {
+    let args: Vec&lt;String&gt; = env::args().collect();
+    if args.len() != 2 {
+        eprintln!("usage: tmlint &lt;register.json&gt;");
+        process::exit(2);
+    }
+    let path = &amp;args[1];
+    let raw = fs::read_to_string(path).unwrap_or_else(|e| {
+        eprintln!("read {path}: {e}");
+        process::exit(2)
+    });
+    let reg: Register = serde_json::from_str(&amp;raw).unwrap_or_else(|e| {
+        eprintln!("parse {path}: {e}");
+        process::exit(2)
+    });
+    let errs = lint(&amp;reg);
+    for e in &amp;errs { println!("FAIL {e}"); }
+    println!("{} problem(s)", errs.len());
+    if !errs.is_empty() { process::exit(1); }
+}</code></pre>
+  </div>
+</div>
+
+<div class="checklist-meter"><div class="m"><i></i></div></div>
+<ul class="checklist" data-key="b1-ch02-lab">
+  <li><label><input type="checkbox"><span>Draw the DFD for both flows (paper is fine). Mark every trust boundary, including TB5, the time boundary for backups.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>python tmlint.py register.json</code> and read the failures before fixing anything.</span></label></li>
+  <li><label><input type="checkbox"><span>For flow F3 (order-link token, browser to NexaEdge), apply STRIDE-lite and record at least three more threats, using personas from Figure 2.4.</span></label></li>
+  <li><label><input type="checkbox"><span>Write requirement R-07 in MUST form with a property, a lifetime, a key owner and a test path.</span></label></li>
+  <li><label><input type="checkbox"><span>Add a requirement for the webhook flow F9 that covers replay, not only forgery.</span></label></li>
+  <li><label><input type="checkbox"><span>Make the linter pass with zero problems.</span></label></li>
+  <li><label><input type="checkbox"><span>Write <code>tests/test_order_links.py::test_foreign_handle_rejected</code> against <code>orderlinks.py</code>: a handle issued for customer A must resolve to nothing (a 404 in the real route) in customer B’s session. Hint: <code>issue()</code> returns the handle, and <code>resolve(handle, "cust-B")</code> should return <code>None</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Save the <code>ParcelOrder</code> and <code>loggable()</code> listing from this chapter as <code>classify.py</code>, then write <code>tests/test_classify.py</code>: phone and address are redacted, an untagged field is redacted, and <code>repr(order)</code> leaks nothing. To get an untagged field, subclass <code>ParcelOrder</code> with one extra field and no tag.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> Before your changes, the linter reports exactly this:</p>
+<pre><code class="language-bash">$ python tmlint.py register.json
+FAIL R-11: missing test
+FAIL R-11: missing lifetime
+FAIL T-F3-1: unknown requirement 'R-07'
+FAIL F12: crosses ['TB4', 'TB5'] but has no threats
+4 problem(s)</code></pre>
+<p>After: <code>0 problem(s)</code>, and a green <code>python -m pytest -q</code> run that reports your two new tests (the timing will differ).</p>
+
+<p><b>Stretch goals.</b> Port the linter to Go or Rust and run all implementations against the same register in CI. Their raw output differs (Go quotes strings with <code>%q</code>), so fail the build when the exit codes differ or when the sorted list of IDs before each colon differs; it is a cheap form of differential testing, revisited in Chapter 14. Add the 7-day expiry that R-07 demands to <code>orderlinks.py</code>: store the issue time, accept an injectable clock, and test the boundary at exactly seven days. Add a rule that every Restricted field named in a flow’s <code>data</code> list must have a deletion requirement. Extend the register with a full threat entry for flow F12 and write R-14 so a reviewer could test it.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-02</span><span class="title">Threat model first: a register gate for every cryptographic change</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Owner</dt><dd>Priya Raman, Security Architecture (reviewed with Marcus Ohene for <code>orders-svc</code>)</dd>
+    <dt>Decided</dt><dd>Week 2, after the Saturday whiteboard session of week 1</dd>
+    <dt>Review by</dt><dd>Month 12, or at the first re-run trigger listed below</dd>
+    <dt>Supersedes</dt><dd>Nothing. It builds on CADR-B1-01 (opaque order links).</dd>
+    <dt>Problem</dt><dd>The order-link incident showed that cryptographic mechanisms were chosen without stated threats, properties or tests. Nobody could say what the ECB token was supposed to guarantee, so nothing tested it.</dd>
+    <dt>Requirements</dt><dd><ul><li>Every boundary-crossing flow handling Confidential or Restricted data has recorded threats.</li><li>Every cryptographic requirement names a property, attacker, lifetime, key owner and test.</li><li>The check runs automatically, in the pull request, at low cost to developers.</li></ul></dd>
+    <dt>Threat model</dt><dd>Personas A1 to A7 (Figure 2.4 and the capability table); STRIDE-lite per flow; lifecycle stages per asset.</dd>
+    <dt>Options considered</dt><dd><ul><li>Annual architecture-review threat models in a wiki: thorough, always out of date.</li><li>A dedicated threat-modeling tool: good diagrams, separate from code, low developer adoption at our size.</li><li>A JSON register in each service repository, linted in CI, reviewed in the same pull request as the feature.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>The linter checks completeness, not correctness; review quality still decides outcomes. Registers can be gamed with vague entries, so security reviewers sample them monthly.</dd>
+    <dt>Chosen architecture</dt><dd>Repository register plus CI linter (Python reference implementation), classification tags on data models with fail-closed redaction, and a mandatory security reviewer on pull requests that touch flows crossing TB1, TB3 or TB5.</dd>
+    <dt>Implementation approach</dt><dd>Roll out to <code>orders-svc</code>, <code>partner-integration-svc</code> and <code>payments-svc</code> first; others within two quarters. Re-run triggers: new boundary, new data class, key custody change, algorithm deprecation, relevant industry incident, or twelve months elapsed.</dd>
+    <dt>Validation criteria</dt><dd>CI blocks merges with incomplete registers; every Restricted field has a deletion requirement; the order-link and webhook requirements each have passing negative tests.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc creation">Creation</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span> <span class="lc storage">Storage</span> <span class="lc sharing">Sharing</span> <span class="lc backup">Backup</span> <span class="lc deletion">Deletion</span> <span class="lc migration">Migration</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Choose the property and the attacker before the algorithm. AES protected Thursday’s tokens from being read; the attack was rearranging them.</li>
+  <li>Follow one concrete piece of data through all eight lifecycle stages; deletion and backup hold most of the surprises.</li>
+  <li>Every arrow crossing a trust boundary needs a stated property, and the boundaries you control on both sides count too, including time.</li>
+  <li>Describe attackers by capability and time available. Two of the seven personas are authorised users.</li>
+  <li>STRIDE threats chain. Break the chain with one cryptographic control and one non-cryptographic control for Restricted assets.</li>
+  <li>An encryption layer only stops attackers who meet its ciphertext without its key; the compromised application holds every key.</li>
+  <li>Write requirements in MUST form with a lifetime, a key owner and a test, and let CI refuse incomplete threat registers.</li>
+  <li>If attackers can send you ciphertext, assume chosen-ciphertext attacks and require AEAD with uniform errors.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">1. Why did AES fail to protect NexaShop’s order-link tokens in Chapter 1?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">AES-128 is too weak against current hardware, so the attacker brute-forced the key from a sample token in a weekend.</button>
+      <button class="opt" data-opt="b">Nobody required tamper-resistance, so the ECB construction gave no integrity and swapped blocks passed.</button>
+      <button class="opt" data-opt="c">The key shipped inside the JavaScript bundle, so anyone could decrypt and re-encrypt tokens at will.</button>
+      <button class="opt" data-opt="d">ECB runs slower than GCM, so tokens timed out under load and the system fell back to plain text instead.</button>
+    </div>
+    <p class="explain">The cipher was fine; the requirement was missing. Nobody stated that tokens must be unforgeable, so nobody chose a construction that provides integrity or tested for it.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">2. A backup bucket is a trust boundary in which dimension, according to this chapter?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Network only: it sits in another subnet from the database and so needs its own firewall rule.</button>
+      <button class="opt" data-opt="b">None at all, because the same company owns the bucket and the database it was copied from.</button>
+      <button class="opt" data-opt="c">Jurisdiction only: it matters solely when the backup region differs from the primary one.</button>
+      <button class="opt" data-opt="d">Time: it holds today’s data under access policies, staff and threats that do not exist yet.</button>
+    </div>
+    <p class="explain">Backups outlive the moment they were taken. People, permissions and attackers change while the copy sits there, which is why TB5 is labelled “time”.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">3. A leaked logical SQL dump of the orders database is found online. Which layer would have kept phone numbers unreadable?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Field-level encryption in the application, with the key kept outside the database.</button>
+      <button class="opt" data-opt="b">Disk encryption on the database volume, because the dump file inherits that encryption.</button>
+      <button class="opt" data-opt="c">Transparent database encryption, because the dump is written through the database engine.</button>
+      <button class="opt" data-opt="d">TLS between orders-svc and PostgreSQL, because the dump travels over that same link.</button>
+    </div>
+    <p class="explain">The dump was produced by the database, which reads through disk encryption and TDE transparently. Only field-level encryption means the database never held the plaintext or the key.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">4. The carrier may later dispute a “delivered” event that released payment. What property does that require, and what mechanism?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Confidentiality, through TLS 1.3 on the connection from the carrier to NexaEdge, with a pinned certificate.</button>
+      <button class="opt" data-opt="b">Integrity, through an HMAC computed with a secret that NexaSphere and the carrier both hold.</button>
+      <button class="opt" data-opt="c">Non-repudiation, through a signature made with a key only the carrier holds, over bytes we store.</button>
+      <button class="opt" data-opt="d">Availability, through per-partner rate limiting at NexaEdge before any signature is checked.</button>
+    </div>
+    <p class="explain">With an HMAC both parties hold the key, so either could have produced the tag. Only an asymmetric signature binds the message to the carrier alone.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">5. Which requirement is written well?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">“Webhooks must use strong encryption and be protected against the attacks described in the threat model.”</button>
+      <button class="opt" data-opt="b">“Webhooks MUST carry a per-partner MAC, timestamp and event ID; stale or repeated ones MUST be rejected.”</button>
+      <button class="opt" data-opt="c">“Use AES-256-GCM for all webhook payloads, rotating the key whenever the security team asks for it.”</button>
+      <button class="opt" data-opt="d">“Webhooks should probably be signed by the partner if the integration team has time to add it next quarter.”</button>
+    </div>
+    <p class="explain">It names the property (authenticity and integrity), covers replay, is testable, and implies keys per partner. Option c names an algorithm without saying what it should guarantee.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">6. An endpoint decrypts tokens and returns 400 for bad padding but 404 for an unknown order. Which attack model must you assume?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Adaptive chosen-ciphertext: the differing responses act as a decryption oracle for the attacker.</button>
+      <button class="opt" data-opt="b">Ciphertext-only: the attacker merely watches tokens go past and learns nothing from the replies it gets.</button>
+      <button class="opt" data-opt="c">Known-plaintext only: the attacker needs matching pairs, and a status code is not a plaintext.</button>
+      <button class="opt" data-opt="d">None needed, because a token that is encrypted cannot reveal anything through an error code.</button>
+    </div>
+    <p class="explain">Any observable difference in how decryption fails can leak plaintext. Require AEAD, verify before anything else, and return uniform errors.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">7. Crypto-shredding Meera’s data works only if…</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">the backups are all deleted first, because the key cannot be destroyed while snapshots exist.</button>
+      <button class="opt" data-opt="b">the data was encrypted with RSA, since only asymmetric keys can be destroyed on request.</button>
+      <button class="opt" data-opt="c">the regulator has approved the cipher, since erasure law names the acceptable algorithms.</button>
+      <button class="opt" data-opt="d">the key was never copied anywhere it cannot be destroyed, and no system kept decrypted data.</button>
+    </div>
+    <p class="explain">Destroying the key makes ciphertext unreadable everywhere, but plaintext copies and stray key copies survive it. Whether it counts as legal erasure is a separate question for your privacy team.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Threat model</span></div><div class="back"><span>A written answer to: what are we working on, what can go wrong, what will we do about it, did we do a good enough job.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Trust boundary</span></div><div class="back"><span>A line where data passes between owners, privilege levels, organisations, jurisdictions or points in time. Every crossing needs a stated property.</span></div></div>
+  <div class="flashcard"><div class="front"><span>STRIDE</span></div><div class="back"><span>Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege (Kohnfelder and Garg, Microsoft, 1999).</span></div></div>
+  <div class="flashcard"><div class="front"><span>The eight lifecycle stages</span></div><div class="back"><span>Creation, transmission, processing, storage, sharing, backup, deletion, migration.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Crypto-shredding</span></div><div class="back"><span>Encrypting data under a dedicated key and destroying that key to make every copy unreadable at once.</span></div></div>
+  <div class="flashcard"><div class="front"><span>CCA2</span></div><div class="back"><span>Adaptive chosen-ciphertext attack: the attacker submits modified ciphertexts and learns from the reactions. Assume it whenever attackers can send you ciphertext.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Mosca inequality</span></div><div class="back"><span>If data lifetime x plus migration time y exceeds time to a quantum computer z, recorded data is at risk: x + y &gt; z.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Fail closed (classification)</span></div><div class="back"><span>Untagged fields are treated as the most sensitive level, so forgetting a tag redacts instead of leaking.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 2, Monday 08:40">
+<p>By Monday the long whiteboard had been photographed, typed into <code>register.json</code> and wiped by a cleaner who had not been told. Priya said that was fine, since everything that mattered was in the register now. Kabir’s first pull request, classification tags for <code>ParcelOrder</code>, had failed the linter twice for reasons he agreed with.</p>
+<p>Marcus Ohene, the backend lead, stopped at his desk and turned a laptop around so Kabir could see the screen.</p>
+<div class="dialogue">
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>Support escalated this. It landed on Friday, in the middle of the deploy, and sat in the queue all weekend.</div></div>
+</div>
+<pre><code class="language-plaintext">SUP-4471   opened Fri 17:42   priority: low (auto)   queue: promotions
+"Customer says code WINTER40 took 40% off her basket. She never
+ received any code. Her flatmate typed the same one this morning.
+ Two orders so far."</code></pre>
+<p>Promo codes are born in a campaign batch job, which made them the first station on Priya’s arrow. Kabir did not answer Marcus. He opened a terminal.</p>
+<pre><code class="language-bash">$ grep -rn "^import random" campaigns/
+campaigns/promo_batch.py:3:import random</code></pre>
+<p>Priya had stopped at the end of the row with her tea. She read the screen over his shoulder and said nothing at all.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>Adam Shostack, <i>Threat Modeling: Designing for Security</i>, Wiley, 2014.</li>
+  <li>Threat Modeling Manifesto working group, <i>Threat Modeling Manifesto</i>, 2020 (threatmodelingmanifesto.org).</li>
+  <li>Loren Kohnfelder and Praerit Garg, “The threats to our products”, Microsoft internal paper, 1999 (origin of STRIDE).</li>
+  <li>OWASP Threat Modeling Cheat Sheet; OWASP Cryptographic Storage Cheat Sheet; OWASP ASVS 5.0 (2025).</li>
+  <li>RFC 2119, Key words for use in RFCs to Indicate Requirement Levels (1997); RFC 8174 (2017) clarification.</li>
+  <li>RFC 3552 (BCP 72), Guidelines for Writing RFC Text on Security Considerations (2003): the Internet threat model.</li>
+  <li>RFC 7258 (BCP 188), Pervasive Monitoring Is an Attack (2014).</li>
+  <li>RFC 8446, The Transport Layer Security (TLS) Protocol Version 1.3 (2018).</li>
+  <li>NIST SP 800-57 Part 1 Rev. 5, Recommendation for Key Management: Part 1 – General (2020): cryptoperiods and key lifecycle. Revision 6 was an initial public draft (December 2025) at the time of writing.</li>
+  <li>NIST IR 8547, Transition to Post-Quantum Cryptography Standards (final, October 2026; it replaces the November 2024 initial public draft).</li>
+  <li>Michele Mosca, “Cybersecurity in an era with quantum computers: will we be ready?”, <i>IEEE Security &amp; Privacy</i> 16(5), 2018.</li>
+  <li>Auguste Kerckhoffs, “La cryptographie militaire”, <i>Journal des sciences militaires</i>, 1883.</li>
+  <li>Mina Deng, Kim Wuyts, Riccardo Scandariato, Bart Preneel and Wouter Joosen, “A privacy threat analysis framework: supporting the elicitation and fulfillment of privacy requirements”, <i>Requirements Engineering</i> 16(1), 2011 (LINDDUN).</li>
+  <li>Bruce Schneier, “Attack Trees”, <i>Dr. Dobb’s Journal</i>, December 1999.</li>
+  <li>Regulation (EU) 2016/679 (GDPR), Articles 17 and 32; India Digital Personal Data Protection Act, 2023.</li>
+  <li>PCI DSS v4.0.1 (PCI Security Standards Council, 2024), Requirements 3 and 10.5.1.</li>
+  <li>India Companies Act, 2013, section 128(5) (retention of books of account).</li>
+  <li>AWS Key Management Service Developer Guide, “Deleting AWS KMS keys” (waiting period 7–30 days).</li>
+</ul>
+
+<nav class="chapter-nav">
+  <a class="prev" href="ch01.html"><small>Previous</small>Chapter 1 · Why Developers Get Cryptography Wrong</a>
+  <a class="next" href="ch03.html"><small>Next</small>Chapter 3 · Randomness, Keys and Nonces</a>
+</nav>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

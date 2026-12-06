@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book 2 — Exploits, Attacks and Defense</title>
+<meta name="description" content="Blueprint for Book 2 of Cryptography in Practice: how real cryptographic systems fail, reproduced safely in an authorized lab, and how to engineer the fix and the detection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="index.html">Series</a>
+    <a href="book1.html">1 · Modern Developers</a>
+    <a href="book2.html" class="active">2 · Exploits &amp; Defense</a>
+    <a href="book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="book4.html">4 · Distributed Systems</a>
+    <a href="book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="hero">
+  <div class="kicker">Book 2 of 5 · Blueprint</div>
+  <h1>Cryptographic Exploits, Attacks and Defense Engineering</h1>
+  <p class="subtitle">Most cryptographic breaks in production are not broken algorithms; they are sound primitives wired together badly: a reused nonce, an error message that says too much, a verifier that trusts the token to say how it should be checked. This book walks a single authorized red-team engagement, <em>Operation Glass Lantern</em>, through fourteen findings. Each one is reproduced in an isolated lab, traced to its root cause, fixed with engineered defenses, and turned into a detection rule so it cannot quietly return.</p>
+  <div class="meta">
+    <span class="pill">≈150 pages</span>
+    <span class="pill">Level: intermediate → advanced</span>
+    <span class="pill">Python · Go · Rust · some C</span>
+    <span class="pill">Prerequisite: Book 1 (Ch 3, 5, 7–11)</span>
+    <span class="pill">Lab: NexaSphere CryptoRange</span>
+  </div>
+</section>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>Every offensive technique in this book is demonstrated against <b>NexaSphere CryptoRange</b>, an isolated, containerized replica environment built for training, under written rules of engagement. Mechanisms are explained to the depth a defender needs to reproduce a finding in that lab, confirm a fix, and write a detection. Nothing here is aimed at, or should be used against, systems you do not own or have explicit written permission to test.</p></div>
+
+<h2 id="positioning">Unique positioning</h2>
+<p>Book 1 taught developers how to use cryptography correctly. Book 2 teaches them, and the security engineers who review their work, how it fails when it is used incorrectly, and how to make those failures detectable and structurally impossible. The organizing unit is the <b>finding</b>: a concrete defect in a concrete service, with evidence, impact, root cause, fix and a regression guard. <span class="tag rec">Author recommendation</span></p>
+
+<div class="grid">
+  <div class="card"><h4>What this book is</h4><p>An engineering book about attack mechanisms and the defenses that neutralize them: nonce discipline, constant-time code, verifier design, protocol hardening, entropy health, supply-chain integrity and crypto-aware detection. Every attack chapter ends in code that you would merge.</p></div>
+  <div class="card"><h4>What it is not</h4><p>Not an exploit cookbook, not a CTF walkthrough, and not a cryptanalysis textbook. There is no tooling for attacking third parties. Mathematics appears only where it explains why a defense works, and it is optional.</p></div>
+  <div class="card"><h4>Who it is for</h4><p>AppSec engineers, security-minded backend developers, penetration testers moving into crypto review, security architects who sign off designs, and detection engineers who need to know what a crypto failure looks like in logs.</p></div>
+</div>
+
+<h3 id="outcomes" class="toc">After this book the reader can</h3>
+<ol>
+  <li>Plan and run an authorized cryptographic assessment with scope, rules of engagement, evidence handling and a disclosure path.</li>
+  <li>Recognize the eight recurring failure classes (nonce misuse, oracle leakage, malleability, verifier confusion, side channels, weak randomness, parameter abuse, supply-chain compromise) in code review and in architecture diagrams.</li>
+  <li>Reproduce a finding in an isolated replica and express its impact in business terms (forged identity, decrypted card token, replayed payout).</li>
+  <li>Engineer the fix at the right layer: replace the construction, constrain the API, or remove the oracle; not merely patch the symptom.</li>
+  <li>Write regression tests (Wycheproof vectors, negative tests, property tests) that fail if the defect is reintroduced.</li>
+  <li>Author static rules (Semgrep, CodeQL) and runtime detections for crypto misuse, and tune them against a real codebase.</li>
+  <li>Assess historical vulnerabilities (Bleichenbacher, POODLE, Debian OpenSSL, CVE-2022-21449, xz) and explain which modern controls would have prevented or detected them.</li>
+  <li>Produce a purple-team report that a CISO can act on: prioritized findings, remediation roadmap, and detection coverage.</li>
+</ol>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Book</th><th>Question it answers</th><th>Relationship to Book 2</th></tr></thead>
+<tbody>
+<tr><td>1 · Modern Developers</td><td>How do I use cryptography correctly in an application?</td><td>Supplies the correct baseline that each Glass Lantern finding deviates from.</td></tr>
+<tr><td><b>2 · Exploits &amp; Defense</b></td><td><b>How does it break, and how do I prevent, detect and prove the fix?</b></td><td>—</td></tr>
+<tr><td>3 · Enterprise &amp; KMS</td><td>How do I run keys, PKI and governance at enterprise scale?</td><td>Consumes the key-compromise and detection playbooks from Ch 12–14.</td></tr>
+<tr><td>4 · Distributed Systems</td><td>How do I establish trust across services, devices and clouds?</td><td>Extends JWT, TLS and supply-chain findings to the mesh, devices and OTA.</td></tr>
+<tr><td>5 · Cryptoagility &amp; PQC</td><td>How do I change cryptography safely over a decade?</td><td>Reuses the CBOM scanning and detection rules from Ch 13 as discovery tooling.</td></tr>
+</tbody></table></div>
+
+<h2 id="nexasphere">NexaSphere at this stage: Operation Glass Lantern</h2>
+<p class="small muted">NexaSphere, its products, staff and incidents are fictional; they exist to give every technique a realistic home. Historical incidents and CVEs cited in this book are real and referenced.</p>
+<p>Twelve months after the Book 1 remediation, NexaSphere has AEAD everywhere it knew about, Argon2id passwords, TLS 1.3 at the edge and a shared JWT library. The CISO, <b>Grace Liu</b>, does not accept "we fixed it" without evidence. She commissions <b>Operation Glass Lantern</b>: a six-week authorized internal red-team engagement against cryptographic controls, run by <b>Lena Kowalski</b>, with <b>Priya Raman</b> as defensive architect and arbiter of every remediation design.</p>
+<p>Production is out of scope. Lena's team builds <b>NexaSphere CryptoRange</b>: container replicas of the services under test, deployed from the same images and configuration as production but with synthetic data, lab-only keys and a closed network. Findings are proved in CryptoRange, fixed in the main code line, and then re-tested in CryptoRange from the fixed images. Each chapter of the book is one Glass Lantern finding ticket, numbered <code>GL-01</code> to <code>GL-13</code>, with the debrief in Chapter 14.</p>
+
+<div class="grid">
+  <div class="card persona"><div class="av">LK</div><div><b>Lena Kowalski</b><br><span class="small muted">AppSec engineer, lead pentester. Runs CryptoRange, owns rules of engagement and every finding.</span></div></div>
+  <div class="card persona"><div class="av">PR</div><div><b>Priya Raman</b><br><span class="small muted">Principal Security Architect. Writes the remediation CADRs and rejects symptom-level fixes.</span></div></div>
+  <div class="card persona"><div class="av">MO</div><div><b>Marcus Ohene</b><br><span class="small muted">Backend lead. Owns payments-svc and orders-svc, receives GL-02, GL-04, GL-05.</span></div></div>
+  <div class="card persona"><div class="av">DA</div><div><b>Diego Alvarez</b><br><span class="small muted">Platform/SRE lead. Builds the range, owns NexaEdge TLS config and runtime detection.</span></div></div>
+  <div class="card persona"><div class="av">SH</div><div><b>Samir Haddad</b><br><span class="small muted">IoT firmware lead. Receives the NexaLocker randomness and signature findings.</span></div></div>
+  <div class="card persona"><div class="av">KS</div><div><b>Kabir Sethi</b><br><span class="small muted">Junior developer from Priya's Book 1 cohort, now Lena's red-team apprentice. Runs inventory scans and builds the rule pack.</span></div></div>
+  <div class="card persona"><div class="av">GL</div><div><b>Grace Liu</b><br><span class="small muted">CISO. Sponsors the engagement, signs the RoE, accepts or rejects residual risk.</span></div></div>
+</div>
+
+<div class="layer-toggles" data-target="svg-b2-range">
+  <button data-layer="components">Components</button>
+  <button data-layer="boundaries">Trust boundaries</button>
+  <button data-layer="flows">Data flows</button>
+  <button data-layer="keys">Keys</button>
+  <button data-layer="attacks" data-off>Attack paths (GL findings)</button>
+</div>
+<figure class="fig" id="fig-0-1">
+<svg id="svg-b2-range" viewBox="0 0 980 600" role="img" aria-labelledby="t01"><title id="t01">NexaSphere CryptoRange: replica scope of Operation Glass Lantern, with trust boundaries, key material and finding locations</title>
+<defs>
+  <marker id="b2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="b2-arr-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  <marker id="b2-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+</defs>
+<!-- outer range zone -->
+<rect class="d-zone" x="150" y="20" width="815" height="560" rx="14"/>
+<text class="d-label" x="166" y="40">NexaSphere CryptoRange · isolated lab VPC · synthetic data · lab-only keys</text>
+<!-- red team -->
+<g class="layer" data-layer="components">
+  <rect class="d-box hl" x="16" y="250" width="118" height="74" rx="8" data-tip="Lena's red-team workstation. Only host allowed to reach the range ingress; all traffic recorded for evidence."/>
+  <text class="d-text" x="75" y="278" text-anchor="middle">Red-team</text>
+  <text class="d-text" x="75" y="294" text-anchor="middle">jump host</text>
+  <text class="d-small" x="75" y="311" text-anchor="middle">recorded session</text>
+  <!-- edge -->
+  <rect class="d-box" x="190" y="230" width="128" height="110" rx="8" data-tip="NexaEdge replica: TLS termination, WAF, JWT validation, rate limiting. Same image and config as production."/>
+  <text class="d-text" x="254" y="262" text-anchor="middle">NexaEdge</text>
+  <text class="d-small" x="254" y="280" text-anchor="middle">TLS 1.2/1.3 · WAF</text>
+  <text class="d-small" x="254" y="295" text-anchor="middle">JWT check</text>
+  <text class="d-small" x="254" y="310" text-anchor="middle">rate limits</text>
+  <!-- services -->
+  <rect class="d-box" x="380" y="70" width="140" height="54" rx="8" data-tip="identity-svc replica: issues and verifies NexaID tokens; JWKS endpoint."/>
+  <text class="d-text" x="450" y="94" text-anchor="middle">identity-svc</text>
+  <text class="d-small" x="450" y="110" text-anchor="middle">JWT issue · JWKS</text>
+  <rect class="d-box" x="380" y="150" width="140" height="54" rx="8" data-tip="payments-svc replica: card-token encryption (AES-GCM), payout signing."/>
+  <text class="d-text" x="450" y="174" text-anchor="middle">payments-svc</text>
+  <text class="d-small" x="450" y="190" text-anchor="middle">AES-GCM · payouts</text>
+  <rect class="d-box" x="380" y="230" width="140" height="54" rx="8" data-tip="orders-svc replica: legacy CBC-encrypted order export and signed webhook callbacks."/>
+  <text class="d-text" x="450" y="254" text-anchor="middle">orders-svc</text>
+  <text class="d-small" x="450" y="270" text-anchor="middle">legacy CBC export</text>
+  <rect class="d-box" x="380" y="310" width="140" height="54" rx="8" data-tip="partner-integration-svc replica: B2B webhooks with MAC, RSA key transport for partner files."/>
+  <text class="d-text" x="450" y="334" text-anchor="middle">partner-integ-svc</text>
+  <text class="d-small" x="450" y="350" text-anchor="middle">MACs · RSA files</text>
+  <rect class="d-box" x="380" y="390" width="140" height="54" rx="8" data-tip="device-registry replica: ECDSA device certificates and BLE unlock tokens for NexaLocker."/>
+  <text class="d-text" x="450" y="414" text-anchor="middle">device-registry</text>
+  <text class="d-small" x="450" y="430" text-anchor="middle">ECDSA · unlock</text>
+  <!-- locker firmware -->
+  <rect class="d-box" x="190" y="430" width="128" height="74" rx="8" data-tip="NexaLocker firmware image running in an emulator plus one bench device; RNG and signing findings."/>
+  <text class="d-text" x="254" y="458" text-anchor="middle">NexaLocker</text>
+  <text class="d-small" x="254" y="474" text-anchor="middle">emulated fw + bench</text>
+  <text class="d-small" x="254" y="489" text-anchor="middle">BLE unlock</text>
+  <!-- data -->
+  <rect class="d-box store" x="590" y="110" width="150" height="54" rx="8" data-tip="PostgreSQL replica with synthetic orders and ledger rows."/>
+  <text class="d-text" x="665" y="134" text-anchor="middle">PostgreSQL</text>
+  <text class="d-small" x="665" y="150" text-anchor="middle">synthetic ledger</text>
+  <rect class="d-box store" x="590" y="200" width="150" height="54" rx="8" data-tip="Credential store replica: mix of legacy and Argon2id hashes for the cracking-economics lab."/>
+  <text class="d-text" x="665" y="224" text-anchor="middle">Credential store</text>
+  <text class="d-small" x="665" y="240" text-anchor="middle">legacy + Argon2id</text>
+  <rect class="d-box store" x="590" y="290" width="150" height="54" rx="8" data-tip="NexaStream (Kafka) replica carrying order and payout events."/>
+  <text class="d-text" x="665" y="314" text-anchor="middle">NexaStream</text>
+  <text class="d-small" x="665" y="330" text-anchor="middle">Kafka replica</text>
+  <rect class="d-box" x="590" y="390" width="150" height="54" rx="8" data-tip="Build pipeline replica: dependency mirror, signing step, artifact registry. Supply-chain findings."/>
+  <text class="d-text" x="665" y="414" text-anchor="middle">CI / artifact registry</text>
+  <text class="d-small" x="665" y="430" text-anchor="middle">signing · mirror</text>
+  <!-- blue team -->
+  <rect class="d-box good" x="800" y="200" width="150" height="74" rx="8" data-tip="Blue-team telemetry: verifier rejection metrics, decryption failure rates, Semgrep/CodeQL CI gates, entropy health."/>
+  <text class="d-text" x="875" y="228" text-anchor="middle">Detection stack</text>
+  <text class="d-small" x="875" y="244" text-anchor="middle">SIEM · metrics</text>
+  <text class="d-small" x="875" y="259" text-anchor="middle">CI rule gates</text>
+</g>
+<g class="layer" data-layer="keys">
+  <rect class="d-box key" x="800" y="70" width="150" height="74" rx="8" data-tip="Lab NexaKMS (software HSM). Lab keys only; production key material never enters the range."/>
+  <text class="d-text" x="875" y="98" text-anchor="middle">Lab NexaKMS</text>
+  <text class="d-small" x="875" y="114" text-anchor="middle">SoftHSM · lab CA</text>
+  <text class="d-key-text" x="875" y="131" text-anchor="middle">no prod keys</text>
+  <path class="d-keyflow" d="M800,92 C700,40 600,60 522,90" marker-end="url(#b2-arr-key)"/>
+  <path class="d-keyflow" d="M800,118 C720,140 600,160 522,176" marker-end="url(#b2-arr-key)"/>
+  <path class="d-keyflow" d="M800,140 C760,300 640,420 522,418" marker-end="url(#b2-arr-key)"/>
+  <text class="d-key-text" x="640" y="62">signing / AEAD keys</text>
+  <rect class="d-box key" x="800" y="390" width="150" height="54" rx="8" data-tip="Lab code-signing key used by the CI replica (GL-12)."/>
+  <text class="d-text" x="875" y="414" text-anchor="middle">Lab signing key</text>
+  <text class="d-small" x="875" y="430" text-anchor="middle">CI artifact signing</text>
+  <path class="d-keyflow" d="M800,417 L742,417" marker-end="url(#b2-arr-key)"/>
+</g>
+<g class="layer" data-layer="flows">
+  <path class="d-flow" d="M134,287 L188,287" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M318,250 C350,200 350,110 378,97" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M318,265 C345,230 350,185 378,177" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M318,285 L378,257" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M318,305 L378,337" marker-end="url(#b2-arr)"/>
+  <path class="d-flow dash" d="M318,467 C350,460 350,425 378,417" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M520,177 L588,140" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M520,97 L588,224" marker-end="url(#b2-arr)"/>
+  <path class="d-flow" d="M520,257 L588,317" marker-end="url(#b2-arr)"/>
+  <path class="d-flow dash" d="M740,317 C780,300 790,260 798,245" marker-end="url(#b2-arr)"/>
+  <path class="d-flow dash" d="M318,322 C500,540 780,520 860,276" marker-end="url(#b2-arr)"/>
+  <text class="d-small" x="560" y="540">verifier + decryption telemetry</text>
+</g>
+<g class="layer" data-layer="boundaries">
+  <path class="d-boundary" d="M168,60 L168,560"/>
+  <text class="d-attack-text" x="174" y="560">TB1 range ingress</text>
+  <path class="d-boundary" d="M350,56 L350,520"/>
+  <text class="d-attack-text" x="356" y="535">TB2 edge → services</text>
+  <path class="d-boundary" d="M560,90 L560,460"/>
+  <text class="d-attack-text" x="566" y="475">TB3 data tier</text>
+  <path class="d-boundary" d="M780,56 L780,460"/>
+  <text class="d-attack-text" x="786" y="475">TB4 key custody</text>
+</g>
+<g class="layer" data-layer="attacks">
+  <path class="d-attack" d="M75,250 C120,60 300,40 378,84" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="190" y="60">GL-06 JWT alg confusion</text>
+  <path class="d-attack" d="M134,270 C220,180 320,160 376,160" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="210" y="160">GL-02 GCM nonce reuse</text>
+  <path class="d-attack" d="M134,300 C250,330 330,250 376,245" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="250" y="222">GL-03 padding oracle</text>
+  <path class="d-attack" d="M134,310 C230,380 320,340 376,330" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="196" y="378">GL-04/07 MAC · RSA</text>
+  <path class="d-attack" d="M100,324 C120,420 160,470 188,470" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="20" y="420">GL-08/11 ECDSA · RNG</text>
+  <path class="d-attack" d="M134,320 C300,560 520,560 588,425" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="420" y="585">GL-12 supply chain</text>
+  <path class="d-attack" d="M520,90 C560,180 560,200 588,215" marker-end="url(#b2-arr-atk)"/>
+  <text class="d-attack-text" x="527" y="200">GL-10</text>
+</g>
+</svg>
+<figcaption><span class="fig-num">Figure 0.1</span> NexaSphere CryptoRange and the Operation Glass Lantern scope. Replica services sit behind four trust boundaries; lab NexaKMS holds only lab keys; the detection stack receives verifier and decryption telemetry. Toggle "Attack paths" to see where each GL finding lands.</figcaption>
+</figure>
+<p class="fig-discussion">Two design choices make the range trustworthy as evidence. First, replicas are built from the production image digests and configuration, so a finding in the range is a finding in production; only data and keys differ. Second, the detection stack is part of the range: every attack in the book is run twice, once to prove the defect and once to prove that the blue team would have seen it. A finding is not closed until both the fix and the detection are demonstrated. Readers build a reduced version of this range with Docker Compose in LAB-B2-01.</p>
+
+<h2 id="lifecycle">Data-lifecycle coverage</h2>
+<p>Attacks concentrate where data moves or is transformed, so transmission and processing carry most of the book. Deletion and migration appear where failures in them create attack surface (retained legacy ciphertexts, downgrade paths).</p>
+<div class="table-wrap"><table class="lc-matrix">
+<thead><tr><th>Stage</th><th>Depth</th><th>Where covered (chapters)</th><th>Engineering focus</th></tr></thead>
+<tbody>
+<tr><td><span class="lc creation">Creation</span></td><td class="dot full"></td><td>8, 11, 12</td><td>Key and nonce generation, entropy health, deterministic nonces (RFC 6979), build-time integrity of crypto code.</td></tr>
+<tr><td><span class="lc transmission">Transmission</span></td><td class="dot full"></td><td>3, 5, 6, 7, 9</td><td>Oracle-free protocol handling, downgrade resistance, token verification, certificate validation, remote timing.</td></tr>
+<tr><td><span class="lc processing">Processing</span></td><td class="dot full"></td><td>2, 4, 5, 6, 8, 13</td><td>Constant-time code, verifier design, error uniformity, parameter validation (invalid curve, zero signatures).</td></tr>
+<tr><td><span class="lc storage">Storage</span></td><td class="dot full"></td><td>2, 3, 10</td><td>Nonce discipline for stored ciphertexts, credential-hash economics, hash shucking of legacy hashes.</td></tr>
+<tr><td><span class="lc sharing">Sharing</span></td><td class="dot part"></td><td>4, 6, 7</td><td>Partner webhooks and MACs, JWKS distribution, RSA key transport to partners.</td></tr>
+<tr><td><span class="lc backup">Backup</span></td><td class="dot part"></td><td>11, 12</td><td>VM snapshot RNG-state reuse, backup of signing keys, restore-time key compromise.</td></tr>
+<tr><td><span class="lc deletion">Deletion</span></td><td class="dot part"></td><td>10, 14</td><td>Retiring legacy hashes and ciphertexts so they stop being an offline target.</td></tr>
+<tr><td><span class="lc migration">Migration</span></td><td class="dot part"></td><td>3, 9, 10, 14</td><td>CBC→AEAD format migration, protocol version removal, opportunistic rehash on login.</td></tr>
+</tbody></table></div>
+
+<h2 id="allocation">Page allocation</h2>
+<div class="table-wrap"><table class="alloc">
+<thead><tr><th>Ch</th><th>Title</th><th>Pages</th></tr></thead>
+<tbody>
+<tr><td>FM</td><td>Front matter: preface, how to use the labs, safety and legal note, notation</td><td class="pp">5</td></tr>
+<tr><td>1</td><td>Attacking Cryptography Responsibly</td><td class="pp">10</td></tr>
+<tr><td>2</td><td>Nonce Reuse and Keystream Attacks</td><td class="pp">11</td></tr>
+<tr><td>3</td><td>Padding Oracles and CBC Malleability</td><td class="pp">11</td></tr>
+<tr><td>4</td><td>Length Extension and MAC Misuse</td><td class="pp">8</td></tr>
+<tr><td>5</td><td>Timing and Software Side Channels</td><td class="pp">11</td></tr>
+<tr><td>6</td><td>JOSE/JWT Attacks</td><td class="pp">11</td></tr>
+<tr><td>7</td><td>RSA Failures</td><td class="pp">11</td></tr>
+<tr><td>8</td><td>ECDSA and EdDSA Failures</td><td class="pp">11</td></tr>
+<tr><td>9</td><td>TLS and PKI Attacks</td><td class="pp">11</td></tr>
+<tr><td>10</td><td>Password and Credential Attacks</td><td class="pp">9</td></tr>
+<tr><td>11</td><td>Randomness Failures</td><td class="pp">9</td></tr>
+<tr><td>12</td><td>Supply-Chain and Implementation Compromise</td><td class="pp">10</td></tr>
+<tr><td>13</td><td>Detecting and Preventing Crypto Bugs</td><td class="pp">11</td></tr>
+<tr><td>14</td><td>Capstone: Operation Glass Lantern Debrief</td><td class="pp">7</td></tr>
+<tr><td>BM</td><td>Appendices A–C (CryptoRange build, finding template, rule pack index), glossary, index</td><td class="pp">5</td></tr>
+</tbody></table></div>
+
+<h2 id="chapters">Chapter-by-chapter blueprint</h2>
+<p>Every chapter follows the same finding arc: <b>engagement context → mechanism → reproduction in CryptoRange → root cause → defense engineering → detection → historical parallel</b>. Lab IDs are <code>LAB-B2-xx</code>; finding IDs are <code>GL-xx</code>.</p>
+<div class="lc-filter">
+  <button data-lc="all">All</button><button data-lc="creation">Creation</button><button data-lc="transmission">Transmission</button><button data-lc="processing">Processing</button><button data-lc="storage">Storage</button><button data-lc="sharing">Sharing</button><button data-lc="backup">Backup</button><button data-lc="deletion">Deletion</button><button data-lc="migration">Migration</button>
+  <button class="icon-btn" data-expand-all="#chapter-list">Expand all</button>
+</div>
+<div id="chapter-list">
+
+<div class="part-label">Part I — The Offensive Mindset</div>
+
+<details class="chapter" data-lc="processing creation">
+<summary><span class="ch-num">1</span><span class="ch-title">Attacking Cryptography Responsibly<small>Ethics, rules of engagement, CryptoRange, and the Glass Lantern brief</small></span><span class="ch-pp">10 pp</span></summary>
+<div class="ch-body">
+<p>Sets the professional frame for the entire book. Cryptographic testing produces unusually sensitive evidence (decrypted data, forged credentials, recovered keys), so scope, authorization and evidence handling are engineering requirements, not paperwork. The chapter also introduces the failure taxonomy used for every finding and builds the lab.</p>
+<h4>Learning objectives</h4><ul>
+<li>Write a rules-of-engagement document for a cryptographic assessment, including key-material and data-handling clauses.</li>
+<li>Classify a crypto defect using the eight-class Glass Lantern taxonomy and the relevant CWE entries (CWE-327, CWE-329, CWE-330, CWE-347, CWE-208).</li>
+<li>Stand up a reduced CryptoRange with isolated networking and lab-only keys.</li>
+<li>Describe coordinated vulnerability disclosure for library-level bugs found during internal testing.</li></ul>
+<h4>Section outline</h4><ol>
+<li>1.1 Why cryptographic failures are engineering failures: misuse versus breakage.</li>
+<li>1.2 The law and the ethics: authorization, scope, data minimization, and why "it is only a test token" is not a defence.</li>
+<li>1.3 Rules of engagement for crypto testing: in-scope assets, forbidden actions, key custody, evidence encryption, stop conditions.</li>
+<li>1.4 The Glass Lantern taxonomy: nonce misuse, oracles, malleability, verifier confusion, side channels, weak randomness, parameter abuse, supply chain.</li>
+<li>1.5 Building NexaSphere CryptoRange: image provenance, network isolation, synthetic data, lab KMS, telemetry.</li>
+<li>1.6 Anatomy of a finding: evidence, impact, root cause, fix, regression test, detection.</li>
+<li>1.7 Disclosure: when an internal finding is really an upstream library bug.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>The Glass Lantern brief.</b> Grace Liu signs the rules of engagement: production is excluded; replicas only; no real customer data; any recovered lab key is reported and rotated within 24 hours; a library-level defect triggers the disclosure process before anything is published. Diego builds the range; Lena documents the stop condition "any sign that a replica is reachable from the corporate network".</p>
+<h4>Laboratory</h4><p><b>LAB-B2-01</b> · Build · Bash, Docker Compose, YAML · Local CryptoRange (five replica services, lab NexaKMS on SoftHSM, Loki/Grafana). Success: egress from the range is blocked (verified by an automated test), every service starts from a pinned image digest, and the verifier-rejection dashboard shows test events.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 1.1</b> — taxonomy map: the eight failure classes mapped to chapters and CWEs.</li>
+<li><b>Fig 1.2</b> — network diagram: CryptoRange isolation and evidence flow.</li>
+<li><b>Fig 1.3</b> — process: life of a GL finding from discovery to closure.</li></ul>
+<h4>Code &amp; engineering</h4><p>Compose file and network policy for the range; a finding template in Markdown/JSON; a small Python evidence-sealer that encrypts lab evidence to the team's HPKE recipient key.</p>
+<h4>CADR</h4><p>CADR-B2-01 Isolation and key-custody model for the CryptoRange.</p>
+<h4>Standards &amp; references</h4><p>NIST SP 800-115 (Technical Guide to Information Security Testing and Assessment); ISO/IEC 29147:2018 and ISO/IEC 30111:2019 (vulnerability disclosure and handling); MITRE CWE; OWASP Web Security Testing Guide (weak cryptography tests); FIRST CVSS v4.0.</p>
+<p><span class="lc processing">Processing</span><span class="lc creation">Creation</span></p>
+<div class="callout author"><span class="ct">Rules of engagement (template excerpt)</span><p>Scope: CryptoRange replicas listed in Annex A. Out of scope: production, staging, third-party SaaS, partner endpoints. Forbidden: denial of service, social engineering, any traffic leaving the range. Key custody: lab keys only; recovered key material is stored encrypted and destroyed at engagement close. Stop conditions: unexpected real data, unexpected network reachability, or instability in shared infrastructure. Reporting: every finding carries evidence, root cause, fix and detection before it can be closed.</p></div>
+</div></details>
+
+<details class="chapter" data-lc="processing storage transmission">
+<summary><span class="ch-num">2</span><span class="ch-title">Nonce Reuse and Keystream Attacks<small>GL-02: one repeated nonce turns AES-GCM from AEAD into a liability</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>The highest-impact misuse in modern symmetric cryptography. Readers learn why stream-based modes fail badly on nonce repetition: confidentiality is lost through keystream cancellation, and for GCM the authentication subkey becomes recoverable, which undermines integrity for that key. The defense is nonce discipline by construction, or a misuse-resistant mode.</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain keystream cancellation (C1 ⊕ C2 = P1 ⊕ P2) and why it applies to CTR, GCM and ChaCha20-Poly1305 alike.</li>
+<li>Explain, at the level of the algebra, why GCM nonce reuse exposes the GHASH key H (Joux's "forbidden attack", 2006).</li>
+<li>Find nonce-generation defects in code: counters reset on restart, per-pod counters, truncated random nonces, timestamp-derived nonces.</li>
+<li>Choose between random 96-bit nonces with usage limits, XChaCha20-Poly1305, AES-GCM-SIV (RFC 8452) and per-message key derivation.</li></ul>
+<h4>Section outline</h4><ol>
+<li>2.1 The contract of a nonce: unique per key, not necessarily secret or random.</li>
+<li>2.2 Keystream reuse: XOR cancellation, and why structured plaintext makes it worse.</li>
+<li>2.3 GCM under reuse: GHASH as a polynomial in H, and what an exposed H means for integrity.</li>
+<li>2.4 How nonces repeat in real systems: restarts, horizontal scaling, VM clones, birthday bounds on random nonces (NIST SP 800-38D invocation limits).</li>
+<li>2.5 Defense engineering: a nonce strategy per workload, key rotation by message count, AES-GCM-SIV and XChaCha20-Poly1305, per-object keys via HKDF.</li>
+<li>2.6 Detection: duplicate-nonce detection over ciphertext stores; property tests that fail on repetition.</li>
+<li>2.7 Historical parallel: KRACK (2017) forcing nonce reuse in WPA2; nonce-disrespecting TLS servers (Böck et al., 2016).</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-02 "The twin pods".</b> payments-svc encrypts card tokens with AES-256-GCM using a 96-bit nonce built as <code>4-byte instance prefix ‖ 8-byte counter</code>. The prefix comes from the pod ordinal; after an autoscaling event two replicas share ordinal 0 for several minutes and both start their counters at zero. Lena finds duplicate (key, nonce) pairs in the replica's ciphertext table and shows the plaintext XOR relation on synthetic tokens. Marcus owns the fix.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-02</b> · Attack + Defend · Python (pyca/cryptography), Go · CryptoRange payments-svc replica. <i>Attack:</i> detect duplicate nonces in the replica's ciphertext table and demonstrate keystream cancellation on synthetic records (the interactive widget in the Knowledge check reproduces the effect). <i>Defend:</i> move nonce generation inside the AEAD wrapper, use random nonces with a per-key message budget, use AES-GCM-SIV on the deterministic path; add a property test and a duplicate-nonce detector. Success: zero duplicates over 10 million simulated encryptions across 20 replicas; detector fires on the seeded regression.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 2.1</b> — data-flow: payments-svc nonce construction across pods.</li>
+<li><b>Fig 2.2</b> — math diagram: XOR cancellation of the keystream.</li>
+<li><b>Fig 2.3</b> — structure: GCM encryption and GHASH, highlighting where H enters.</li>
+<li><b>Fig 2.4</b> — decision tree: choosing a nonce strategy.</li></ul>
+<h4>Code &amp; engineering</h4><p>Python and Go AEAD wrappers that own nonce generation (callers cannot supply one); a usage counter with rotation; AES-GCM-SIV in Rust (<code>aes-gcm-siv</code>); a SQL query and Go job that detect duplicate (key-id, nonce) pairs.</p>
+<h4>CADR</h4><p>CADR-B2-02 Nonce strategy for payments-svc card-token encryption (written in full below).</p>
+<h4>Standards &amp; references</h4><p>NIST SP 800-38D; RFC 5116 (AEAD interface); RFC 8452 (AES-GCM-SIV); RFC 8439; Joux, "Authentication Failures in NIST version of GCM" (comment to NIST, 2006); Böck, Zauner, Devlin, Somorovsky, Jovanovic, "Nonce-Disrespecting Adversaries" (USENIX WOOT 2016); Vanhoef &amp; Piessens, "Key Reinstallation Attacks" (ACM CCS 2017).</p>
+<p><span class="lc processing">Processing</span><span class="lc storage">Storage</span><span class="lc transmission">Transmission</span></p>
+<details class="math"><summary>Optional math extension — why reuse exposes H</summary>
+<p>GCM's tag is T = GHASH<sub>H</sub>(A, C) ⊕ E<sub>K</sub>(J<sub>0</sub>), where GHASH evaluates a polynomial in H over GF(2<sup>128</sup>) whose coefficients are the associated-data, ciphertext and length blocks. With the same nonce, the mask E<sub>K</sub>(J<sub>0</sub>) is identical for both messages, so T<sub>1</sub> ⊕ T<sub>2</sub> equals the difference of two polynomials whose coefficients are all public. H is therefore a root of a known polynomial, which has only a small number of roots. Once H is known, tags for that key are no longer unforgeable. The defensive conclusion is the one engineers miss: a single repetition compromises integrity for the whole key, so the response is to <b>rotate the key</b> and re-encrypt, not merely to fix the nonce generator.</p></details>
+</div></details>
+
+<div class="part-label">Part II — Symmetric &amp; Integrity Attacks</div>
+
+<details class="chapter" data-lc="transmission processing migration">
+<summary><span class="ch-num">3</span><span class="ch-title">Padding Oracles and CBC Malleability<small>GL-03: an error code that leaks one bit per request</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>Teaches the oracle mindset: any observable difference between "bad padding" and "bad data" lets an attacker learn CBC plaintext without the key. Readers learn the mechanism (Vaudenay 2002), its timing variant against TLS (Lucky Thirteen, 2013), why encrypt-then-MAC or AEAD removes the oracle, and how to migrate stored CBC data.</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain CBC decryption, PKCS#7 padding, and why changing block <i>i−1</i> predictably changes plaintext block <i>i</i>.</li>
+<li>Describe how a padding-validity signal (error code, timing, retry behaviour) becomes a decryption oracle.</li>
+<li>Explain why MAC-then-encrypt in TLS remained exploitable through timing (Lucky Thirteen).</li>
+<li>Design and execute a CBC→AEAD migration with dual-read, re-encrypt-on-touch and a cut-over date.</li></ul>
+<h4>Section outline</h4><ol>
+<li>3.1 CBC refresher and malleability: what an attacker controls without the key.</li>
+<li>3.2 Oracles everywhere: distinct errors, distinct timing, distinct side effects (log lines, retries).</li>
+<li>3.3 The padding-oracle mechanism, conceptually: byte-at-a-time recovery and its request cost.</li>
+<li>3.4 Lucky Thirteen and the limits of patching MAC-then-encrypt with constant-time fixes.</li>
+<li>3.5 Defense engineering: AEAD, encrypt-then-MAC, uniform failure, verify-before-decrypt.</li>
+<li>3.6 Migrating stored CBC ciphertexts: versioned envelopes, dual-read, telemetry-driven retirement.</li>
+<li>3.7 Detection: decryption-failure rate per client, request-pattern anomalies, WAF signatures for oracle probing.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-03 "Order export oracle".</b> orders-svc still accepts AES-128-CBC encrypted export bundles from a legacy partner path and returns HTTP 400 <code>invalid_padding</code> versus 422 <code>invalid_json</code>. Lena demonstrates in the replica that the status-code difference is a reliable oracle for synthetic export records. Tomás and Marcus migrate the path to an AEAD envelope with a version byte.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-03</b> · Attack + Defend · Python, Go · CryptoRange orders-svc replica. <i>Attack:</i> confirm the oracle by classifying responses to modified ciphertexts, then run the instructor-provided recovery harness against one synthetic record. <i>Defend:</i> replace with an AES-GCM envelope; return one uniform error; add rate-based detection. Success: the harness recovers nothing post-fix; detection alerts within 200 anomalous requests.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 3.1</b> — block diagram: CBC decryption and bit-flip propagation.</li>
+<li><b>Fig 3.2</b> — sequence: the padding-oracle decryption loop (drawn in Signature diagrams).</li>
+<li><b>Fig 3.3</b> — comparison: MAC-then-encrypt vs encrypt-then-MAC vs AEAD.</li>
+<li><b>Fig 3.4</b> — migration timeline: dual-read to cut-over.</li></ul>
+<h4>Code &amp; engineering</h4><p>Vulnerable and fixed handlers side by side (Go); versioned envelope format (Python, Go); migration job; Prometheus rule on decryption failures per client.</p>
+<h4>CADR</h4><p>CADR-B2-03 Retiring CBC envelopes in the partner export path.</p>
+<h4>Standards &amp; references</h4><p>Vaudenay, "Security Flaws Induced by CBC Padding — Applications to SSL, IPSEC, WTLS…" (EUROCRYPT 2002); AlFardan &amp; Paterson, "Lucky Thirteen: Breaking the TLS and DTLS Record Protocols" (IEEE S&amp;P 2013); RFC 7366 (Encrypt-then-MAC for TLS and DTLS); NIST SP 800-38A; Möller, Duong, Kotowicz, POODLE (2014) as a protocol-level padding oracle.</p>
+<p><span class="lc transmission">Transmission</span><span class="lc processing">Processing</span><span class="lc migration">Migration</span></p>
+</div></details>
+
+<details class="chapter" data-lc="sharing processing">
+<summary><span class="ch-num">4</span><span class="ch-title">Length Extension and MAC Misuse<small>GL-04: SHA-256(secret ‖ message) is not a MAC</small></span><span class="ch-pp">8 pp</span></summary>
+<div class="ch-body">
+<p>Covers integrity constructions that look right but are not: secret-prefix hashing (vulnerable to length extension on Merkle–Damgård hashes), ambiguous concatenation, MACs compared with early-exit equality, and signatures over a different serialization than the one processed.</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain length extension on SHA-256/SHA-512 and why HMAC, SHA-3 and keyed BLAKE2 are not affected.</li>
+<li>Identify canonicalization and concatenation-ambiguity bugs in webhook signing.</li>
+<li>Implement webhook verification with HMAC, timestamps, replay windows and constant-time comparison.</li></ul>
+<h4>Section outline</h4><ol>
+<li>4.1 Merkle–Damgård state and why a digest is a resumable state.</li>
+<li>4.2 Secret-prefix MACs and length extension, conceptually.</li>
+<li>4.3 Ambiguity: <code>"ab"+"c"</code> vs <code>"a"+"bc"</code>; length-prefixed and structured encodings.</li>
+<li>4.4 Sign what you parse: serialization mismatches in JSON webhooks.</li>
+<li>4.5 Defense engineering: HMAC (RFC 2104), keyed BLAKE2, replay protection, key rotation with key IDs.</li>
+<li>4.6 Detection: Semgrep rules for <code>sha256(secret + …)</code> and non-constant-time comparison.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-04 "Partner callback".</b> partner-integration-svc authenticates carrier callbacks with <code>sha256(shared_secret + body)</code> and compares hex strings with <code>==</code>. Lena shows in the replica that a captured synthetic callback can be extended with an appended parameter that the lenient form parser accepts. Tomás moves the partner contract to HMAC-SHA-256 over a canonical string with timestamp and nonce.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-04</b> · Attack + Defend · Python, Go · CryptoRange partner-integration-svc replica. <i>Attack:</i> use the lab's length-extension helper on a captured synthetic callback to demonstrate acceptance. <i>Defend:</i> HMAC verifier with <code>hmac.compare_digest</code> / <code>hmac.Equal</code>, a 5-minute replay window and key-ID rotation. Success: extended message rejected; replay rejected; the Semgrep rule flags the original pattern in CI.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 4.1</b> — structure: Merkle–Damgård chaining and resumable state.</li>
+<li><b>Fig 4.2</b> — sequence: signed partner callback with timestamp and replay cache.</li>
+<li><b>Fig 4.3</b> — comparison table: secret-prefix vs HMAC vs keyed BLAKE2 vs signatures.</li></ul>
+<h4>Code &amp; engineering</h4><p>Webhook verifier in Python and Go; canonical-string builder; Semgrep rule pair.</p>
+<h4>CADR</h4><p>CADR-B2-04 Partner callback authentication contract v2.</p>
+<h4>Standards &amp; references</h4><p>RFC 2104; FIPS 198-1; FIPS 180-4; FIPS 202; RFC 7693 (BLAKE2); Duong &amp; Rizzo, Flickr API signature forgery (2009) as historical parallel.</p>
+<p><span class="lc sharing">Sharing</span><span class="lc processing">Processing</span></p>
+</div></details>
+
+<details class="chapter" data-lc="processing transmission">
+<summary><span class="ch-num">5</span><span class="ch-title">Timing and Software Side Channels<small>GL-05: the comparison that returned early</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>Side channels leak secrets through how long, how much or where computation happens. The chapter separates realistic remote timing from local cache attacks, teaches statistically sound measurement, and shows how constant-time discipline, blinding and library choice remove the channel.</p>
+<h4>Learning objectives</h4><ul>
+<li>Distinguish remote timing, local cache timing (Flush+Reload, Prime+Probe) and transient-execution leaks, and their threat models.</li>
+<li>Measure a timing difference with sound statistics (many samples, percentile filtering, Welch's t-test as in dudect).</li>
+<li>Write and verify constant-time comparison and selection, and understand compiler pitfalls.</li>
+<li>Explain RSA blinding and why secret-dependent table lookups leak in software AES.</li></ul>
+<h4>Section outline</h4><ol>
+<li>5.1 What counts as a side channel: time, cache, power, faults; scope for software engineers.</li>
+<li>5.2 Remote timing is real: Brumley &amp; Boneh (2003) against OpenSSL RSA over a network.</li>
+<li>5.3 Measuring properly: noise, jitter, statistics, dudect-style leakage tests.</li>
+<li>5.4 Cache-timing intuition: table-based AES (Bernstein 2005; Osvik, Shamir, Tromer 2006).</li>
+<li>5.5 Defense engineering: constant-time primitives, the <code>subtle</code> crate, blinding, hardware AES, uniform error paths.</li>
+<li>5.6 Testing for constant time: dudect, Valgrind-based secret tracking (ctgrind/TIMECOP style).</li>
+<li>5.7 Detection and limits: what monitoring can and cannot see; when to accept residual risk.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-05 "Locker unlock token".</b> device-registry validates BLE unlock tokens for NexaLocker with a byte-wise early-exit comparison of a 16-byte MAC. On the low-latency lab network Lena measures a statistically significant timing difference correlated with the length of the matching prefix. Samir and Marcus replace the comparison and add per-locker attempt limits.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-05</b> · Attack + Defend · Python, Go, Rust, C · CryptoRange device-registry replica on a quiet lab network. <i>Attack:</i> collect timing samples and test for leakage with a t-statistic; recovery beyond the first byte is out of scope for the lab. <i>Defend:</i> constant-time compare (<code>hmac.Equal</code>, <code>subtle::ConstantTimeEq</code>, <code>sodium_memcmp</code>) plus attempt limits; dudect-style test in CI. Success: |t| stays below 4.5 over 10<sup>6</sup> samples post-fix.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 5.1</b> — timing side-channel diagram (drawn in Signature diagrams).</li>
+<li><b>Fig 5.2</b> — chart: timing distributions before and after the fix.</li>
+<li><b>Fig 5.3</b> — layered diagram: where leaks arise (algorithm, implementation, compiler, CPU).</li>
+<li><b>Fig 5.4</b> — sequence: RSA blinding.</li></ul>
+<h4>Code &amp; engineering</h4><p>Constant-time compare in four languages, a dudect-style harness in C, a Go benchmark that shows the leak, and Rust <code>subtle</code> idioms.</p>
+<h4>CADR</h4><p>CADR-B2-05 Constant-time policy for secret-dependent code paths.</p>
+<h4>Standards &amp; references</h4><p>Kocher, "Timing Attacks on Implementations of Diffie-Hellman, RSA, DSS, and Other Systems" (CRYPTO 1996); Brumley &amp; Boneh, "Remote Timing Attacks are Practical" (USENIX Security 2003); Bernstein, "Cache-timing attacks on AES" (2005); Osvik, Shamir, Tromer, "Cache Attacks and Countermeasures: the Case of AES" (CT-RSA 2006); Yarom &amp; Falkner, "Flush+Reload" (USENIX Security 2014); Reparaz, Balasch, Verbauwhede, "Dude, is my code constant time?" (DATE 2017).</p>
+<p><span class="lc processing">Processing</span><span class="lc transmission">Transmission</span></p>
+</div></details>
+
+<div class="part-label">Part III — Token, Public-Key and Protocol Attacks</div>
+
+<details class="chapter" data-lc="transmission processing sharing">
+<summary><span class="ch-num">6</span><span class="ch-title">JOSE/JWT Attacks<small>GL-06: the token told the verifier how to verify it</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>JOSE is flexible by design, and every flexible header field is attacker-controlled input. The chapter covers <code>alg:none</code>, RS256→HS256 algorithm confusion, <code>kid</code> injection, <code>jku</code>/<code>x5u</code> key-URL abuse, JWKS spoofing and cache poisoning, and claim-validation gaps, then builds a verifier that treats the header as untrusted. This finding is the book's sample walkthrough.</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain why algorithm agility in the token header is a vulnerability class, with reference to RFC 8725.</li>
+<li>Recognize verifier code that derives the algorithm or key from the token.</li>
+<li>Build a verifier that pins algorithms per issuer, binds key type to algorithm, resolves keys only from a trusted JWKS, and validates <code>iss</code>, <code>aud</code>, <code>exp</code>, <code>nbf</code>.</li>
+<li>Detect misuse statically (Semgrep) and at runtime (rejection telemetry by reason).</li></ul>
+<h4>Section outline</h4><ol>
+<li>6.1 JWS structure and the header as attacker input.</li>
+<li>6.2 <code>alg:none</code> and the "unsecured JWS" footgun.</li>
+<li>6.3 Algorithm confusion: when an RSA public key is accepted as an HMAC secret.</li>
+<li>6.4 Key-selection attacks: <code>kid</code> path/SQL injection, <code>jku</code>/<code>x5u</code> fetching, embedded <code>jwk</code>.</li>
+<li>6.5 JWKS handling: issuer pinning, caching, rotation, refresh throttling.</li>
+<li>6.6 Claim validation and token substitution across audiences.</li>
+<li>6.7 Defense engineering and detection: hardened verifiers in Python/Go/Rust, Semgrep rules, rejection metrics.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-06 "Glass key".</b> A NexaEdge plugin replica verifies NexaID access tokens with a helper that reads <code>alg</code> from the token header and passes it to the library together with the only key material the issuer config holds: a PEM-encoded RSA public key. Fully drafted in the <a href="#sample">sample walkthrough</a>.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-06</b> · Attack + Defend · Python (PyJWT 2.x), Go (golang-jwt/jwt v5), Rust (jsonwebtoken) · CryptoRange NexaEdge + identity-svc replicas. <i>Attack:</i> confirm with the lab's pre-built test-token set that the replica's verifier honours the header algorithm. <i>Defend:</i> hardened verifier; negative test suite (none, HS256, unknown kid, foreign issuer, expired, wrong audience); Semgrep gate; rejection dashboard. Success: every negative test is rejected with a distinct internal reason code and one uniform external error.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 6.1</b> — anatomy: JWS compact serialization with attacker-controlled fields highlighted.</li>
+<li><b>Fig 6.2</b> — decision flow: the hardened verifier (drawn in the sample walkthrough).</li>
+<li><b>Fig 6.3</b> — attack path: GL-06 kill chain from token to partner payout (drawn in Signature diagrams).</li>
+<li><b>Fig 6.4</b> — sequence: JWKS fetch, cache and rotation.</li></ul>
+<h4>Code &amp; engineering</h4><p>The vulnerable helper (for recognition only), hardened verifiers in three languages, a JWKS cache with refresh throttling, Semgrep rules for Python and Go.</p>
+<h4>CADR</h4><p>CADR-B2-06 Token verification contract for NexaEdge and services (written in full below).</p>
+<h4>Standards &amp; references</h4><p>RFC 7515, 7517, 7518, 7519; RFC 8725 (JWT BCP); RFC 9700 (OAuth 2.0 Security BCP); OWASP ASVS 5.0 (self-contained tokens); McLean, "Critical vulnerabilities in JSON Web Token libraries" (Auth0 blog, 2015); CVE-2015-9235 (node jsonwebtoken); CVE-2022-29217 (PyJWT algorithm confusion with certain key formats).</p>
+<p><span class="lc transmission">Transmission</span><span class="lc processing">Processing</span><span class="lc sharing">Sharing</span></p>
+</div></details>
+
+<details class="chapter" data-lc="transmission sharing creation">
+<summary><span class="ch-num">7</span><span class="ch-title">RSA Failures<small>GL-07: PKCS#1 v1.5, shared primes and a weak key generator</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>RSA is rarely broken by factoring; it is broken by padding, by parsing and by key generation. The chapter covers Bleichenbacher's 1998 adaptive chosen-ciphertext attack and its 2017 return as ROBOT, Bleichenbacher's 2006 signature forgery against lax PKCS#1 v1.5 parsers with e = 3, shared-prime keys (Heninger et al. 2012; Lenstra et al. 2012), and ROCA (CVE-2017-15361).</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain how a PKCS#1 v1.5 conformance signal becomes a decryption oracle, and why incomplete fixes kept leaking (ROBOT).</li>
+<li>Explain signature forgery when verifiers do not check the full encoded structure.</li>
+<li>Run batch-GCD over a key inventory to find shared primes, and fingerprint ROCA-affected keys.</li>
+<li>Choose RSA-OAEP / RSA-PSS or move to HPKE and Ed25519, and know when RSA remains appropriate.</li></ul>
+<h4>Section outline</h4><ol>
+<li>7.1 Textbook RSA versus real RSA: the padding is the security.</li>
+<li>7.2 Bleichenbacher 1998: the conformance oracle, conceptually, and its query cost.</li>
+<li>7.3 ROBOT (2017) and Marvin (2023): decades of incomplete fixes, timing variants, and implicit rejection as the robust countermeasure.</li>
+<li>7.4 Bleichenbacher 2006: signature forgery from lax parsing; the e = 3 lesson; BERserk (2014).</li>
+<li>7.5 Key-generation failures: shared primes, batch-GCD, ROCA's structured primes.</li>
+<li>7.6 Defense engineering: OAEP/PSS, HPKE (RFC 9180), implicit rejection, strict DER parsing, inventory scanning.</li>
+<li>7.7 Detection: decryption-error telemetry; key-inventory scanning in CBOM pipelines.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-07 "Partner file envelope".</b> partner-integration-svc decrypts partner file keys wrapped with RSA PKCS#1 v1.5 and returns different errors for malformed padding. In parallel, Lena's scan of a lab corpus of partner-style public keys finds two that share a prime and one with a ROCA fingerprint (synthetic keys planted to mirror real-world patterns). Tomás leads partner key replacement.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-07</b> · Attack + Audit + Defend · Python, Go · CryptoRange partner replica + key corpus. <i>Attack:</i> confirm that the replica exposes a distinguishable conformance signal (no decryption is performed in the lab). <i>Audit:</i> batch-GCD and ROCA fingerprinting over the corpus. <i>Defend:</i> migrate to HPKE (or RSA-OAEP with uniform failure) and add inventory checks to CI. Success: the signal is gone; the corpus scan reports exactly the planted weak keys.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 7.1</b> — structure: PKCS#1 v1.5 encryption block and conformance checks.</li>
+<li><b>Fig 7.2</b> — timeline: Bleichenbacher 1998 → ROBOT 2017 → implicit rejection.</li>
+<li><b>Fig 7.3</b> — tree: batch-GCD product/remainder tree.</li>
+<li><b>Fig 7.4</b> — comparison: RSA-OAEP vs HPKE for key transport.</li></ul>
+<h4>Code &amp; engineering</h4><p>pyca/cryptography OAEP and PSS usage; Go <code>crypto/rsa</code> <code>DecryptOAEP</code> and <code>VerifyPSS</code>; an HPKE example (Rust <code>hpke</code> crate, or the Go standard library HPKE package where available at time of writing); a batch-GCD audit script using <code>gmpy2</code>.</p>
+<h4>CADR</h4><p>CADR-B2-07 Partner key transport: from RSA PKCS#1 v1.5 to HPKE.</p>
+<h4>Standards &amp; references</h4><p>RFC 8017; RFC 9180; Bleichenbacher, "Chosen Ciphertext Attacks Against Protocols Based on the RSA Encryption Standard PKCS #1" (CRYPTO 1998); Böck, Somorovsky, Young, "Return Of Bleichenbacher's Oracle Threat (ROBOT)" (USENIX Security 2018); Heninger, Durumeric, Wustrow, Halderman, "Mining Your Ps and Qs" (USENIX Security 2012); Nemec, Sýs, Švenda, Klinec, Matyáš, "The Return of Coppersmith's Attack" (ACM CCS 2017, CVE-2017-15361); Kario, "Everlasting ROBOT: the Marvin Attack" (ESORICS 2023); NIST SP 800-131A Rev.2.</p>
+<p><span class="lc transmission">Transmission</span><span class="lc sharing">Sharing</span><span class="lc creation">Creation</span></p>
+</div></details>
+
+<details class="chapter" data-lc="creation processing">
+<summary><span class="ch-num">8</span><span class="ch-title">ECDSA and EdDSA Failures<small>GL-08: the signature nonce that was not quite random</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>ECDSA is unforgiving: a repeated per-signature nonce reveals the private key, and even a few biased bits per nonce leak it across many signatures. The chapter covers nonce reuse (PS3, 2010), biased nonces and lattice-based recovery (Minerva 2019, TPM-FAIL 2020), invalid-curve and missing point validation, malleability, and verifier bugs such as CVE-2022-21449, where some Java versions accepted an all-zero signature. EdDSA's deterministic design removes the nonce problem but brings its own pitfalls (fault attacks on deterministic signing, mismatched public key inputs in some libraries).</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain why ECDSA nonce reuse reveals the private key, and why nonce bias is nearly as dangerous.</li>
+<li>Describe the intuition behind lattice (Hidden Number Problem) recovery, without implementing it.</li>
+<li>Recognize verifier defects: missing range checks on r and s, missing point validation, accepting non-canonical encodings.</li>
+<li>Choose deterministic (RFC 6979) or hedged nonces, Ed25519 (RFC 8032), and validate against Wycheproof vectors.</li></ul>
+<h4>Section outline</h4><ol>
+<li>8.1 ECDSA signing in one page: where k enters and why it must be secret, unique and uniform.</li>
+<li>8.2 Reuse: the PS3 (2010) failure and why two signatures suffice.</li>
+<li>8.3 Bias: why partial leakage over many signatures suffices; Minerva and TPM-FAIL as timing sources of bias.</li>
+<li>8.4 Verifier failures: CVE-2022-21449 "psychic signatures", range checks, point validation, invalid-curve attacks on ECDH.</li>
+<li>8.5 EdDSA: deterministic nonces, strict vs cofactored verification, fault considerations, key-pair consistency.</li>
+<li>8.6 Defense engineering: RFC 6979 / hedged signing, Ed25519, Wycheproof negative tests, HSM-backed signing.</li>
+<li>8.7 Detection: duplicate-r detection across signature logs, verification-failure analytics.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-08 "Locker firmware signatures".</b> A NexaLocker bootloader build signs unlock-policy updates with ECDSA P-256 using a nonce taken from a 32-bit hardware counter mixed with a timestamp. Lena's team, with apprentice <b>Kabir Sethi</b> running the analysis scripts, finds repeated <code>r</code> values in the lab device's signature log, which proves nonce repetition. Samir moves signing to Ed25519 in the device-registry HSM and adds duplicate-r monitoring for the legacy fleet.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-08</b> · Audit + Defend · Python, Rust, Go · CryptoRange device-registry replica and synthetic signature log. <i>Audit:</i> scan the signature log for repeated <code>r</code> values and nonce-bias indicators; the lab confirms the impact with an instructor-provided key-recovery checker on the lab key only. <i>Defend:</i> Ed25519 signing (<code>ed25519-dalek</code>, Go <code>crypto/ed25519</code>), verifier hardened and tested against Wycheproof ECDSA vectors including the zero-signature case. Success: all Wycheproof invalid vectors rejected; duplicate-r detector raises an alert on the seeded log.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 8.1</b> — algorithm diagram: ECDSA signing with the nonce highlighted.</li>
+<li><b>Fig 8.2</b> — intuition diagram: from nonce bias to the Hidden Number Problem.</li>
+<li><b>Fig 8.3</b> — checklist diagram: what a correct ECDSA verifier checks.</li>
+<li><b>Fig 8.4</b> — timeline: PS3 2010, Android SecureRandom 2013, Minerva 2019, TPM-FAIL 2020, CVE-2022-21449.</li></ul>
+<h4>Code &amp; engineering</h4><p>Ed25519 signing in Go and Rust; ECDSA with pyca/cryptography (which uses the backend's nonce generation); a Wycheproof runner in Python; a duplicate-r SQL detector.</p>
+<h4>CADR</h4><p>CADR-B2-08 Device-policy signing: ECDSA P-256 to Ed25519 with HSM custody.</p>
+<h4>Standards &amp; references</h4><p>FIPS 186-5; RFC 6979; RFC 8032; SEC 1 v2.0; Project Wycheproof; fail0verflow, "Console Hacking 2010" (27C3); Howgrave-Graham &amp; Smart, "Lattice Attacks on Digital Signature Schemes" (2001); Jancar et al., "Minerva" (TCHES 2020); Moghimi et al., "TPM-FAIL" (USENIX Security 2020); CVE-2022-21449 (Oracle Java SE, April 2022).</p>
+<p><span class="lc creation">Creation</span><span class="lc processing">Processing</span></p>
+<details class="math"><summary>Optional math extension — why reuse and bias leak the key</summary>
+<p>An ECDSA signature is (r, s) with r = x(kG) mod n and s = k<sup>−1</sup>(z + r·d) mod n, where d is the private key, z the message hash and k the nonce. If two signatures share k, they share r, and subtracting the two s equations eliminates d·r to give k = (z<sub>1</sub> − z<sub>2</sub>)/(s<sub>1</sub> − s<sub>2</sub>) mod n; d then follows from either signature. If k is merely biased (say, its top few bits are always zero), each signature gives an approximate linear relation in d. Collecting enough of them yields an instance of the Hidden Number Problem, which lattice reduction (LLL/BKZ) solves efficiently when the bias times the number of signatures crosses a threshold. The engineering lesson: k must come from a uniform source or a deterministic derivation (RFC 6979), and timing that correlates with k's bit length is itself a bias source.</p></details>
+</div></details>
+
+<details class="chapter" data-lc="transmission migration processing">
+<summary><span class="ch-num">9</span><span class="ch-title">TLS and PKI Attacks<small>GL-09: a legacy listener, a lax validator and a certificate nobody ordered</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>TLS 1.3 removed most of what made earlier versions fragile, but enterprises keep legacy listeners, custom validators and internal CAs. The chapter tours historical protocol attacks as design lessons (BEAST 2011, CRIME 2012, POODLE 2014, FREAK 2015, Logjam 2015, DROWN 2016), then focuses on what still bites: downgrade paths, certificate-validation bugs in application code, mis-issuance, and how Certificate Transparency turns mis-issuance into a detectable event.</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain the common root of FREAK, Logjam and DROWN: legacy or export-grade options left negotiable.</li>
+<li>Explain TLS 1.3 downgrade protection (the ServerHello random sentinel) and why it only helps when 1.3-capable peers meet.</li>
+<li>Find certificate-validation bugs: disabled verification, missing hostname check, wrong trust store, ignored EKU and name constraints.</li>
+<li>Monitor CT logs and use CAA to detect and limit mis-issuance.</li></ul>
+<h4>Section outline</h4><ol>
+<li>9.1 A short history as design lessons: what each attack taught protocol designers.</li>
+<li>9.2 Downgrade: version and cipher negotiation, the RFC 8446 sentinel, SCSV (RFC 7507).</li>
+<li>9.3 Legacy surface: export ciphers, SSLv2 on shared keys (DROWN), weak DH groups (Logjam).</li>
+<li>9.4 Validation bugs in applications: the "most dangerous code in the world" lessons (Georgiev et al. 2012).</li>
+<li>9.5 Mis-issuance and CA compromise: DigiNotar 2011; CT (RFC 6962 / 9162) and CAA (RFC 8659).</li>
+<li>9.6 Defense engineering: TLS 1.3-only edges, centrally managed TLS configs, validation tests with bad-cert suites, CT monitoring for NexaSphere domains.</li>
+<li>9.7 Detection: <code>tls_handshake_total{version,suite}</code> metrics, CT alerting, certificate inventory drift.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-09 "The forgotten listener".</b> The CryptoRange scan finds a NexaEdge replica port kept for an old carrier integration that still negotiates TLS 1.0 with CBC suites and RSA key exchange, sharing its certificate key with the modern listener. Separately, a Python batch job in partner-integration-svc disables verification "temporarily". Diego and Tomás retire the listener and replace the job's HTTP client configuration; Priya adds CT monitoring for the lab and production name sets.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-09</b> · Audit + Defend · Bash, Go, Python · CryptoRange NexaEdge replica, lab CA, badssl-style local test server. <i>Audit:</i> enumerate negotiable versions and suites with testssl.sh or a Go scanner; run the client against a bad-certificate suite (expired, wrong host, untrusted root, wrong EKU). <i>Defend:</i> TLS 1.3-only listener, separate keys per listener, hardened HTTP clients, CT monitor. Success: scanner shows only TLS 1.3 suites; client rejects every bad certificate; CT monitor flags a lab-issued rogue certificate.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 9.1</b> — timeline: TLS attacks 2011–2016 mapped to the feature each exploited.</li>
+<li><b>Fig 9.2</b> — sequence: TLS 1.3 downgrade sentinel.</li>
+<li><b>Fig 9.3</b> — trust boundary: shared certificate key across legacy and modern listeners (DROWN pattern).</li>
+<li><b>Fig 9.4</b> — data-flow: CT monitoring pipeline.</li></ul>
+<h4>Code &amp; engineering</h4><p>Go <code>tls.Config</code> with <code>MinVersion: tls.VersionTLS13</code>; Python <code>ssl.create_default_context()</code> with <code>minimum_version</code>; rustls client config; a CT monitor using a public log-search API in the lab.</p>
+<h4>CADR</h4><p>CADR-B2-09 Retirement of legacy TLS listeners at NexaEdge.</p>
+<h4>Standards &amp; references</h4><p>RFC 8446; RFC 8996; RFC 7507; RFC 6962 and RFC 9162; RFC 8659 (CAA); RFC 5280; NIST SP 800-52 Rev.2; Möller, Duong, Kotowicz, "This POODLE Bites" (2014); Beurdouche et al., "A Messy State of the Union" (FREAK, IEEE S&amp;P 2015); Adrian et al., "Imperfect Forward Secrecy" (Logjam, ACM CCS 2015); Aviram et al., "DROWN" (USENIX Security 2016); Georgiev et al., "The Most Dangerous Code in the World" (ACM CCS 2012).</p>
+<p><span class="lc transmission">Transmission</span><span class="lc migration">Migration</span><span class="lc processing">Processing</span></p>
+</div></details>
+
+<div class="part-label">Part IV — Systemic Failures</div>
+
+<details class="chapter" data-lc="storage deletion migration">
+<summary><span class="ch-num">10</span><span class="ch-title">Password and Credential Attacks<small>GL-10: the legacy hashes nobody deleted</small></span><span class="ch-pp">9 pp</span></summary>
+<div class="ch-body">
+<p>Password storage is an economics problem: the defender chooses the cost per guess, the attacker chooses the hardware. The chapter quantifies offline cracking cost, explains credential stuffing as an online problem that hashing does not solve, and covers "hash shucking", where wrapping a legacy fast hash inside a slow one leaves the inner hash exploitable if it was ever leaked elsewhere.</p>
+<h4>Learning objectives</h4><ul>
+<li>Estimate offline cracking cost for MD5, SHA-256, bcrypt, scrypt and Argon2id parameter sets using published benchmark methodology (not invented numbers).</li>
+<li>Explain hash shucking and why wrapped legacy hashes need a different migration plan.</li>
+<li>Design layered defenses against credential stuffing: breached-password screening, rate limiting, risk-based MFA, passkeys.</li>
+<li>Plan legacy-hash retirement: opportunistic rehash on login, forced reset for dormant accounts, and deletion.</li></ul>
+<h4>Section outline</h4><ol>
+<li>10.1 The threat models: online guessing, offline cracking, stuffing.</li>
+<li>10.2 Cracking economics: cost per guess, memory hardness, why salts stop precomputation but not targeted guessing.</li>
+<li>10.3 Hash shucking: wrapped MD5/SHA-1 inside bcrypt and the leaked-inner-hash problem.</li>
+<li>10.4 Peppers and their key management (HMAC pepper in KMS).</li>
+<li>10.5 Credential stuffing and the limits of hashing; breached-password checks via k-anonymity.</li>
+<li>10.6 Defense engineering: Argon2id parameters (RFC 9106), rehash-on-login, legacy deletion, passkeys (WebAuthn).</li>
+<li>10.7 Detection: login-failure analytics, impossible-travel, credential-stuffing signatures at NexaEdge.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-10 "Sediment".</b> The credential-store replica still holds 8% of synthetic accounts with <code>bcrypt(sha1(password))</code> from a 2019 migration and a dormant table of unsalted SHA-256 hashes from an acquired startup. Lena demonstrates offline cost differences on the lab GPU and shows that the dormant table is the weakest asset NexaSphere stores. Nadia and Marcus delete the dormant table and complete the migration.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-10</b> · Audit + Defend · Python (argon2-cffi), Go (<code>golang.org/x/crypto/argon2</code>), hashcat in benchmark mode · CryptoRange credential-store replica with synthetic users. <i>Audit:</i> classify stored hash formats; measure guesses per second per format on lab hardware with synthetic passwords. <i>Defend:</i> rehash-on-login with Argon2id, pepper in lab KMS, deletion job with evidence, breached-password screening. Success: no legacy format remains for active users; dormant table deleted with an audit record.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 10.1</b> — chart: relative cost per guess by algorithm and parameter set (from the lab's own measurements).</li>
+<li><b>Fig 10.2</b> — structure: hash shucking of a wrapped legacy hash.</li>
+<li><b>Fig 10.3</b> — state machine: legacy-hash migration and deletion.</li></ul>
+<h4>Code &amp; engineering</h4><p>Argon2id with <code>argon2-cffi</code> <code>PasswordHasher</code> and <code>check_needs_rehash</code>; Go <code>argon2.IDKey</code> with PHC-string encoding; pepper via HMAC; migration job.</p>
+<h4>CADR</h4><p>CADR-B2-10 Legacy credential retirement and pepper custody.</p>
+<h4>Standards &amp; references</h4><p>RFC 9106; NIST SP 800-63B (and SP 800-63-4, final 2025); NIST SP 800-132; OWASP Password Storage Cheat Sheet; OWASP Credential Stuffing Prevention Cheat Sheet; W3C WebAuthn Level 2; Biryukov, Dinu, Khovratovich, Argon2 (2016).</p>
+<p><span class="lc storage">Storage</span><span class="lc deletion">Deletion</span><span class="lc migration">Migration</span></p>
+</div></details>
+
+<details class="chapter" data-lc="creation backup">
+<summary><span class="ch-num">11</span><span class="ch-title">Randomness Failures<small>GL-11: two lockers, one cloned image, identical keys</small></span><span class="ch-pp">9 pp</span></summary>
+<div class="ch-body">
+<p>Randomness failures are silent until they are catastrophic. The chapter studies the Debian OpenSSL bug (CVE-2008-0166), the Android SecureRandom flaw that exposed Bitcoin wallets (2013), embedded devices generating keys at first boot with no entropy (Heninger et al. 2012), Dual_EC_DRBG as a provenance lesson, and VM or container snapshot reuse that duplicates RNG state.</p>
+<h4>Learning objectives</h4><ul>
+<li>Explain the difference between an entropy source, a DRBG and the OS interface (getrandom, BCryptGenRandom), and which one applications should call.</li>
+<li>Diagnose low-entropy key generation at first boot and duplicated RNG state after snapshot restore or fork.</li>
+<li>Detect duplicate keys and nonces across a fleet.</li>
+<li>Specify device provisioning that generates keys in a secure element or injects them under controlled ceremony.</li></ul>
+<h4>Section outline</h4><ol>
+<li>11.1 The randomness stack: sources, conditioning, DRBGs (SP 800-90A/B/C), OS interfaces.</li>
+<li>11.2 Debian OpenSSL 2006–2008: a two-line change and a 32,767-key universe per architecture and key type.</li>
+<li>11.3 Android SecureRandom 2013 and repeated ECDSA nonces in wallets.</li>
+<li>11.4 Boot-time entropy starvation on embedded devices.</li>
+<li>11.5 Snapshots, clones and forks: when two machines share a future.</li>
+<li>11.6 Defense engineering: use the OS CSPRNG, block until seeded, reseed on VM generation-ID change, secure-element key generation, fleet-wide duplicate checks.</li>
+<li>11.7 Detection: duplicate-modulus and duplicate-public-key scans; continuous health tests (SP 800-90B).</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-11 "Golden image".</b> Two NexaLocker emulator instances started from the same golden image generate identical device key pairs on first boot, because the firmware seeds its DRBG from a file baked into the image. Kabir notices the duplicate public keys in the device-registry replica during inventory. Samir moves key generation into the secure element and adds a registry check that refuses duplicate public keys.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-11</b> · Audit + Defend · C, Python, Go · CryptoRange NexaLocker emulator and device-registry replica. <i>Audit:</i> boot two instances from one image, compare generated keys, scan the registry for duplicates; check a provided key corpus against a Debian weak-key blocklist. <i>Defend:</i> use <code>getrandom()</code> with blocking semantics, secure-element key generation (simulated), duplicate-key rejection at enrolment. Success: cloned instances produce distinct keys; registry refuses a duplicate enrolment.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 11.1</b> — layered diagram: the randomness stack.</li>
+<li><b>Fig 11.2</b> — sequence: snapshot restore duplicating DRBG state.</li>
+<li><b>Fig 11.3</b> — data-flow: fleet duplicate-key detection at enrolment.</li></ul>
+<h4>Code &amp; engineering</h4><p><code>getrandom(2)</code> usage in C; Python <code>secrets</code>; Go <code>crypto/rand</code>; Rust <code>rand::rngs::OsRng</code> / <code>getrandom</code>; enrolment duplicate check.</p>
+<h4>CADR</h4><p>CADR-B2-11 Device key generation in the secure element.</p>
+<h4>Standards &amp; references</h4><p>NIST SP 800-90A Rev.1, SP 800-90B, SP 800-90C; CVE-2008-0166 and Debian Security Advisory DSA-1571; Heninger et al., "Mining Your Ps and Qs" (2012); Android Developers Blog, "Some SecureRandom Thoughts" (August 2013); Checkoway et al., "On the Practical Exploitability of Dual EC in TLS Implementations" (USENIX Security 2014); Everspaugh et al., "Not-So-Random Numbers in Virtualized Linux" (IEEE S&amp;P 2014).</p>
+<p><span class="lc creation">Creation</span><span class="lc backup">Backup</span></p>
+</div></details>
+
+<details class="chapter" data-lc="creation processing backup">
+<summary><span class="ch-num">12</span><span class="ch-title">Supply-Chain and Implementation Compromise<small>GL-12: the build step that could sign anything</small></span><span class="ch-pp">10 pp</span></summary>
+<div class="ch-body">
+<p>The strongest cryptography fails if the code implementing it, or the key signing it, is compromised. The chapter analyses the xz-utils backdoor (CVE-2024-3094) as a case study in maintainer takeover and build-time injection, code-signing key theft (for example the Stuxnet drivers signed with stolen certificates, 2010), dependency confusion (2021), and memory-safety bugs that leak keys (Heartbleed, CVE-2014-0160).</p>
+<h4>Learning objectives</h4><ul>
+<li>Trace the xz-utils attack path at the level of build artefacts and explain which controls would have detected it.</li>
+<li>Threat-model a signing pipeline: who can cause a signature, not just who holds the key.</li>
+<li>Implement dependency pinning, provenance verification and admission control for signed artefacts.</li>
+<li>Run key-compromise response for a code-signing identity.</li></ul>
+<h4>Section outline</h4><ol>
+<li>12.1 Trusting code you did not write: the cryptographic supply chain.</li>
+<li>12.2 xz-utils (2024): social engineering, obfuscated test fixtures, build-script injection into sshd via liblzma.</li>
+<li>12.3 Signing keys and signing oracles: stolen certificates and over-privileged CI.</li>
+<li>12.4 Dependency confusion and typosquatting; lockfiles and private registries.</li>
+<li>12.5 Memory-safety and key leakage: Heartbleed and the case for memory-safe crypto stacks.</li>
+<li>12.6 Defense engineering: reproducible builds, SLSA provenance, Sigstore verification, HSM-backed or keyless signing, two-person release.</li>
+<li>12.7 Detection: provenance verification at admission, transparency-log monitoring for your identities, anomalous signing volume.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-12 "Signing oracle".</b> In the CI replica, any pipeline job can call the signing step with an arbitrary artefact path, and the lab signing key lives on the runner's disk. Lena shows that a crafted pull-request job obtains a valid signature on an unreviewed binary, without ever reading the key. Diego moves signing to a protected workflow with keyless Sigstore signing tied to the release branch, plus admission policy. Full supply-chain architecture is deferred to Book 4 Ch 12.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-12</b> · Attack + Defend · YAML (CI), Bash, Go · CryptoRange CI and registry replicas. <i>Attack:</i> demonstrate that an unprivileged pipeline job can obtain a signature from the shared signing step. <i>Defend:</i> isolate signing, bind signatures to workload identity and branch, verify provenance at deploy with an admission controller, alert on signatures outside release windows. Success: the PR job can no longer obtain a signature; unsigned or wrongly attested images are refused at admission.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 12.1</b> — attack-path diagram: xz-utils injection from tarball to sshd.</li>
+<li><b>Fig 12.2</b> — trust boundary: signing step reachable from untrusted jobs.</li>
+<li><b>Fig 12.3</b> — data-flow: hardened signing and admission verification.</li></ul>
+<h4>Code &amp; engineering</h4><p>CI workflow hardening; cosign verification policy; Go admission-check snippet; lockfile and digest pinning examples.</p>
+<h4>CADR</h4><p>CADR-B2-12 Release signing: from runner-held key to identity-bound signing.</p>
+<h4>Standards &amp; references</h4><p>CVE-2024-3094; CVE-2014-0160; SLSA v1.0; NIST SP 800-218 (SSDF); in-toto; Sigstore documentation; Birsan, "Dependency Confusion" (2021); Freund, oss-security disclosure of the xz backdoor (29 March 2024).</p>
+<p><span class="lc creation">Creation</span><span class="lc processing">Processing</span><span class="lc backup">Backup</span></p>
+</div></details>
+
+<div class="part-label">Part V — Defense Engineering</div>
+
+<details class="chapter" data-lc="processing creation migration">
+<summary><span class="ch-num">13</span><span class="ch-title">Detecting and Preventing Crypto Bugs<small>Turning thirteen findings into a rule pack, a test suite and a dashboard</small></span><span class="ch-pp">11 pp</span></summary>
+<div class="ch-body">
+<p>Consolidates the defensive output of the engagement into reusable engineering: a review checklist, static rules, test vectors, fuzzing, CBOM-based inventory and runtime telemetry. The chapter is the bridge to Book 3 Ch 13 (operations), Book 4 Ch 13 (observability) and Book 5 Ch 3 (algorithm discovery).</p>
+<h4>Learning objectives</h4><ul>
+<li>Run a crypto-focused secure code review using a structured checklist.</li>
+<li>Write, test and tune Semgrep and CodeQL rules for crypto misuse with measured false-positive rates.</li>
+<li>Integrate Wycheproof vectors, property tests and fuzzing for parsers into CI.</li>
+<li>Generate a CBOM (CycloneDX 1.6) and use it to find deprecated algorithms and weak keys.</li>
+<li>Define runtime crypto telemetry: verifier rejections by reason, decryption failures, deprecated-algorithm use.</li></ul>
+<h4>Section outline</h4><ol>
+<li>13.1 The crypto review checklist: keys, nonces, errors, verification, randomness, parameters, dependencies.</li>
+<li>13.2 Static analysis: Semgrep patterns vs CodeQL data flow; writing rules from findings.</li>
+<li>13.3 Test vectors and negative testing: Wycheproof, CAVP, the "reject everything invalid" suite.</li>
+<li>13.4 Fuzzing envelopes, ASN.1 and JOSE parsers (cargo-fuzz, Go native fuzzing, Atheris).</li>
+<li>13.5 Inventory: CBOM generation and policy gates.</li>
+<li>13.6 Runtime detection: metrics, logs, SIEM rules, and what not to log.</li>
+<li>13.7 Measuring coverage: mapping findings to preventive and detective controls.</li></ol>
+<h4>NexaSphere scenario</h4><p><b>GL-13 "Rule pack".</b> Priya requires every GL finding to produce at least one preventive and one detective control. Kabir assembles the <code>nexa-crypto-rules</code> Semgrep pack and measures it against the monorepo; Diego wires verifier and decryption telemetry into the SIEM.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-13</b> · Build + Defend · YAML (Semgrep), QL (CodeQL), Python, Go, Rust · CryptoRange CI replica and a seeded codebase. Success: rule pack detects all 12 seeded defects with fewer than 5% false positives on the clean baseline; fuzzers run in CI; CBOM gate fails on a seeded SHA-1 signature.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 13.1</b> — matrix: GL findings × preventive / detective controls.</li>
+<li><b>Fig 13.2</b> — pipeline: CI stages for crypto checks.</li>
+<li><b>Fig 13.3</b> — data-flow: runtime crypto telemetry to SIEM.</li>
+<li><b>Fig 13.4</b> — structure: CBOM component for a cryptographic asset.</li></ul>
+<h4>Code &amp; engineering</h4><p>Semgrep rules (Python, Go, Java), a CodeQL query for hardcoded keys flowing into cipher constructors, a Wycheproof runner, fuzz harnesses, Prometheus metrics for crypto operations.</p>
+<h4>CADR</h4><p>CADR-B2-13 Crypto misuse detection as a release gate.</p>
+<h4>Standards &amp; references</h4><p>OWASP ASVS 5.0 (cryptography chapter); OWASP Cryptographic Storage Cheat Sheet; CycloneDX 1.6 (CBOM); Project Wycheproof; NIST SP 800-218; Semgrep and CodeQL documentation; Acar et al., "Comparing the Usability of Cryptographic APIs" (IEEE S&amp;P 2017); Nadi et al., "Jumping Through Hoops" (ICSE 2016).</p>
+<p><span class="lc processing">Processing</span><span class="lc creation">Creation</span><span class="lc migration">Migration</span></p>
+</div></details>
+
+<details class="chapter" data-lc="processing deletion migration">
+<summary><span class="ch-num">14</span><span class="ch-title">Capstone: Operation Glass Lantern Debrief<small>From findings to a purple-team report a CISO can act on</small></span><span class="ch-pp">7 pp</span></summary>
+<div class="ch-body">
+<p>Lena presents the engagement to Grace Liu. The chapter models the purple-team report: executive summary, finding table with business impact, attack-path narrative, root-cause themes, remediation roadmap, detection coverage, residual risk and retest evidence.</p>
+<h4>Learning objectives</h4><ul>
+<li>Write findings with evidence, impact, root cause, fix and detection in a consistent format.</li>
+<li>Group findings into root-cause themes that drive programme-level change.</li>
+<li>Build a remediation roadmap ordered by risk and dependency.</li>
+<li>Present residual risk for formal acceptance.</li></ul>
+<h4>Section outline</h4><ol>
+<li>14.1 The debrief meeting: audience, format, outcomes.</li>
+<li>14.2 The finding table and severity scoring (CVSS v4.0 plus business context).</li>
+<li>14.3 Themes: "the caller chooses the parameters", "errors as oracles", "legacy never left".</li>
+<li>14.4 Remediation roadmap and the retest plan.</li>
+<li>14.5 Detection coverage heat map.</li>
+<li>14.6 Residual risk and what Book 3 inherits (key-compromise response, governance).</li></ol>
+<h4>NexaSphere scenario</h4><p><b>The debrief.</b> Grace accepts residual risk only for the legacy NexaLocker fleet pending hardware refresh, with duplicate-r monitoring as the compensating control, and funds the NexaKMS programme that opens Book 3.</p>
+<h4>Laboratory</h4><p><b>LAB-B2-14</b> · Audit · Markdown, any language · Full CryptoRange retest. Success: every GL finding retested on fixed images with evidence; report passes the capstone checklist.</p>
+<h4>Figures</h4><ul>
+<li><b>Fig 14.1</b> — heat map: detection coverage by finding and stage.</li>
+<li><b>Fig 14.2</b> — roadmap: remediation waves over two quarters.</li>
+<li><b>Fig 14.3</b> — theme map: findings grouped by root cause.</li></ul>
+<h4>Code &amp; engineering</h4><p>Report template, finding JSON schema, retest automation script.</p>
+<h4>CADR</h4><p>CADR-B2-14 Residual-risk acceptance for the legacy locker fleet.</p>
+<h4>Standards &amp; references</h4><p>FIRST CVSS v4.0; NIST SP 800-115; NIST SP 800-30 Rev.1; ISO/IEC 27001:2022 Annex A 8.24 (use of cryptography).</p>
+<p><span class="lc processing">Processing</span><span class="lc deletion">Deletion</span><span class="lc migration">Migration</span></p>
+</div></details>
+
+</div><!-- /chapter-list -->
+
+<h2 id="labs">Laboratory catalogue</h2>
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>All Attack and Audit labs run exclusively inside NexaSphere CryptoRange (or the reader's local reduced range from LAB-B2-01) against replica services holding synthetic data and lab-only keys. The book supplies instructor harnesses for demonstrations rather than general-purpose attack tools. Every Attack part is paired with a Defend part, and a lab is complete only when the fix and its detection are demonstrated.</p></div>
+<div class="table-wrap"><table>
+<thead><tr><th>Lab ID</th><th>Title</th><th>Type</th><th>Languages</th><th>Environment</th><th>Ch</th></tr></thead>
+<tbody>
+<tr><td>LAB-B2-01</td><td>Build your CryptoRange</td><td>Build</td><td>Bash, YAML</td><td>Docker Compose, SoftHSM, Grafana</td><td>1</td></tr>
+<tr><td>LAB-B2-02</td><td>Twin pods: GCM nonce reuse</td><td>Attack + Defend</td><td>Python, Go, Rust</td><td>CryptoRange payments-svc</td><td>2</td></tr>
+<tr><td>LAB-B2-03</td><td>Order export oracle</td><td>Attack + Defend</td><td>Python, Go</td><td>CryptoRange orders-svc</td><td>3</td></tr>
+<tr><td>LAB-B2-04</td><td>Partner callback extension</td><td>Attack + Defend</td><td>Python, Go</td><td>CryptoRange partner-integration-svc</td><td>4</td></tr>
+<tr><td>LAB-B2-05</td><td>Measuring a timing leak</td><td>Attack + Defend</td><td>Python, Go, Rust, C</td><td>CryptoRange device-registry, quiet network</td><td>5</td></tr>
+<tr><td>LAB-B2-06</td><td>Glass key: JWT verifier hardening</td><td>Attack + Defend</td><td>Python, Go, Rust</td><td>CryptoRange NexaEdge + identity-svc</td><td>6</td></tr>
+<tr><td>LAB-B2-07</td><td>RSA oracle signal and weak-key audit</td><td>Attack + Audit + Defend</td><td>Python, Go</td><td>CryptoRange partner replica + key corpus</td><td>7</td></tr>
+<tr><td>LAB-B2-08</td><td>Repeated r: ECDSA signature audit</td><td>Audit + Defend</td><td>Python, Go, Rust</td><td>CryptoRange device-registry + signature log</td><td>8</td></tr>
+<tr><td>LAB-B2-09</td><td>The forgotten listener</td><td>Audit + Defend</td><td>Bash, Go, Python</td><td>CryptoRange NexaEdge, lab CA, bad-cert server</td><td>9</td></tr>
+<tr><td>LAB-B2-10</td><td>Sediment: legacy hash retirement</td><td>Audit + Defend</td><td>Python, Go</td><td>CryptoRange credential store, lab GPU</td><td>10</td></tr>
+<tr><td>LAB-B2-11</td><td>Golden image: duplicate keys</td><td>Audit + Defend</td><td>C, Python, Go</td><td>CryptoRange NexaLocker emulator</td><td>11</td></tr>
+<tr><td>LAB-B2-12</td><td>Signing oracle in CI</td><td>Attack + Defend</td><td>YAML, Bash, Go</td><td>CryptoRange CI + registry</td><td>12</td></tr>
+<tr><td>LAB-B2-13</td><td>Build the rule pack</td><td>Build + Defend</td><td>Semgrep YAML, QL, Python, Go, Rust</td><td>CryptoRange CI, seeded repo</td><td>13</td></tr>
+<tr><td>LAB-B2-14</td><td>Full retest and report</td><td>Audit</td><td>Markdown, any</td><td>Full CryptoRange</td><td>14</td></tr>
+</tbody></table></div>
+
+<h2 id="figures">Figure plan</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Fig</th><th>Title</th><th>Type</th><th>Technical purpose</th></tr></thead>
+<tbody>
+<tr><td>0.1</td><td>CryptoRange and Glass Lantern scope</td><td>Architecture, layered</td><td>Orient the reader: replicas, boundaries, keys, finding locations.</td></tr>
+<tr><td>1.1</td><td>Glass Lantern failure taxonomy</td><td>Concept map</td><td>Map eight classes to chapters and CWEs.</td></tr>
+<tr><td>1.2</td><td>CryptoRange isolation</td><td>Network diagram</td><td>Show egress control, evidence path, lab KMS.</td></tr>
+<tr><td>1.3</td><td>Life of a finding</td><td>Process</td><td>Discovery → evidence → fix → detection → retest.</td></tr>
+<tr><td>2.1</td><td>Nonce construction across pods</td><td>Data-flow</td><td>Locate the duplication point.</td></tr>
+<tr><td>2.2</td><td>Keystream cancellation</td><td>Math diagram</td><td>Visualize C1 ⊕ C2 = P1 ⊕ P2.</td></tr>
+<tr><td>2.3</td><td>GCM and GHASH structure</td><td>Block diagram</td><td>Show where H and the tag mask enter.</td></tr>
+<tr><td>2.4</td><td>Nonce strategy decision tree</td><td>Decision tree</td><td>Select random / counter / SIV / XChaCha.</td></tr>
+<tr><td>3.1</td><td>CBC decryption and bit flips</td><td>Block diagram</td><td>Explain malleability.</td></tr>
+<tr><td>3.2</td><td>Padding-oracle loop</td><td>Sequence</td><td>Show the oracle query cycle and where the fix breaks it.</td></tr>
+<tr><td>3.3</td><td>MtE vs EtM vs AEAD</td><td>Comparison</td><td>Show order of verification and decryption.</td></tr>
+<tr><td>3.4</td><td>CBC→AEAD migration</td><td>Timeline</td><td>Dual-read to retirement.</td></tr>
+<tr><td>4.1</td><td>Merkle–Damgård state</td><td>Structure</td><td>Explain resumable digest state.</td></tr>
+<tr><td>4.2</td><td>Signed partner callback</td><td>Sequence</td><td>Timestamp, nonce, replay cache.</td></tr>
+<tr><td>4.3</td><td>MAC construction comparison</td><td>Table-figure</td><td>Properties of each construction.</td></tr>
+<tr><td>5.1</td><td>Timing side channel</td><td>Signal diagram</td><td>Early-exit compare vs constant-time.</td></tr>
+<tr><td>5.2</td><td>Timing distributions</td><td>Chart</td><td>Before/after measurements from the lab.</td></tr>
+<tr><td>5.3</td><td>Where leaks arise</td><td>Layered</td><td>Algorithm, implementation, compiler, CPU.</td></tr>
+<tr><td>5.4</td><td>RSA blinding</td><td>Sequence</td><td>Decorrelate timing from secret input.</td></tr>
+<tr><td>6.1</td><td>JWS anatomy</td><td>Annotated structure</td><td>Mark attacker-controlled fields.</td></tr>
+<tr><td>6.2</td><td>Hardened verifier flow</td><td>Decision flow</td><td>Order of checks and rejection reasons.</td></tr>
+<tr><td>6.3</td><td>GL-06 kill chain</td><td>Attack path</td><td>Token forgery to business impact, with control points.</td></tr>
+<tr><td>6.4</td><td>JWKS fetch and rotation</td><td>Sequence</td><td>Caching, refresh throttle, overlap window.</td></tr>
+<tr><td>7.1</td><td>PKCS#1 v1.5 block</td><td>Structure</td><td>Conformance checks as oracle.</td></tr>
+<tr><td>7.2</td><td>Bleichenbacher to ROBOT to Marvin</td><td>Timeline</td><td>Why the bug kept returning.</td></tr>
+<tr><td>7.3</td><td>Batch-GCD tree</td><td>Tree</td><td>Efficient shared-prime search.</td></tr>
+<tr><td>7.4</td><td>OAEP vs HPKE</td><td>Comparison</td><td>Key transport choices.</td></tr>
+<tr><td>8.1</td><td>ECDSA signing</td><td>Algorithm</td><td>Where k enters.</td></tr>
+<tr><td>8.2</td><td>Bias to HNP</td><td>Intuition</td><td>Why partial leakage suffices.</td></tr>
+<tr><td>8.3</td><td>Correct ECDSA verifier</td><td>Checklist diagram</td><td>Range checks, point validation.</td></tr>
+<tr><td>8.4</td><td>Signature failures timeline</td><td>Timeline</td><td>2010–2022 incidents.</td></tr>
+<tr><td>9.1</td><td>TLS attacks 2011–2016</td><td>Timeline</td><td>Feature each attack exploited.</td></tr>
+<tr><td>9.2</td><td>TLS 1.3 downgrade sentinel</td><td>Sequence</td><td>How 1.3 peers detect downgrade.</td></tr>
+<tr><td>9.3</td><td>Shared key across listeners</td><td>Trust boundary</td><td>DROWN-style cross-protocol risk.</td></tr>
+<tr><td>9.4</td><td>CT monitoring</td><td>Data-flow</td><td>Detect mis-issuance.</td></tr>
+<tr><td>10.1</td><td>Cost per guess</td><td>Chart</td><td>Relative economics from lab data.</td></tr>
+<tr><td>10.2</td><td>Hash shucking</td><td>Structure</td><td>Inner-hash exposure.</td></tr>
+<tr><td>10.3</td><td>Legacy hash migration</td><td>State machine</td><td>Rehash, reset, delete.</td></tr>
+<tr><td>11.1</td><td>Randomness stack</td><td>Layered</td><td>Source → DRBG → OS API.</td></tr>
+<tr><td>11.2</td><td>Snapshot RNG duplication</td><td>Sequence</td><td>Shared future after restore.</td></tr>
+<tr><td>11.3</td><td>Fleet duplicate-key detection</td><td>Data-flow</td><td>Enrolment-time checks.</td></tr>
+<tr><td>12.1</td><td>xz-utils injection path</td><td>Attack path</td><td>Tarball → build → liblzma → sshd.</td></tr>
+<tr><td>12.2</td><td>Signing step reachable</td><td>Trust boundary</td><td>Signing oracle in CI.</td></tr>
+<tr><td>12.3</td><td>Hardened signing and admission</td><td>Data-flow</td><td>Identity-bound signatures, verification.</td></tr>
+<tr><td>13.1</td><td>Findings × controls</td><td>Matrix</td><td>Coverage of prevention and detection.</td></tr>
+<tr><td>13.2</td><td>CI crypto checks</td><td>Pipeline</td><td>Where each control runs.</td></tr>
+<tr><td>13.3</td><td>Runtime crypto telemetry</td><td>Data-flow</td><td>Metrics to SIEM.</td></tr>
+<tr><td>13.4</td><td>CBOM component</td><td>Structure</td><td>Asset description for policy gates.</td></tr>
+<tr><td>14.1</td><td>Detection coverage heat map</td><td>Heat map</td><td>Gaps by finding and stage.</td></tr>
+<tr><td>14.2</td><td>Remediation roadmap</td><td>Roadmap</td><td>Waves over two quarters.</td></tr>
+<tr><td>14.3</td><td>Root-cause themes</td><td>Theme map</td><td>Programme-level change.</td></tr>
+</tbody></table></div>
+
+<h2 id="diagrams">Signature diagrams (preview)</h2>
+<p>Three of the book's signature figures, drawn at production quality. Each shows a mechanism and, in the same frame, the control that breaks it.</p>
+
+<h3 id="fig-3-2-h" class="toc" data-toc="Fig 3.2 Padding-oracle loop">Figure 3.2 — The padding-oracle loop</h3>
+<figure class="fig" id="fig-3-2">
+<svg viewBox="0 0 960 470" role="img" aria-labelledby="t32"><title id="t32">Sequence diagram of a CBC padding-oracle interaction and the AEAD fix that removes the oracle</title>
+<defs>
+  <marker id="b2s-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="b2s-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  <marker id="b2s-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+</defs>
+<rect class="d-box hl" x="40" y="20" width="170" height="44" rx="8"/><text class="d-text" x="125" y="47" text-anchor="middle">Tester (CryptoRange)</text>
+<rect class="d-box" x="395" y="20" width="170" height="44" rx="8"/><text class="d-text" x="480" y="47" text-anchor="middle">orders-svc replica</text>
+<rect class="d-box key" x="750" y="20" width="170" height="44" rx="8"/><text class="d-text" x="835" y="47" text-anchor="middle">CBC decrypt + unpad</text>
+<path class="d-flow dash" d="M125,64 L125,450"/><path class="d-flow dash" d="M480,64 L480,450"/><path class="d-flow dash" d="M835,64 L835,450"/>
+<rect class="d-zone" x="20" y="80" width="920" height="210" rx="10"/>
+<text class="d-label" x="32" y="98">Vulnerable: loop repeats ≈ up to 256 times per byte</text>
+<path class="d-attack" d="M125,120 L478,120" marker-end="url(#b2s-atk)" data-tip="Tester submits a captured ciphertext with the preceding block modified in one byte position."/>
+<text class="d-attack-text" x="140" y="113">C′ = (modified C<tspan font-style="italic">i−1</tspan>) ‖ C<tspan font-style="italic">i</tspan></text>
+<path class="d-flow" d="M480,150 L833,150" marker-end="url(#b2s-arr)"/>
+<text class="d-small" x="495" y="143">decrypt block, check PKCS#7 padding</text>
+<path class="d-flow" d="M835,180 L482,180" marker-end="url(#b2s-arr)"/>
+<text class="d-small" x="560" y="173">padding valid? yes / no</text>
+<path class="d-attack" d="M480,215 L127,215" marker-end="url(#b2s-atk)" data-tip="The oracle: distinguishable responses for padding failure versus later parsing failure."/>
+<text class="d-attack-text" x="190" y="208">400 invalid_padding  vs  422 invalid_json</text>
+<rect class="d-box bad" x="140" y="232" width="300" height="44" rx="8" data-tip="Each 'valid' answer reveals a relation between the modified byte and the intermediate decryption state, hence one plaintext byte."/>
+<text class="d-text" x="290" y="252" text-anchor="middle">"valid" ⇒ one intermediate byte known</text>
+<text class="d-small" x="290" y="268" text-anchor="middle">⇒ one plaintext byte; move to next position</text>
+<rect class="d-zone" x="20" y="305" width="920" height="145" rx="10"/>
+<text class="d-label" x="32" y="323">Fixed: AEAD envelope, tag verified before any other processing</text>
+<path class="d-flow" d="M125,345 L478,345" marker-end="url(#b2s-arr)"/>
+<text class="d-small" x="140" y="338">any modified envelope</text>
+<path class="d-okflow" d="M480,372 L833,372" marker-end="url(#b2s-ok)"/>
+<text class="d-ok-text" x="495" y="365">AES-GCM open(): tag check first</text>
+<path class="d-okflow" d="M835,398 L482,398" marker-end="url(#b2s-ok)"/>
+<text class="d-ok-text" x="560" y="391">reject (no plaintext released)</text>
+<path class="d-okflow" d="M480,428 L127,428" marker-end="url(#b2s-ok)"/>
+<text class="d-ok-text" x="160" y="421">one uniform 400 · counted in decrypt_fail metric</text>
+</svg>
+<figcaption><span class="fig-num">Figure 3.2</span> The padding-oracle loop and its removal. Above: the replica leaks padding validity through status codes, and each "valid" answer yields one plaintext byte. Below: an AEAD envelope authenticates before decrypting, so modified inputs produce a single indistinguishable failure.</figcaption>
+</figure>
+<p class="fig-discussion">The figure deliberately places the fix in the same frame as the flaw. Making error messages uniform is necessary but not sufficient: timing can still reveal where processing stopped, as Lucky Thirteen showed. The structural fix is to verify integrity over the whole ciphertext before any padding or parsing logic runs, which AEAD does by construction. The decryption-failure counter in the fixed path is the detection: an oracle probe looks like a burst of failures from one client.</p>
+
+<h3 id="fig-6-3-h" class="toc" data-toc="Fig 6.3 GL-06 kill chain">Figure 6.3 — GL-06 kill chain and control points</h3>
+<div class="layer-toggles" data-target="svg-b2-kill">
+  <button data-layer="chain">Attack chain</button>
+  <button data-layer="controls">Preventive controls</button>
+  <button data-layer="detect">Detections</button>
+</div>
+<figure class="fig" id="fig-6-3">
+<svg id="svg-b2-kill" viewBox="0 0 960 400" role="img" aria-labelledby="t63"><title id="t63">Attack path from a token with a manipulated algorithm header to a fraudulent partner payout, with preventive and detective control points</title>
+<defs>
+  <marker id="b2k-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  <marker id="b2k-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+</defs>
+<g class="layer" data-layer="chain">
+  <rect class="d-box" x="20" y="150" width="150" height="70" rx="8" data-tip="Public information: the JWKS endpoint publishes the RSA public key, as it should."/>
+  <text class="d-text" x="95" y="180" text-anchor="middle">1 · Recon</text><text class="d-small" x="95" y="198" text-anchor="middle">public JWKS key</text>
+  <rect class="d-box bad" x="205" y="150" width="150" height="70" rx="8" data-tip="Token presented with a header algorithm the verifier should never accept."/>
+  <text class="d-text" x="280" y="180" text-anchor="middle">2 · Crafted token</text><text class="d-small" x="280" y="198" text-anchor="middle">header alg changed</text>
+  <rect class="d-box bad" x="390" y="150" width="150" height="70" rx="8" data-tip="Root cause: verifier lets the token header select the algorithm, and the key type is not bound to it."/>
+  <text class="d-text" x="465" y="180" text-anchor="middle">3 · Edge accepts</text><text class="d-small" x="465" y="198" text-anchor="middle">alg from header</text>
+  <rect class="d-box bad" x="575" y="150" width="150" height="70" rx="8" data-tip="Downstream services trust the edge's identity headers without re-verifying."/>
+  <text class="d-text" x="650" y="180" text-anchor="middle">4 · Identity trusted</text><text class="d-small" x="650" y="198" text-anchor="middle">sub=partner-admin</text>
+  <rect class="d-box bad" x="760" y="150" width="180" height="70" rx="8" data-tip="Business impact in the replica: a synthetic payout destination changed."/>
+  <text class="d-text" x="850" y="180" text-anchor="middle">5 · Impact</text><text class="d-small" x="850" y="198" text-anchor="middle">payout account changed</text>
+  <path class="d-attack" d="M170,185 L203,185" marker-end="url(#b2k-atk)"/>
+  <path class="d-attack" d="M355,185 L388,185" marker-end="url(#b2k-atk)"/>
+  <path class="d-attack" d="M540,185 L573,185" marker-end="url(#b2k-atk)"/>
+  <path class="d-attack" d="M725,185 L758,185" marker-end="url(#b2k-atk)"/>
+</g>
+<g class="layer" data-layer="controls">
+  <rect class="d-box good" x="205" y="40" width="150" height="56" rx="8"/><text class="d-ok-text" x="280" y="63" text-anchor="middle">Algorithm allowlist</text><text class="d-small" x="280" y="80" text-anchor="middle">RS256 only, per issuer</text>
+  <rect class="d-box good" x="390" y="40" width="150" height="56" rx="8"/><text class="d-ok-text" x="465" y="63" text-anchor="middle">Key-type binding</text><text class="d-small" x="465" y="80" text-anchor="middle">RSA key ⇒ RSA alg</text>
+  <rect class="d-box good" x="575" y="40" width="150" height="56" rx="8"/><text class="d-ok-text" x="650" y="63" text-anchor="middle">Re-verify or mTLS</text><text class="d-small" x="650" y="80" text-anchor="middle">no blind header trust</text>
+  <rect class="d-box good" x="760" y="40" width="180" height="56" rx="8"/><text class="d-ok-text" x="850" y="63" text-anchor="middle">Step-up for payouts</text><text class="d-small" x="850" y="80" text-anchor="middle">scope + re-auth</text>
+  <path class="d-okflow" d="M280,96 L280,148" marker-end="url(#b2k-ok)"/>
+  <path class="d-okflow" d="M465,96 L465,148" marker-end="url(#b2k-ok)"/>
+  <path class="d-okflow" d="M650,96 L650,148" marker-end="url(#b2k-ok)"/>
+  <path class="d-okflow" d="M850,96 L850,148" marker-end="url(#b2k-ok)"/>
+</g>
+<g class="layer" data-layer="detect">
+  <rect class="d-box" x="205" y="270" width="150" height="56" rx="8"/><text class="d-text" x="280" y="293" text-anchor="middle">Semgrep in CI</text><text class="d-small" x="280" y="310" text-anchor="middle">alg-from-header rule</text>
+  <rect class="d-box" x="390" y="270" width="150" height="56" rx="8"/><text class="d-text" x="465" y="293" text-anchor="middle">Rejection metric</text><text class="d-small" x="465" y="310" text-anchor="middle">reason=alg_not_allowed</text>
+  <rect class="d-box" x="575" y="270" width="150" height="56" rx="8"/><text class="d-text" x="650" y="293" text-anchor="middle">Token-age anomaly</text><text class="d-small" x="650" y="310" text-anchor="middle">iat vs issuer logs</text>
+  <rect class="d-box" x="760" y="270" width="180" height="56" rx="8"/><text class="d-text" x="850" y="293" text-anchor="middle">Payout change alert</text><text class="d-small" x="850" y="310" text-anchor="middle">ledger-side rule</text>
+  <path class="d-flow dash" d="M280,222 L280,268"/><path class="d-flow dash" d="M465,222 L465,268"/><path class="d-flow dash" d="M650,222 L650,268"/><path class="d-flow dash" d="M850,222 L850,268"/>
+  <text class="d-label" x="20" y="360">Detection: any single control breaks or exposes the chain; defense in depth means all four exist</text>
+</g>
+</svg>
+<figcaption><span class="fig-num">Figure 6.3</span> The GL-06 kill chain. The only cryptographic defect is at step 3, but impact depends on steps 4 and 5. Toggle layers to see the preventive control and the detection at each step.</figcaption>
+</figure>
+<p class="fig-discussion">Kill chains keep a cryptographic finding honest about impact. Fixing step 3 is mandatory; but Priya's remediation also removes blind trust in edge-injected identity headers (step 4) and requires step-up authentication for payout changes (step 5), so that the next verifier bug, whatever it is, does not reach money. Note that step 1 is not a defect: publishing the public key is correct. The flaw is entirely in how the verifier chooses its algorithm.</p>
+
+<h3 id="fig-5-1-h" class="toc" data-toc="Fig 5.1 Timing side channel">Figure 5.1 — An early-exit comparison as a timing channel</h3>
+<figure class="fig" id="fig-5-1">
+<svg viewBox="0 0 960 360" role="img" aria-labelledby="t51"><title id="t51">Timing side channel: early-exit byte comparison leaks the length of the matching prefix; constant-time comparison does not</title>
+<defs>
+  <marker id="b2t-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+</defs>
+<text class="d-label" x="30" y="30">Early-exit compare (vulnerable)</text>
+<text class="d-label" x="510" y="30">Constant-time compare (fixed)</text>
+<!-- left: bars of time growing with matched prefix -->
+<path class="d-flow" d="M60,290 L440,290" marker-end="url(#b2t-arr)"/><path class="d-flow" d="M60,290 L60,50" marker-end="url(#b2t-arr)"/>
+<text class="d-small" x="250" y="320" text-anchor="middle">bytes matching before first mismatch</text>
+<text class="d-small" x="40" y="170" text-anchor="middle" transform="rotate(-90 40 170)">response time</text>
+<rect class="d-box bad" x="80" y="250" width="50" height="40" data-tip="Mismatch at byte 0: loop exits after one comparison."/>
+<rect class="d-box bad" x="150" y="225" width="50" height="65" data-tip="Mismatch at byte 1: one extra iteration."/>
+<rect class="d-box bad" x="220" y="200" width="50" height="90"/>
+<rect class="d-box bad" x="290" y="175" width="50" height="115"/>
+<rect class="d-box bad" x="360" y="150" width="50" height="140"/>
+<text class="d-small" x="105" y="305" text-anchor="middle">0</text><text class="d-small" x="175" y="305" text-anchor="middle">1</text><text class="d-small" x="245" y="305" text-anchor="middle">2</text><text class="d-small" x="315" y="305" text-anchor="middle">3</text><text class="d-small" x="385" y="305" text-anchor="middle">4</text>
+<text class="d-attack-text" x="250" y="110" text-anchor="middle">time ∝ correct prefix length</text>
+<text class="d-attack-text" x="250" y="128" text-anchor="middle">⇒ guess one byte at a time</text>
+<!-- right: flat -->
+<path class="d-flow" d="M540,290 L920,290" marker-end="url(#b2t-arr)"/><path class="d-flow" d="M540,290 L540,50" marker-end="url(#b2t-arr)"/>
+<text class="d-small" x="730" y="320" text-anchor="middle">bytes matching before first mismatch</text>
+<rect class="d-box good" x="560" y="200" width="50" height="90" data-tip="Every byte is processed; differences are accumulated with OR, and only the final result is branched on."/>
+<rect class="d-box good" x="630" y="200" width="50" height="90"/>
+<rect class="d-box good" x="700" y="200" width="50" height="90"/>
+<rect class="d-box good" x="770" y="200" width="50" height="90"/>
+<rect class="d-box good" x="840" y="200" width="50" height="90"/>
+<text class="d-small" x="585" y="305" text-anchor="middle">0</text><text class="d-small" x="655" y="305" text-anchor="middle">1</text><text class="d-small" x="725" y="305" text-anchor="middle">2</text><text class="d-small" x="795" y="305" text-anchor="middle">3</text><text class="d-small" x="865" y="305" text-anchor="middle">4</text>
+<text class="d-ok-text" x="730" y="110" text-anchor="middle">diff |= a[i] ^ b[i] for all i</text>
+<text class="d-ok-text" x="730" y="128" text-anchor="middle">time independent of secret</text>
+<text class="d-small" x="730" y="160" text-anchor="middle">+ attempt limits make residual noise irrelevant</text>
+</svg>
+<figcaption><span class="fig-num">Figure 5.1</span> Why early-exit comparison is a side channel. Left: response time grows with the number of correctly guessed leading bytes (stylized; real measurements are noisy and need statistics). Right: a constant-time comparison processes every byte and branches only on the final result.</figcaption>
+</figure>
+<p class="fig-discussion">The bars are stylized to show the shape of the leak; LAB-B2-05 replaces them with real distributions measured in the range, where a per-byte difference of tens of nanoseconds is buried in microseconds of network jitter and only emerges after many samples. That is exactly why the defense is two-layered: remove the dependency on the secret (constant-time compare from the standard library) and limit the number of attempts, which caps the samples any attacker can collect.</p>
+
+<h2 id="cadrs">Cryptographic Architecture Decision Records</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>CADR</th><th>Title</th><th>Ch</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>CADR-B2-01</td><td>Isolation and key-custody model for the CryptoRange</td><td>1</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-02</td><td>Nonce strategy for payments-svc card-token encryption</td><td>2</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-03</td><td>Retiring CBC envelopes in the partner export path</td><td>3</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-04</td><td>Partner callback authentication contract v2</td><td>4</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-05</td><td>Constant-time policy for secret-dependent code paths</td><td>5</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-06</td><td>Token verification contract for NexaEdge and services</td><td>6</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-07</td><td>Partner key transport: RSA PKCS#1 v1.5 to HPKE</td><td>7</td><td>Proposed</td></tr>
+<tr><td>CADR-B2-08</td><td>Device-policy signing: ECDSA P-256 to Ed25519 with HSM custody</td><td>8</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-09</td><td>Retirement of legacy TLS listeners at NexaEdge</td><td>9</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-10</td><td>Legacy credential retirement and pepper custody</td><td>10</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-11</td><td>Device key generation in the secure element</td><td>11</td><td>Proposed</td></tr>
+<tr><td>CADR-B2-12</td><td>Release signing: runner-held key to identity-bound signing</td><td>12</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-13</td><td>Crypto misuse detection as a release gate</td><td>13</td><td>Accepted</td></tr>
+<tr><td>CADR-B2-14</td><td>Residual-risk acceptance for the legacy locker fleet</td><td>14</td><td>Proposed</td></tr>
+</tbody></table></div>
+
+<div class="cadr" id="cadr-b2-02">
+  <div class="cadr-head"><span class="id">CADR-B2-02</span><span class="title">Nonce strategy for payments-svc card-token encryption</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>payments-svc builds AES-256-GCM nonces from a pod-ordinal prefix and an in-memory counter. GL-02 proved that ordinals can collide during scaling, producing repeated (key, nonce) pairs. Under GCM this exposes plaintext relations and the authentication subkey for the affected key.</dd>
+    <dt>Requirements</dt><dd><ul><li>No (key, nonce) repetition under restarts, scaling, failover or region DR.</li><li>No coordination service on the hot path; p99 encryption latency under 1 ms.</li><li>Stay within NIST SP 800-38D invocation limits per key.</li><li>Deterministic encryption available for the token-lookup index without nonce risk.</li><li>Key rotation possible without downtime; ciphertexts self-describe key and algorithm.</li></ul></dd>
+    <dt>Threat model</dt><dd>Attacker can read stored ciphertexts (database or backup exposure) and may submit chosen plaintexts through normal checkout flows. Attacker cannot read keys from NexaKMS. In scope: accidental nonce repetition caused by infrastructure behaviour, which is more likely than deliberate attack.</dd>
+    <dt>Options considered</dt><dd><ul><li><b>A.</b> Keep counters, coordinate prefixes via a lease service — fragile; a lease bug recreates GL-02.</li><li><b>B.</b> Random 96-bit nonces with a per-key message budget and automatic rotation.</li><li><b>C.</b> XChaCha20-Poly1305 with 192-bit random nonces — safe margins, but not FIPS-approved, conflicting with Book 3's PCI/FIPS posture.</li><li><b>D.</b> AES-GCM-SIV (RFC 8452) everywhere — nonce-misuse resistant, but leaks equality of identical messages under a repeated nonce and has thinner library support in some stacks.</li><li><b>E.</b> Per-record key derived with HKDF from a master key and a random 256-bit salt, nonce fixed — sound but adds a derivation per operation.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>B removes coordination but makes uniqueness probabilistic: the operational limit is 2<sup>32</sup> invocations per key with random 96-bit nonces (SP 800-38D), which the rotation policy enforces with a large margin. D tolerates accidental repetition, at the cost of revealing that two identical plaintexts were encrypted under the same nonce, which is acceptable only for the deterministic index path where equality is the purpose.</dd>
+    <dt>Chosen architecture</dt><dd><b>B for card-token storage, D for the lookup index.</b> Nonces are generated inside a NexaCrypt wrapper that exposes no nonce parameter. Data keys are rotated every 2<sup>28</sup> encryptions or 30 days, whichever comes first. The envelope header records version, algorithm and key ID. The key that experienced the repetition is retired and all its ciphertexts re-encrypted. <span class="tag rec">Author recommendation</span></dd>
+    <dt>Implementation approach</dt><dd>Python and Go wrappers using pyca/cryptography <code>AESGCM</code> and Go <code>crypto/cipher</code> with <code>crypto/rand</code>; Rust <code>aes-gcm-siv</code> for the index path; usage counter persisted per key in NexaKMS metadata; re-encryption job with progress telemetry.</dd>
+    <dt>Validation criteria</dt><dd><ul><li>Property test: 10<sup>7</sup> encryptions across 20 simulated pods produce no duplicate nonce per key.</li><li>Static rule: no call site may pass a nonce to the AEAD primitive outside the wrapper.</li><li>Detective control: nightly duplicate (key_id, nonce) query returns zero rows; any row pages the on-call engineer.</li><li>Retest of LAB-B2-02 against fixed images shows no repetition after forced scaling events.</li></ul></dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc processing">Processing</span><span class="lc storage">Storage</span><span class="lc migration">Migration</span></dd>
+  </dl>
+</div>
+
+<div class="cadr" id="cadr-b2-06">
+  <div class="cadr-head"><span class="id">CADR-B2-06</span><span class="title">Token verification contract for NexaEdge and services</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>GL-06 showed a NexaEdge plugin passing the token's own <code>alg</code> header to the verification library, with an RSA public key as the only configured key material. Several services also re-implemented verification with different claim checks. Verification behaviour must be uniform, explicit and independent of attacker-controlled headers.</dd>
+    <dt>Requirements</dt><dd><ul><li>Algorithms are fixed per issuer by configuration; tokens cannot select them.</li><li>Keys come only from the configured issuer's JWKS over TLS; <code>jku</code>, <code>x5u</code> and embedded <code>jwk</code> headers are ignored.</li><li>Key type must match algorithm family; a key is never usable for two algorithms.</li><li>Mandatory claims: <code>iss</code>, <code>aud</code>, <code>exp</code>, <code>iat</code>, <code>sub</code>; <code>nbf</code> honoured when present; leeway ≤ 30 s; <code>typ</code> = <code>at+jwt</code> for access tokens (RFC 9068).</li><li>One external error; internal reason codes for telemetry.</li></ul></dd>
+    <dt>Threat model</dt><dd>Attacker can obtain public keys and valid tokens for their own account, craft arbitrary tokens, and send them to any NexaEdge route. Attacker cannot read signing keys held in NexaKMS. Insider risk: a service team adding a permissive verifier.</dd>
+    <dt>Options considered</dt><dd><ul><li><b>A.</b> Patch the plugin to pin RS256 only.</li><li><b>B.</b> Shared verifier library per language with a common config schema, used by edge and services.</li><li><b>C.</b> Edge-only verification, services trust edge headers.</li><li><b>D.</b> Opaque tokens with introspection for all calls.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>A fixes GL-06 but not the class. C concentrates risk and makes any edge bypass total (the kill chain in Fig 6.3). D removes local verification bugs but adds latency and an availability dependency. B costs library maintenance across three languages but gives one tested contract.</dd>
+    <dt>Chosen architecture</dt><dd><b>B</b>, plus re-verification at sensitive services (payments-svc, partner-integration-svc) and introspection for payout-changing operations. Issuers sign with RS256 today and EdDSA once all verifiers support it; the allowlist is per issuer and changes only through reviewed config. <span class="tag prop">Proposed architecture</span></dd>
+    <dt>Implementation approach</dt><dd>PyJWT 2.x with <code>PyJWKClient</code>; golang-jwt/jwt v5 with <code>WithValidMethods</code>, <code>WithIssuer</code>, <code>WithAudience</code>, <code>WithExpirationRequired</code>; Rust <code>jsonwebtoken</code> with <code>Validation::new(Algorithm::RS256)</code>. JWKS cache with bounded lifetime and refresh throttling on unknown <code>kid</code>. Semgrep rules block direct use of the underlying libraries outside the shared package.</dd>
+    <dt>Validation criteria</dt><dd><ul><li>Shared negative suite (none, HS256 with public key bytes, unknown kid, foreign issuer, expired, wrong audience, missing exp, wrong typ) passes identically in all three languages.</li><li>Semgrep gate active in all repositories; zero suppressions without security sign-off.</li><li>Dashboard of rejections by reason; alert on any <code>alg_not_allowed</code> outside the test tenant.</li><li>LAB-B2-06 retest passes.</li></ul></dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc transmission">Transmission</span><span class="lc processing">Processing</span><span class="lc sharing">Sharing</span></dd>
+  </dl>
+</div>
+
+<h2 id="sample">Sample walkthrough (draft manuscript excerpt): GL-06 "Glass key"</h2>
+<p class="small muted">Draft excerpt from Chapter 6, written in the manuscript voice and following the nine-stage teaching model. All activity takes place in NexaSphere CryptoRange under the Glass Lantern rules of engagement.</p>
+
+<div class="tabs stepper">
+<div class="tab-buttons"><button>Scenario</button><button>Architecture</button><button>Threat</button><button>Investigation</button><button>Exploit</button><button>Root cause</button><button>Secure design</button><button>Implementation</button><button>Validation</button></div>
+
+<div class="tab-panel">
+<h3>1 · Scenario</h3>
+<p>Week three of Operation Glass Lantern. NexaSphere is onboarding a logistics partner whose batch system cannot handle asymmetric signatures, and someone, years ago, solved a similar problem by teaching a NexaEdge plugin to accept HMAC-signed tokens from a "legacy batch issuer". The plugin was later reused for NexaID access tokens, which are RSA-signed. Nobody removed the HMAC branch. Nobody had a reason to look.</p>
+<p>Lena Kowalski's brief for the week is narrow: <em>verify that every token verifier in front of payments and partner operations accepts only what its issuer can produce</em>. The business requirement behind it is equally narrow. Partner administrators can change payout bank accounts through NexaPartner Hub; that call carries a NexaID access token through NexaEdge to partner-integration-svc. If a token can be forged, money moves.</p>
+<p>Lena's apprentice, <b>Kabir Sethi</b>, joined the red team from the developer cohort Priya mentored in Book 1. He writes the first line in the finding log: <code>GL-06 · NexaEdge token plugin · suspected algorithm agility</code>. He does not yet know whether it is real.</p>
+</div>
+
+<div class="tab-panel">
+<h3>2 · Architecture</h3>
+<p>The relevant slice of the CryptoRange is small. identity-svc signs access tokens with an RSA-2048 key held in lab NexaKMS and publishes the public key in a JWKS document at <code>/.well-known/jwks.json</code>. NexaEdge validates each token, then forwards the request with identity headers (<code>X-Nexa-Sub</code>, <code>X-Nexa-Scope</code>) to the service. partner-integration-svc trusts those headers. That last fact matters later: it means the edge verifier is the only cryptographic control between a token and a payout change.</p>
+<figure class="fig" id="fig-6-2">
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="t62"><title id="t62">Hardened token verifier decision flow with rejection reasons</title>
+<defs>
+  <marker id="b2v-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  <marker id="b2v-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  <marker id="b2v-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+</defs>
+<rect class="d-box" x="10" y="60" width="110" height="56" rx="8"/><text class="d-text" x="65" y="85" text-anchor="middle">Token</text><text class="d-small" x="65" y="101" text-anchor="middle">untrusted</text>
+<rect class="d-box key" x="150" y="60" width="140" height="56" rx="8" data-tip="Header alg must be in the issuer's configured allowlist; the token never selects."/><text class="d-text" x="220" y="85" text-anchor="middle">alg ∈ allowlist?</text><text class="d-small" x="220" y="101" text-anchor="middle">per issuer config</text>
+<rect class="d-box key" x="320" y="60" width="140" height="56" rx="8" data-tip="jku, x5u and embedded jwk are never used to find keys."/><text class="d-text" x="390" y="85" text-anchor="middle">no jku/x5u/jwk</text><text class="d-small" x="390" y="101" text-anchor="middle">typ = at+jwt</text>
+<rect class="d-box key" x="490" y="60" width="140" height="56" rx="8" data-tip="kid is looked up only in the issuer's JWKS cache; unknown kid triggers a throttled refresh."/><text class="d-text" x="560" y="85" text-anchor="middle">kid → JWKS key</text><text class="d-small" x="560" y="101" text-anchor="middle">trusted source only</text>
+<rect class="d-box key" x="660" y="60" width="140" height="56" rx="8" data-tip="An RSA key can only verify RS-family algorithms; never used as an HMAC secret."/><text class="d-text" x="730" y="85" text-anchor="middle">key type = alg</text><text class="d-small" x="730" y="101" text-anchor="middle">RSA ⇒ RS256</text>
+<rect class="d-box good" x="830" y="60" width="120" height="56" rx="8"/><text class="d-text" x="890" y="85" text-anchor="middle">signature</text><text class="d-small" x="890" y="101" text-anchor="middle">then claims</text>
+<path class="d-flow" d="M120,88 L148,88" marker-end="url(#b2v-arr)"/><path class="d-flow" d="M290,88 L318,88" marker-end="url(#b2v-arr)"/><path class="d-flow" d="M460,88 L488,88" marker-end="url(#b2v-arr)"/><path class="d-flow" d="M630,88 L658,88" marker-end="url(#b2v-arr)"/><path class="d-flow" d="M800,88 L828,88" marker-end="url(#b2v-arr)"/>
+<path class="d-attack" d="M220,116 L220,190" marker-end="url(#b2v-atk)"/><text class="d-attack-text" x="220" y="206" text-anchor="middle">alg_not_allowed</text>
+<path class="d-attack" d="M390,116 L390,190" marker-end="url(#b2v-atk)"/><text class="d-attack-text" x="390" y="206" text-anchor="middle">forbidden_header</text>
+<path class="d-attack" d="M560,116 L560,190" marker-end="url(#b2v-atk)"/><text class="d-attack-text" x="560" y="206" text-anchor="middle">unknown_kid</text>
+<path class="d-attack" d="M730,116 L730,190" marker-end="url(#b2v-atk)"/><text class="d-attack-text" x="730" y="206" text-anchor="middle">key_type_mismatch</text>
+<path class="d-attack" d="M890,116 L890,190" marker-end="url(#b2v-atk)"/><text class="d-attack-text" x="890" y="206" text-anchor="middle">bad_sig / expired / aud</text>
+<rect class="d-zone" x="150" y="230" width="800" height="70" rx="10"/>
+<text class="d-text" x="550" y="258" text-anchor="middle">All rejections → one external response: 401 invalid_token</text>
+<text class="d-small" x="550" y="278" text-anchor="middle">internal reason code → token_reject_total{issuer, reason} → SIEM</text>
+<path class="d-okflow" d="M890,30 L890,58" marker-end="url(#b2v-ok)"/><text class="d-ok-text" x="880" y="24" text-anchor="end">accept → forward with verified claims</text>
+</svg>
+<figcaption><span class="fig-num">Figure 6.2</span> The hardened verifier. Every check before the signature uses only issuer configuration and trusted key material; each failure has an internal reason code but a single external response.</figcaption>
+</figure>
+<p class="fig-discussion">Read the figure left to right as a series of questions the verifier answers <em>from its own configuration</em>. The token is consulted only as data to be checked, never as an instruction about how to check it.</p>
+</div>
+
+<div class="tab-panel">
+<h3>3 · Threat</h3>
+<p>The threat model is ordinary, which is what makes the finding serious. The adversary is anyone who can reach NexaEdge: a customer, a partner employee, an attacker with a stolen low-privilege account. They can read the JWKS (it is public by design), obtain valid tokens for their own identity, and send arbitrary bytes as a bearer token. They cannot read keys from NexaKMS.</p>
+<p>Against that adversary, a correct verifier offers one guarantee: <em>a token is accepted only if it was produced by the holder of the issuer's private key</em>. The question for Glass Lantern is whether any configuration or code path lets an attacker satisfy the verifier using only public information. RFC 8725 names the hazard directly: libraries and applications must not let the token's header choose the algorithm, and must ensure each key is used with exactly one algorithm. <span class="tag est">Established practice</span></p>
+<div class="table-wrap"><table>
+<thead><tr><th>Asset</th><th>Threat</th><th>Control expected</th></tr></thead>
+<tbody>
+<tr><td>Partner admin identity</td><td>Spoofing via forged token</td><td>Signature with pinned algorithm and bound key</td></tr>
+<tr><td>Payout account</td><td>Tampering via spoofed admin</td><td>Scope check, step-up, ledger-side alert</td></tr>
+<tr><td>Verifier</td><td>Algorithm or key confusion</td><td>Allowlist per issuer; key-type binding</td></tr>
+<tr><td>JWKS</td><td>Key injection via header URLs</td><td>Ignore jku/x5u/jwk; fixed JWKS URL over TLS</td></tr>
+</tbody></table></div>
+</div>
+
+<div class="tab-panel">
+<h3>4 · Investigation</h3>
+<p>Kabir starts where the evidence is cheapest: the source. The plugin's repository is mirrored into the range. A search for code that reads <code>alg</code> from a parsed header returns one hit in a file called <code>legacy_verify.go</code>. The function receives the raw token and a single <code>issuerKey []byte</code> from configuration. For NexaID, that configuration value is the PEM text of the RSA public key.</p>
+<p>The essential part, trimmed for recognition rather than reuse, looks like this:</p>
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>Vulnerable pattern reproduced from the CryptoRange replica so that reviewers can recognize it. Do not copy.</p></div>
+<pre><code class="language-go">// legacy_verify.go (CryptoRange replica) — VULNERABLE
+switch hdr.Alg {                       // value chosen by the token
+case "RS256":
+    pub, err := parseRSAPublicKey(issuerKey)
+    if err != nil { return nil, err }
+    err = rsa.VerifyPKCS1v15(pub, crypto.SHA256, digest[:], sig)
+    if err != nil { return nil, errInvalid }
+case "HS256":                          // added for the legacy batch issuer
+    mac := hmac.New(sha256.New, issuerKey) // same config value: PEM bytes
+    mac.Write(signingInput)
+    if !hmac.Equal(mac.Sum(nil), sig) { return nil, errInvalid }
+default:
+    return nil, errInvalid
+}</code></pre>
+<p>Kabir notices something an experienced reviewer would also flag: the HMAC comparison is constant-time, and the RSA path uses the correct API. Each branch, read on its own, is fine. The defect lives in the <code>switch</code> statement: the token picks the branch, and both branches use the same key material. Lena asks him to state the hypothesis precisely before touching the range: <em>"If the HS256 branch runs with the public-key PEM as its secret, then anyone who can download the JWKS can compute a valid MAC."</em></p>
+</div>
+
+<div class="tab-panel">
+<h3>5 · Exploit (lab confirmation)</h3>
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>Performed only against the CryptoRange replica, using lab keys and the instructor-provided test-token set. The book does not include token-forging tooling.</p></div>
+<p>Confirmation needs only one request. The lab's test-token set contains a token for the synthetic identity <code>partner-admin-07</code> whose header declares <code>HS256</code> and whose MAC was computed with the replica's published public-key PEM, byte for byte, as the HMAC secret. Lena sends it to the replica route that changes a payout destination. The plugin follows the token into the HS256 branch, computes the same MAC from the same public bytes, and accepts. partner-integration-svc receives <code>X-Nexa-Sub: partner-admin-07</code> and changes the synthetic payout account.</p>
+<p>Two control requests complete the evidence: the same token with one byte of the MAC altered is rejected (so the branch really is verifying), and a token declaring <code>none</code> is rejected by the <code>default</code> case (so this is algorithm confusion, not a missing signature check). Lena records the three requests, the responses and the resulting ledger row in the sealed evidence store, and stops. The finding is proved; nothing further is needed.</p>
+<p>Severity is rated critical: no privileges required, network-reachable, complete integrity loss for any identity the attacker names. The business impact statement in the ticket reads simply: <em>"Anyone with internet access to NexaEdge could act as any partner administrator, including redirecting payouts."</em></p>
+</div>
+
+<div class="tab-panel">
+<h3>6 · Root cause</h3>
+<p>Lena and Priya refuse the first proposed fix, "delete the HS256 case", because it treats the symptom. They write down three root causes instead:</p>
+<ol>
+<li><b>The token chose the algorithm.</b> Verification policy was read from attacker-controlled input. This is the class RFC 8725 §2.1 and §3.1 describe.</li>
+<li><b>Key material was untyped.</b> A single <code>[]byte</code> served as both an RSA public key and an HMAC secret. Had the key been parsed into an <code>*rsa.PublicKey</code> once, at configuration time, the HMAC branch could not have used it. Libraries such as PyJWT now refuse PEM public keys as HMAC secrets for precisely this reason (compare CVE-2022-29217). <span class="tag hist">Historical</span></li>
+<li><b>Single point of trust.</b> Downstream services trusted edge-injected identity headers, so one verifier defect became complete impact (Figure 6.3).</li>
+</ol>
+<p>The pattern is old. Tim McLean's 2015 survey of JWT libraries reported both <code>alg:none</code> acceptance and RSA/HMAC confusion across multiple implementations, and CVE-2015-9235 records the node <code>jsonwebtoken</code> instance. NexaSphere did not reuse a vulnerable library; it rebuilt the vulnerability by hand.</p>
+</div>
+
+<div class="tab-panel">
+<h3>7 · Secure design</h3>
+<p>Priya's remediation is recorded as <a href="#cadr-b2-06">CADR-B2-06</a>. Its design rules are short enough to put on a card above every reviewer's desk: <span class="tag rec">Author recommendation</span></p>
+<ul>
+<li><b>Configuration decides, the token is checked.</b> Each issuer has an explicit allowlist (today <code>RS256</code>), a fixed JWKS URL and an expected audience.</li>
+<li><b>Typed keys.</b> Keys are parsed once into typed public keys from the JWKS; a key carries the algorithm family it may be used with.</li>
+<li><b>No key discovery from the token.</b> <code>jku</code>, <code>x5u</code> and embedded <code>jwk</code> are rejected; <code>kid</code> is a lookup hint into the trusted set, nothing more.</li>
+<li><b>Claims are mandatory.</b> <code>iss</code>, <code>aud</code>, <code>exp</code>, <code>iat</code>, <code>sub</code>, and <code>typ</code> = <code>at+jwt</code> for access tokens (RFC 9068).</li>
+<li><b>One shared verifier per language</b>, the same negative test suite for all three, and re-verification at payments and partner services.</li>
+<li><b>Uniform failure, rich telemetry.</b> One external 401; an internal reason code counted per issuer.</li>
+</ul>
+<div class="callout prod"><span class="ct">Production guidance</span><p>Plan algorithm migration explicitly. When identity-svc moves to EdDSA, publish the new key under a new <code>kid</code>, add <code>EdDSA</code> to the allowlist for that issuer, keep both keys verifiable for the maximum token lifetime, then remove RS256. Never solve migration by accepting "whatever the token says".</p></div>
+</div>
+
+<div class="tab-panel">
+<h3>8 · Implementation</h3>
+<p>The three verifiers implement the same contract with each language's maintained library. Note how little code the safe version needs: the libraries already support pinning; the defect came from bypassing them.</p>
+<div class="tabs">
+<div class="tab-buttons"><button>Python (PyJWT 2.x)</button><button>Go (golang-jwt v5)</button><button>Rust (jsonwebtoken)</button><button>Semgrep rules</button></div>
+<div class="tab-panel">
+<pre><code class="language-python">from dataclasses import dataclass
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
+
+
+class TokenRejected(Exception):
+    """Single external error; .reason is for telemetry only."""
+    def __init__(self, reason: str) -&gt; None:
+        super().__init__("invalid_token")
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class IssuerPolicy:
+    issuer: str
+    audience: str
+    jwks_url: str
+    algorithms: tuple[str, ...] = ("RS256",)
+
+
+class NexaVerifier:
+    def __init__(self, policy: IssuerPolicy) -&gt; None:
+        self._p = policy
+        # Keys come only from the configured JWKS URL (HTTPS), cached for 5 minutes.
+        self._jwks = jwt.PyJWKClient(policy.jwks_url, cache_keys=True, lifespan=300, timeout=5)
+
+    def verify(self, token: str) -&gt; dict:
+        try:
+            header = jwt.get_unverified_header(token)   # read as data, never as policy
+        except jwt.DecodeError:
+            raise TokenRejected("malformed")
+        if header.get("alg") not in self._p.algorithms:
+            raise TokenRejected("alg_not_allowed")
+        if {"jku", "x5u", "jwk"} &amp; header.keys():
+            raise TokenRejected("forbidden_header")
+        if header.get("typ") not in ("at+jwt", "application/at+jwt"):
+            raise TokenRejected("wrong_typ")
+        try:
+            signing_key = self._jwks.get_signing_key_from_jwt(token)
+        except jwt.PyJWKClientError:
+            raise TokenRejected("unknown_kid")
+        if not isinstance(signing_key.key, RSAPublicKey):   # key type bound to RS256
+            raise TokenRejected("key_type_mismatch")
+        try:
+            return jwt.decode(
+                token,
+                key=signing_key.key,
+                algorithms=list(self._p.algorithms),       # pinned, not from header
+                audience=self._p.audience,
+                issuer=self._p.issuer,
+                leeway=30,
+                options={"require": ["exp", "iat", "iss", "aud", "sub"]},
+            )
+        except jwt.ExpiredSignatureError:
+            raise TokenRejected("expired")
+        except jwt.InvalidTokenError:
+            raise TokenRejected("invalid")</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">package tokenverify
+
+import (
+	"crypto/rsa"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+// KeySet returns typed RSA keys parsed once from the issuer's JWKS.
+type KeySet interface {
+	RSAKey(kid string) (*rsa.PublicKey, bool)
+}
+
+var ErrInvalidToken = errors.New("invalid_token")
+
+type Verifier struct {
+	keys   KeySet
+	parser *jwt.Parser
+}
+
+func New(keys KeySet, issuer, audience string) *Verifier {
+	return &amp;Verifier{
+		keys: keys,
+		parser: jwt.NewParser(
+			jwt.WithValidMethods([]string{jwt.SigningMethodRS256.Alg()}), // pinned
+			jwt.WithIssuer(issuer),
+			jwt.WithAudience(audience),
+			jwt.WithExpirationRequired(),
+			jwt.WithIssuedAt(),
+			jwt.WithLeeway(30*time.Second),
+		),
+	}
+}
+
+func (v *Verifier) Verify(raw string) (*jwt.RegisteredClaims, error) {
+	claims := &amp;jwt.RegisteredClaims{}
+	_, err := v.parser.ParseWithClaims(raw, claims, func(t *jwt.Token) (any, error) {
+		// Defense in depth: even if the allowlist were misconfigured,
+		// an RSA key is only ever returned for an RSA signing method.
+		if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
+			return nil, fmt.Errorf("key_type_mismatch")
+		}
+		kid, ok := t.Header["kid"].(string)
+		if !ok || kid == "" {
+			return nil, fmt.Errorf("missing_kid")
+		}
+		key, ok := v.keys.RSAKey(kid)
+		if !ok {
+			return nil, fmt.Errorf("unknown_kid")
+		}
+		return key, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+	}
+	if claims.Subject == "" {
+		return nil, fmt.Errorf("%w: missing sub", ErrInvalidToken)
+	}
+	return claims, nil
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">use std::collections::HashMap;
+
+use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+pub struct Claims {
+    pub sub: String,
+    pub iss: String,
+    pub exp: u64,
+    pub iat: u64, // required by serde: missing iat fails deserialization
+}
+
+#[derive(Debug)]
+pub enum Reject {
+    Malformed,
+    AlgNotAllowed,
+    UnknownKid,
+    Invalid(jsonwebtoken::errors::Error),
+}
+
+pub struct Verifier {
+    keys: HashMap&lt;String, DecodingKey&gt;, // built with DecodingKey::from_rsa_components(n, e)
+    validation: Validation,
+}
+
+impl Verifier {
+    pub fn new(keys: HashMap&lt;String, DecodingKey&gt;, issuer: &amp;str, audience: &amp;str) -&gt; Self {
+        let mut v = Validation::new(Algorithm::RS256); // algorithms = [RS256] only
+        v.set_issuer(&amp;[issuer]);
+        v.set_audience(&amp;[audience]);
+        v.set_required_spec_claims(&amp;["exp", "iss", "aud", "sub"]);
+        v.leeway = 30;
+        Self { keys, validation: v }
+    }
+
+    pub fn verify(&amp;self, token: &amp;str) -&gt; Result&lt;Claims, Reject&gt; {
+        let header = decode_header(token).map_err(|_| Reject::Malformed)?;
+        if header.alg != Algorithm::RS256 {
+            return Err(Reject::AlgNotAllowed);
+        }
+        let kid = header.kid.ok_or(Reject::UnknownKid)?;
+        let key = self.keys.get(&amp;kid).ok_or(Reject::UnknownKid)?;
+        decode::&lt;Claims&gt;(token, key, &amp;self.validation)
+            .map(|data| data.claims)
+            .map_err(Reject::Invalid)
+    }
+}</code></pre>
+<p class="small muted">Written against the jsonwebtoken 9.x API. Later major versions require selecting a cryptographic backend through Cargo features; check the release notes for the version you pin.</p>
+</div>
+<div class="tab-panel">
+<pre><code class="language-yaml">rules:
+  - id: nexa-jwt-alg-from-token-header
+    languages: [python]
+    severity: ERROR
+    message: &gt;-
+      JWT algorithms are derived from the token's own header. Pin algorithms per
+      issuer (RFC 8725 section 3.1) and use the shared NexaVerifier (CADR-B2-06).
+    pattern-either:
+      - pattern: jwt.decode(..., algorithms=[jwt.get_unverified_header(...)["alg"]], ...)
+      - pattern: |
+          $H = jwt.get_unverified_header(...)
+          ...
+          jwt.decode(..., algorithms=[$H["alg"]], ...)
+      - pattern: |
+          $H = jwt.get_unverified_header(...)
+          ...
+          jwt.decode(..., algorithms=$H["alg"], ...)
+
+  - id: nexa-jwt-signature-verification-disabled
+    languages: [python]
+    severity: ERROR
+    message: JWT signature verification is disabled.
+    pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+
+  - id: nexa-go-jwt-parse-without-pinned-methods
+    languages: [go]
+    severity: ERROR
+    message: &gt;-
+      jwt.Parse/ParseWithClaims called without parser options; algorithms are not
+      pinned. Use tokenverify.New (CADR-B2-06).
+    pattern-either:
+      - pattern: jwt.Parse($TOKEN, $KEYFUNC)
+      - pattern: jwt.ParseWithClaims($TOKEN, $CLAIMS, $KEYFUNC)
+
+  - id: nexa-go-handrolled-jws-dispatch
+    languages: [go]
+    severity: WARNING
+    message: Hand-rolled dispatch on a token's alg header; use the shared verifier.
+    pattern: |
+      switch $HDR.Alg {
+      case "HS256":
+        ...
+      }</code></pre>
+</div>
+</div>
+<div class="callout prod"><span class="ct">Production guidance</span><p>Keep the JWKS client behind a refresh throttle: an unknown <code>kid</code> should trigger at most one refresh per interval, otherwise attackers can turn random <code>kid</code> values into a request amplifier against identity-svc. Pin library versions and subscribe to their security advisories; verifier libraries have a long CVE history.</p></div>
+</div>
+
+<div class="tab-panel">
+<h3>9 · Validation</h3>
+<p>The fix is accepted only when four kinds of evidence exist. <span class="tag est">Established practice</span></p>
+<p><b>Negative tests.</b> The lab's instructor tooling generates a fixture set; each verifier must produce the expected reason code. The same table drives the Python, Go and Rust suites.</p>
+<pre><code class="language-python">import pytest
+
+GLASS_LANTERN_VECTORS = [
+    ("valid_rs256.jwt",        None),
+    ("alg_none.jwt",           "alg_not_allowed"),
+    ("hs256_public_pem.jwt",   "alg_not_allowed"),   # the GL-06 token
+    ("embedded_jwk.jwt",       "forbidden_header"),
+    ("unknown_kid.jwt",        "unknown_kid"),
+    ("expired.jwt",            "expired"),
+    ("wrong_audience.jwt",     "invalid"),
+    ("foreign_issuer.jwt",     "invalid"),
+    ("missing_exp.jwt",        "invalid"),
+    ("tampered_payload.jwt",   "invalid"),
+]
+
+@pytest.mark.parametrize("fixture_name,expected", GLASS_LANTERN_VECTORS)
+def test_verifier_contract(verifier, load_fixture, fixture_name, expected):
+    token = load_fixture(fixture_name)
+    if expected is None:
+        assert verifier.verify(token)["sub"]
+    else:
+        with pytest.raises(TokenRejected) as exc:
+            verifier.verify(token)
+        assert exc.value.reason == expected
+        assert str(exc.value) == "invalid_token"   # uniform external error</code></pre>
+<p><b>Static gate.</b> The Semgrep rules run on every pull request. Kabir measures them against the monorepo: they find the original <code>legacy_verify.go</code> and two further call sites in internal tools, both migrated.</p>
+<p><b>Runtime detection.</b> Each rejection increments <code>token_reject_total{issuer,reason}</code>. A token that declares a disallowed algorithm is never an accident in production, so the alert threshold is one:</p>
+<pre><code class="language-yaml">groups:
+  - name: token-verification
+    rules:
+      - alert: JwtAlgorithmOrKeyConfusionProbe
+        expr: sum by (route, issuer) (increase(token_reject_total{reason=~"alg_not_allowed|forbidden_header|key_type_mismatch"}[10m])) &gt; 0
+        labels:
+          severity: page
+        annotations:
+          summary: "Token with disallowed algorithm or key header at {{ $labels.route }}"
+          runbook: "GL-06 / CADR-B2-06"</code></pre>
+<p><b>Retest.</b> Lena replays the three evidence requests against the fixed images: the GL-06 token now returns 401, the alert fires within the evaluation interval, and the payout route additionally demands step-up authentication. The finding closes with evidence attached.</p>
+<div class="callout author"><span class="ct">What the reader should take away</span><p>The vulnerable code contained no bad primitive and no bad comparison. It contained a decision made in the wrong place. In review, ask of every verifier: <em>which of its inputs come from the attacker, and does any of them choose the algorithm or the key?</em></p></div>
+</div>
+</div>
+
+<h2 id="projects">Engineering projects &amp; capstone</h2>
+<div class="grid">
+  <div class="card"><h4>P1 · NexaCrypt AEAD wrapper</h4><p>A misuse-resistant AEAD wrapper in Go and Python: internal nonce generation, per-key usage budget, versioned envelope, key-ID header. <b>Deliverables:</b> library, property tests, duplicate-nonce detector, CADR. (Ch 2–3)</p></div>
+  <div class="card"><h4>P2 · Shared token verifier</h4><p>The CADR-B2-06 verifier in Python, Go and Rust with one shared negative-vector suite and a JWKS cache with refresh throttling. <b>Deliverables:</b> three packages, fixture set, CI matrix, dashboard. (Ch 6)</p></div>
+  <div class="card"><h4>P3 · Constant-time test harness</h4><p>A dudect-style leakage test runner usable in CI for C, Go and Rust functions handling secrets. <b>Deliverables:</b> harness, baseline report, documented false-positive behaviour. (Ch 5)</p></div>
+  <div class="card"><h4>P4 · Key-inventory auditor</h4><p>Scan certificates, JWKS and SSH keys: batch-GCD for shared primes, ROCA fingerprinting, Debian weak-key blocklist, duplicate public keys, deprecated algorithms; emit CycloneDX CBOM. <b>Deliverables:</b> CLI, CBOM output, CI gate. (Ch 7, 8, 11, 13)</p></div>
+  <div class="card"><h4>P5 · nexa-crypto-rules</h4><p>A Semgrep/CodeQL rule pack built from all GL findings, with tests for every rule and measured precision on a clean baseline. <b>Deliverables:</b> rule pack, test corpus, precision report. (Ch 13)</p></div>
+</div>
+<h3 id="capstone" class="toc">Capstone: Glass Lantern purple-team report</h3>
+<p>Readers retest the full CryptoRange on fixed images and produce the report Lena presents to Grace Liu in Chapter 14.</p>
+<ul class="checklist" data-key="b2-capstone">
+  <li><label><input type="checkbox"> Rules of engagement signed and attached; scope matches the range inventory.</label></li>
+  <li><label><input type="checkbox"> Every GL finding has evidence, CVSS v4.0 score and a one-sentence business impact.</label></li>
+  <li><label><input type="checkbox"> Every finding names its root cause, not only its symptom.</label></li>
+  <li><label><input type="checkbox"> Every finding has a merged fix with a regression test that fails on the vulnerable version.</label></li>
+  <li><label><input type="checkbox"> Every finding has at least one detective control, demonstrated firing in the range.</label></li>
+  <li><label><input type="checkbox"> Kill-chain figure for the two highest-impact findings, with control points.</label></li>
+  <li><label><input type="checkbox"> Root-cause themes identified and mapped to programme-level actions.</label></li>
+  <li><label><input type="checkbox"> Remediation roadmap with owners, dates and dependencies.</label></li>
+  <li><label><input type="checkbox"> Detection-coverage heat map with explicit gaps.</label></li>
+  <li><label><input type="checkbox"> Residual-risk register with CISO decision fields.</label></li>
+  <li><label><input type="checkbox"> Recovered lab key material destroyed and destruction recorded.</label></li>
+  <li><label><input type="checkbox"> Any upstream library defects routed through coordinated disclosure.</label></li>
+</ul>
+
+<h2 id="check">Knowledge check</h2>
+<div class="quiz-set">
+  <div class="quiz" data-answer="c"><p class="q">payments-svc repeats one AES-GCM nonce under the same key for two messages. What is the correct remediation?</p><div class="opts">
+    <button class="opt" data-opt="a">Fix the nonce generator; existing ciphertexts are unaffected.</button>
+    <button class="opt" data-opt="b">Switch the tag length from 128 to 96 bits.</button>
+    <button class="opt" data-opt="c">Fix the generator, retire the affected key, and re-encrypt its data.</button>
+    <button class="opt" data-opt="d">Add a second layer of AES-CBC encryption.</button></div>
+    <p class="explain">Repetition exposes the plaintext XOR relation and lets the GHASH key H be recovered, which undermines integrity for every message under that key. The key must be retired, not just the generator fixed.</p></div>
+  <div class="quiz" data-answer="b"><p class="q">Which change removes a CBC padding oracle most robustly?</p><div class="opts">
+    <button class="opt" data-opt="a">Return the same error text for padding and parsing failures.</button>
+    <button class="opt" data-opt="b">Move to an AEAD envelope that verifies the tag before any other processing.</button>
+    <button class="opt" data-opt="c">Rate-limit decryption requests per IP.</button>
+    <button class="opt" data-opt="d">Switch from PKCS#7 to ANSI X.923 padding.</button></div>
+    <p class="explain">Uniform errors still leave timing (Lucky Thirteen). Verifying integrity over the whole ciphertext first removes the oracle structurally; rate limiting is a useful extra layer, not the fix.</p></div>
+  <div class="quiz" data-answer="d"><p class="q">In GL-06, which design rule would have prevented the finding even if the HS256 branch had remained?</p><div class="opts">
+    <button class="opt" data-opt="a">Using constant-time HMAC comparison.</button>
+    <button class="opt" data-opt="b">Increasing the RSA key to 4096 bits.</button>
+    <button class="opt" data-opt="c">Shortening token lifetime to 5 minutes.</button>
+    <button class="opt" data-opt="d">Binding the issuer key to one typed algorithm family, so an RSA public key can never be an HMAC secret.</button></div>
+    <p class="explain">The comparison was already constant-time and key size is irrelevant. Typed keys bound to one algorithm (RFC 8725) make the confusion impossible.</p></div>
+  <div class="quiz" data-answer="a"><p class="q">Why is <code>sha256(secret + message)</code> unsafe as a MAC?</p><div class="opts">
+    <button class="opt" data-opt="a">The digest is the hash's internal state, so an attacker can append data and compute a valid digest without the secret.</button>
+    <button class="opt" data-opt="b">SHA-256 has known practical collisions.</button>
+    <button class="opt" data-opt="c">The secret is recoverable from one digest.</button>
+    <button class="opt" data-opt="d">It is unsafe only when the secret is shorter than 32 bytes.</button></div>
+    <p class="explain">Length extension exploits Merkle–Damgård structure. HMAC, SHA-3 and keyed BLAKE2 are not vulnerable.</p></div>
+  <div class="quiz" data-answer="c"><p class="q">CVE-2022-21449 ("psychic signatures") affected some Java versions because the ECDSA verifier…</p><div class="opts">
+    <button class="opt" data-opt="a">used a biased nonce during signing.</button>
+    <button class="opt" data-opt="b">accepted SHA-1 digests.</button>
+    <button class="opt" data-opt="c">accepted a signature with r = s = 0.</button>
+    <button class="opt" data-opt="d">failed to validate certificate chains.</button></div>
+    <p class="explain">The verifier did not check that r and s lie in [1, n−1]; an all-zero signature verified for any message and key. Wycheproof negative vectors catch this class.</p></div>
+  <div class="quiz" data-answer="b"><p class="q">What made the Debian OpenSSL keys (CVE-2008-0166) weak?</p><div class="opts">
+    <button class="opt" data-opt="a">A backdoored elliptic-curve constant.</button>
+    <button class="opt" data-opt="b">A patch removed entropy mixing, leaving the process ID as essentially the only varying seed input.</button>
+    <button class="opt" data-opt="c">RSA keys were generated with e = 3.</button>
+    <button class="opt" data-opt="d">Keys were stored unencrypted on disk.</button></div>
+    <p class="explain">The key space collapsed to a few tens of thousands of keys per architecture and key type, which made blocklists and fleet-wide rotation necessary.</p></div>
+  <div class="quiz" data-answer="d"><p class="q">The GL-12 signing-oracle finding is best fixed by…</p><div class="opts">
+    <button class="opt" data-opt="a">encrypting the signing key on the runner's disk.</button>
+    <button class="opt" data-opt="b">switching from RSA to ECDSA signatures.</button>
+    <button class="opt" data-opt="c">rotating the signing key monthly.</button>
+    <button class="opt" data-opt="d">controlling who can cause a signature: isolated signing bound to release-branch identity, plus admission verification.</button></div>
+    <p class="explain">The attacker never needed the key; they needed the signing step to sign for them. Authorization of the signing operation is the control.</p></div>
+</div>
+
+<h3 id="flashcards" class="toc">Flashcards</h3>
+<div class="flashcards">
+  <div class="flashcard"><div class="front">Oracle</div><div class="back">Any observable difference (error, timing, side effect) that tells an attacker something about secret-dependent processing.</div></div>
+  <div class="flashcard"><div class="front">GCM "forbidden attack"</div><div class="back">Nonce reuse under GCM lets the GHASH key H be recovered as a root of a known polynomial, enabling forgeries for that key (Joux, 2006).</div></div>
+  <div class="flashcard"><div class="front">Algorithm confusion</div><div class="back">A verifier lets the token choose the algorithm, so a public key is used as an HMAC secret or verification is skipped. Fix: pinned algorithms, typed keys.</div></div>
+  <div class="flashcard"><div class="front">Implicit rejection</div><div class="back">RSA PKCS#1 v1.5 decryption that returns a deterministic pseudo-random result on bad padding, so no conformance signal leaks.</div></div>
+  <div class="flashcard"><div class="front">Hidden Number Problem</div><div class="back">The lattice problem behind recovering an ECDSA key from many signatures with slightly biased nonces.</div></div>
+  <div class="flashcard"><div class="front">Hash shucking</div><div class="back">Attacking a wrapped legacy hash (e.g. bcrypt(sha1(pw))) by matching leaked inner hashes instead of guessing passwords.</div></div>
+  <div class="flashcard"><div class="front">Downgrade sentinel</div><div class="back">Bytes TLS 1.3 servers place in ServerHello.random when negotiating an older version, letting 1.3-capable clients detect downgrade (RFC 8446 §4.1.3).</div></div>
+  <div class="flashcard"><div class="front">Signing oracle</div><div class="back">A system that will produce valid signatures on attacker-chosen inputs without the attacker holding the key; common in over-privileged CI.</div></div>
+</div>
+
+<h3 id="widget" class="toc">Interactive: keystream reuse</h3>
+<p>The widget below reproduces the core of GL-02 in your browser with a fixed demonstration keystream. Change P2 and watch C1 ⊕ C2 reveal the plaintext relation without any key.</p>
+<div class="widget" data-widget="nonce-reuse"></div>
+
+<h2 id="dependencies">Cross-book dependencies</h2>
+<h3 id="dep-in" class="toc">Inbound: what Book 2 assumes</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>From</th><th>To (Book 2)</th><th>Assumed knowledge</th></tr></thead>
+<tbody>
+<tr><td>B1 Ch 3 Randomness, keys and nonces</td><td>Ch 2, Ch 11</td><td>CSPRNG use, nonce uniqueness contract, key generation.</td></tr>
+<tr><td>B1 Ch 4 Hashing, MACs</td><td>Ch 4</td><td>HMAC construction, constant-time comparison.</td></tr>
+<tr><td>B1 Ch 5 Symmetric encryption and AEAD</td><td>Ch 2, Ch 3</td><td>AES-GCM, ChaCha20-Poly1305, envelope formats.</td></tr>
+<tr><td>B1 Ch 6 Key exchange and public-key encryption</td><td>Ch 7</td><td>RSA-OAEP, ECDH, HPKE concepts.</td></tr>
+<tr><td>B1 Ch 7 Digital signatures</td><td>Ch 8</td><td>ECDSA, Ed25519, RFC 6979.</td></tr>
+<tr><td>B1 Ch 8 Password storage</td><td>Ch 10</td><td>Argon2id parameters, peppers, passkeys.</td></tr>
+<tr><td>B1 Ch 9–10 TLS 1.3 and PKI essentials</td><td>Ch 9</td><td>Handshake, certificate validation, trust stores.</td></tr>
+<tr><td>B1 Ch 11 Tokens, JOSE/JWT</td><td>Ch 6</td><td>JWS structure, claims, JWKS basics.</td></tr>
+<tr><td>B1 Ch 14 Testing crypto code</td><td>Ch 13</td><td>Test vectors, Wycheproof, property tests.</td></tr>
+</tbody></table></div>
+<h3 id="dep-out" class="toc">Outbound: what later books build on</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>From (Book 2)</th><th>To</th><th>What is reused</th></tr></thead>
+<tbody>
+<tr><td>Ch 2 Nonce strategy (CADR-B2-02)</td><td>B3 Ch 3, Ch 7</td><td>Envelope encryption and DEK usage budgets in NexaKMS.</td></tr>
+<tr><td>Ch 6 Token verification contract</td><td>B4 Ch 4</td><td>Gateway token exchange, DPoP and mTLS-bound tokens.</td></tr>
+<tr><td>Ch 7–8 Key-inventory auditing</td><td>B3 Ch 5, B5 Ch 2</td><td>PKI hygiene; CBOM inventory.</td></tr>
+<tr><td>Ch 9 TLS hardening and CT monitoring</td><td>B3 Ch 5, B4 Ch 2–3</td><td>Enterprise PKI operations; mesh mTLS.</td></tr>
+<tr><td>Ch 11 Device key generation (CADR-B2-11)</td><td>B4 Ch 9</td><td>IoT device identity and provisioning.</td></tr>
+<tr><td>Ch 12 Signing oracle and supply chain</td><td>B4 Ch 10, Ch 12</td><td>Firmware signing, Sigstore/SLSA architecture.</td></tr>
+<tr><td>Ch 13 Detection and rule pack</td><td>B3 Ch 13, B4 Ch 13, B5 Ch 3</td><td>Crypto operations monitoring, observability, algorithm discovery.</td></tr>
+<tr><td>Ch 14 Residual risk and key-compromise themes</td><td>B3 Ch 12–13</td><td>Governance and key-compromise response.</td></tr>
+</tbody></table></div>
+
+<h2 id="references">Standards &amp; references</h2>
+<h4>NIST</h4>
+<ul>
+<li>NIST SP 800-38A, <i>Recommendation for Block Cipher Modes of Operation</i> (2001).</li>
+<li>NIST SP 800-38D, <i>Recommendation for Block Cipher Modes of Operation: GCM and GMAC</i> (2007).</li>
+<li>NIST SP 800-52 Rev.2, <i>Guidelines for the Selection, Configuration, and Use of TLS Implementations</i> (2019).</li>
+<li>NIST SP 800-63B and SP 800-63-4 (final 2025), <i>Digital Identity Guidelines</i>.</li>
+<li>NIST SP 800-90A Rev.1, SP 800-90B, SP 800-90C (random bit generation).</li>
+<li>NIST SP 800-115, <i>Technical Guide to Information Security Testing and Assessment</i> (2008).</li>
+<li>NIST SP 800-131A Rev.2 (transitions); NIST SP 800-132 (password-based key derivation).</li>
+<li>NIST SP 800-218, <i>Secure Software Development Framework</i> v1.1 (2022).</li>
+<li>FIPS 180-4, FIPS 186-5, FIPS 197, FIPS 198-1, FIPS 202.</li>
+</ul>
+<h4>IETF</h4>
+<ul>
+<li>RFC 2104 (HMAC); RFC 5116 (AEAD interface); RFC 5280 (X.509 profile); RFC 6979 (deterministic DSA/ECDSA).</li>
+<li>RFC 6962 and RFC 9162 (Certificate Transparency); RFC 7366 (Encrypt-then-MAC for TLS); RFC 7507 (TLS Fallback SCSV); RFC 7693 (BLAKE2).</li>
+<li>RFC 7515–7519 (JWS, JWE, JWK, JWA, JWT); RFC 8725 (JWT Best Current Practices); RFC 9068 (JWT profile for OAuth 2.0 access tokens); RFC 9700 (OAuth 2.0 Security BCP, 2025).</li>
+<li>RFC 8017 (PKCS #1 v2.2); RFC 8032 (EdDSA); RFC 8439 (ChaCha20-Poly1305); RFC 8446 (TLS 1.3); RFC 8452 (AES-GCM-SIV); RFC 8659 (CAA); RFC 8996 (deprecating TLS 1.0/1.1); RFC 9106 (Argon2); RFC 9180 (HPKE).</li>
+</ul>
+<h4>ISO, OWASP, industry</h4>
+<ul>
+<li>ISO/IEC 27001:2022; ISO/IEC 29147:2018 (vulnerability disclosure); ISO/IEC 30111:2019 (vulnerability handling).</li>
+<li>OWASP ASVS 5.0 (2025); OWASP Web Security Testing Guide; OWASP Cryptographic Storage, Password Storage and Credential Stuffing Prevention Cheat Sheets.</li>
+<li>FIRST CVSS v4.0; MITRE CWE (CWE-208, CWE-327, CWE-329, CWE-330, CWE-347).</li>
+<li>CycloneDX 1.6 (CBOM); SLSA v1.0; in-toto; Sigstore; Project Wycheproof.</li>
+</ul>
+<h4>Vendor and library documentation</h4>
+<ul>
+<li>PyJWT 2.x documentation (<code>jwt.decode</code>, <code>PyJWKClient</code>); golang-jwt/jwt v5 documentation (<code>NewParser</code> options); Rust <code>jsonwebtoken</code> crate documentation.</li>
+<li>pyca/cryptography documentation (AEAD, RSA OAEP/PSS); Go <code>crypto/*</code> and <code>golang.org/x/crypto</code>; RustCrypto <code>aes-gcm</code>, <code>aes-gcm-siv</code>, <code>subtle</code>, <code>ed25519-dalek</code>; libsodium.</li>
+<li>Semgrep rule-writing documentation; GitHub CodeQL documentation.</li>
+</ul>
+<h4>Research papers and incident reports</h4>
+<ul>
+<li>Kocher, P. "Timing Attacks on Implementations of Diffie-Hellman, RSA, DSS, and Other Systems." CRYPTO 1996.</li>
+<li>Bleichenbacher, D. "Chosen Ciphertext Attacks Against Protocols Based on the RSA Encryption Standard PKCS #1." CRYPTO 1998.</li>
+<li>Vaudenay, S. "Security Flaws Induced by CBC Padding." EUROCRYPT 2002.</li>
+<li>Brumley, D. and Boneh, D. "Remote Timing Attacks are Practical." USENIX Security 2003.</li>
+<li>Joux, A. "Authentication Failures in NIST version of GCM." Public comment to NIST, 2006.</li>
+<li>Osvik, D. A., Shamir, A., Tromer, E. "Cache Attacks and Countermeasures: the Case of AES." CT-RSA 2006.</li>
+<li>Georgiev, M. et al. "The Most Dangerous Code in the World: Validating SSL Certificates in Non-Browser Software." ACM CCS 2012.</li>
+<li>Heninger, N., Durumeric, Z., Wustrow, E., Halderman, J. A. "Mining Your Ps and Qs." USENIX Security 2012.</li>
+<li>AlFardan, N. J. and Paterson, K. G. "Lucky Thirteen: Breaking the TLS and DTLS Record Protocols." IEEE S&amp;P 2013.</li>
+<li>Yarom, Y. and Falkner, K. "FLUSH+RELOAD: A High Resolution, Low Noise, L3 Cache Side-Channel Attack." USENIX Security 2014.</li>
+<li>Möller, B., Duong, T., Kotowicz, K. "This POODLE Bites: Exploiting the SSL 3.0 Fallback." 2014.</li>
+<li>Beurdouche, B. et al. "A Messy State of the Union: Taming the Composite State Machines of TLS" (FREAK). IEEE S&amp;P 2015.</li>
+<li>Adrian, D. et al. "Imperfect Forward Secrecy: How Diffie-Hellman Fails in Practice" (Logjam). ACM CCS 2015.</li>
+<li>Aviram, N. et al. "DROWN: Breaking TLS using SSLv2." USENIX Security 2016.</li>
+<li>Böck, H., Zauner, A., Devlin, S., Somorovsky, J., Jovanovic, P. "Nonce-Disrespecting Adversaries: Practical Forgery Attacks on GCM in TLS." USENIX WOOT 2016.</li>
+<li>Nemec, M. et al. "The Return of Coppersmith's Attack: Practical Factorization of Widely Used RSA Moduli" (ROCA, CVE-2017-15361). ACM CCS 2017.</li>
+<li>Vanhoef, M. and Piessens, F. "Key Reinstallation Attacks: Forcing Nonce Reuse in WPA2." ACM CCS 2017.</li>
+<li>Reparaz, O., Balasch, J., Verbauwhede, I. "Dude, is my code constant time?" DATE 2017.</li>
+<li>Böck, H., Somorovsky, J., Young, C. "Return Of Bleichenbacher's Oracle Threat (ROBOT)." USENIX Security 2018.</li>
+<li>Jancar, J. et al. "Minerva: The curse of ECDSA nonces." IACR TCHES 2020.</li>
+<li>Moghimi, D. et al. "TPM-FAIL: TPM meets Timing and Lattice Attacks." USENIX Security 2020.</li>
+<li>Kario, H. "Everlasting ROBOT: the Marvin Attack." ESORICS 2023.</li>
+<li>McLean, T. "Critical vulnerabilities in JSON Web Token libraries." 2015.</li>
+<li>fail0verflow. "Console Hacking 2010: PS3 Epic Fail." 27th Chaos Communication Congress, 2010.</li>
+<li>CVE-2008-0166 (Debian OpenSSL), CVE-2014-0160 (Heartbleed), CVE-2015-9235, CVE-2022-29217, CVE-2022-21449, CVE-2024-3094 (xz-utils).</li>
+</ul>
+<h4>Author's course notes (coverage and emphasis; facts verified against the standards above)</h4>
+<ul class="small">
+<li>Author's course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/08-common-mistakes-and-hardening.md</code></li>
+<li>Author's course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/10-web-jwt-and-oauth-crypto.md</code></li>
+<li>Author's course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/12-secure-coding-for-crypto-apis.md</code></li>
+<li>Author's course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/13-constant-time-and-side-channels.md</code></li>
+<li>Author's course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/17-case-studies-and-incident-lessons.md</code></li>
+<li>Author's course notes: <code>courseDoc/Cryptography_Engineering_Handbook/06_ops_compliance_cases.md</code> (crypto observability metrics; JWT signing-key leak and CI signing-identity runbooks)</li>
+<li>Author's course notes: <code>BookSeries/Cryptography/_authoring/refs/Cryptography_Unlocked.txt</code>, <code>Developer-centric_cryptography_bible_request.txt</code></li>
+</ul>
+
+<h2 id="approval">Author approval gate</h2>
+<div class="approval">
+<p><b>Decisions needed before manuscript development of Book 2.</b></p>
+<ol>
+<li><b>Depth of offensive detail.</b> The blueprint explains every attack conceptually and confirms findings with instructor-provided harnesses and pre-built test artefacts, never with general-purpose tooling in the text. Confirm this line, or specify chapters where more mechanism detail is wanted (for example the GCM authentication-key algebra in Ch 2).</li>
+<li><b>Lattice and GHASH mathematics.</b> Kept in optional <code>details.math</code> boxes (Ch 2, Ch 8). Keep optional, move to Book 1 Appendix B, or expand into a Book 2 appendix?</li>
+<li><b>Kabir Sethi.</b> Introduced as Lena's red-team apprentice (Ch 6, 8, 11, 13). Confirm the role and whether he narrates any chapter openings.</li>
+<li><b>CryptoRange distribution.</b> Ship the reduced range (LAB-B2-01) as a public companion repository, or describe it in the book only?</li>
+<li><b>Page balance.</b> Ch 4 (8 pp) and Ch 14 (7 pp) are the shortest; Ch 9 could absorb more on certificate-validation bugs if Ch 4 shrinks further. Approve the 151-page plan?</li>
+<li><b>Proposed CADRs.</b> CADR-B2-07, -11 and -14 are marked Proposed; confirm whether the book should show them unresolved, as a teaching device, or resolved.</li>
+</ol>
+<ul class="checklist" data-key="b2-approval">
+  <li><label><input type="checkbox"> Chapter list, order and Glass Lantern finding arc approved.</label></li>
+  <li><label><input type="checkbox"> Safety framing and depth of offensive content approved.</label></li>
+  <li><label><input type="checkbox"> Page allocation (151 pp) approved.</label></li>
+  <li><label><input type="checkbox"> Lab catalogue and CryptoRange design approved.</label></li>
+  <li><label><input type="checkbox"> Figure plan and signature diagrams approved.</label></li>
+  <li><label><input type="checkbox"> CADR list and the two full CADRs approved.</label></li>
+  <li><label><input type="checkbox"> Sample walkthrough voice and depth approved as the manuscript template.</label></li>
+  <li><label><input type="checkbox"> Cross-book dependencies consistent with Books 1, 3, 4 and 5.</label></li>
+</ul>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice series · Blueprint v1.0 — pending author approval</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+</body>
+</html>

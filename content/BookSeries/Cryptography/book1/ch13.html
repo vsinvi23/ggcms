@@ -1,0 +1,1608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 13 — Crypto Libraries</title>
+<meta name="description" content="Chapter 13 of Cryptography for Modern Developers: how to choose, wrap and use cryptographic libraries in Python, Go, Rust and C, with misuse-resistant APIs, FIPS 140-3 considerations and a thin provider interface.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener">
+  <div class="ch-label">Chapter 13 · Part IV · Engineering Discipline</div>
+  <h1>Choosing and Using Cryptographic Libraries</h1>
+  <p class="epigraph"><code>$ git log --oneline notification-svc/utils/crypto_helper.py</code><br><code>c81e4a2 pad fix for py3, works great!!</code><br><code>5d09b7f keep IV constant so old rows still decrypt</code><br><code>a7f31e0 AES helper adapted from a forum answer</code></p>
+  <div class="opener-meta">
+    <span>≈ 50 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-13</span><span>CADR-B1-13 · CADR-B1-17</span><span>Python · Go · Rust · C</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="30" y="70" width="140" height="90" rx="10"/>
+    <rect x="70" y="50" width="60" height="24" rx="6"/>
+    <rect x="45" y="95" width="30" height="40" rx="4"/>
+    <rect x="85" y="95" width="30" height="40" rx="4"/>
+    <rect x="125" y="95" width="30" height="40" rx="4"/>
+    <circle cx="100" cy="30" r="14"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Audit week, Monday 09:12">
+  <p class="dropcap">The file was called <code>crypto_helper.py</code>, and it opened with a comment that Kabir would later quote in his audit report: <code># AES helper - adapted from a forum answer, works great!!</code>. Nobody had touched it since 2021. <code>git blame</code> showed three commits from that spring, and each one had made it a little worse.</p>
+  <p>It had turned up on Friday evening, while Kabir was doing what Priya had asked at the end of the field-level encryption review: find every other place NexaSphere encrypted anything, list by Monday. The support dashboard now showed dates of birth as <code>••••-••-••</code> and the envelope code was merged, so he had spent the afternoon grepping every repository for anything that touched a cipher. The search ended at <code>notification-svc/utils/crypto_helper.py</code>. Since 2021 it had been "encrypting" customer phone numbers twice over: on their way onto the SMS Kafka topic, and in the <code>sms_outbox</code> table, which kept every message for ninety days in case of delivery disputes. The key was one SHA-256 of a passphrase typed straight into the source. The IV was sixteen zero bytes. CBC mode, no MAC, hand-written padding that raised a different exception for bad padding than for bad UTF-8.</p>
+  <p>Priya read the file standing behind his chair, holding a mug of tea she had forgotten about. She did not say anything for a while. Then she pulled up a stool.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>You found one. How many more?</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Eleven on the list. Three different AES libraries. And I got one thing wrong on Friday: I said one of them hadn't had a release since 2018. It's PyCrypto. Its last release was 2013.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Better. But grepping for "AES" only finds the people who typed "AES". Search for imports instead: ciphers, hashes, random generators, JWT libraries. Every repository, one spreadsheet, by Thursday. I want to know which wrappers would survive Lena.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>And then we replace the bad helpers with... what? Our own good helper?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>With a good library, used through a small door we control. Picking that library is a real engineering decision, and most teams make it by copying whatever a search returned first. This week you make it on purpose.</div></div>
+</div>
+
+<div class="callout note"><span class="ct">Threat card</span>
+<p><b>Asset:</b> customer phone numbers (Restricted, Chapter 2) in the <code>sms_outbox</code> table and on the SMS Kafka topic. <b>Attacker:</b> A3 Bucket Browser with a backup or topic dump, A4 Trusted Insider with read access, and anyone who has ever cloned the repository, because the key is in the source. <b>Boundaries:</b> TB4 (service to storage) and TB2 (edge to cluster), where the topic sits. <b>Goal:</b> read or link phone numbers; with write access, alter stored ciphertext and watch what the service does.</p></div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain the difference between a primitive, a construction and a protocol, and say which layer your code should touch.</li>
+  <li>Recognise a misuse-resistant API by its shape, and spot the "sharp edges" an API leaves for you to cut yourself on.</li>
+  <li>Evaluate a cryptographic library against concrete criteria: maintenance, audits, memory safety, constant-time behaviour, defaults, validation status and fit.</li>
+  <li>Pick sensible defaults in Python (pyca/cryptography, PyNaCl), Go (<code>crypto/*</code>, <code>golang.org/x/crypto</code>), Rust (RustCrypto, ring, aws-lc-rs) and C (libsodium).</li>
+  <li>Tell an "approved algorithm" from a "validated module", and know what FIPS 140-3 asks of your build.</li>
+  <li>Design a thin provider interface with a versioned envelope so that changing a library or an algorithm later needs only a configuration change.</li>
+  <li>Say where a service key comes from, and refuse to start when it is missing, with no default to fall back on.</li>
+  <li>Review a crypto helper and list, in order, what is wrong with it.</li>
+</ul>
+
+<h2 id="toolbox">The workshop with the locked drawer <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Think about a carpentry workshop. On the open shelves sit the tools anyone can pick up: a cordless drill with a clutch that stops spinning when the screw bites, a saw with a guard, a hammer. You can still hurt yourself with them, but you have to try. In a locked drawer at the back sit the things that need training: the router bit that spins at twenty thousand revolutions per minute, the chisel sharpened to a razor edge, the solvent with a skull on the label. Professional carpenters use those every day. They also know exactly why each one is in the drawer.</p>
+
+<p>A cryptographic library is that workshop. The open shelf holds things like "encrypt this message so nobody can read or change it" or "hash this password so it is slow to crack". The locked drawer holds raw block ciphers, bare modes of operation, unpadded RSA and the building blocks for designing your own protocol. A good library labels the drawer clearly. The Python library most of this book uses literally names its drawer <code>hazmat</code>, short for hazardous materials, and puts a warning at the top of every page of its documentation for it.</p>
+
+<p>The forum helper was what happens when someone walks into the workshop, opens the locked drawer first because the tutorial they found started there, and builds a cabinet with the router bit and no guard. It worked. Cabinets built that way usually do work, right up until somebody leans on them.</p>
+
+<figure class="fig art" id="fig-13-1">
+  <svg viewBox="0 0 720 340" role="img" aria-labelledby="t13-1">
+    <title id="t13-1">A friendly workshop: open shelf of safe tools and a locked hazmat drawer</title>
+    <rect x="0" y="0" width="720" height="340" class="i-paper"/>
+    <rect x="0" y="280" width="720" height="60" class="i-sand"/>
+    <!-- shelf -->
+    <rect x="40" y="60" width="300" height="16" rx="4" class="i-sand"/>
+    <rect x="40" y="150" width="300" height="16" rx="4" class="i-sand"/>
+    <rect x="40" y="60" width="300" height="106" rx="6" class="i-line"/>
+    <text x="190" y="44" text-anchor="middle" class="i-text lg">Open shelf</text>
+    <!-- safe tools on shelf -->
+    <rect x="60" y="88" width="78" height="56" rx="10" class="i-mint"/>
+    <text x="99" y="114" text-anchor="middle" class="i-text sm">seal()</text>
+    <text x="99" y="130" text-anchor="middle" class="i-text sm">open()</text>
+    <rect x="152" y="88" width="78" height="56" rx="10" class="i-sky"/>
+    <text x="191" y="114" text-anchor="middle" class="i-text sm">sign()</text>
+    <text x="191" y="130" text-anchor="middle" class="i-text sm">verify()</text>
+    <rect x="244" y="88" width="80" height="56" rx="10" class="i-sun"/>
+    <text x="284" y="114" text-anchor="middle" class="i-text sm">hash_pw()</text>
+    <text x="284" y="130" text-anchor="middle" class="i-text sm">check_pw()</text>
+    <rect x="60" y="176" width="264" height="40" rx="10" class="i-leaf"/>
+    <text x="192" y="201" text-anchor="middle" class="i-text sm">TLS client with verification ON</text>
+    <!-- cabinet with locked drawer -->
+    <rect x="410" y="80" width="260" height="200" rx="10" class="i-coral"/>
+    <rect x="410" y="80" width="260" height="200" rx="10" class="i-line"/>
+    <text x="540" y="64" text-anchor="middle" class="i-text lg">hazmat drawer</text>
+    <rect x="430" y="100" width="220" height="70" rx="8" class="i-paper"/>
+    <rect x="430" y="100" width="220" height="70" rx="8" class="i-line"/>
+    <text x="540" y="128" text-anchor="middle" class="i-text sm">raw AES block · CBC · CTR</text>
+    <text x="540" y="148" text-anchor="middle" class="i-text sm">RSA without padding · bare curves</text>
+    <rect x="430" y="186" width="220" height="74" rx="8" class="i-rose"/>
+    <rect x="430" y="186" width="220" height="74" rx="8" class="i-line"/>
+    <circle cx="540" cy="214" r="14" class="i-sun"/>
+    <rect x="532" y="214" width="16" height="16" rx="3" class="i-ink"/>
+    <path d="M532 214 v-8 a8 8 0 0 1 16 0 v8" class="i-line"/>
+    <text x="540" y="252" text-anchor="middle" class="i-text sm">training required</text>
+    <!-- Kabir figure -->
+    <circle cx="370" cy="200" r="18" class="i-leaf"/>
+    <rect x="352" y="220" width="36" height="60" rx="12" class="i-leaf"/>
+    <path d="M388 236 L420 214" class="i-line"/>
+    <text x="370" y="306" text-anchor="middle" class="i-text sm">Kabir, choosing</text>
+    <!-- warning sign -->
+    <path d="M640 30 L664 70 L616 70 Z" class="i-sun"/>
+    <path d="M640 30 L664 70 L616 70 Z" class="i-line"/>
+    <text x="640" y="64" text-anchor="middle" class="i-text">!</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.1</span> The workshop. Safe, high-level operations sit on the open shelf; raw primitives live behind a labelled, locked drawer that experts open on purpose.</figcaption>
+</figure>
+<p class="fig-discussion">Every tool on the shelf is a pair of verbs that undo each other: seal/open, sign/verify, hash/check. The pairing matters. A high-level API hides the nonce, the tag, the padding and the comparison inside the pair, so the only decisions left to you are the ones you are qualified to make: which key, which data, what context. Everything in the drawer exposes at least one of those hidden decisions. The forum helper reached into the drawer for raw CBC, then had six decisions to make (where the key comes from, how to derive it, which IV, what padding, which errors, what about integrity) and got all six wrong.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A cryptographic <b>library</b> is code written by specialists that does the maths of cryptography for you. A <b>primitive</b> is one mathematical tool (a block cipher, a hash function). A <b>construction</b> combines primitives into something with a security promise (AES-GCM encrypts and detects tampering). A <b>protocol</b> combines constructions into a conversation between parties (TLS). Your application code should almost always call constructions or protocols, almost never primitives.</p>
+</div>
+
+<h3 id="why-not-roll" class="toc">Why "don't roll your own crypto" is only half the advice</h3>
+
+<p>Every developer has heard "don't roll your own crypto". Kabir had heard it in college. The author of <code>crypto_helper.py</code> had obviously heard it too, because they did not write their own AES. They imported an AES implementation from what was, in its day, a well-known library (dead now, but its AES produced correct output) and then rolled their own <em>everything else</em>: their own key derivation, their own IV policy, their own padding, their own error handling, their own decision to skip authentication. The cipher was the one part they did not need to worry about.</p>
+
+<p>That pattern is the norm, and there is research to back it. A 2014 study by Lazar, Chen, Wang and Zeldovich looked at cryptographic vulnerabilities published as CVEs between 2011 and early 2014 and found that the large majority, 83% in their sample, came from applications misusing cryptographic libraries, while only a minority came from bugs inside the libraries themselves. Earlier work by Egele and colleagues on Android apps found misuse such as ECB mode and constant keys in most of the apps they analysed that used crypto APIs. Different years, different ecosystems, the same lesson: the library is rarely the weak link. The glue is.</p>
+
+<p><span class="tag est">Established practice</span> So the full advice has two halves. Don't implement primitives yourself. And don't assemble primitives into constructions yourself either, unless you are doing it inside a small, reviewed, tested module whose whole job is to do exactly that. The rest of this chapter is about the second half, because the second half is where professional developers actually get hurt.</p>
+
+<div class="callout author"><span class="ct">From the author</span><p>The forum helper I remember best had been pasted into two services, and the copies had drifted. One kept the zero IV. The other had been "improved" to a fixed IV that differed in a single byte, so each team believed theirs was the original and the other was the bug. The cipher was fine in both. If you take one habit from this chapter, make it this: when you see <code>AES</code> imported in application code, skip past the import and read the next five lines.</p></div>
+
+<h3 id="misuse-resistance-idea" class="toc">The idea of misuse resistance</h3>
+
+<p>Kabir's flat has an electric kettle. When the water boils, it switches itself off. If he lifts it off the base, it switches off. If there is no water in it, a thermal fuse stops it from melting. None of that makes the kettle less useful for making tea. It just removes the ways a tired person at 6 a.m. could burn the flat down. His grandmother's stovetop kettle, by contrast, is a beautiful thing that will happily boil dry if you forget it.</p>
+
+<p>A <b>misuse-resistant API</b> is the electric kettle. It is designed so that the obvious way to call it is the safe way, the unsafe ways are hard to reach or impossible, and mistakes that do happen fail loudly instead of silently. Matthew Green and Matthew Smith made this argument in a 2016 article with a memorable title, "Developers are Not the Enemy!": if developers keep misusing an API, the API is the problem. A year later Acar and colleagues ran a controlled study comparing Python crypto libraries and found that the ones with simpler, higher-level interfaces produced more secure code from the same participants, though they also found that documentation and examples mattered as much as the API shape.</p>
+
+<figure class="fig art" id="fig-13-2">
+  <svg viewBox="0 0 720 300" role="img" aria-labelledby="t13-2">
+    <title id="t13-2">Plugs that only fit one way: a misuse-resistant API compared with a raw API</title>
+    <rect x="0" y="0" width="720" height="300" class="i-paper"/>
+    <!-- left: raw API sockets -->
+    <rect x="30" y="30" width="310" height="240" rx="16" class="i-rose"/>
+    <rect x="30" y="30" width="310" height="240" rx="16" class="i-line"/>
+    <text x="185" y="60" text-anchor="middle" class="i-text lg">Raw API</text>
+    <text x="185" y="80" text-anchor="middle" class="i-text sm">you wire every pin yourself</text>
+    <rect x="60" y="100" width="70" height="40" rx="6" class="i-paper"/><text x="95" y="125" text-anchor="middle" class="i-text sm">key</text>
+    <rect x="150" y="100" width="70" height="40" rx="6" class="i-paper"/><text x="185" y="125" text-anchor="middle" class="i-text sm">IV</text>
+    <rect x="240" y="100" width="70" height="40" rx="6" class="i-paper"/><text x="275" y="125" text-anchor="middle" class="i-text sm">mode</text>
+    <rect x="60" y="160" width="70" height="40" rx="6" class="i-paper"/><text x="95" y="185" text-anchor="middle" class="i-text sm">padding</text>
+    <rect x="150" y="160" width="70" height="40" rx="6" class="i-paper"/><text x="185" y="185" text-anchor="middle" class="i-text sm">MAC?</text>
+    <rect x="240" y="160" width="70" height="40" rx="6" class="i-paper"/><text x="275" y="185" text-anchor="middle" class="i-text sm">compare</text>
+    <path d="M95 140 C 130 158, 240 142, 275 160" class="i-line thin"/>
+    <path d="M185 140 C 160 158, 120 144, 95 160" class="i-line thin"/>
+    <path d="M275 140 C 250 158, 210 144, 185 160" class="i-line thin"/>
+    <path d="M95 200 C 120 226, 250 220, 275 200" class="i-line thin"/>
+    <path d="M185 200 C 200 222, 130 226, 95 200" class="i-line thin"/>
+    <text x="185" y="245" text-anchor="middle" class="i-text sm">six choices · six ways to be wrong</text>
+    <!-- right: misuse-resistant -->
+    <rect x="380" y="30" width="310" height="240" rx="16" class="i-mint"/>
+    <rect x="380" y="30" width="310" height="240" rx="16" class="i-line"/>
+    <text x="535" y="60" text-anchor="middle" class="i-text lg">Misuse-resistant API</text>
+    <text x="535" y="80" text-anchor="middle" class="i-text sm">the plug only fits one way</text>
+    <rect x="440" y="110" width="190" height="90" rx="20" class="i-paper"/>
+    <rect x="440" y="110" width="190" height="90" rx="20" class="i-line"/>
+    <rect x="490" y="140" width="14" height="30" rx="3" class="i-ink"/>
+    <rect x="566" y="140" width="14" height="30" rx="3" class="i-ink"/>
+    <circle cx="535" cy="182" r="7" class="i-ink"/>
+    <text x="535" y="130" text-anchor="middle" class="i-text sm">seal(key, data, context)</text>
+    <text x="535" y="235" text-anchor="middle" class="i-text sm">nonce, tag, compare: handled inside</text>
+    <circle cx="660" cy="60" r="16" class="i-leaf"/>
+    <path d="M652 60 l6 6 l10 -12" class="i-line"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.2</span> Plugs that only fit one way. A raw API hands you six wires; a misuse-resistant API hands you a plug shaped so it cannot go in upside down.</figcaption>
+</figure>
+<p class="fig-discussion">On the left, each box is a separate decision the caller must get right, and the tangled lines are what real helpers look like: the IV choice leaks into the padding code, the padding code decides the error messages, the error messages create an oracle. On the right, the only inputs are the ones a business developer genuinely owns, and the API still takes a <code>context</code>. Good high-level APIs hide the parts with a single correct answer and keep the parts that depend on your application.</p>
+
+<h2 id="inside">What lives inside a crypto library <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>By Tuesday morning Kabir's spreadsheet had sixty-three rows and a column called "What is it, really?" that he kept struggling to fill in. Some rows were obviously libraries (<code>cryptography</code>, <code>golang.org/x/crypto</code>). Some were wrappers around those libraries written by NexaSphere teams. One was a JWT package that turned out to call a second JWT package that called OpenSSL. He went to find Priya, who was at the whiteboard in the small meeting room they had started calling "the tea room", because she kept a kettle in it.</p>
+
+<p>She drew five horizontal bands, one above the other, and started at the bottom.</p>
+
+<p>At the very bottom is the <b>platform</b>: the CPU, which on modern servers has special instructions for AES (AES-NI on x86, the ARMv8 cryptography extensions on ARM) and for carry-less multiplication (which GCM needs), and the operating system, which provides the entropy source every random key ultimately comes from. Libraries do not own this layer, but they decide whether to use it. A library that ignores AES-NI and falls back to a table-based AES in software is slower and, worse, can leak key bits through cache timing. We will come back to that in the expert section.</p>
+
+<p>Above it sit the <b>primitives</b>: AES, ChaCha20, SHA-256, SHA-3, BLAKE2, the elliptic-curve group operations for P-256 and Curve25519, RSA's modular exponentiation. These are the parts implemented by specialists, often in assembly, tested against standard vectors, and studied for side channels. You should almost never call them directly.</p>
+
+<p>Then the <b>constructions</b>: AES-GCM, ChaCha20-Poly1305, HMAC, HKDF, Ed25519 signing, RSA-OAEP, Argon2id. A construction is a primitive plus a recipe, and it comes with a security promise you can state in one sentence. AES-GCM, used with unique nonces, keeps data secret and detects any change to it. This is the layer most application code should live in, and it is where the misuse-resistant APIs from Figure 13.2 sit.</p>
+
+<p>Above that are the <b>protocols and formats</b>: TLS, HPKE, JOSE, age, the Noise framework, X.509 parsing. They combine constructions into a full conversation with negotiation, identities and message formats. You use these through their own libraries (rustls, Go's <code>crypto/tls</code>, a JOSE library you configured carefully in Chapter 11).</p>
+
+<p>At the top is <b>your code</b>. Priya drew a thick line between your code and everything below it and wrote "the door" on it.</p>
+
+<figure class="fig" id="fig-13-3">
+  <svg viewBox="0 0 900 430" role="img" aria-labelledby="t13-3">
+    <title id="t13-3">The five layers of a cryptographic stack, from platform to application</title>
+    <defs><marker id="b1c13-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c13-arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    <marker id="b1c13-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+    <rect x="20" y="20" width="620" height="62" rx="10" class="d-box hl" data-tip="Business logic: orders-svc, notification-svc, payments-svc. Should talk only to the provider interface."/>
+    <text x="330" y="48" text-anchor="middle" class="d-text">Your application code</text>
+    <text x="330" y="66" text-anchor="middle" class="d-small">orders-svc · notification-svc · payments-svc</text>
+    <line x1="20" y1="96" x2="640" y2="96" class="d-boundary"/>
+    <text x="650" y="100" class="d-label">the door</text>
+    <rect x="20" y="110" width="620" height="56" rx="10" class="d-box" data-tip="Protocols and formats: TLS 1.3, HPKE (RFC 9180), JOSE (RFC 7515-7519), age, X.509 parsing."/>
+    <text x="330" y="135" text-anchor="middle" class="d-text">Protocols &amp; formats</text>
+    <text x="330" y="153" text-anchor="middle" class="d-small">TLS 1.3 · HPKE · JOSE · X.509 · age</text>
+    <rect x="20" y="180" width="620" height="56" rx="10" class="d-box good" data-tip="Constructions with a one-sentence security promise. The sweet spot for application code."/>
+    <text x="330" y="205" text-anchor="middle" class="d-text">Constructions (the sweet spot)</text>
+    <text x="330" y="223" text-anchor="middle" class="d-small">AES-GCM · ChaCha20-Poly1305 · HMAC · HKDF · Ed25519 · RSA-OAEP · Argon2id</text>
+    <rect x="20" y="250" width="620" height="56" rx="10" class="d-box bad" data-tip="Primitives: raw block ciphers, hash compression functions, curve arithmetic. Hazmat territory."/>
+    <text x="330" y="275" text-anchor="middle" class="d-text">Primitives (hazmat)</text>
+    <text x="330" y="293" text-anchor="middle" class="d-small">AES block · ChaCha20 core · SHA-256 · P-256 / Curve25519 group ops · RSA modexp</text>
+    <rect x="20" y="320" width="620" height="56" rx="10" class="d-box store" data-tip="Platform: AES-NI / ARMv8 crypto extensions, carry-less multiply, OS entropy (getrandom, BCryptGenRandom)."/>
+    <text x="330" y="345" text-anchor="middle" class="d-text">Platform</text>
+    <text x="330" y="363" text-anchor="middle" class="d-small">CPU instructions (AES-NI, PMULL) · OS entropy (getrandom, BCryptGenRandom)</text>
+    <!-- right column: paths -->
+    <path d="M700 52 C 760 52, 760 208, 646 208" class="d-okflow" marker-end="url(#b1c13-arr-ok)"/>
+    <text x="770" y="132" class="d-ok-text">good path</text>
+    <text x="770" y="148" class="d-small">seal()/open()</text>
+    <path d="M690 40 C 860 40, 860 278, 646 278" class="d-attack" marker-end="url(#b1c13-arr-bad)"/>
+    <text x="790" y="250" class="d-attack-text">forum helper</text>
+    <text x="790" y="266" class="d-small">AES.new(..., CBC)</text>
+    <text x="330" y="405" text-anchor="middle" class="d-label">hover a band for examples</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.3</span> The five layers of a cryptographic stack. Application code should cross "the door" into constructions or protocols, never straight into primitives.</figcaption>
+</figure>
+<p class="fig-discussion">The green arrow lands on the constructions band, where every call has a security promise attached. The red arrow, the forum helper, skips past it into primitives, which means the helper silently took on the job of the construction layer: picking the IV, adding authentication, comparing tags. Nobody reviewed it for that job, because nobody realised it had taken it. When you audit code, a useful first question is simply "which band does this call land in?" If the answer is the bottom two, you need a very good reason and a very small module.</p>
+
+<h3 id="audit-walkthrough" class="toc">Taking the forum helper apart</h3>
+
+<p>Priya asked Kabir to walk her through <code>crypto_helper.py</code> line by line, out loud, as if he were Lena explaining how she would break it. It is a good exercise. Here is a reformatted, trimmed version of the file. It imports PyCrypto, the long-dead ancestor of PyCryptodome. The two share the <code>Crypto.Cipher</code> import path and almost the same API, which is why nobody noticed when other services moved to the maintained fork and this one stayed behind. A dead dependency is a defect of its own (PyCrypto has known CVEs that will never be patched), but the six numbered problems below would survive a switch to PyCryptodome unchanged. They are all in the glue.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>This is the broken helper, kept short for teaching. Every numbered comment marks a defect discussed in the stepper below it.</p></div>
+<pre><code class="language-python"># notification-svc/utils/crypto_helper.py  (as found, reformatted and trimmed)
+# AES helper - adapted from a forum answer, works great!!
+import base64, hashlib
+from Crypto.Cipher import AES                      # PyCrypto 2.6.1, last release 2013
+
+KEY = hashlib.sha256(b"nexa-secret-2021").digest() # (1) hard-coded passphrase
+                                                   # (2) one fast hash as the KDF
+IV = b"\x00" * 16                                  # (3) zero IV, every message
+
+def _pad(b: bytes) -&gt; bytes:                       # (4) hand-written padding
+    n = 16 - len(b) % 16
+    return b + bytes([n]) * n
+
+def _unpad(b: bytes) -&gt; bytes:
+    n = b[-1]
+    if n &lt; 1 or n &gt; 16 or b[-n:] != bytes([n]) * n:
+        raise ValueError("bad padding")            # (5) distinguishable error
+    return b[:-n]
+
+def encrypt(s: str) -&gt; str:
+    c = AES.new(KEY, AES.MODE_CBC, IV)             # (6) CBC, no MAC
+    return base64.b64encode(c.encrypt(_pad(s.encode()))).decode()
+
+def decrypt(t: str) -&gt; str:
+    c = AES.new(KEY, AES.MODE_CBC, IV)
+    return _unpad(c.decrypt(base64.b64decode(t))).decode()   # UnicodeDecodeError leaks too
+</code></pre>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>1 · Hard-coded secret</button><button>2 · Fast-hash key</button><button>3 · Zero IV</button><button>4–5 · Padding oracle</button><button>6 · No integrity</button><button>Verdict</button></div>
+  <div class="tab-panel">
+    <p><b>The passphrase in the source.</b> <code>nexa-secret-2021</code> sits in the repository, so the key is known to everyone who has ever cloned <code>notification-svc</code>, every CI runner that built it and every laptop backup holding a copy. Kabir checked: staging and production ran the same line, so they shared a key, and rotating it would have needed a code change and a deploy. A library cannot save you from this, but a good wrapper can refuse to start unless a key arrives from NexaKMS or Vault, with no built-in default to fall back on.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Turning a passphrase into a key with one fast hash.</b> AES-256 wants 32 uniformly random bytes. SHA-256 of a human-chosen string produces 32 bytes, but the uncertainty in them is only as large as the uncertainty in the string, and SHA-256 is built to be fast, so guessing is cheap. A string shaped like <code>nexa-secret-2021</code> would fall to a small wordlist with year suffixes, if anyone needed to guess at all. In Chapter 3 you learned that keys come from a CSPRNG; in Chapter 8 you learned that if you really must derive from a password, you use a slow, memory-hard function like Argon2id. Here there is no reason for a password at all. The key should be random bytes held in NexaKMS or Vault, which is the subject of the custody section below.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>The same IV for every message.</b> With CBC, the IV's job is to make two encryptions of the same plaintext look different. Sixteen zero bytes, used every time, make the scheme deterministic: the same plaintext always produces the same ciphertext, and two plaintexts that share their first 16 bytes share their first ciphertext block. A phone number such as <code>+919845012210</code> fits in one padded block, so every customer with the same number gets the same blob. Lena could not read the numbers without the key, but she could spot duplicates, link accounts that share a phone, and, by registering one account with a number she already knew, find every other account using it just by matching blobs. This is the Chapter 1 ECB lesson in a different costume.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Padding oracle.</b> The unpad function raises <code>ValueError("bad padding")</code> for malformed padding, and the caller raises <code>UnicodeDecodeError</code> for valid padding but invalid text. Kabir traced the call site: the internal <code>/notifications/preview</code> endpoint returned HTTP 400 for one and 500 for the other. Any difference an attacker can observe between "padding was wrong" and "padding was right" lets them decrypt CBC ciphertexts one byte at a time (Vaudenay, 2002). Book 2 demonstrates this in CryptoRange. Making the two errors identical helps, but a timing difference can leak the same bit. The durable fix is to authenticate before you decrypt, so a tampered ciphertext never reaches the padding code.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>No integrity.</b> CBC with no MAC means anyone who can modify stored ciphertext can flip bits in the decrypted output in predictable ways. Since Chapter 5 your reflex should be: confidentiality without integrity is incomplete. Use an AEAD.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Verdict:</b> six defects in the glue, a dead dependency underneath, and nothing wrong with the AES block function itself. Priya's rule for the audit spreadsheet gave each helper one of three verdicts. <em>Keep</em> meant it uses a construction correctly. <em>Wrap</em> meant it is correct but should move behind the shared interface. <em>Replace</em> meant it touches primitives or has any defect above. This file was <em>Replace</em>. The <code>sms_outbox</code> rows needed a data migration, decrypted once with the old code and re-sealed with the new; the Kafka topic's seven-day retention meant its old messages would simply age out once the producers switched.</p>
+  </div>
+</div>
+
+<h3 id="root-cause" class="toc">Root cause</h3>
+
+<p>Six defects, one cause: nobody owned the door. Whoever needed to encrypt a phone number in 2021 pasted the first snippet that ran, and nothing afterwards asked who reviewed it, who held the key or whether anyone else had pasted the same snippet. There was no inventory, no test that would have failed for a zero IV, and no rule that said <em>this</em> is the only place a cipher may be called. The fix therefore has two layers: replace the bad helper now, then build the single reviewed door described later in this chapter so the next helper has nowhere to hide.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"We switched the helper from CBC to GCM, so we're fine." The notification team's own first patch did exactly this, keeping the zero IV and passing its first twelve bytes as the GCM nonce. It was the first pull request Kabir reviewed rather than wrote, and it took him a minute to see why it was worse than what it replaced. GCM with a repeated nonce leaks the XOR of plaintexts and lets an attacker recover the authentication key and forge messages (Chapter 5). What removed the problem was changing the <em>API</em>, so that choosing a nonce stopped being the caller's job.</p>
+</div>
+
+<h2 id="api-shape">The shape of a safe API <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>By Wednesday Kabir had learned to read an API's signature the way a mechanic listens to an engine. Priya gave him a list of properties to look for. None of them guarantee safety; together they make unsafe use noticeably harder.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Property</th><th>What it looks like</th><th>Example in the wild</th></tr></thead>
+<tbody>
+<tr><td>Authenticated by default</td><td>The only "encrypt" offered also detects tampering.</td><td>libsodium <code>crypto_secretbox_easy</code>; pyca <code>Fernet</code>; Tink's <code>Aead</code></td></tr>
+<tr><td>Nonces handled for you</td><td>No nonce parameter, or one that is generated and prepended internally.</td><td>Go 1.24 <code>cipher.NewGCMWithRandomNonce</code>; <code>Fernet</code>; Tink</td></tr>
+<tr><td>Typed keys</td><td>A key is a distinct, fixed-size type, and the compiler rejects a wrong-length byte string. A hashed password still fits, so the type checks length and knows nothing of origin; ring's <code>UnboundKey</code> and aws-lc-rs go further and never hand the bytes back.</td><td>RustCrypto <code>Key&lt;Aes256Gcm&gt;</code>; ring <code>UnboundKey</code></td></tr>
+<tr><td>One failure, no detail</td><td>Decryption fails with a single opaque error: no "bad padding" versus "bad tag".</td><td>pyca <code>InvalidTag</code>; ring <code>error::Unspecified</code></td></tr>
+<tr><td>Verify returns an error</td><td>You cannot forget to check a result that is an exception or a <code>Result</code>.</td><td>pyca <code>verify()</code> raises <code>InvalidSignature</code></td></tr>
+<tr><td>Names that warn</td><td>The dangerous thing is named so that it reads badly in code review.</td><td>pyca <code>hazmat</code>; ring <code>LessSafeKey</code>, <code>Nonce::assume_unique_for_key</code></td></tr>
+<tr><td>Few knobs, good defaults</td><td>Algorithm choice is fixed or limited to vetted options.</td><td>libsodium picks the algorithm per API; age has no cipher options at all</td></tr>
+<tr><td>Constant-time where it matters</td><td>Tag and MAC comparisons are done inside the library, in constant time.</td><td>All of the above; contrast with returning a tag for you to compare</td></tr>
+</tbody></table></div>
+
+<p>The "names that warn" row costs almost nothing and works well. ring's AEAD API offers a <code>SealingKey</code> that takes a <code>NonceSequence</code> object, so the library pulls nonces from a counter you set up once. If you want to supply nonces yourself, you use <code>LessSafeKey</code>, and the nonce must be wrapped with <code>Nonce::assume_unique_for_key</code>. Nothing stops you. But nobody writes <code>assume_unique_for_key(STATIC_IV)</code> in a pull request without a reviewer asking what exactly is being assumed.</p>
+
+<p>Sometimes the best friction is absence. RSA decryption with PKCS#1 v1.5 padding is the classic primitive a library should hide. Any observable difference in how a server reacts to bad padding becomes a Bleichenbacher oracle (1998), and Hubert Kario's Marvin attack (2023) showed that timing alone was enough against many implementations that had already been "fixed". New designs use RSA-OAEP or, better, a KEM or ECDH (Chapter 6). If a library offers v1.5 decryption at all, you should have to go looking for it.</p>
+
+<h3 id="evaluate" class="toc">How to evaluate a library before you depend on it</h3>
+
+<p>On Wednesday afternoon Marcus came over with a question that was really a challenge. His payments team wanted to use a new Rust crate for Argon2 because it benchmarked 15% faster on their test box. "Is it fine? It has four thousand stars."</p>
+
+<p>Stars measure attention, not assurance. Priya's answer became a scorecard Kabir later pinned to the audit spreadsheet. Treat it as a list of questions. A bad answer to any one of them is a reason to stop.</p>
+
+<ol>
+  <li><b>Who maintains it, and how many of them are there?</b> A crypto library with one maintainer who last committed fourteen months ago is a liability, however elegant the code. Look for an organisation or a team, a security policy, a published way to report vulnerabilities and a history of fixing them quickly.</li>
+  <li><b>Has anyone qualified looked at it?</b> Public third-party audits, academic analysis, formal verification of parts (some libraries use code generated from machine-checked proofs for field arithmetic), or simply years of heavy use by people who would notice. An audit report is a snapshot, so check what version it covered.</li>
+  <li><b>Is it memory-safe, or does it have a story about memory safety?</b> Heartbleed (CVE-2014-0160) was not a cryptographic failure at all: it was a buffer over-read in OpenSSL's heartbeat code, and it leaked private keys. Libraries written in Rust or Go remove that whole class of bug from most of their code; C libraries should show you fuzzing, sanitizer runs and a small, careful attack surface.</li>
+  <li><b>Are secret-dependent operations constant-time?</b> Does the project say so, test for it, and use hardware instructions where available?</li>
+  <li><b>What are the defaults, and what does the documentation show first?</b> The first code example in the README is what people copy. If it shows ECB, a fixed IV or a commented-out verification line, walk away.</li>
+  <li><b>Does it cover what you need without the drawer?</b> If the high-level API lacks something you need, you will end up in hazmat. Better to know before you commit.</li>
+  <li><b>Does it fit your compliance needs?</b> If a customer contract or regulator requires FIPS 140-3 validated cryptography, you need a library that can run on a validated module. More on this shortly.</li>
+  <li><b>How does it arrive in your build?</b> Bundled native code, a system library, pure Rust, a cgo dependency? This matters for patching speed, for reproducible builds and for which CVE feeds you must watch.</li>
+</ol>
+
+<p>Marcus's crate scored badly on the first two: a single maintainer and no audit. Its speed came from a hand-written SIMD path wrapped in <code>unsafe</code> blocks that nobody outside the author had reviewed, and while reading it Kabir noticed it also skipped zeroing its memory blocks when it finished, so password-derived bytes lingered in freed heap pages. The payments team stayed on the RustCrypto <code>argon2</code> crate. The 15% turned out not to matter anyway, because Argon2id is <em>supposed</em> to be slow, and the team simply tuned its parameters to hit their latency budget.</p>
+
+<div class="callout note"><span class="ct">Wiping secrets is best effort, and still worth doing</span><p>Zeroization means overwriting key and password material in memory as soon as you are done with it, so a core dump, a swapped page or a heap-reading bug finds zeros. In Rust, the <code>zeroize</code> crate (and wrappers like <code>Zeroizing&lt;Vec&lt;u8&gt;&gt;</code>) wipes on drop in a way the compiler will not optimise away; RustCrypto and dalek types use it. In Go 1.21+, the built-in <code>clear(key)</code> zeroes a slice, but the garbage collector may already have copied it elsewhere, so it is good hygiene with no guarantee attached. In Python you cannot reliably wipe <code>bytes</code> at all, which is one more argument for keeping key bytes inside the library or a KMS and handing your code only a handle.</p></div>
+
+
+<h2 id="tour">A tour of the toolboxes <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>On Thursday Kabir presented the spreadsheet. Sixty-three rows had become nine libraries and fourteen in-house wrappers. Of the wrappers, five were Keep, six were Wrap and three were Replace. He had also drawn a map, because the spreadsheet did not show the thing he found most surprising: how few engines sat underneath all those names.</p>
+
+<div class="layer-toggles" data-target="svg-b1c13-map"><button data-layer="engines">Engines underneath</button><button data-layer="fips" data-off>FIPS 140-3 paths</button></div>
+<figure class="fig" id="fig-13-4">
+  <svg id="svg-b1c13-map" viewBox="0 0 960 420" role="img" aria-labelledby="t13-4">
+    <title id="t13-4">Map of recommended libraries per language and the engines they run on</title>
+    <defs><marker id="b1c13-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <text x="110" y="48" text-anchor="middle" class="d-label">Python</text>
+    <text x="305" y="48" text-anchor="middle" class="d-label">Go</text>
+    <text x="570" y="48" text-anchor="middle" class="d-label">Rust</text>
+    <text x="842" y="48" text-anchor="middle" class="d-label">C</text>
+    <!-- libraries -->
+    <rect x="20" y="60" width="180" height="40" rx="8" class="d-box hl" data-tip="pyca/cryptography: recipes (Fernet, X.509) plus a hazmat layer (AESGCM, Ed25519, HKDF...). Rust and OpenSSL inside."/>
+    <text x="110" y="85" text-anchor="middle" class="d-text">pyca/cryptography</text>
+    <rect x="55" y="112" width="60" height="34" rx="8" class="d-box" data-tip="PyNaCl: Python binding to libsodium. SecretBox, Box, SigningKey."/>
+    <text x="85" y="133" text-anchor="middle" class="d-small">PyNaCl</text>
+    <rect x="120" y="112" width="80" height="34" rx="8" class="d-box" data-tip="argon2-cffi: Argon2id password hashing via the reference C implementation."/>
+    <text x="160" y="133" text-anchor="middle" class="d-small">argon2-cffi</text>
+    <rect x="215" y="60" width="85" height="40" rx="8" class="d-box hl" data-tip="Go standard library crypto/*: aes, cipher, ecdsa, ed25519, hkdf, mlkem, tls, rand..."/>
+    <text x="257" y="85" text-anchor="middle" class="d-text">crypto/*</text>
+    <rect x="310" y="60" width="85" height="40" rx="8" class="d-box" data-tip="golang.org/x/crypto: chacha20poly1305, argon2, nacl, ssh. Maintained by the Go team, outside the standard library and outside the FIPS module."/>
+    <text x="352" y="85" text-anchor="middle" class="d-text">x/crypto</text>
+    <rect x="410" y="60" width="100" height="40" rx="8" class="d-box" data-tip="RustCrypto: a family of pure-Rust crates (aes-gcm, chacha20poly1305, sha2, hkdf, argon2...) sharing common traits."/>
+    <text x="460" y="85" text-anchor="middle" class="d-text">RustCrypto</text>
+    <rect x="520" y="60" width="90" height="40" rx="8" class="d-box" data-tip="ring: small, opinionated API. Core primitives derived from BoringSSL assembly, wrapped in Rust."/>
+    <text x="565" y="85" text-anchor="middle" class="d-text">ring</text>
+    <rect x="620" y="60" width="110" height="40" rx="8" class="d-box hl" data-tip="aws-lc-rs: ring-compatible API over AWS-LC. Default crypto provider of rustls since 0.23. Optional FIPS feature."/>
+    <text x="675" y="85" text-anchor="middle" class="d-text">aws-lc-rs</text>
+    <rect x="745" y="60" width="90" height="40" rx="8" class="d-box hl" data-tip="libsodium: portable, high-level C library. secretbox, AEAD, box, sign, pwhash, secretstream."/>
+    <text x="790" y="85" text-anchor="middle" class="d-text">libsodium</text>
+    <rect x="845" y="60" width="95" height="40" rx="8" class="d-box" data-tip="OpenSSL 3 EVP API: needed for TLS stacks and FIPS deployments; large, low-level surface."/>
+    <text x="892" y="85" text-anchor="middle" class="d-small">OpenSSL 3 EVP</text>
+    <text x="480" y="390" text-anchor="middle" class="d-label">bindings and wrappers call down into a handful of engines</text>
+    <!-- engines -->
+    <g class="layer" data-layer="engines">
+      <path d="M38 100 L38 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M85 146 L108 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M160 146 L172 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M257 100 L270 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M352 100 L362 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M460 100 L460 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M565 100 L565 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M675 100 L675 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M790 100 L790 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <path d="M892 100 L892 284" class="d-flow" marker-end="url(#b1c13-arr2)"/>
+      <rect x="20" y="290" width="55" height="44" rx="8" class="d-box store" data-tip="pyca wheels bundle their own OpenSSL build."/>
+      <text x="47" y="316" text-anchor="middle" class="d-small">OpenSSL</text>
+      <rect x="80" y="290" width="60" height="44" rx="8" class="d-box store"/>
+      <text x="110" y="316" text-anchor="middle" class="d-small">libsodium</text>
+      <rect x="142" y="290" width="60" height="44" rx="8" class="d-box store"/>
+      <text x="172" y="316" text-anchor="middle" class="d-small">libargon2</text>
+      <rect x="215" y="290" width="110" height="44" rx="8" class="d-box store" data-tip="Go Cryptographic Module: the FIPS 140-3 boundary inside the standard library since Go 1.24."/>
+      <text x="270" y="309" text-anchor="middle" class="d-small">Go Cryptographic</text>
+      <text x="270" y="324" text-anchor="middle" class="d-small">Module</text>
+      <rect x="330" y="290" width="65" height="44" rx="8" class="d-box store"/>
+      <text x="362" y="316" text-anchor="middle" class="d-small">pure Go</text>
+      <rect x="410" y="290" width="100" height="44" rx="8" class="d-box store"/>
+      <text x="460" y="316" text-anchor="middle" class="d-small">pure Rust</text>
+      <rect x="520" y="290" width="90" height="44" rx="8" class="d-box store" data-tip="ring core: assembly and C derived from BoringSSL."/>
+      <text x="565" y="316" text-anchor="middle" class="d-small">ring core</text>
+      <rect x="620" y="290" width="110" height="44" rx="8" class="d-box store" data-tip="AWS-LC: AWS's fork of BoringSSL, with FIPS 140-3 validated releases."/>
+      <text x="675" y="316" text-anchor="middle" class="d-small">AWS-LC</text>
+      <rect x="745" y="290" width="90" height="44" rx="8" class="d-box store"/>
+      <text x="790" y="316" text-anchor="middle" class="d-small">libsodium</text>
+      <rect x="845" y="290" width="95" height="44" rx="8" class="d-box store"/>
+      <text x="892" y="316" text-anchor="middle" class="d-small">libcrypto</text>
+    </g>
+    <g class="layer" data-layer="fips">
+      <rect x="209" y="284" width="122" height="56" rx="10" class="d-keyflow"/>
+      <rect x="614" y="284" width="122" height="56" rx="10" class="d-keyflow"/>
+      <rect x="839" y="284" width="107" height="56" rx="10" class="d-keyflow"/>
+      <text x="270" y="362" text-anchor="middle" class="d-key-text">GOFIPS140 build</text>
+      <text x="675" y="362" text-anchor="middle" class="d-key-text">"fips" feature</text>
+      <text x="892" y="362" text-anchor="middle" class="d-key-text">FIPS provider</text>
+      <text x="110" y="362" text-anchor="middle" class="d-attack-text">bundled builds are</text>
+      <text x="110" y="378" text-anchor="middle" class="d-attack-text">not FIPS modules</text>
+      <rect x="430" y="180" width="270" height="30" rx="8" class="d-box store dash" data-tip="rustls has no engine of its own: it calls a CryptoProvider. With aws-lc-rs and its fips feature it can run on a validated module; on ring it cannot."/>
+      <text x="565" y="199" text-anchor="middle" class="d-small">rustls → CryptoProvider → aws-lc-rs (fips) / ring</text>
+      <text x="480" y="412" text-anchor="middle" class="d-small">Validated status belongs to a specific module version: check the CMVP certificate for the build you ship.</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.4</span> Where the names lead. Recommended libraries per language (top) and the engines underneath (bottom). Toggle "FIPS 140-3 paths" to see which engines have validated builds; the outlines sit on the engine boxes, so keep "Engines underneath" on while you do.</figcaption>
+</figure>
+<p class="fig-discussion">The team was surprised by how few engines there are: OpenSSL and its relatives (BoringSSL, AWS-LC, ring's core), libsodium, Go's own implementation, and pure Rust. A CVE in one engine can surface under several library names, which is why the audit spreadsheet gained an "engine" column. The FIPS layer does not light up whole languages either, only particular builds. Python's popular wheels bundle an OpenSSL that is not a validated module. Go is validated only when you build with the FIPS module selected. Rust is validated only through aws-lc-rs with its FIPS feature. Rustls, which does not appear as a box, picks its engine through a pluggable <code>CryptoProvider</code>, and since version 0.23 the default provider is aws-lc-rs.</p>
+
+<h3 id="python" class="toc">Python: pyca/cryptography first</h3>
+
+<p>For NexaSphere's Python services the default is <b>pyca/cryptography</b>, maintained by the Python Cryptographic Authority. It is split deliberately into two layers. The <em>recipes</em> layer offers things like <code>Fernet</code> (symmetric authenticated tokens) and X.509 handling, designed to be hard to misuse. The <code>hazmat</code> layer holds everything else: AEAD classes, hashes, HKDF, Ed25519, X25519, RSA. Do not read too much into the name. <code>AESGCM</code> and <code>Ed25519PrivateKey</code> live under <code>hazmat</code> because they require you to know what a nonce or a signature is for, not because they are dangerous algorithms. Since Chapter 5 you do know, so NexaSphere uses the hazmat AEAD classes inside one shared module.</p>
+
+<p>Under the hood, recent versions of pyca/cryptography implement much of their logic in Rust and call OpenSSL for the primitives. The wheels on PyPI bundle a recent OpenSSL, which is convenient for patching (you upgrade the Python package, you get the OpenSSL fix) but matters for FIPS, as you saw in Figure 13.4.</p>
+
+<p>Alongside it: <b>argon2-cffi</b> for password hashing (Chapter 8), <b>PyNaCl</b> when a team wants libsodium's interface, and the standard library's <code>secrets</code> module for tokens and <code>hmac.compare_digest</code> for comparing them. Avoid the long-dead <code>PyCrypto</code> package entirely. Its successor, PyCryptodome, is maintained, but it exposes primitives and modes more than constructions, which is how <code>crypto_helper.py</code> came to exist.</p>
+
+<p>The audit found <code>Fernet</code> in two services, so here is what it is. It is AES-128 in CBC mode with HMAC-SHA256 over the result, a timestamp, and a version byte, all wrapped in URL-safe base64. It is a fine, misuse-resistant choice for small tokens and has an optional time-to-live check on decrypt. Its limits: it does not take associated data, it is not an AEAD in the modern sense, the whole message must fit in memory, and it is not interoperable with anything outside the Fernet spec. NexaSphere left the two Fernet uses as <em>Keep</em> and did not choose Fernet for new data.</p>
+
+<h3 id="go" class="toc">Go: the standard library, and x/crypto for the rest</h3>
+
+<p>Go's standard library is unusually complete and is maintained by the Go team with a strong security culture: <code>crypto/aes</code>, <code>crypto/cipher</code>, <code>crypto/ecdsa</code>, <code>crypto/ed25519</code>, <code>crypto/rsa</code>, <code>crypto/tls</code> and <code>crypto/rand</code>. Go 1.24 (February 2025) added <code>crypto/hkdf</code>, <code>crypto/pbkdf2</code>, <code>crypto/sha3</code> and <code>crypto/mlkem</code> to the standard library, plus two helpers that are pure misuse resistance: <code>cipher.NewGCMWithRandomNonce</code>, which generates the nonce for you and prepends it to the ciphertext, and <code>rand.Text</code>, which returns a random string suitable for tokens. The same release introduced the Go Cryptographic Module, the FIPS 140-3 boundary we will meet shortly.</p>
+
+<p><code>golang.org/x/crypto</code> is the Go team's extended crypto repository: <code>chacha20poly1305</code> (including XChaCha20 via <code>NewX</code>), <code>argon2</code>, <code>nacl/secretbox</code>, <code>ssh</code>. It is maintained by the same people but released separately, and some packages in it are deprecated for good reasons (the old <code>openpgp</code> package, <code>md4</code>, <code>ripemd160</code>). Read the package doc header before importing anything from it. And as Chapter 3 drilled in: <code>math/rand</code> and <code>math/rand/v2</code> are for simulations and shuffling test data, never for keys, nonces or tokens.</p>
+
+<p>Diego's platform team owned half of the Go services, and on Wednesday he asked in the review channel whether <code>math/rand/v2</code> was "the new secure one", since a pull request had just switched to it. Priya was in a meeting. Kabir answered first: v2 is a better generator for simulations, it is still seeded predictably if you seed it, and the only import that belongs on a key path is <code>crypto/rand</code>. Diego replied with a thumbs-up and a changed import. It was the first time Kabir had answered a question instead of asking one, and he noticed that nobody commented on it.</p>
+
+<h3 id="rust" class="toc">Rust: three good families with different trade-offs</h3>
+
+<p>Rust is where Kabir spent the longest, because there is real choice.</p>
+
+<p><b>RustCrypto</b> is a GitHub organisation that maintains dozens of pure-Rust crates (<code>aes-gcm</code>, <code>chacha20poly1305</code>, <code>sha2</code>, <code>hkdf</code>, <code>hmac</code>, <code>argon2</code>, <code>p256</code> and many more) that share common traits such as <code>Aead</code> and <code>KeyInit</code>. Pure Rust means memory safety and easy cross-compilation, including to embedded targets. Use the crates with the widest adoption, check which ones have had third-party audits (the <code>aes-gcm</code> and <code>chacha20poly1305</code> crates have), and note that some RustCrypto crates are still pre-1.0. The closely related <code>ed25519-dalek</code> and <code>x25519-dalek</code> crates come from the dalek-cryptography project and are the usual choice for Curve25519 work.</p>
+
+<p><b>ring</b> takes the opposite approach: a small, opinionated API surface over primitives derived from BoringSSL's assembly and C. It covers AEAD, HKDF, HMAC, ECDH, signatures and a CSPRNG, and deliberately leaves out much else. The API is strongly typed and full of the "names that warn" from earlier.</p>
+
+<p><b>aws-lc-rs</b> exposes an API that is intentionally compatible with ring, so code moves between them with an import change, but runs on AWS-LC, Amazon's fork of BoringSSL. Its distinguishing feature is a <code>fips</code> build option that links against a FIPS 140-3 validated version of AWS-LC. It is also the default cryptographic provider for <b>rustls</b> since rustls 0.23, which is how most Rust TLS stacks end up using it without anyone choosing it explicitly.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>For NexaSphere Rust services: aws-lc-rs for anything that touches TLS or might need FIPS; RustCrypto crates for pure-Rust targets such as NexaLocker firmware tooling and WebAssembly; ring for existing code that already uses it, with the knowledge that switching to aws-lc-rs is cheap. Whatever you choose, keep the choice behind the provider interface described later, and pin exact versions in <code>Cargo.lock</code>.</p></div>
+
+<h3 id="c" class="toc">C and everything that binds to it: libsodium</h3>
+
+<p>When a team must write C (Samir's NexaTrack firmware tools, or a native extension), the default is <b>libsodium</b>. It is a portable, actively maintained descendant of the NaCl library designed by Daniel J. Bernstein, Tanja Lange and Peter Schwabe, and its API is the textbook example of misuse resistance: <code>crypto_secretbox_easy</code> for symmetric authenticated encryption, <code>crypto_aead_xchacha20poly1305_ietf_*</code> when you need associated data, <code>crypto_box_*</code> for public-key authenticated encryption, <code>crypto_sign_*</code> for Ed25519, <code>crypto_pwhash</code> for Argon2id, and <code>crypto_secretstream_*</code> for encrypting files and streams in chunks. Each API fixes the algorithm, so there is nothing to configure wrongly. Bindings exist for almost every language, which makes it a good lingua franca between teams.</p>
+
+<p>OpenSSL 3 remains essential infrastructure: it is the TLS library underneath most of the internet, and its FIPS provider is the usual path to validated cryptography in C, C++ and many language runtimes. Use its high-level EVP interfaces if you must use it directly, never the deprecated low-level functions, and prefer a TLS library or a higher-level binding over raw EVP calls in application code.</p>
+
+<h3 id="side-by-side" class="toc">The same job in five toolboxes</h3>
+
+<p>Here is the operation that replaced <code>crypto_helper.py</code>: authenticated encryption of a short field, with the record context bound as associated data, and a random nonce stored in front of the ciphertext. Compare how much each API asks of you.</p>
+
+<div class="callout edu"><span class="ct">Educational code — API shape, not a finished module</span><p>These five snippets exist to compare APIs. They have no versioned header, no key ring and no key-length check beyond what the library does. The production-shaped version is the nexacrypt envelope later in this chapter.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python (pyca)</button><button>Go (stdlib)</button><button>Rust (aes-gcm)</button><button>Rust (ring / aws-lc-rs)</button><button>C (libsodium)</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pip install "cryptography&gt;=44"
+import os
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
+
+NONCE_LEN = 12
+
+def seal(key: bytes, plaintext: bytes, aad: bytes) -&gt; bytes:
+    nonce = os.urandom(NONCE_LEN)                  # fresh, random, 96-bit
+    return nonce + AESGCM(key).encrypt(nonce, plaintext, aad)
+
+def open_sealed(key: bytes, blob: bytes, aad: bytes) -&gt; bytes:
+    if len(blob) &lt; NONCE_LEN + 16:
+        raise InvalidTag()                         # one error type for every failure
+    nonce, ct = blob[:NONCE_LEN], blob[NONCE_LEN:]
+    return AESGCM(key).decrypt(nonce, ct, aad)     # raises InvalidTag if anything changed
+
+key = AESGCM.generate_key(bit_length=256)          # in production: a DEK from NexaKMS
+blob = seal(key, b"+91 98xxxxxx10", b"customers|phone|7731")
+assert open_sealed(key, blob, b"customers|phone|7731") == b"+91 98xxxxxx10"
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// Go 1.24+: the library generates and prepends the nonce for you.
+package fieldcrypt
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+)
+
+func newAEAD(key []byte) (cipher.AEAD, error) {
+	block, err := aes.NewCipher(key) // 32-byte key selects AES-256
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCMWithRandomNonce(block)
+}
+
+func Seal(key, plaintext, aad []byte) ([]byte, error) {
+	aead, err := newAEAD(key)
+	if err != nil {
+		return nil, err
+	}
+	// nonce argument must be nil: output is nonce || ciphertext || tag
+	return aead.Seal(nil, nil, plaintext, aad), nil
+}
+
+func Open(key, sealed, aad []byte) ([]byte, error) {
+	aead, err := newAEAD(key)
+	if err != nil {
+		return nil, err
+	}
+	return aead.Open(nil, nil, sealed, aad) // single opaque error on failure
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: aes-gcm = "0.10"   (default features include getrandom)
+use aes_gcm::{
+    aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+    Aes256Gcm, Key, Nonce,
+};
+
+const NONCE_LEN: usize = 12;
+
+pub fn seal(key: &amp;Key&lt;Aes256Gcm&gt;, pt: &amp;[u8], aad: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, aes_gcm::Error&gt; {
+    let cipher = Aes256Gcm::new(key);
+    let nonce = Aes256Gcm::generate_nonce(&amp;mut OsRng); // 96-bit random nonce
+    let mut out = nonce.to_vec();
+    out.extend(cipher.encrypt(&amp;nonce, Payload { msg: pt, aad })?);
+    Ok(out)
+}
+
+pub fn open(key: &amp;Key&lt;Aes256Gcm&gt;, blob: &amp;[u8], aad: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, aes_gcm::Error&gt; {
+    if blob.len() &lt; NONCE_LEN + 16 {
+        return Err(aes_gcm::Error);
+    }
+    let (n, ct) = blob.split_at(NONCE_LEN);
+    Aes256Gcm::new(key).decrypt(Nonce::from_slice(n), Payload { msg: ct, aad })
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: ring = "0.17"   (for aws-lc-rs, replace `ring::` with `aws_lc_rs::`)
+use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM, NONCE_LEN};
+use ring::error::Unspecified;
+use ring::rand::{SecureRandom, SystemRandom};
+
+pub fn seal(key_bytes: &amp;[u8], pt: &amp;[u8], aad: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, Unspecified&gt; {
+    // "LessSafe" because we promise nonce uniqueness ourselves
+    let key = LessSafeKey::new(UnboundKey::new(&amp;AES_256_GCM, key_bytes)?);
+    let mut nonce_bytes = [0u8; NONCE_LEN];
+    SystemRandom::new().fill(&amp;mut nonce_bytes)?;
+    let mut in_out = pt.to_vec();
+    key.seal_in_place_append_tag(
+        Nonce::assume_unique_for_key(nonce_bytes),
+        Aad::from(aad),
+        &amp;mut in_out,
+    )?;
+    let mut out = nonce_bytes.to_vec();
+    out.extend_from_slice(&amp;in_out);
+    Ok(out)
+}
+
+pub fn open(key_bytes: &amp;[u8], blob: &amp;[u8], aad: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, Unspecified&gt; {
+    if blob.len() &lt; NONCE_LEN + AES_256_GCM.tag_len() {
+        return Err(Unspecified);
+    }
+    let key = LessSafeKey::new(UnboundKey::new(&amp;AES_256_GCM, key_bytes)?);
+    let (n, ct) = blob.split_at(NONCE_LEN);
+    let nonce = Nonce::try_assume_unique_for_key(n)?;
+    let mut in_out = ct.to_vec();
+    let pt = key.open_in_place(nonce, Aad::from(aad), &amp;mut in_out)?;
+    Ok(pt.to_vec())
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-c">/* cc field.c -lsodium */
+#include &lt;sodium.h&gt;
+#include &lt;string.h&gt;
+
+#define NPUB crypto_aead_xchacha20poly1305_ietf_NPUBBYTES   /* 24-byte nonce */
+#define ABYTES crypto_aead_xchacha20poly1305_ietf_ABYTES    /* 16-byte tag   */
+
+/* out must hold NPUB + mlen + ABYTES bytes */
+int seal(unsigned char *out, const unsigned char *m, unsigned long long mlen,
+         const unsigned char *ad, unsigned long long adlen,
+         const unsigned char key[crypto_aead_xchacha20poly1305_ietf_KEYBYTES]) {
+    unsigned long long clen;
+    randombytes_buf(out, NPUB);                 /* 192-bit random nonce: safe to pick at random */
+    return crypto_aead_xchacha20poly1305_ietf_encrypt(out + NPUB, &amp;clen, m, mlen,
+                                                      ad, adlen, NULL, out, key);
+}
+
+/* returns 0 on success, -1 if the blob is short, forged or tampered with */
+int open_sealed(unsigned char *m, unsigned long long *mlen,
+                const unsigned char *in, unsigned long long inlen,
+                const unsigned char *ad, unsigned long long adlen,
+                const unsigned char key[crypto_aead_xchacha20poly1305_ietf_KEYBYTES]) {
+    if (inlen &lt; NPUB + ABYTES) return -1;
+    return crypto_aead_xchacha20poly1305_ietf_decrypt(m, mlen, NULL, in + NPUB, inlen - NPUB,
+                                                      ad, adlen, in, key);
+}
+/* call sodium_init() once at start-up and abort if it returns -1 */
+</code></pre>
+  </div>
+</div>
+
+<p>Line count is a crude measure, but compare what each version asks you to decide. The Go 1.24 version asks for nothing except a key and context; the nonce is not even a parameter. Python and the RustCrypto crate generate a random nonce in one obvious call, and you still concatenate it yourself. ring makes you type <code>LessSafeKey</code> and <code>assume_unique_for_key</code>, which is exactly the point. libsodium's XChaCha20-Poly1305 uses a 192-bit nonce, large enough that random nonces never realistically collide, which removes the "how many messages per key" worry from Chapter 5. The four 96-bit versions (Python, Go, RustCrypto, ring) all use random nonces, so all four inherit the NIST SP 800-38D limit of 2<sup>32</sup> messages per key. For a phone column that limit is very far away. For a high-volume event stream it becomes a key-rotation schedule. One more difference only matters under FIPS, and the FIPS section below returns to it: in the Go version the library generates the nonce, and in the others you do.</p>
+
+<h3 id="signatures-tour" class="toc">One more comparison: signatures</h3>
+
+<p>Tomás's partner webhooks from Chapter 7 sign with Ed25519. The audit found three implementations of the verify side. Here are the clean versions, and one detail about return types.</p>
+
+<div class="callout edu"><span class="ct">Educational code — one key pair, one message</span><p>Key generation and verification sit in the same snippet so you can run each one on its own. In a real service the verifier holds only the public key, fetched from a source you control.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey, Ed25519PublicKey,
+)
+
+signing_key = Ed25519PrivateKey.generate()
+public_key: Ed25519PublicKey = signing_key.public_key()
+
+body = b'{"shipment":"NX-4471","status":"DELIVERED"}'
+sig = signing_key.sign(body)
+
+def is_authentic(pk: Ed25519PublicKey, body: bytes, sig: bytes) -&gt; bool:
+    try:
+        pk.verify(sig, body)        # raises on failure: you cannot "forget" to check
+        return True
+    except InvalidSignature:
+        return False
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package webhook
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"errors"
+)
+
+var ErrBadSignature = errors.New("webhook: bad signature")
+
+func NewKey() (ed25519.PublicKey, ed25519.PrivateKey, error) {
+	return ed25519.GenerateKey(rand.Reader)
+}
+
+// ed25519.Verify returns a bool. Turn it into an error at the boundary,
+// so callers cannot drop the result on the floor.
+func Verify(pub ed25519.PublicKey, body, sig []byte) error {
+	if len(pub) != ed25519.PublicKeySize || !ed25519.Verify(pub, body, sig) {
+		return ErrBadSignature
+	}
+	return nil
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml:
+// ed25519-dalek = { version = "2", features = ["rand_core"] }
+// rand_core     = { version = "0.6", features = ["getrandom"] }
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use rand_core::OsRng;
+
+pub fn demo() -&gt; Result&lt;(), ed25519_dalek::SignatureError&gt; {
+    let signing_key = SigningKey::generate(&amp;mut OsRng);
+    let verifying_key: VerifyingKey = signing_key.verifying_key();
+    let body = br#"{"shipment":"NX-4471","status":"DELIVERED"}"#;
+    let sig: Signature = signing_key.sign(body);
+    // verify_strict also rejects weak public keys and malleable signature encodings
+    verifying_key.verify_strict(body, &amp;sig)
+}
+</code></pre>
+  </div>
+</div>
+
+<p>Go's <code>ed25519.Verify</code> returns a <code>bool</code>. That is a perfectly reasonable API, but a bool can be ignored in a way an exception or a <code>Result</code> cannot, and Kabir found one call site where it was: the result was logged and the webhook processed anyway. The Go tab shows the repair, and it works for any library: convert results at the boundary into the form that is hardest to ignore in your language.</p>
+
+<h2 id="fips">FIPS 140-3 without the fog <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Halfway through Kabir's presentation on Thursday afternoon, Tomás leaned into the room. A large logistics customer in North America had sent its annual security questionnaire for NexaPartner Hub, and question 14 read: "Does all cryptography protecting our data use FIPS 140-3 validated modules?" Tomás wanted to know if he could tick yes.</p>
+
+<div class="dialogue">
+  <div class="line"><div class="who tomas">TR</div><div class="say"><b class="name">Tomás</b>We use AES-256 everywhere. AES is a FIPS standard. So, yes?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>AES is a FIPS-<em>approved algorithm</em>. The question asks about <em>validated modules</em>. Those are different claims, and auditors know the difference even when sales decks don't.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>So what is a module, exactly? The library?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>A specific, versioned piece of hardware or software with a defined boundary, tested by an accredited lab and listed on a NIST certificate. Not "OpenSSL". "This exact build of the OpenSSL FIPS provider, version such-and-such, on these operating environments."</div></div>
+</div>
+
+<p>Here is the fog cleared away, in the order Priya drew it.</p>
+
+<p><span class="tag est">Established practice</span> <b>FIPS 140-3</b> is the US and Canadian government standard for cryptographic modules, published by NIST in 2019 and built on the international standard ISO/IEC 19790. It does not say which algorithms are good; other documents do that (FIPS 197 for AES, FIPS 186-5 for signatures, the SP 800 series for modes, key derivation and so on). FIPS 140-3 says how a <em>module</em> that implements those algorithms must be built, tested and operated: a defined boundary, self-tests at start-up and before certain operations, handling of keys and other critical security parameters, a documented "approved mode" of operation, and four security levels that mostly add physical protections. Software libraries are almost always validated at Level 1.</p>
+
+<p>Two NIST programmes do the testing. The <b>Cryptographic Algorithm Validation Program (CAVP)</b> checks that an implementation of an algorithm produces correct outputs for standard test vectors, and issues algorithm certificates. The <b>Cryptographic Module Validation Program (CMVP)</b> validates a whole module against FIPS 140-3, and its certificates are what question 14 is really about. A CAVP certificate is necessary for a module validation, but it is not one. Validation is slow, so the CMVP also publishes a list of modules "in process"; whether a customer accepts an in-process module is settled by the contract, and engineering cannot answer it. And since September 2026, the remaining FIPS 140-2 certificates have moved to the historical list, so "we use a FIPS 140-2 module" no longer answers a new procurement question.</p>
+
+<figure class="fig art" id="fig-13-5">
+  <svg viewBox="0 0 720 300" role="img" aria-labelledby="t13-5">
+    <title id="t13-5">Approved recipe versus validated kitchen: an analogy for FIPS algorithms and modules</title>
+    <rect x="0" y="0" width="720" height="300" class="i-paper"/>
+    <!-- recipe card -->
+    <rect x="40" y="50" width="250" height="190" rx="14" class="i-sun"/>
+    <rect x="40" y="50" width="250" height="190" rx="14" class="i-line"/>
+    <text x="165" y="84" text-anchor="middle" class="i-text lg">Approved recipe</text>
+    <rect x="66" y="100" width="198" height="120" rx="8" class="i-paper"/>
+    <text x="165" y="126" text-anchor="middle" class="i-text sm">AES · SHA-2 · HMAC</text>
+    <text x="165" y="146" text-anchor="middle" class="i-text sm">ECDSA · EdDSA · RSA</text>
+    <text x="165" y="166" text-anchor="middle" class="i-text sm">ML-KEM · ML-DSA</text>
+    <text x="165" y="194" text-anchor="middle" class="i-text sm">"the algorithm is allowed"</text>
+    <!-- arrow -->
+    <path d="M300 145 L370 145" class="i-line"/>
+    <path d="M362 137 L372 145 L362 153" class="i-line"/>
+    <text x="335" y="132" text-anchor="middle" class="i-text sm">+ inspection</text>
+    <!-- kitchen -->
+    <rect x="390" y="40" width="290" height="210" rx="14" class="i-mint"/>
+    <rect x="390" y="40" width="290" height="210" rx="14" class="i-line"/>
+    <text x="535" y="72" text-anchor="middle" class="i-text lg">Validated kitchen</text>
+    <rect x="420" y="90" width="110" height="80" rx="8" class="i-paper"/>
+    <rect x="420" y="90" width="110" height="80" rx="8" class="i-line"/>
+    <circle cx="450" cy="115" r="10" class="i-coral"/>
+    <circle cx="500" cy="115" r="10" class="i-coral"/>
+    <rect x="432" y="138" width="86" height="20" rx="4" class="i-sand"/>
+    <text x="475" y="190" text-anchor="middle" class="i-text sm">this exact build</text>
+    <rect x="550" y="94" width="104" height="70" rx="8" class="i-paper"/>
+    <rect x="550" y="94" width="104" height="70" rx="8" class="i-line"/>
+    <text x="602" y="118" text-anchor="middle" class="i-text sm">Certificate</text>
+    <text x="602" y="136" text-anchor="middle" class="i-text sm">#NNNN</text>
+    <circle cx="602" cy="152" r="7" class="i-rose"/>
+    <text x="602" y="190" text-anchor="middle" class="i-text sm">dated, versioned</text>
+    <text x="535" y="228" text-anchor="middle" class="i-text sm">"the module was tested and listed"</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.5</span> Approved recipe, validated kitchen. An approved algorithm is a recipe on an allowed list; a validated module is one inspected kitchen, at one address, on one date.</figcaption>
+</figure>
+<p class="fig-discussion">A restaurant cannot claim a food-safety certificate because its dishes come from a famous cookbook. The inspector certifies the kitchen: its equipment, its procedures, its fridge temperatures, on a specific day. In the same way, "we use AES-256" names the recipe. A FIPS 140-3 claim needs the kitchen: a module, at a version, with a certificate number you can show. If you change the build (a newer OpenSSL, a patched Go toolchain), you may have moved to a different kitchen, and you need to check that it is inspected too.</p>
+
+<h3 id="fips-in-practice" class="toc">What "FIPS mode" means in each of our languages</h3>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Stack</th><th>Path to validated cryptography</th><th>What changes for developers</th></tr></thead>
+<tbody>
+<tr><td>Go</td><td>Since Go 1.24, the standard library contains the Go Cryptographic Module. Build with <code>GOFIPS140=v1.0.0</code> (or another frozen module version) to select a version submitted for validation; such a build turns FIPS mode on by default, and <code>GODEBUG=fips140=on</code> can also enable it at run time. <code>crypto/fips140.Enabled()</code> reports the mode. Check the CMVP listing for the module version's status at the time you ship. The older BoringCrypto route (<code>GOEXPERIMENT=boringcrypto</code>) still exists for legacy builds.</td><td><code>golang.org/x/crypto</code> packages such as <code>chacha20poly1305</code> and <code>argon2</code> are outside the module. <code>GODEBUG=fips140=only</code> makes non-approved algorithms inside the standard library return errors or panic, which helps in tests. It does not reach <code>golang.org/x/crypto</code>, so x/crypto ChaCha20-Poly1305 or Argon2 keep working silently; the import lint rule in CADR-B1-13 is what finds those. In <code>fips140=only</code> mode <code>cipher.NewGCM</code> and its variants return an error, because they let the caller choose the nonce; only <code>cipher.NewGCMWithRandomNonce</code> is accepted. That is why the Go tab above uses it.</td></tr>
+<tr><td>Rust</td><td>aws-lc-rs with its <code>fips</code> feature, linking a validated AWS-LC build; rustls can use it as its <code>CryptoProvider</code>.</td><td>Pure-Rust RustCrypto crates and ring are not validated modules. Building the FIPS variant needs extra toolchain pieces (CMake, Go, a C compiler), so put it in your CI image early.</td></tr>
+<tr><td>Python</td><td>pyca/cryptography built from source (<code>pip install --no-binary cryptography cryptography</code>) against a system OpenSSL 3 whose FIPS provider is a validated module and is configured as the default provider (common on FIPS-enabled enterprise Linux distributions).</td><td>The standard PyPI wheels bundle their own OpenSSL and are not a validated module. Algorithms outside the approved set raise errors when the FIPS provider is enforced. <code>AESGCM.encrypt</code> takes the nonce from the caller and pyca offers no way to ask the module to generate it, so read the security policy of your exact build to see whether that is allowed in approved mode.</td></tr>
+<tr><td>C</td><td>The OpenSSL 3 FIPS provider (validated versions are listed by the OpenSSL project and the CMVP), or a commercial module.</td><td>libsodium is not FIPS-validated. ChaCha20-Poly1305 and Argon2 are not FIPS-approved algorithms at the time of writing, and although Curve25519 appears in NIST SP 800-186 (2023), X25519 key agreement is not yet an approved scheme under SP 800-56A.</td></tr>
+</tbody></table></div>
+
+<p>That last row is the uncomfortable part, and Kabir noticed it at once. Chapter 8 chose Argon2id for passwords. Chapter 5 offered XChaCha20-Poly1305 for high-volume random nonces. Neither is approved, so a FIPS-bound service has to make different choices.</p>
+
+<ul>
+  <li><b>Encryption.</b> AES-256-GCM, but not the way most of this chapter has used it. Under FIPS 140-3 the <em>module</em> has to generate the GCM IV, because an IV supplied by the caller is exactly where nonce reuse comes from. Go enforces this: <code>cipher.NewGCMWithRandomNonce</code> is the only constructor accepted under <code>fips140=only</code>. The OpenSSL FIPS provider has its own rules for caller-supplied IVs, and they live in the security policy of the exact build you ship. The budget of 2<sup>32</sup> messages per key does not go away. Go's documentation still tells you not to seal more than that under one key, so counting and rotating stays your job.</li>
+  <li><b>Passwords.</b> PBKDF2-HMAC-SHA256 (approved through NIST SP 800-132) with a high iteration count instead of Argon2id. OWASP's Password Storage Cheat Sheet suggests 600,000 iterations at the time of writing. PBKDF2 is not memory-hard, so it gives up ground against GPU attackers. That is a genuine security trade-off made for compliance, and the CADR should record it as one.</li>
+  <li><b>Deterministic encryption.</b> There is no approved mode. AES-SIV and AES-GCM-SIV are not NIST-approved, so a FIPS-scoped column cannot use the deterministic design from Chapter 12 and needs an HMAC blind index instead. Book 3 returns to this.</li>
+</ul>
+
+<div class="callout warn"><span class="ct">Compliance is not a synonym for security</span><p>A validated module guarantees that the module implements its algorithms correctly and protects its own keys. It says nothing about whether your code reuses nonces, logs plaintext or skips signature checks. Every bug in <code>crypto_helper.py</code> could have been written against a validated module. FIPS is a floor for one property, not a ceiling.</p></div>
+
+<p>Tomás left with an honest answer for question 14: "Partially. TLS termination at NexaEdge uses a validated module. Field-level encryption in NexaPartner Hub moves to a validated module within two quarters, tracked as CADR-B1-13, and the module's policy on caller-supplied IVs is part of that work." Priya said an honest "partially" with a plan beats a "yes" that falls apart in the first audit interview. The customer's assessor, it turned out, agreed.</p>
+
+<div class="callout author"><span class="ct">From the author</span><p>I have sat in that audit interview. The first question was not about algorithms. It was "show me the module version in your build manifest and the certificate that lists it", and the team across the table had a slide that said "AES-256" in large friendly letters. Keep the certificate number next to the lockfile.</p></div>
+
+<h2 id="provider">The small door: a thin provider interface <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Friday was design day. By now Kabir could see the shape of the real problem. What NexaSphere lacked was a single <em>door</em>. Every service reached directly into whatever crypto library its first developer liked, so changing an algorithm, a library or a key meant touching every service. The FIPS question made it concrete: to move NexaPartner Hub onto a validated module, they would have to find every place it encrypted anything.</p>
+
+<p>Priya's answer was a deliberately boring internal package called <code>nexacrypt</code>, one per language, all implementing the same small specification. <span class="tag prop">Proposed architecture</span> It has three ideas.</p>
+
+<ol>
+  <li><b>Business code sees only verbs.</b> <code>seal(plaintext, context)</code> and <code>open(blob, context)</code>. No nonces, no modes, no key bytes.</li>
+  <li><b>The algorithm lives in the data.</b> Every ciphertext begins with a small header naming the format version, an algorithm ID and the key ID. Decryption reads the header and looks up the algorithm in an <em>allowlist</em>, then looks up the key in a key ring.</li>
+  <li><b>The header is authenticated.</b> The whole header, plus the caller's context, is fed to the AEAD as associated data, so nobody can swap the algorithm ID or key ID without the tag check failing.</li>
+</ol>
+
+<p>This is the seed of something much bigger. Book 5 builds a full cryptoagility programme on exactly this idea, with an inventory, a provider architecture and a post-quantum migration. For now it is a few dozen lines per language, and that is the point: a thin door is easy to review, easy to test, and easy to keep in sync across languages.</p>
+
+<figure class="fig" id="fig-13-6">
+  <svg viewBox="0 0 900 250" role="img" aria-labelledby="t13-6">
+    <title id="t13-6">Byte layout of the nexacrypt v1 envelope and what the AEAD protects</title>
+    <rect x="20" y="70" width="60" height="50" rx="6" class="d-box hl" data-tip="Magic bytes 'NX' identify a nexacrypt blob."/>
+    <text x="50" y="100" text-anchor="middle" class="d-text">"NX"</text>
+    <text x="50" y="138" text-anchor="middle" class="d-small">2 B</text>
+    <rect x="80" y="70" width="50" height="50" rx="6" class="d-box hl" data-tip="Format version. Bumped only when the header layout changes."/>
+    <text x="105" y="100" text-anchor="middle" class="d-text">ver</text>
+    <text x="105" y="138" text-anchor="middle" class="d-small">1 B</text>
+    <rect x="130" y="70" width="50" height="50" rx="6" class="d-box hl" data-tip="Algorithm ID, checked against an allowlist: 1 = AES-256-GCM, 2 = XChaCha20-Poly1305."/>
+    <text x="155" y="100" text-anchor="middle" class="d-text">alg</text>
+    <text x="155" y="138" text-anchor="middle" class="d-small">1 B</text>
+    <rect x="180" y="70" width="60" height="50" rx="6" class="d-box hl" data-tip="Length of the key ID that follows, 1 to 64."/>
+    <text x="210" y="100" text-anchor="middle" class="d-text">kidlen</text>
+    <text x="210" y="138" text-anchor="middle" class="d-small">1 B</text>
+    <rect x="240" y="70" width="140" height="50" rx="6" class="d-box key" data-tip="Key ID, e.g. notif-phone-2026-09. Looked up in the key ring, never used as a path."/>
+    <text x="310" y="100" text-anchor="middle" class="d-text">kid</text>
+    <text x="310" y="138" text-anchor="middle" class="d-small">1–64 B</text>
+    <rect x="380" y="70" width="110" height="50" rx="6" class="d-box" data-tip="Nonce generated by the suite. 12 B for AES-GCM, 24 B for XChaCha20."/>
+    <text x="435" y="100" text-anchor="middle" class="d-text">nonce</text>
+    <text x="435" y="138" text-anchor="middle" class="d-small">12 or 24 B</text>
+    <rect x="490" y="70" width="250" height="50" rx="6" class="d-box good" data-tip="Ciphertext: same length as the plaintext."/>
+    <text x="615" y="100" text-anchor="middle" class="d-text">ciphertext</text>
+    <text x="615" y="138" text-anchor="middle" class="d-small">len(plaintext)</text>
+    <rect x="740" y="70" width="80" height="50" rx="6" class="d-box good" data-tip="Authentication tag computed over ciphertext and associated data."/>
+    <text x="780" y="100" text-anchor="middle" class="d-text">tag</text>
+    <text x="780" y="138" text-anchor="middle" class="d-small">16 B</text>
+    <!-- brackets -->
+    <path d="M20 58 L20 48 L380 48 L380 58" class="d-keyflow"/>
+    <text x="200" y="40" text-anchor="middle" class="d-key-text">header: authenticated as associated data</text>
+    <path d="M490 58 L490 48 L740 48 L740 58" class="d-okflow"/>
+    <text x="615" y="40" text-anchor="middle" class="d-ok-text">encrypted</text>
+    <path d="M20 152 L20 162 L820 162 L820 152" class="d-flow"/>
+    <text x="420" y="180" text-anchor="middle" class="d-small">stored blob (what goes into the database column)</text>
+    <rect x="240" y="196" width="420" height="40" rx="8" class="d-box store" data-tip="Context such as table, column and record ID. Supplied by the caller from the trusted request, never stored in the blob."/>
+    <text x="450" y="221" text-anchor="middle" class="d-text">+ context (not stored): "customers|phone|7731"</text>
+    <text x="840" y="221" text-anchor="end" class="d-key-text">also AAD</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.6</span> The nexacrypt v1 envelope. The header names version, algorithm and key; it is not secret, but it is authenticated, together with a caller-supplied context that is never stored.</figcaption>
+</figure>
+<p class="fig-discussion">The brackets show who protects what. The header is in the clear, because the reader needs it before it can decrypt anything. But it is fed into the AEAD as associated data, so changing a single bit of <code>alg</code> or <code>kid</code> makes the tag check fail. The context at the bottom does the job Chapter 12 introduced: it binds a ciphertext to the place it belongs, so a phone-number blob copied from customer 7731's row into customer 9012's row fails to decrypt. The header is self-delimiting (the <code>kidlen</code> byte says where the key ID ends), so the header and context cannot run into each other. The context needs the same care on its own: build it from a fixed schema (table, column and record ID, none of which may contain the <code>|</code> separator) or length-prefix each part, so two different contexts can never serialise to the same bytes.</p>
+
+<div class="callout prod"><span class="ct">Production-shaped, with conditions</span><p>The Python and Go tabs are complete enough to ship behind a real <code>KeyRing</code> (NexaKMS-unwrapped data keys, next section) once they pass the tests of Chapter 14. The in-memory key ring in the lab is for the lab only. The Rust tab is a sketch.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust (sketch)</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># nexacrypt/envelope.py  (Python 3.11+, cryptography&gt;=44)
+import os
+from typing import Protocol
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+MAGIC, VERSION = b"NX", 1
+
+class DecryptError(Exception):
+    """The only error open() raises for a bad blob. No details, by design."""
+
+class KeyConfigError(Exception):
+    """A key ring handed back a key of the wrong size: a deployment bug. Log it and page someone."""
+
+class Suite(Protocol):
+    alg_id: int
+    def seal(self, key: bytes, plaintext: bytes, aad: bytes) -&gt; bytes: ...
+    def open(self, key: bytes, sealed: bytes, aad: bytes) -&gt; bytes: ...
+
+class KeyRing(Protocol):
+    def current(self) -&gt; tuple[str, bytes]: ...     # (kid, key) for new data
+    def get(self, kid: str) -&gt; bytes: ...            # raises KeyError if unknown
+
+class Aes256Gcm:
+    alg_id = 1
+    def _aead(self, key: bytes) -&gt; AESGCM:
+        if len(key) != 32:                       # AESGCM also accepts 16/24; we promise 256
+            raise KeyConfigError("AES-256-GCM needs a 32-byte key")
+        return AESGCM(key)
+    def seal(self, key: bytes, plaintext: bytes, aad: bytes) -&gt; bytes:
+        nonce = os.urandom(12)
+        return nonce + self._aead(key).encrypt(nonce, plaintext, aad)
+    def open(self, key: bytes, sealed: bytes, aad: bytes) -&gt; bytes:
+        return self._aead(key).decrypt(sealed[:12], sealed[12:], aad)
+
+class Envelope:
+    def __init__(self, suites: list[Suite], active: int, keys: KeyRing):
+        self._suites = {s.alg_id: s for s in suites}   # the allowlist
+        if active not in self._suites:
+            raise ValueError("active suite is not registered")
+        self._active, self._keys = active, keys
+
+    def seal(self, plaintext: bytes, context: bytes) -&gt; bytes:
+        kid, key = self._keys.current()
+        kid_b = kid.encode("ascii")
+        if not 1 &lt;= len(kid_b) &lt;= 64:
+            raise ValueError("bad kid")
+        header = MAGIC + bytes([VERSION, self._active, len(kid_b)]) + kid_b
+        return header + self._suites[self._active].seal(key, plaintext, header + context)
+
+    def open(self, blob: bytes, context: bytes) -&gt; bytes:
+        try:
+            if blob[:2] != MAGIC or blob[2] != VERSION:
+                raise DecryptError()
+            alg, kid_len = blob[3], blob[4]
+            end = 5 + kid_len
+            if kid_len == 0 or len(blob) &lt; end + 12 + 16:
+                raise DecryptError()
+            header = blob[:end]
+            suite = self._suites[alg]                         # unknown alg: KeyError
+            # Only "unknown kid" (KeyError) becomes DecryptError. A KMS timeout or a
+            # KeyConfigError must surface as its own internal error: logged and alerted on,
+            # never shown to the client, never flattened into "bad ciphertext".
+            key = self._keys.get(blob[5:end].decode("ascii"))  # unknown kid: KeyError
+            return suite.open(key, blob[end:], header + context)
+        except (IndexError, KeyError, ValueError, InvalidTag):  # UnicodeDecodeError is a ValueError
+            raise DecryptError() from None
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// Package nexacrypt is the only package allowed to import crypto/cipher.
+package nexacrypt
+
+import (
+	"context"
+	"errors"
+)
+
+var ErrDecrypt = errors.New("nexacrypt: decryption failed") // the only open() error for a bad blob
+
+// ErrBadKey is what a Suite returns when the key has the wrong size: a deployment bug.
+var ErrBadKey = errors.New("nexacrypt: key has the wrong size for this suite")
+
+// ErrUnknownKey is what KeyRing.Lookup returns for a kid it has never heard of.
+// Any other Lookup error (timeout, KMS outage) is an operational failure, not a bad blob.
+var ErrUnknownKey = errors.New("nexacrypt: unknown key id")
+
+const version = 1
+
+var magic = []byte("NX")
+
+type Suite interface {
+	ID() byte
+	Seal(key, plaintext, aad []byte) ([]byte, error)
+	Open(key, sealed, aad []byte) ([]byte, error)
+	MinSealedLen() int // nonce + tag
+}
+
+type KeyRing interface {
+	Current(ctx context.Context) (kid string, key []byte, err error)
+	Lookup(ctx context.Context, kid string) ([]byte, error)
+}
+
+type Envelope struct {
+	suites map[byte]Suite // allowlist
+	active byte
+	keys   KeyRing
+}
+
+func New(active byte, keys KeyRing, suites ...Suite) (*Envelope, error) {
+	m := make(map[byte]Suite, len(suites))
+	for _, s := range suites {
+		m[s.ID()] = s
+	}
+	if _, ok := m[active]; !ok {
+		return nil, errors.New("nexacrypt: active suite not registered")
+	}
+	return &amp;Envelope{suites: m, active: active, keys: keys}, nil
+}
+
+func (e *Envelope) Seal(ctx context.Context, plaintext, bind []byte) ([]byte, error) {
+	kid, key, err := e.keys.Current(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(kid) == 0 || len(kid) &gt; 64 {
+		return nil, errors.New("nexacrypt: bad kid")
+	}
+	header := append(append([]byte{}, magic...), version, e.active, byte(len(kid)))
+	header = append(header, kid...)
+	aad := append(append([]byte{}, header...), bind...)
+	body, err := e.suites[e.active].Seal(key, plaintext, aad)
+	if err != nil {
+		return nil, err
+	}
+	return append(header, body...), nil
+}
+
+func (e *Envelope) Open(ctx context.Context, blob, bind []byte) ([]byte, error) {
+	if len(blob) &lt; 5 || string(blob[:2]) != "NX" || blob[2] != version {
+		return nil, ErrDecrypt
+	}
+	suite, ok := e.suites[blob[3]]
+	kidLen := int(blob[4])
+	end := 5 + kidLen
+	if !ok || kidLen == 0 || len(blob) &lt; end+suite.MinSealedLen() {
+		return nil, ErrDecrypt
+	}
+	key, err := e.keys.Lookup(ctx, string(blob[5:end]))
+	if errors.Is(err, ErrUnknownKey) {
+		return nil, ErrDecrypt
+	}
+	if err != nil {
+		return nil, err // outage: log and alert internally, never show it to the caller's caller
+	}
+	aad := append(append([]byte{}, blob[:end]...), bind...)
+	pt, err := suite.Open(key, blob[end:], aad)
+	if errors.Is(err, ErrBadKey) {
+		return nil, err // misconfiguration, not a bad blob
+	}
+	if err != nil {
+		return nil, ErrDecrypt
+	}
+	return pt, nil
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<div class="callout edu"><span class="ct">Sketch, not a complete module</span><p>This tab shows the trait boundary and <code>open()</code> only. <code>seal()</code> is omitted, so do not copy it as finished code.</p></div>
+<pre><code class="language-rust">// nexacrypt/src/lib.rs  (sketch of the trait boundary; suites wrap aws-lc-rs or RustCrypto)
+#[derive(Debug)]
+pub struct DecryptError; // the only error open() returns
+
+#[derive(Debug)]
+pub struct SealError; // key-service or RNG failure while sealing
+
+pub trait Suite: Send + Sync {
+    fn id(&amp;self) -&gt; u8;
+    fn min_sealed_len(&amp;self) -&gt; usize; // nonce + tag
+    fn seal(&amp;self, key: &amp;[u8], pt: &amp;[u8], aad: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, SealError&gt;;
+    fn open(&amp;self, key: &amp;[u8], sealed: &amp;[u8], aad: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, DecryptError&gt;;
+}
+
+pub trait KeyRing: Send + Sync {
+    fn current(&amp;self) -&gt; (String, Vec&lt;u8&gt;);
+    fn lookup(&amp;self, kid: &amp;str) -&gt; Option&lt;Vec&lt;u8&gt;&gt;; // None = unknown kid; a real ring also needs a way to report outages
+}
+
+pub struct Envelope&lt;K: KeyRing&gt; {
+    suites: Vec&lt;Box&lt;dyn Suite&gt;&gt;, // allowlist
+    active: u8, // used by seal(), omitted from this sketch
+    keys: K,
+}
+
+impl&lt;K: KeyRing&gt; Envelope&lt;K&gt; {
+    pub fn open(&amp;self, blob: &amp;[u8], bind: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, DecryptError&gt; {
+        if blob.len() &lt; 5 || &amp;blob[..2] != b"NX" || blob[2] != 1 {
+            return Err(DecryptError);
+        }
+        let suite = self.suites.iter().find(|s| s.id() == blob[3]).ok_or(DecryptError)?;
+        let end = 5 + blob[4] as usize;
+        if blob[4] == 0 || blob.len() &lt; end + suite.min_sealed_len() {
+            return Err(DecryptError);
+        }
+        let kid = std::str::from_utf8(&amp;blob[5..end]).map_err(|_| DecryptError)?;
+        let key = self.keys.lookup(kid).ok_or(DecryptError)?;
+        let mut aad = blob[..end].to_vec();
+        aad.extend_from_slice(bind);
+        suite.open(&amp;key, &amp;blob[end..], &amp;aad)
+    }
+    // seal() mirrors the Python and Go versions: header, then suite.seal(header || bind)
+}
+</code></pre>
+  </div>
+</div>
+
+<p>The <code>open</code> functions are where the expert care goes, so read them slowly. Every length is checked before it is used, so a hostile blob cannot cause an out-of-bounds read or a panic. The algorithm comes from the allowlist, so a blob claiming algorithm 0 or 255 is rejected before any cryptography runs. The key ID is looked up in a map, never used to build a file path or a URL (one service I reviewed passed a key ID from a request parameter straight into <code>open()</code>). And every failure, whatever its cause, becomes the same opaque error. The <code>bind</code> context comes from the caller, who builds it from the trusted request ("this row, this column"), never from data inside the blob.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Letting the header choose the algorithm without an allowlist. That is the ciphertext version of JWT's <code>alg:none</code> from Chapter 11: the attacker writes the instructions you then follow. An algorithm ID must select from a list <em>you</em> configured, and a deprecated algorithm should stay on the list as decrypt-only until every old blob has been re-sealed.</p>
+</div>
+
+<h3 id="rotation" class="toc">What the door buys you</h3>
+
+<p>Within two weeks of the design being merged, the door had paid for itself twice. First, NexaPartner Hub's FIPS work had somewhere to go. It meant a FIPS-variant suite and a different build of the Python package (pyca against the system OpenSSL FIPS provider), both behind the same <code>seal</code> and <code>open</code> verbs, with the service tests running under an enforced FIPS configuration in CI. No business service changed, and the open question about caller-supplied IVs stayed inside one suite. Second, when the scheduled rotation of <code>notif-phone-2026-03</code> came due, Nadia's team changed which key <code>KeyRing.current()</code> returned. New writes used the new kid immediately. Old blobs kept decrypting with the old key. A background job re-sealed old rows at a gentle rate, and the old key was disabled once a query showed zero rows left.</p>
+
+<p>Two older formats needed a plan as well. Chapter 5's order-link tokens carry <code>ver ‖ kid ‖ nonce</code> (version 2, a four-byte key ID) and Chapter 12's field format has the same shape at version 1. Neither starts with the bytes <code>NX</code>, and that is how nexacrypt tells them apart: a blob with no magic goes to a decrypt-only legacy reader that knows the old layout and its associated data, and nothing new is ever written in an old format. Short-lived tokens simply age out. Stored field blobs are re-sealed on their next write and by a background sweep, and when a table shows zero legacy blobs its legacy reader is deleted.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-13</span><span class="title">Standard libraries behind the nexacrypt provider interface</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>Fourteen in-house crypto wrappers across services, three of them broken; algorithm, library and key choices are hard-coded at every call site; a customer requires FIPS 140-3 validated cryptography for NexaPartner Hub data.</dd>
+    <dt>Requirements</dt><dd><ul><li>No business code imports cipher, mode or nonce APIs.</li><li>Every ciphertext self-describes its format version, algorithm and key.</li><li>Algorithm and library can change without touching business code.</li><li>A FIPS 140-3 path for in-scope services, where the module generates the GCM IV.</li><li>Identical envelope format in Python, Go and Rust.</li></ul></dd>
+    <dt>Threat model</dt><dd>Attacker with read/write access to stored ciphertext (SQL injection, stolen backup, rogue insider); goals: read fields, move ciphertext between records, downgrade algorithm, force use of a wrong key, crash services with malformed blobs. Out of scope here: compromise of the key service itself (Book 3).</dd>
+    <dt>Options considered</dt><dd><ul><li>A. Keep per-team helpers and add review. Rejected: does not scale, no agility.</li><li>B. Adopt Google Tink everywhere. Strong candidate: misuse-resistant, has key sets and rotation built in. Deferred: Rust support and FIPS story did not match our stack at decision time; revisit in Book 5.</li><li>C. Thin in-house interface over vetted libraries with a versioned, authenticated envelope. Chosen.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>We own a few dozen lines per language of envelope code, which must be tested to the standard of a library. FIPS-scoped services use AES-256-GCM with a module-generated IV and PBKDF2-HMAC-SHA256 instead of XChaCha20-Poly1305 and Argon2id, accepting weaker resistance to GPU password cracking in exchange for validated modules. Deterministic encryption has no approved mode, so FIPS-scoped columns use HMAC blind indexes.</dd>
+    <dt>Chosen architecture</dt><dd>Per-language <code>nexacrypt</code> package: <code>seal/open</code> verbs; envelope v1 (Figure 13.6); suite allowlist (1 = AES-256-GCM, 2 = XChaCha20-Poly1305, non-FIPS only); <code>KeyRing</code> backed by NexaKMS-unwrapped data keys. Defaults: pyca/cryptography, Go standard library, aws-lc-rs; libsodium for C.</dd>
+    <dt>Implementation approach</dt><dd>Lint rules (Semgrep and <code>go vet</code>-style checks) forbid crypto imports outside <code>nexacrypt</code>; replace the three broken helpers first, with a one-time decrypt-and-reseal migration; wrap the six "Wrap" helpers next; libraries pinned in lockfiles and tracked in the SBOM with an "engine" field.</dd>
+    <dt>Validation criteria</dt><dd>Cross-language known-answer vectors (a blob sealed in Go opens in Python and Rust); tamper test on every byte of a blob; malformed-input fuzzing of <code>open</code>; FIPS-enforced CI job for in-scope services; zero crypto imports outside <code>nexacrypt</code> in the lint report.</dd>
+    <dt>Status</dt><dd>Accepted</dd>
+    <dt>Owner</dt><dd>Priya Raman (implementation lead: Kabir Sethi)</dd>
+    <dt>Date</dt><dd>Audit week, Friday (design day)</dd>
+    <dt>Review by</dt><dd>Two quarters later, or when the FIPS module version changes</dd>
+    <dt>Supersedes</dt><dd>Per-team helpers. Leaves the order-link token format of CADR-B1-05 and the field format of CADR-B1-12 readable through legacy readers until they are re-sealed.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc storage">Storage</span> <span class="lc processing">Processing</span> <span class="lc migration">Migration</span> <span class="lc backup">Backup</span></dd>
+  </dl>
+</div>
+
+<h2 id="custody">Where the key comes from <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>The audit sheet had one more column that Kabir added on Wednesday night, almost as an afterthought: "where does the key come from?" The answers were worse than the ciphers. Three wrappers had the key as a literal in source, which is the forum helper again. Two read it from an environment variable with a fallback default, so a missing variable quietly turned into a known key. One loaded a key file that had been committed to the repository "for local development" and then copied into production because it worked. The rest fetched keys from NexaKMS or Vault, and those were the only rows Priya did not circle.</p>
+
+<p><span class="tag rec">Author recommendation</span> Good library choices do nothing for a key that anyone can read. The rules NexaSphere settled on fit on one screen.</p>
+
+<ul>
+  <li><b>No default, ever.</b> If the key is missing or the wrong size, the service refuses to start. A default is a key everybody knows.</li>
+  <li><b>Not in source, images or logs.</b> Keys stay out of the repository, out of container image layers, out of CI logs and out of command-line arguments, which any user on the host can read with <code>ps</code>.</li>
+  <li><b>Environment variables are for configuration, not keys.</b> They leak through <code>/proc/&lt;pid&gt;/environ</code>, crash reports, <code>docker inspect</code> and every child process. Prefer a file on a memory-backed mount, readable only by the service user (mode <code>0400</code>), or a fetch from the key service at start-up.</li>
+  <li><b>One key, one environment, one purpose.</b> The forum helper used the same passphrase in staging and production. A staging leak should never unlock production.</li>
+  <li><b>Scan for secrets before they merge.</b> Pre-commit hooks and a CI gate catch a pasted key while it is still one commit old. Chapter 14 adds the gate.</li>
+  <li><b>Rotate first, clean up second.</b> A key that reached Git is compromised, because clones, forks and CI caches keep it even after the history is rewritten. Issue the new key, move traffic, retire the old one, and only then tidy the repository. Chapter 14's review checklist asks whether anyone has rehearsed that sequence; Book 3 grows it into a full key-compromise runbook.</li>
+</ul>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Every secret store needs a first credential to unlock it, often called <b>secret zero</b>. If that credential is a long-lived password in a config file, you have moved the problem rather than solved it. <span class="tag est">Established practice</span> The way out is workload identity: the platform (Kubernetes, the cloud provider) vouches for which workload is asking and hands it a short-lived token at run time. Nothing durable sits on disk, so there is nothing durable to leak.</p>
+</div>
+
+<div class="callout prod"><span class="ct">Production-shaped key loader</span><p>The file-mount variant of the rules above, in Python. It has no fallback: every bad state ends the process, which a deployment pipeline notices immediately.</p></div>
+<pre><code class="language-python"># nexacrypt/keyfile.py
+import os
+import stat
+from pathlib import Path
+
+def load_key(name: str) -> bytes:
+    """Read a 32-byte key from the secrets mount. There is deliberately no default."""
+    base = os.environ.get("NEXA_SECRETS_DIR")   # set by the platform, never by a developer
+    if not base:
+        raise SystemExit("NEXA_SECRETS_DIR is not set: refusing to start")
+    path = Path(base) / name
+    if path.stat().st_mode &amp; (stat.S_IRWXG | stat.S_IRWXO):
+        raise SystemExit(f"{path}: group or other access is set: refusing to start")
+    key = path.read_bytes()
+    if len(key) != 32:
+        raise SystemExit(f"{path}: expected 32 bytes, found {len(key)}: refusing to start")
+    return key
+</code></pre>
+
+<p>Kabir wired it into the replacement for <code>crypto_helper.py</code> and deployed to staging without setting the variable. The pod crash-looped in four seconds. That was the point, and the first time he had been pleased about a failing deployment.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-17</span><span class="title">Key custody for the audited crypto wrappers</span><span class="status proposed">Proposed</span></div>
+  <dl>
+    <dt>Problem</dt><dd>Of fourteen crypto wrappers, three had literal keys in source, two had environment-variable defaults and one had a committed key file. Staging and production shared a key in the worst case. No scan, no owner, no rotation path.</dd>
+    <dt>Requirements</dt><dd><ul><li>No service starts with a missing, default or wrongly sized key.</li><li>No key material in source control, images, CI logs or command lines.</li><li>Distinct keys per environment and purpose.</li><li>A secret that reaches Git can be rotated within a working day.</li></ul></dd>
+    <dt>Threat model</dt><dd>A3 Bucket Browser and A4 Trusted Insider reading repositories, images and CI logs; anyone with a clone of the repository; a developer laptop backup. Out of scope: compromise of the running process or of the key service itself (Book 3).</dd>
+    <dt>Options considered</dt><dd><ul><li>A. Environment variables with a documented convention. Rejected for keys: visible to child processes and crash dumps.</li><li>B. Encrypted config files in Git (the key to decrypt them still needs a home). Rejected: secret zero again.</li><li>C. Keys fetched from NexaKMS or Vault with workload identity, or read from a <code>0400</code> file on a tmpfs mount, with a fail-closed loader and secret scanning. Chosen.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>Start-up now depends on the platform delivering secrets, so a secrets outage becomes a deployment outage. Accepted: failing closed is the intent. Scanners produce false positives that someone must triage.</dd>
+    <dt>Chosen architecture</dt><dd>One loader per language inside <code>nexacrypt</code>; workload identity to reach NexaKMS; <code>0400</code> tmpfs files for the few keys that must exist locally; separate key IDs per environment and purpose.</dd>
+    <dt>Implementation approach</dt><dd>Replace the three literal-key wrappers first, then the two with defaults, then the committed file. Add a secret-scanning step to CI and a pre-commit hook (Chapter 14). Rotate every key that ever appeared in source, whether or not anyone believes it leaked.</dd>
+    <dt>Validation criteria</dt><dd>A service started without its key exits non-zero within seconds (tested in CI); the scanner finds a planted test secret and blocks the merge; a rotation drill replaces a key in production-like staging without a deploy of business code.</dd>
+    <dt>Status</dt><dd>Proposed. Moves to Accepted after the first rehearsed emergency key rotation, the one Chapter 14's review checklist asks for.</dd>
+    <dt>Owner</dt><dd>Priya Raman (implementation: Kabir Sethi, with Diego Alvarez for the platform side)</dd>
+    <dt>Date</dt><dd>Audit week, Wednesday night</dd>
+    <dt>Review by</dt><dd>After the first drill, then yearly</dd>
+    <dt>Supersedes</dt><dd>None. Applies CADR-B1-15 (Chapter 3, service key custody) to the fourteen audited wrappers and moves the key loader inside nexacrypt.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc creation">Creation</span> <span class="lc storage">Storage</span> <span class="lc processing">Processing</span> <span class="lc deletion">Deletion</span></dd>
+  </dl>
+</div>
+
+<h2 id="expert">Expert corner: what the library cannot do for you <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>The rest of this chapter is for the reader who wants to review other people's library choices as well as make their own. These are the places where good libraries still leave room for trouble.</p>
+
+<h3 id="side-channels" class="toc">Constant time depends on the platform, too</h3>
+
+<p>A library can promise constant-time code only for the platforms it was written and tested for. AES is the classic case. Software AES built from lookup tables leaks information about the key through which cache lines it touches, and this has been exploited across processes and virtual machines since the mid-2000s. On CPUs with AES instructions, the same library uses those instead and the leak disappears. On a small ARM core in a NexaLocker or an old Android phone without them, a library may fall back to a slower bitsliced implementation (safe but slow) or, in poorly chosen libraries, to tables. That is one reason ChaCha20-Poly1305 is popular on such hardware. ChaCha20 is built only from additions, rotations and XORs, which run in constant time and fast in plain software; Poly1305 adds integer multiplication, which is constant-time on mainstream CPUs but worth checking on very small microcontrollers, where some cores finish a multiply early when the operands are small. When you choose a library for embedded targets, ask specifically what it does without hardware AES.</p>
+
+<p>The other half of side-channel safety belongs to you. A library's tag check may be constant-time, but if your code then logs "decryption failed for customer 7731 after 3 ms" versus "...after 0.2 ms" because one path hit the database and the other did not, you have rebuilt the oracle a layer up. The single error type in Figure 13.6 fixes what a caller sees. How long a failure takes is a separate property, and it needs its own test.</p>
+
+<h3 id="interop" class="toc">Interoperability traps between libraries</h3>
+
+<p>The nexacrypt cross-language test vectors caught four of the five mismatches below in their first week; only the nonce-size trap never turned up, because every service already used 96 bits. Each one is a classic.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Trap</th><th>What differs</th><th>How it bites</th></tr></thead>
+<tbody>
+<tr><td>Tag placement</td><td>Go, pyca and the RustCrypto <code>Aead</code> trait append the 16-byte GCM tag to the ciphertext; some APIs return it separately: libsodium's <code>*_detached</code> functions, .NET's <code>AesGcm</code> (a separate tag buffer), Node.js <code>getAuthTag()</code>/<code>setAuthTag()</code>, and some cloud KMS/HSM REST APIs that return the tag as its own field. Java's <code>AES/GCM/NoPadding</code> and PKCS#11 <code>CKM_AES_GCM</code> append it, as Go does.</td><td>Decryption fails everywhere, or someone "fixes" it by trimming bytes in the wrong place.</td></tr>
+<tr><td>Ed25519 private key format</td><td>pyca's raw private key is the 32-byte seed; Go's <code>ed25519.PrivateKey</code> and libsodium's secret key are 64 bytes (seed followed by public key).</td><td>Keys "don't load" across languages; worse, someone stores the 64-byte form and treats the second half as secret, or the first half as public.</td></tr>
+<tr><td>ECDSA signature encoding</td><td>DER-encoded <code>SEQUENCE(r, s)</code> (X.509, OpenSSL, Go's <code>ecdsa.SignASN1</code>, WebAuthn assertion signatures) versus fixed-width <code>r || s</code> (JOSE/JWS per RFC 7518, COSE per RFC 9053, PKCS#11 and many HSMs). WebAuthn public keys, separately, arrive as COSE_Key structures.</td><td>Signatures verify in one service and not the next; a hand-written converter introduces parsing bugs.</td></tr>
+<tr><td>RSA-OAEP parameters</td><td>The OAEP hash and the MGF1 hash can differ, and libraries pick different defaults (SHA-1 is still a common default for both).</td><td>Ciphertexts from one side cannot be decrypted by the other until both sides state every parameter explicitly.</td></tr>
+<tr><td>Nonce sizes</td><td>AES-GCM accepts nonces other than 96 bits in some libraries (hashed through GHASH), but not in others.</td><td>Silent incompatibility and, with short nonces, weaker uniqueness guarantees. Use 96 bits, always.</td></tr>
+</tbody></table></div>
+
+<p>One more trap needs no second library. AES-GCM is not key-committing: someone can build a ciphertext that decrypts validly under two different keys (the "invisible salamanders" and partitioning-oracle results). nexacrypt limits this by authenticating the kid in the header, so a blob cannot quietly switch keys, but any design that tries several keys until one works should know about it.</p>
+
+<p>The lesson for reviewers: whenever two libraries meet, there should be a written format specification (Figure 13.6 is one) and a shared set of test vectors that both sides run in CI. All four of NexaSphere's mismatches had passed manual testing, because each service had only ever been tested against itself.</p>
+
+<p>The row paid for itself within the month. Samir pasted an <code>invalid key</code> error into the channel: his libsodium-based provisioning tool refused a signing key exported by a Python service. Kabir recognised the lengths before anyone else replied. Python had exported the 32-byte seed, libsodium's secret key is 64 bytes, and <code>crypto_sign_seed_keypair</code> turns one into the other. He answered in the thread, then added the key layout to the envelope spec so nobody would have to ask again.</p>
+
+<div class="callout author"><span class="ct">From the author</span><p>The Ed25519 row cost me most of a day once. A Go service exported its 64-byte private key, a Python service tried to load it as a 32-byte seed, and the error message said only "invalid key". Write the encoding into the spec, including which bytes are which.</p></div>
+
+<details class="math"><summary>Optional math: why 192-bit random nonces are so comfortable</summary>
+<p>If you draw <i>q</i> random nonces of <i>n</i> bits each, the probability that any two collide is at most about <i>q</i>² / 2<sup><i>n</i>+1</sup> (the birthday bound). For AES-GCM with 96-bit nonces and the SP 800-38D limit of <i>q</i> = 2<sup>32</sup> messages per key, that is 2<sup>64</sup> / 2<sup>97</sup> = 2<sup>−33</sup>, roughly one in eight and a half billion: the limit exists to keep this number tiny. For XChaCha20-Poly1305 with 192-bit nonces, even <i>q</i> = 2<sup>64</sup> messages gives 2<sup>128</sup> / 2<sup>193</sup> = 2<sup>−65</sup>. In practice no single key will ever see that many messages, so random nonces stop being something you have to count.</p>
+</details>
+
+<h3 id="supply-chain" class="toc">Your crypto library is part of your supply chain</h3>
+
+<p>Choosing a library is also choosing whom you trust to ship code into your process. A few incidents show what that means. In the Debian OpenSSL incident (CVE-2008-0166), a packaging change to silence a memory-checker warning removed most of the entropy from OpenSSL's random number generator on Debian-derived systems for about two years, so keys generated there came from a tiny, enumerable space. Heartbleed (CVE-2014-0160) leaked server memory, including private keys, from a bug in a TLS extension that most deployments did not need. And the xz-utils backdoor (CVE-2024-3094) was not in a crypto library at all: a malicious maintainer, after years of patient contribution, hid code in a compression library's release tarballs that, through a chain of dynamic linking on some Linux distributions, targeted OpenSSH's authentication. It was caught before wide release, largely because an engineer noticed SSH logins taking half a second too long.</p>
+
+<p>The practical habits follow directly.</p>
+<ul>
+  <li>Pin exact versions in lockfiles (<code>poetry.lock</code> or <code>requirements.txt</code> with hashes, <code>go.sum</code>, <code>Cargo.lock</code>) and keep Go's checksum database on.</li>
+  <li>Record each crypto library <em>and its engine</em> in the SBOM, so a CVE in BoringSSL-derived code can be traced to ring, aws-lc-rs and anything else that carries it. That engine column is the seed of a cryptographic bill of materials (a CycloneDX 1.6 CBOM, which lists algorithms, keys and certificates alongside libraries) <span class="tag exp">Experimental</span>; Book 5 builds it out.</li>
+  <li>Know your patch path. Bundled engines (pyca wheels, aws-lc-rs) are fixed by upgrading the package; system engines (OpenSSL via the OS) are fixed by the base image. Both need an owner and a target time.</li>
+  <li>Build the inventory with tools that understand code. Regex-only crypto scanners miss most real uses (aliased imports, indirect calls, key sizes that never appear in an identifier). NexaSphere's inventory now comes from AST-aware rules (Semgrep, CodeQL) plus a runtime scan of TLS endpoints, with grep kept for quick looks.</li>
+  <li>Prefer fewer libraries. Every additional crypto dependency is another advisory feed, another set of defaults and another interop surface.</li>
+  <li>Treat a library's deprecation warnings as errors in CI. Deprecations in crypto libraries are almost always security decisions announced early.</li>
+</ul>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>When to choose Tink, age or HPKE instead of a thin wrapper.</b> If your organisation can standardise on one ecosystem, Google's Tink gives you most of nexacrypt for free: keysets with IDs prefixed to ciphertexts, rotation, and primitives chosen by key templates rather than algorithm names. For encrypting files to a recipient, age (with its Go and Rust implementations) is a small, well-specified format with no options to misconfigure. For encrypting a message to a public key, HPKE (RFC 9180) is the standard construction from Chapter 6 and has implementations in several of the libraries above. The thin provider interface makes most sense when, like NexaSphere, you are polyglot, need a FIPS path in some services and not others, and want one envelope format everywhere. Whatever you build, the bar is the same as for a library: specification, test vectors, fuzzing, review.</p>
+</div>
+
+<div class="callout note"><span class="ct">Two meanings of "misuse-resistant"</span><p>A misuse-resistant <em>API</em> is a usability idea: the obvious call is the safe one. A nonce-misuse-resistant <em>AEAD</em> (MRAE) is a cryptographic property: AES-SIV (RFC 5297) and AES-GCM-SIV (RFC 8452) degrade gracefully if a nonce repeats, revealing only whether two messages were identical. Both are attractive for very high-volume keys, and neither is FIPS-approved. nexacrypt could register one later as a non-FIPS suite. NexaPartner Hub, which is in FIPS scope, would never use it.</p></div>
+
+<h3 id="choose-flow" class="toc">Putting it together: a decision path</h3>
+
+<figure class="fig" id="fig-13-7">
+  <svg viewBox="0 0 900 470" role="img" aria-labelledby="t13-7">
+    <title id="t13-7">Decision path for choosing a cryptographic library</title>
+    <defs><marker id="b1c13-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c13-arr3-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+    <rect x="330" y="16" width="240" height="40" rx="20" class="d-box hl"/>
+    <text x="450" y="41" text-anchor="middle" class="d-text">I need cryptography for X</text>
+    <path d="M450 56 L450 80" class="d-flow" marker-end="url(#b1c13-arr3)"/>
+    <polygon points="450,84 600,124 450,164 300,124" class="d-box" data-tip="TLS for transport, HPKE for public-key encryption, JOSE for tokens, age for files."/>
+    <text x="450" y="120" text-anchor="middle" class="d-text">Does a standard</text>
+    <text x="450" y="136" text-anchor="middle" class="d-text">protocol fit?</text>
+    <path d="M600 124 L646 124" class="d-okflow" marker-end="url(#b1c13-arr3-ok)"/>
+    <text x="630" y="116" text-anchor="middle" class="d-ok-text">yes</text>
+    <rect x="650" y="86" width="240" height="78" rx="8" class="d-box good" data-tip="A protocol still runs on an engine. If FIPS is in scope, pick a validated provider: rustls with aws-lc-rs fips, Go FIPS crypto/tls, or the OpenSSL FIPS provider. age, and rustls on ring, are not validated."/>
+    <text x="770" y="106" text-anchor="middle" class="d-text">Use its library</text>
+    <text x="770" y="123" text-anchor="middle" class="d-small">rustls · crypto/tls · HPKE · age</text>
+    <text x="770" y="140" text-anchor="middle" class="d-small">if FIPS is in scope, on a validated</text>
+    <text x="770" y="155" text-anchor="middle" class="d-small">provider: aws-lc-rs fips · Go FIPS · OpenSSL</text>
+    <path d="M450 164 L450 190" class="d-flow" marker-end="url(#b1c13-arr3)"/>
+    <text x="462" y="182" class="d-small">no</text>
+    <polygon points="450,194 600,234 450,274 300,234" class="d-box" data-tip="Contract, regulator or customer requires validated modules."/>
+    <text x="450" y="230" text-anchor="middle" class="d-text">FIPS 140-3</text>
+    <text x="450" y="246" text-anchor="middle" class="d-text">required?</text>
+    <path d="M300 234 L240 234" class="d-okflow" marker-end="url(#b1c13-arr3-ok)"/>
+    <text x="270" y="226" text-anchor="middle" class="d-ok-text">yes</text>
+    <rect x="16" y="206" width="220" height="56" rx="8" class="d-box key"/>
+    <text x="126" y="228" text-anchor="middle" class="d-text">Validated module path</text>
+    <text x="126" y="246" text-anchor="middle" class="d-small">Go FIPS · aws-lc-rs · OpenSSL</text>
+    <path d="M450 274 L450 300" class="d-flow" marker-end="url(#b1c13-arr3)"/>
+    <text x="462" y="292" class="d-small">no</text>
+    <polygon points="450,304 600,344 450,384 300,344" class="d-box" data-tip="Recipes, seal/open APIs, libsodium, Tink, Go 1.24 NewGCMWithRandomNonce."/>
+    <text x="450" y="340" text-anchor="middle" class="d-text">High-level API</text>
+    <text x="450" y="356" text-anchor="middle" class="d-text">available?</text>
+    <path d="M600 344 L660 344" class="d-okflow" marker-end="url(#b1c13-arr3-ok)"/>
+    <text x="630" y="336" text-anchor="middle" class="d-ok-text">yes</text>
+    <rect x="664" y="316" width="220" height="56" rx="8" class="d-box good"/>
+    <text x="774" y="338" text-anchor="middle" class="d-text">Use it</text>
+    <text x="774" y="356" text-anchor="middle" class="d-small">pyca · Go stdlib · libsodium · Tink</text>
+    <path d="M300 344 L240 344" class="d-attack" marker-end="url(#b1c13-arr3)"/>
+    <text x="270" y="336" text-anchor="middle" class="d-attack-text">no</text>
+    <rect x="16" y="316" width="220" height="56" rx="8" class="d-box bad"/>
+    <text x="126" y="338" text-anchor="middle" class="d-text">Hazmat, inside one module</text>
+    <text x="126" y="356" text-anchor="middle" class="d-small">expert review · KATs · fuzzing</text>
+    <!-- converge -->
+    <rect x="250" y="410" width="400" height="44" rx="10" class="d-box hl" data-tip="Everything ends behind the provider interface, pinned and recorded in the SBOM."/>
+    <text x="450" y="437" text-anchor="middle" class="d-text">Behind nexacrypt · pinned · in the SBOM with its engine</text>
+    <path d="M126 372 L126 432 L246 432" class="d-flow dash" marker-end="url(#b1c13-arr3)"/>
+    <path d="M774 372 L774 432 L654 432" class="d-flow dash" marker-end="url(#b1c13-arr3)"/>
+    <path d="M236 250 L280 250 L280 296 L384 296 L384 316" class="d-okflow" marker-end="url(#b1c13-arr3-ok)"/>
+    <text x="330" y="289" text-anchor="middle" class="d-small">within the module</text>
+    <path d="M890 150 L895 150 L895 422 L654 422" class="d-flow dash" marker-end="url(#b1c13-arr3)"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 13.7</span> A decision path for choosing a library. Every branch ends in the same place: behind the provider interface, pinned, and recorded with its engine.</figcaption>
+</figure>
+<p class="fig-discussion">The order of the questions matters. "Does a protocol fit?" comes first because the most common expert mistake is building a custom construction where TLS, HPKE or age already solves the problem with years of analysis behind it. The FIPS question then applies to both branches. A standard protocol still runs on some engine, so if FIPS is in scope its library must sit on a validated provider; Tomás's "partially" rested on exactly that for TLS. On the custom path the FIPS diamond comes next because it constrains everything after it, including algorithm choice. A yes does not end the questions: it narrows which engine you may use, and inside that validated module you still prefer the high-level API, which is why the green branch rejoins the path at the third diamond. Only the bottom-left box puts you in the hazmat drawer, and it is coloured as a warning: that path is legitimate, but it needs the most review, and it should stay inside one small module that the rest of the codebase cannot see past.</p>
+
+<div class="callout ok"><span class="ct">What reviewers look for</span>
+<ul>
+  <li>Crypto imports outside the designated module.</li>
+  <li>Keys, tokens or decrypted plaintext in logs and error messages.</li>
+  <li>Nonces passed in by callers.</li>
+  <li>Keys typed as strings, loaded from defaults, or committed anywhere in the history.</li>
+  <li>Decrypt paths with more than one error type.</li>
+  <li>Verify results that are booleans nobody checks.</li>
+  <li>A header-chosen algorithm without an allowlist.</li>
+  <li>A library with no engine recorded in the SBOM.</li>
+  <li>A FIPS claim with no certificate number behind it.</li>
+</ul></div>
+
+<h2 id="lab">Lab: audit and replace a forum helper</h2>
+
+<dl class="kv">
+  <dt>Lab ID</dt><dd>LAB-B1-13 · Audit / Build</dd>
+  <dt>Goal</dt><dd>Find every crypto call in a small sample repository, classify each as Keep / Wrap / Replace, replace the broken helper with a nexacrypt envelope in Python and Go that interoperates, and make the service refuse to start without its key.</dd>
+  <dt>Setup</dt><dd>No container is needed. <a href="appendix-c.html">Appendix C</a> lists this lab as service-free and gives it the folder <code>labs/b1-ch13/</code>; the companion lab repository is forthcoming, so every file this lab needs is printed in this chapter or in the box below. You need Python 3.11+ (<code>pip install cryptography pycryptodome semgrep</code>), Go 1.24 or newer, and optionally Rust stable, on Linux, macOS or WSL. The padding-oracle step is a local demonstration on fake data, with no network.</dd>
+</dl>
+
+<details>
+<summary>Lab files, ready to paste</summary>
+
+<div class="callout edu"><span class="ct">Educational code — lab scaffolding</span><p>Fake data, regex-only rules and an in-process oracle, written to be read and thrown away. The Go suite at the end is the one piece you would keep.</p></div>
+
+<p><b>1. The sample repository.</b> Make <code>sample/</code> and put the broken helper from the audit walkthrough in <code>sample/crypto_helper.py</code> (copy the listing, comments included). Add two more small offenders:</p>
+
+<pre><code class="language-python"># sample/otp.py
+import random, hashlib
+
+def make_otp():
+    return str(random.randint(100000, 999999))
+
+def fingerprint(s):
+    return hashlib.new("MD5", s.encode()).hexdigest()
+</code></pre>
+
+<pre><code class="language-go">// sample/ids.go
+package sample
+
+import (
+	"crypto/md5"
+	"math/rand"
+)
+
+func Token() int { return rand.Int() }
+
+var _ = md5.New
+</code></pre>
+
+<p><b>2. The inventory rules.</b> Save as <code>rules/crypto-inventory.yml</code>. They are regex rules on purpose: they run anywhere and need no parser, and you will see in the lab what that costs you.</p>
+
+<pre><code class="language-yaml">rules:
+  - id: nexa-crypto-import-python
+    languages: [python]
+    severity: WARNING
+    message: Crypto import outside nexacrypt. Which band does this call land in?
+    pattern-regex: '(?m)^\s*(from|import)\s+(Crypto|cryptography\.hazmat)\b'
+  - id: nexa-weak-hash-python
+    languages: [python]
+    severity: WARNING
+    message: MD5 or SHA-1 through hashlib. Check what it protects.
+    pattern-regex: '(?i)hashlib\.(md5|sha1)\(|hashlib\.new\(\s*.(md5|sha1)'
+  - id: nexa-plain-random-python
+    languages: [python]
+    severity: WARNING
+    message: random is not a CSPRNG. Never use it for keys, nonces or tokens.
+    pattern-regex: '(?m)^\s*(import random\b|from random import)|\brandom\.(random|randint|choice|getrandbits)\('
+  - id: nexa-secret-literal
+    languages: [python]
+    severity: ERROR
+    message: Key or passphrase literal in source.
+    pattern-regex: '(?im)^\s*\w*(key|secret|passphrase)\w*\s*=\s*(\w+\.\w+\(\s*)?b?["''][^"'']{6,}["'']'
+  - id: nexa-go-risky-imports
+    languages: [go]
+    severity: WARNING
+    message: Package that application code should not import directly.
+    pattern-regex: '"(crypto/cipher|crypto/md5|crypto/sha1|crypto/des|crypto/rc4|math/rand(/v2)?)"'
+</code></pre>
+
+<p><b>3. The oracle demonstration.</b> Save as <code>oracle_demo.py</code> next to <code>sample/</code>. It reproduces what the <code>/notifications/preview</code> endpoint did, in-process.</p>
+
+<pre><code class="language-python"># oracle_demo.py: fake data, no network
+import base64, sys
+sys.path.insert(0, "sample")
+import crypto_helper as h
+
+def preview_status(token: str) -> int:
+    """400 for bad padding, 500 for bad UTF-8, as the endpoint did."""
+    try:
+        h.decrypt(token)
+    except UnicodeDecodeError:      # valid padding, invalid text (a ValueError subclass: catch it first)
+        return 500
+    except ValueError:              # "bad padding"
+        return 400
+    return 200
+
+token = h.encrypt("+919845012210|status=SHIPPED")   # 28 bytes, so two blocks
+raw = base64.b64decode(token)
+last = bytearray(raw); last[-1] ^= 0x01             # damages the padding block
+first = bytearray(raw); first[0] ^= 0x80            # damages block 1 only; padding stays valid
+print("untouched ", preview_status(token))
+print("last byte ", preview_status(base64.b64encode(bytes(last)).decode()))
+print("first byte", preview_status(base64.b64encode(bytes(first)).decode()))
+</code></pre>
+
+<p><b>4. The Go suite.</b> The <code>Suite</code> interface from the chapter needs one implementation. Save as <code>nexacrypt/suite_aesgcm.go</code>:</p>
+
+<pre><code class="language-go">package nexacrypt
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+)
+
+type aesGCM struct{}
+
+func NewAESGCM() Suite { return aesGCM{} }
+
+func (aesGCM) ID() byte          { return 1 }
+func (aesGCM) MinSealedLen() int { return 12 + 16 } // nonce + tag
+
+func aead(key []byte) (cipher.AEAD, error) {
+	if len(key) != 32 {
+		return nil, ErrBadKey
+	}
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	return cipher.NewGCMWithRandomNonce(block) // the library picks and prepends the nonce
+}
+
+func (aesGCM) Seal(key, pt, aad []byte) ([]byte, error) {
+	a, err := aead(key)
+	if err != nil {
+		return nil, err
+	}
+	return a.Seal(nil, nil, pt, aad), nil
+}
+
+func (aesGCM) Open(key, sealed, aad []byte) ([]byte, error) {
+	a, err := aead(key)
+	if err != nil {
+		return nil, err
+	}
+	return a.Open(nil, nil, sealed, aad)
+}
+</code></pre>
+</details>
+
+<ul class="checklist" data-key="b1-ch13-lab">
+  <li><label><input type="checkbox"><span>Quick first pass (fast, noisy, misses aliased and indirect calls): from the folder holding <code>sample/</code>, run <code>grep -rnE "AES\.new|Cipher\(|aes\.NewCipher|md5|sha1|math/rand|random\.(random|randint|choice|getrandbits)|jwt|jose" sample/</code> and paste the hits into an audit table with columns: file, call, band (Figure 13.3), engine, verdict.</span></label></li>
+  <li><label><input type="checkbox"><span>Run the rules from the box: <code>semgrep --config rules/crypto-inventory.yml --metrics=off sample/</code>. Reconcile its hits with the grep table and note what each tool missed. Then change <code>otp.py</code> to <code>import hashlib as hl</code> and call <code>hl.new(...)</code>, and see which tool still finds it.</span></label></li>
+  <li><label><input type="checkbox"><span>For <code>crypto_helper.py</code>, list every defect in order of severity and name the chapter that taught the fix.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>python oracle_demo.py</code> and confirm it prints 200, 400 and 500 for the three tokens. Write one sentence on why the difference is exploitable; do not build a decryption tool.</span></label></li>
+  <li><label><input type="checkbox"><span>Implement <code>Envelope.seal/open</code> in Python from the chapter, with an in-memory <code>KeyRing</code> holding two kids.</span></label></li>
+  <li><label><input type="checkbox"><span>Implement the Go version with the AES-256-GCM suite from the box.</span></label></li>
+  <li><label><input type="checkbox"><span>Cross-language test: seal 100 random messages in Go, write them to <code>vectors.json</code> (hex blob, context, kid), and open them all in Python. Then the reverse.</span></label></li>
+  <li><label><input type="checkbox"><span>Tamper test: flip each byte of one blob in turn and confirm <code>open</code> raises the single <code>DecryptError</code> every time, including for bytes in the header.</span></label></li>
+  <li><label><input type="checkbox"><span>Context test: open a blob with a different context string (another customer ID) and confirm it fails.</span></label></li>
+  <li><label><input type="checkbox"><span>Rotation drill: change the current kid, seal new data, confirm old blobs still open, re-seal them, remove the old key, confirm nothing breaks.</span></label></li>
+  <li><label><input type="checkbox"><span>Key custody: copy <code>keyfile.py</code> from the custody section and confirm the process exits non-zero when <code>NEXA_SECRETS_DIR</code> is unset, when the key file has mode <code>0644</code>, and when it holds 31 bytes. Confirm it starts with 32 bytes at mode <code>0400</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Add <code>paths: {exclude: ["nexacrypt/"]}</code> to the two import rules so only code outside <code>nexacrypt</code> is flagged. Run <code>semgrep --error</code> and confirm it fails on the original <code>crypto_helper.py</code>, then delete the helper, <code>otp.py</code> and <code>ids.go</code> (or fix them) and confirm it passes. Plant <code>API_KEY = "abc12345xyz"</code> in a scratch file and confirm <code>nexa-secret-literal</code> blocks it.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> An audit table with every hit classified. <code>oracle_demo.py</code> prints <code>200</code>, <code>400</code>, <code>500</code>. <code>pytest</code> and <code>go test ./...</code> pass, including 100/100 cross-language opens in both directions and 0 tampered blobs accepted. The key loader fails closed in all three bad states. The Semgrep run fails on the original sample and passes once the three offenders are replaced or removed.</p>
+<p><b>Stretch goals.</b> Add an XChaCha20-Poly1305 suite with ID 2 from <code>golang.org/x/crypto/chacha20poly1305</code> and include it in the vector exchange. Move its import out of <code>nexacrypt</code> for a moment and confirm the lint rule reports it. Then give <code>Suite</code> an <code>Approved() bool</code> method and make <code>nexacrypt.New</code> refuse non-approved suites in FIPS mode: <code>if fips140.Enabled() &amp;&amp; !s.Approved() { return nil, errors.New("nexacrypt: suite not FIPS-approved") }</code>. Build with <code>GOFIPS140</code> set and confirm the XChaCha20 suite is refused at construction. Running the tests with <code>GODEBUG=fips140=only</code> alone would not have stopped it, because x/crypto sits outside the module. Finally, add the Rust implementation with aws-lc-rs and include it in the vector exchange.</p>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>The library is rarely the weak link. The glue is. Audit the five lines after the import.</li>
+  <li>Application code should call constructions or protocols. Primitives belong in one small, reviewed module, if anywhere.</li>
+  <li>A misuse-resistant API hides decisions with one right answer (nonce, tag, comparison) and keeps decisions that depend on you (key, data, context).</li>
+  <li>Judge libraries on maintainers, audits, memory safety, constant-time behaviour, defaults and documentation, compliance fit and patch path. Stars are not on the list.</li>
+  <li>Sensible defaults: pyca/cryptography and argon2-cffi in Python; the Go standard library plus x/crypto; aws-lc-rs or RustCrypto in Rust; libsodium in C.</li>
+  <li>An approved algorithm is not a validated module. A FIPS 140-3 claim needs a module version and a CMVP certificate, FIPS scope changes your algorithm choices, and under FIPS the module generates the GCM IV.</li>
+  <li>Put a thin provider interface between business code and libraries: seal/open verbs, a versioned header, an algorithm allowlist, a key ring, and the header plus context authenticated as associated data.</li>
+  <li>Wherever two libraries meet, write the format down and share test vectors in CI. Your crypto library and its engine are supply-chain dependencies: pin them, record them, know who patches them.</li>
+  <li>A key needs a home. No default, nothing in source or images, a loader that fails closed, a secret scanner in CI, and a rule that says rotate before you rewrite history.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="d">
+    <p class="q">1. A customer asks whether your service uses "FIPS 140-3 validated cryptography". Which answer actually supports a yes?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">"Everything we encrypt uses AES-256-GCM, an algorithm specified by NIST."</button>
+      <button class="opt" data-opt="b">"Our AES code passes the CAVP test vectors and we hold the algorithm certificate."</button>
+      <button class="opt" data-opt="c">"We link the newest OpenSSL release, installed from the standard PyPI wheels."</button>
+      <button class="opt" data-opt="d">"The service runs on module X, version Y, in approved mode: CMVP certificate #N."</button>
+    </div>
+    <p class="explain">Only a module validation answers the question. Approved algorithms and CAVP certificates are necessary ingredients, and the PyPI wheels bundle an OpenSSL that is not a validated module.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">2. Why does nexacrypt feed the envelope header into the AEAD as associated data?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It hides the key ID from anyone who can read the database column.</button>
+      <button class="opt" data-opt="b">AES-GCM refuses to run unless the associated data field is non-empty.</button>
+      <button class="opt" data-opt="c">Changing the algorithm ID or key ID then makes the tag check fail on open.</button>
+      <button class="opt" data-opt="d">It shortens the stored blob, because the reader can skip the header bytes.</button>
+    </div>
+    <p class="explain">Associated data is authenticated but not encrypted. Binding the header stops algorithm-downgrade and key-confusion tricks, and the header stays readable so the reader knows how to decrypt.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">3. Which is the weakest signal when evaluating a cryptographic library?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">A repository with several thousand GitHub stars and a very busy issue tracker.</button>
+      <button class="opt" data-opt="b">A published third-party audit that covers a recent release of the library.</button>
+      <button class="opt" data-opt="c">A security policy with a public record of advisories fixed within days.</button>
+      <button class="opt" data-opt="d">A first README example that shows authenticated encryption with no nonce argument.</button>
+    </div>
+    <p class="explain">Stars and activity measure attention. Audits, maintenance practice and safe defaults measure assurance.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">4. A service must use FIPS-validated cryptography and needs to store user passwords. What is the usual choice?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Argon2id through libsodium, because libsodium has been audited by outside reviewers.</button>
+      <button class="opt" data-opt="b">A single salted SHA-256 pass, because SHA-256 is an approved hash function.</button>
+      <button class="opt" data-opt="c">AES-256-GCM encryption of each password under a key held in the KMS.</button>
+      <button class="opt" data-opt="d">PBKDF2-HMAC-SHA256 with a high iteration count, writing down the trade-off against GPUs.</button>
+    </div>
+    <p class="explain">PBKDF2 is approved via NIST SP 800-132; Argon2id is not an approved algorithm at the time of writing. A fast hash is never acceptable for passwords, and passwords should be hashed, not encrypted.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">5. Go's <code>ed25519.Verify</code> returns a <code>bool</code>. What is the best practice at your service boundary?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Log the boolean at debug level and let monitoring pick up forgeries later.</button>
+      <button class="opt" data-opt="b">Wrap it so a failure becomes an error that callers must handle before any side effect.</button>
+      <button class="opt" data-opt="c">Switch to a signature library whose verify call returns a descriptive string.</button>
+      <button class="opt" data-opt="d">Call Verify a second time on the same input, in case the first call erred.</button>
+    </div>
+    <p class="explain">Turn results into the form that is hardest to ignore in your language, and verify before any side effect.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">6. In ring, why is the key type you use with your own nonces called <code>LessSafeKey</code>?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Nonce uniqueness becomes your promise, and the name makes that visible in review.</button>
+      <button class="opt" data-opt="b">It uses a weaker cipher suite than the SealingKey type does, in order to run faster.</button>
+      <button class="opt" data-opt="c">It is deprecated, and the crate maintainers plan to remove it in a later release.</button>
+      <button class="opt" data-opt="d">It skips tag verification on open so that callers can handle errors themselves.</button>
+    </div>
+    <p class="explain">Same algorithm, same tag check. The difference is who guarantees nonce uniqueness, and ring names the contract out loud.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">7. Your header says <code>alg = 7</code>, which nexacrypt has never registered. What should <code>open</code> do?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Fall back to the active suite and try to open the blob with that instead.</button>
+      <button class="opt" data-opt="b">Return a detailed error naming algorithm 7, so operators can debug it quickly.</button>
+      <button class="opt" data-opt="c">Return the one generic decryption error, before any cryptography runs on the blob.</button>
+      <button class="opt" data-opt="d">Try every registered suite in turn until one of them accepts the tag.</button>
+    </div>
+    <p class="explain">Allowlist, fail closed, one error. Detailed reasons belong in internal metrics, handled with care, and never in a response an attacker can see.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Primitive</span></div><div class="back"><span>A single mathematical building block (AES block function, SHA-256, curve arithmetic). Not for direct use in application code.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Construction</span></div><div class="back"><span>Primitives plus a recipe with a stated security promise: AES-GCM, HMAC, HKDF, Ed25519, Argon2id.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Misuse-resistant API</span></div><div class="back"><span>An API whose obvious use is the safe use: authenticated by default, nonces handled, typed keys, one opaque error.</span></div></div>
+  <div class="flashcard"><div class="front"><span>hazmat (pyca)</span></div><div class="back"><span>pyca/cryptography's layer of lower-level APIs that need you to understand nonces, padding and verification. Not a list of bad algorithms.</span></div></div>
+  <div class="flashcard"><div class="front"><span>CAVP vs CMVP</span></div><div class="back"><span>CAVP tests algorithm implementations against vectors. CMVP validates whole modules against FIPS 140-3.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Approved vs validated</span></div><div class="back"><span>Approved: the algorithm is on NIST's list. Validated: this module version was tested and certified.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Engine</span></div><div class="back"><span>The implementation underneath a library name (OpenSSL, AWS-LC, libsodium, Go's own code, pure Rust). Track it in the SBOM.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Provider interface</span></div><div class="back"><span>A thin internal API (seal/open) that hides library and algorithm choice so they can change without touching business code.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Algorithm allowlist</span></div><div class="back"><span>The fixed set of algorithm IDs a reader accepts from a header. Unknown IDs fail closed.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Go 1.24 NewGCMWithRandomNonce</span></div><div class="back"><span>Wraps a block cipher in GCM, generates a random 96-bit nonce on every Seal and prepends it. The only GCM constructor Go accepts under <code>fips140=only</code>. You still count messages: 2<sup>32</sup> per key.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Secret zero</span></div><div class="back"><span>The first credential a service needs to reach its secret store. Replace a long-lived one with a short-lived token from workload identity.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday, audit week 3 · 18:40">
+  <p>The last Replace helper went out with the evening deploy. Kabir watched the migration job's counter on the dashboard tick down: 212,904 legacy phone blobs in <code>sms_outbox</code>, re-sealed at a polite two thousand rows a second, each one now beginning with the two bytes <code>NX</code>. The lint job had flagged one more import, in a test file nobody remembered writing, and he had fixed that too.</p>
+  <p>Priya came by with two mugs, which was new.</p>
+</div>
+<div class="dialogue">
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Marcus has a pull request for refund signing in <code>payments-svc</code>. It touches nexacrypt, the webhook verifier and a new key in NexaKMS. You're leading the review.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Reviewing, or leading? I've been here less than a year.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Leading. You found fourteen wrappers I didn't know existed. Here's your homework: your envelope passes your tests. How do you know the tests would fail if the envelope were wrong?</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>...Because I'd break it on purpose and watch them go red?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Write that down.</div></div>
+</div>
+<div class="scene">
+  <p>The review request landed at 18:52. <code>payments-svc #2187 · refund signing, nexacrypt envelope v2 · draft · review requested: kabir.sethi (lead), l.kowalski</code>. A minute later Lena's message appeared under it: <code>if you want a first test case: a signature that is valid in every way except that it is one byte too long</code>.</p>
+  <p>Kabir opened a new file and named it <code>test_breaks_on_purpose.py</code>. He had typed the first line before he read the diff.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST, <i>FIPS 140-3: Security Requirements for Cryptographic Modules</i> (2019), and ISO/IEC 19790:2012.</li>
+  <li>NIST Cryptographic Module Validation Program (CMVP) and Cryptographic Algorithm Validation Program (CAVP), csrc.nist.gov, including the FIPS 140-2 historical-list transition (September 2026).</li>
+  <li>NIST SP 800-38D, <i>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</i> (2007), including section 8 on IV construction.</li>
+  <li>NIST SP 800-132, <i>Recommendation for Password-Based Key Derivation</i> (2010); NIST SP 800-131A Rev.2 (2019); FIPS 186-5 (2023).</li>
+  <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management</i> (2020), for key states and protection of key material.</li>
+  <li>RFC 8439 (ChaCha20 and Poly1305), RFC 8032 (EdDSA), RFC 9180 (HPKE), RFC 9106 (Argon2), RFC 5297 (AES-SIV), RFC 8452 (AES-GCM-SIV), RFC 7518 (JWA), RFC 9053 (COSE algorithms).</li>
+  <li>D. Lazar, H. Chen, X. Wang, N. Zeldovich, "Why does cryptographic software fail? A case study and open problems", APSys 2014.</li>
+  <li>M. Egele, D. Brumley, Y. Fratantonio, C. Kruegel, "An Empirical Study of Cryptographic Misuse in Android Applications", ACM CCS 2013.</li>
+  <li>M. Green, M. Smith, "Developers are Not the Enemy!: The Need for Usable Security APIs", IEEE Security &amp; Privacy 14(5), 2016.</li>
+  <li>Y. Acar et al., "Comparing the Usability of Cryptographic APIs", IEEE Symposium on Security and Privacy, 2017.</li>
+  <li>D. J. Bernstein, T. Lange, P. Schwabe, "The security impact of a new cryptographic library", LATINCRYPT 2012 (NaCl).</li>
+  <li>S. Vaudenay, "Security Flaws Induced by CBC Padding: Applications to SSL, IPSEC, WTLS...", EUROCRYPT 2002.</li>
+  <li>D. Bleichenbacher, "Chosen Ciphertext Attacks Against Protocols Based on the RSA Encryption Standard PKCS #1", CRYPTO 1998; H. Kario, "Marvin Attack" (2023).</li>
+  <li>CVE-2008-0166 (Debian OpenSSL), CVE-2014-0160 (Heartbleed), CVE-2024-3094 (xz-utils backdoor).</li>
+  <li>pyca/cryptography documentation (cryptography.io), including Fernet and the hazmat AEAD classes; Fernet specification (github.com/fernet/spec).</li>
+  <li>Go 1.24 release notes and "FIPS 140-3 Compliance" documentation (go.dev/doc/security/fips140); packages <code>crypto/cipher</code> (<code>NewGCMWithRandomNonce</code>), <code>crypto/ed25519</code>, <code>crypto/fips140</code>, <code>golang.org/x/crypto</code>.</li>
+  <li>RustCrypto project (github.com/RustCrypto); ring documentation (docs.rs/ring); aws-lc-rs documentation (docs.rs/aws-lc-rs); rustls <code>CryptoProvider</code> documentation; ed25519-dalek documentation.</li>
+  <li>libsodium documentation (doc.libsodium.org): AEAD, secretbox, secretstream, pwhash, <code>crypto_sign_seed_keypair</code>.</li>
+  <li>OWASP Password Storage Cheat Sheet, Cryptographic Storage Cheat Sheet and Secrets Management Cheat Sheet; OWASP ASVS 5.0 (2025), cryptography chapter.</li>
+  <li>Google Tink documentation (developers.google.com/tink); age file encryption format specification (age-encryption.org); CycloneDX 1.6 specification, cryptographic bill of materials (cyclonedx.org).</li>
+  <li>Semgrep documentation, <code>pattern-regex</code> rules (semgrep.dev/docs).</li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/12-secure-coding-for-crypto-apis.md</em></li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/16-fips-and-compliance-for-crypto.md</em></li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/05_platform_and_secdev.md</em></li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch12.html"><small>← Previous</small>Chapter 12 · Application-Layer and Field-Level Encryption</a>
+  <a class="next" href="ch14.html"><small>Next →</small>Chapter 14 · Testing and Reviewing Cryptographic Code</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

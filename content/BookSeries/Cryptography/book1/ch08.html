@@ -1,0 +1,1771 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 8 — Passwords &amp; Identity</title>
+<meta name="description" content="Chapter 8 of Cryptography for Modern Developers: why fast hashes fail for passwords, salt, pepper, Argon2id, bcrypt and scrypt, rehash-on-login migration, MFA, and passkeys with WebAuthn.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Chapter 8 · Part II · Primitives in Practice</div>
+  <h1>Password Storage and Identity Protection</h1>
+  <p class="epigraph"><code>#cryptorange · Lena · 06:14 · SEC-2291 run finished. 8,113 of 12,400. user-0412 went in 4m 27s. Print this before Kabir gets in.</code></p>
+  <div class="opener-meta"><span>~65 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-08</span><span>CADR-B1-08</span><span>Python · Go · Rust · JS</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><rect x="52" y="88" width="96" height="78" rx="12"/><path d="M72 88 V62 a28 28 0 0 1 56 0 V88" fill="none" stroke-width="12"/><circle cx="100" cy="122" r="10"/><rect x="96" y="126" width="8" height="22"/></svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Monday 08:20">
+  <p class="dropcap">The kettle clicked off as Kabir reached it. By the time he came back to the long table with three mugs of chai, Priya had pulled up a chair and Lena had turned her printed page round so they could both read it. The authorisation was stapled to the back: ticket SEC-2291, Grace's sign-off on testing everything in the pseudonymised staging snapshot that Nadia's team had handed the NexaSphere CryptoRange for replay tests. The snapshot's <code>users</code> table from <code>identity-svc</code> held 12,400 rows: test accounts, demo accounts, and, as it turned out, a few hundred colleagues who had registered with the same passwords they used everywhere else.</p>
+  <p>The circled number read <code>recovered: 8,113 / 12,400 (65.4%)</code>, after seven hours and twenty minutes on the lab GPU box. Under it ran the column of redacted samples. Halfway down, one line had a pencil tick beside it: <code>user-0412 : K……5</code>. In the margin, in Lena's handwriting, a single word: <em>yours?</em></p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>It is. Nadia's mapping says <code>user-0412</code> is your demo account. <i>(She tilted the laptop so the CryptoRange console faced him. The full value sat there in green. She closed the lid.)</i> Four and a half minutes, Kabir. Capital letter, a name, a symbol, the year. You followed every rule on the sign-up page and the rules did nothing for you.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>I only use that one for test accounts. Mostly.</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>"Mostly" is my favourite word in this job. Now the bit that should bother you more: 206 accounts share one hash. No salt anywhere. Crack one, get two hundred and six. It's like a buy-one-get-two-hundred-free sale.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Two hundred and six people picked the same password?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Two hundred and six people picked the most popular password on the internet, and our scheme made the table say so out loud. Production runs the same scheme. Nobody has stolen that table, and we're going to make sure that if anyone ever does, it is a dull afternoon for them. Whiteboard.</div></div>
+</div>
+
+<p>Every engineer who has stored passwords for long enough has a version of this morning. Mine involved a forum database, a PHP function called <code>md5()</code>, and a very polite email from a stranger who had found our backup on an open web server. This chapter is about that lesson, and about everything you build around it so that a stolen table, a phishing page, or a credential-stuffing bot gets as little as possible.</p>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain, to a product manager, why a fast hash such as SHA-256 is the wrong tool for passwords, and why encryption is wrong too.</li>
+  <li>Use salt correctly and say exactly which attacks it stops and which it does not.</li>
+  <li>Choose and tune a password hashing function (Argon2id first, then scrypt, bcrypt or PBKDF2 when constraints force it) using RFC 9106 and the OWASP Password Storage Cheat Sheet.</li>
+  <li>Store hashes in the PHC string format, add a pepper that NexaKMS applies to the Argon2id output (so the KMS never sees a password), and migrate a legacy table with transparent rehash-on-login.</li>
+  <li>Harden the login path around the hash: timing equalisation, rate limits, breached-password checks, and reset tokens.</li>
+  <li>Describe how MFA factors differ in phishing resistance, and implement passkeys with WebAuthn on both the browser and server side.</li>
+  <li>Review a pull request touching authentication and name what is missing.</li>
+</ul>
+
+<h2 id="why-different">The server should recognise, not remember <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>The whiteboard room had two working markers and Priya's thermos. Priya drew a small door on the left of the board, a bouncer next to it, and a filing cabinet behind the bouncer.</p>
+
+<p>"Every login form asks the same question," Priya said. "Is this person who they say they are? The user offers a secret. We check it. Now, the bouncer needs some way to check. What's in the filing cabinet?"</p>
+
+<p>"The passwords," Kabir said. Then, catching Lena's grin: "Not the passwords."</p>
+
+<p>Not the passwords. If the cabinet holds the real secrets, anyone who opens the cabinet (a SQL injection, a misconfigured backup bucket, a developer's laptop with a staging dump on it, a disgruntled insider) walks away with every key in the building. Worse, people reuse passwords, so those keys open doors in other buildings too: their email, their bank, their work VPN. A password table is never only your problem.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A <b>password</b> is a secret a human chose and can remember. That makes it short and guessable compared with a machine-generated key. The server must be able to <i>check</i> a password at login without being able to <i>recover</i> it from what it stores. Anything the server can turn back into the password, an attacker who steals the server's data can also turn back.</p>
+</div>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>Think of a building that keeps a <b>fingerprint card</b> on file for each employee rather than a copy of their hand. At the door, you press your finger on the scanner and the guard compares prints. A burglar who steals the card box gets cards, not hands. But suppose making a print from a guessed hand were absurdly cheap, a fraction of a second per try, with a machine that tries ten billion hands a second. Then the card box is nearly as good as the hands. The rest of this chapter is about making each guessed print slow, expensive and individual.</p>
+</div>
+
+<figure class="fig art" id="fig-8-1">
+<svg viewBox="0 0 760 330" role="img" aria-labelledby="t81"><title id="t81">A guessing machine pointed at a wall of lockers, some with identical locks</title>
+  <rect x="0" y="0" width="760" height="330" class="i-paper"/>
+  <rect x="20" y="268" width="720" height="40" rx="8" class="i-sand"/>
+  <!-- guessing machine -->
+  <rect x="40" y="120" width="190" height="140" rx="16" class="i-violet"/>
+  <rect x="40" y="120" width="190" height="140" rx="16" class="i-line"/>
+  <rect x="62" y="140" width="146" height="54" rx="8" class="i-paper"/><rect x="62" y="140" width="146" height="54" rx="8" class="i-line thin"/>
+  <text x="135" y="163" text-anchor="middle" class="i-text sm">tried: sunshine1</text>
+  <text x="135" y="182" text-anchor="middle" class="i-text sm">Kabir@2025 … ✓</text>
+  <circle cx="80" cy="226" r="14" class="i-sun"/><circle cx="80" cy="226" r="14" class="i-line"/>
+  <circle cx="122" cy="226" r="14" class="i-coral"/><circle cx="122" cy="226" r="14" class="i-line"/>
+  <circle cx="164" cy="226" r="14" class="i-mint"/><circle cx="164" cy="226" r="14" class="i-line"/>
+  <rect x="190" y="212" width="26" height="28" rx="4" class="i-sky"/><rect x="190" y="212" width="26" height="28" rx="4" class="i-line"/>
+  <text x="135" y="110" text-anchor="middle" class="i-text">the guessing machine</text>
+  <!-- stream of keys -->
+  <path d="M232 170 C 290 150, 320 190, 370 168" class="i-line thin"/>
+  <g>
+    <circle cx="262" cy="160" r="7" class="i-sun"/><rect x="268" y="157" width="18" height="6" rx="2" class="i-sun"/>
+    <circle cx="306" cy="176" r="7" class="i-sun"/><rect x="312" y="173" width="18" height="6" rx="2" class="i-sun"/>
+    <circle cx="346" cy="166" r="7" class="i-sun"/><rect x="352" y="163" width="18" height="6" rx="2" class="i-sun"/>
+  </g>
+  <text x="300" y="214" text-anchor="middle" class="i-text sm">billions of tries,</text>
+  <text x="300" y="230" text-anchor="middle" class="i-text sm">each one cheap</text>
+  <!-- locker wall -->
+  <rect x="390" y="40" width="340" height="228" rx="10" class="i-sky"/>
+  <rect x="390" y="40" width="340" height="228" rx="10" class="i-line"/>
+  <g>
+    <rect x="405" y="55" width="70" height="95" rx="6" class="i-paper"/><rect x="405" y="55" width="70" height="95" rx="6" class="i-line"/>
+    <rect x="487" y="55" width="70" height="95" rx="6" class="i-paper"/><rect x="487" y="55" width="70" height="95" rx="6" class="i-line"/>
+    <rect x="569" y="55" width="70" height="95" rx="6" class="i-paper"/><rect x="569" y="55" width="70" height="95" rx="6" class="i-line"/>
+    <rect x="651" y="55" width="66" height="95" rx="6" class="i-paper"/><rect x="651" y="55" width="66" height="95" rx="6" class="i-line"/>
+    <rect x="405" y="160" width="70" height="95" rx="6" class="i-paper"/><rect x="405" y="160" width="70" height="95" rx="6" class="i-line"/>
+    <rect x="487" y="160" width="70" height="95" rx="6" class="i-paper"/><rect x="487" y="160" width="70" height="95" rx="6" class="i-line"/>
+    <rect x="569" y="160" width="70" height="95" rx="6" class="i-paper"/><rect x="569" y="160" width="70" height="95" rx="6" class="i-line"/>
+    <rect x="651" y="160" width="66" height="95" rx="6" class="i-paper"/><rect x="651" y="160" width="66" height="95" rx="6" class="i-line"/>
+  </g>
+  <!-- identical red locks -->
+  <g>
+    <rect x="428" y="96" width="24" height="20" rx="3" class="i-coral"/><path d="M432 96 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+    <rect x="592" y="96" width="24" height="20" rx="3" class="i-coral"/><path d="M596 96 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+    <rect x="510" y="201" width="24" height="20" rx="3" class="i-coral"/><path d="M514 201 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+    <rect x="672" y="201" width="24" height="20" rx="3" class="i-coral"/><path d="M676 201 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+  </g>
+  <g>
+    <rect x="510" y="96" width="24" height="20" rx="3" class="i-mint"/><path d="M514 96 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+    <rect x="672" y="96" width="24" height="20" rx="3" class="i-leaf"/><path d="M676 96 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+    <rect x="428" y="201" width="24" height="20" rx="3" class="i-sun"/><path d="M432 201 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+    <rect x="592" y="201" width="24" height="20" rx="3" class="i-violet"/><path d="M596 201 v-6 a8 8 0 0 1 16 0 v6" class="i-line thin"/>
+  </g>
+  <text x="560" y="30" text-anchor="middle" class="i-text">the password table</text>
+  <text x="560" y="295" text-anchor="middle" class="i-text sm">four lockers share the same red lock: open one, open all four</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.1</span> The guessing machine. An attacker with a stolen table never reverses a hash; they make guesses cheaply and in bulk, and identical locks (unsalted equal passwords) fall together.</figcaption>
+</figure>
+<p class="fig-discussion">There is no lock-picking in this picture and no clever mathematics against SHA-256. The machine just tries keys, very fast. Two design facts help it: each try is cheap, and identical locks repeat across the wall. Every defence in this chapter attacks one of those two facts. Salt gives every locker its own lock, so equal passwords no longer look equal. A slow, memory-hungry hash makes each try expensive. A pepper hides part of the lock somewhere the burglar did not reach.</p>
+
+<h3 id="hash-not-encrypt" class="toc">Why not just encrypt the passwords?</h3>
+
+<p>Kabir asked the question everybody asks. "We spent weeks rebuilding the order tokens with AES-GCM. Why not encrypt the password column with a key in NexaKMS?"</p>
+
+<p>"Because then the passwords exist," Priya said. "Somewhere there's a key that turns the column back into plaintext, and some service is allowed to use it. Every one of those is a path to every password. Hash them and there's nothing to decrypt."</p>
+
+<p>There is also a quieter argument. If your support staff can ever tell a customer what their password was, your design is wrong, and the customer can tell. "Forgot password?" should always mean "set a new one", never "here is your old one".</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"We encrypt passwords with AES-256" appears in security questionnaires as if it were a strength. It is a finding. Passwords should go through a <b>password hashing function</b>: a one-way function that is deliberately slow and, ideally, memory-hard. Reversible storage is only defensible for secrets your system must replay to someone else (an API key you send to a partner, say), and those belong in a secrets manager, not in a <code>users</code> table.</p>
+</div>
+
+<h3 id="online-offline" class="toc">Two very different attackers</h3>
+
+<p>Lena drew two figures on the board. One stood outside the door, typing into the login form. The other sat in a basement next to a humming box with fans, a copy of the table on a USB stick.</p>
+
+<p>The <b>online attacker</b> guesses through your login page. Every guess costs them a network round trip and costs you a log line, so rate limits, lockouts, CAPTCHAs and bot detection can hold them to a few guesses per account per minute. They mostly win with <b>credential stuffing</b>: replaying username and password pairs leaked from <i>other</i> sites, betting that people reuse them.</p>
+
+<p>The <b>offline attacker</b> already has your table. Rate limits mean nothing to them; they guess at whatever speed their hardware allows, for as long as they like, and you will never see a single failed login. This is the attacker that password hashing exists for. Your only lever against them is how expensive each guess is, and that cost is fixed at the moment you wrote the hash, months or years before the theft.</p>
+
+<div class="callout note"><span class="ct">Keep both in mind</span><p>A good login system defends against both. Slow hashing helps against the offline attacker but does almost nothing against stuffing, because a stuffer only needs one guess per account and that guess is already right. Breached-password checks, rate limiting and MFA cover the online side. We will build both halves in this chapter.</p></div>
+
+<h2 id="overnight">Anatomy of an overnight crack <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>Everything Lena demonstrates in this chapter ran inside the NexaSphere CryptoRange, against a scrubbed copy of staging data, under a signed engagement ticket. The point is to understand the mechanism well enough to defend against it. Never run guessing attacks against systems or data you are not explicitly authorised to test.</p></div>
+
+<p>Lena plugged her laptop into the room's screen and opened the run log. "Let me show you how a stolen table actually dies," she said. "It isn't brute force in the movie sense. Nobody tries <code>aaaaaaaa</code>, <code>aaaaaaab</code>. That would be a waste of a perfectly good GPU."</p>
+
+<p>A real cracking run works in waves, cheapest and most likely guesses first:</p>
+
+<ol>
+  <li><b>Dictionary.</b> Lists of passwords from earlier public breaches, ordered by popularity. The first few thousand entries alone account for a depressing share of any real user base.</li>
+  <li><b>Rules.</b> Transformations applied to each dictionary word: capitalise the first letter, append a year, swap <code>a</code> for <code>@</code>, add <code>!</code> at the end. This is the wave that found <code>Kabir@2025</code>, about four and a half minutes in. Composition rules on sign-up pages push humans into exactly these predictable shapes.</li>
+  <li><b>Targeted words.</b> Company name, product names, city, cricket teams. <code>NexaShop123</code> and <code>Bengaluru@1</code> both appeared in Lena's results.</li>
+  <li><b>Masks.</b> Structured brute force over patterns such as "one capital, five lowercase, two digits".</li>
+  <li><b>Exhaustive search</b> over short lengths, only when everything else has run dry.</li>
+</ol>
+
+<p>Every wave depends on one number: how many guesses per second the hardware can test. SHA-256 was designed for speed, because its intended job (hashing gigabytes of files, signing certificates, building Merkle trees) needs speed. A single modern GPU computes SHA-256 on the order of billions of times per second, and a cracking rig has several.</p>
+
+<pre><code class="language-plaintext"># CryptoRange run log (abridged). Synthetic and scrubbed staging data only.
+[22:49:10] target: staging-users-scrubbed.csv  rows=12400  format=sha256(hex, unsalted)
+[22:49:10] unique hashes: 9871   (2529 rows repeat a hash already seen)
+[22:49:14] wave 1 dictionary   recovered=3894
+[22:53:37] wave 2 rules        hit: user-0412 (pseudonymised)
+[22:57:48] wave 2 rules        recovered=7102
+[23:40:23] wave 3 targeted     recovered=7655
+[06:09:52] wave 4 masks        recovered=8113
+[06:09:52] stopped: time budget reached</code></pre>
+
+<p>Kabir put a finger on the third line. "Nearly ten thousand unique hashes for twelve thousand rows. So the duplicates are free."</p>
+
+<p>"Duplicates are free," Lena agreed. "And here's the part that should scare you more. I didn't need a separate run per user. I hashed each guess once and looked it up against all 9,871 hashes at the same time. Unsalted tables let the attacker attack everyone in parallel for the price of attacking one person."</p>
+
+<div class="layer-toggles" data-target="svg-b1c8-arch" data-exclusive><button data-layer="attack">Attacker path</button><button data-layer="defence" data-off>Defences we will add</button></div>
+<figure class="fig" id="fig-8-2">
+<svg id="svg-b1c8-arch" viewBox="0 0 960 430" role="img" aria-labelledby="t82"><title id="t82">NexaShop login path, the staging copy that leaked into the lab, and the defences this chapter adds</title>
+  <defs>
+    <marker id="b1c8-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c8-arr-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    <marker id="b1c8-arr-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+  </defs>
+  <rect class="d-zone" x="200" y="30" width="560" height="250" rx="12"/>
+  <text class="d-label" x="215" y="50">AWS ap-south-1 · Kubernetes</text>
+  <rect class="d-boundary" x="180" y="18" width="600" height="276" rx="14"/>
+  <text class="d-attack-text" x="600" y="312">trust boundary</text>
+
+  <rect class="d-box" x="30" y="120" width="120" height="56" rx="8" data-tip="Customer browser or NexaGo app submitting the login form over TLS"/>
+  <text class="d-text" x="90" y="145" text-anchor="middle">Customer</text>
+  <text class="d-small" x="90" y="162" text-anchor="middle">browser / app</text>
+
+  <rect class="d-box hl" x="230" y="120" width="130" height="56" rx="8" data-tip="NexaEdge terminates TLS, applies WAF and rate limiting"/>
+  <text class="d-text" x="295" y="145" text-anchor="middle">NexaEdge</text>
+  <text class="d-small" x="295" y="162" text-anchor="middle">TLS · WAF</text>
+
+  <rect class="d-box" x="420" y="120" width="140" height="56" rx="8" data-tip="identity-svc owns registration, login, reset and MFA"/>
+  <text class="d-text" x="490" y="145" text-anchor="middle">identity-svc</text>
+  <text class="d-small" x="490" y="162" text-anchor="middle">login · reset · MFA</text>
+
+  <rect class="d-box store" x="610" y="112" width="130" height="72" rx="8" data-tip="PostgreSQL users table: today it holds unsalted SHA-256 hex digests"/>
+  <text class="d-text" x="675" y="140" text-anchor="middle">PostgreSQL</text>
+  <text class="d-small" x="675" y="157" text-anchor="middle">users.pw_hash</text>
+  <text class="d-small" x="675" y="172" text-anchor="middle">sha256(pw) today</text>
+
+  <path class="d-flow" d="M150 148 H228" marker-end="url(#b1c8-arr)"/>
+  <path class="d-flow" d="M360 148 H418" marker-end="url(#b1c8-arr)"/>
+  <path class="d-flow" d="M560 148 H608" marker-end="url(#b1c8-arr)"/>
+
+  <rect class="d-box store" x="610" y="215" width="130" height="50" rx="8" data-tip="Staging database seeded by an old script; same schema and same hashing code"/>
+  <text class="d-text" x="675" y="236" text-anchor="middle">staging DB</text>
+  <text class="d-small" x="675" y="252" text-anchor="middle">same code, same hashes</text>
+  <path class="d-flow dash" d="M675 184 V213" marker-end="url(#b1c8-arr)"/>
+
+  <g class="layer" data-layer="attack">
+    <rect class="d-box bad" x="820" y="300" width="120" height="70" rx="8" data-tip="Isolated CryptoRange cracking rig used under ticket SEC-2291"/>
+    <text class="d-text" x="880" y="325" text-anchor="middle">CryptoRange</text>
+    <text class="d-small" x="880" y="341" text-anchor="middle">GPU rig</text>
+    <text class="d-small" x="880" y="356" text-anchor="middle">(authorised)</text>
+    <path class="d-attack" d="M740 245 C 800 250, 860 260, 875 298" marker-end="url(#b1c8-arr-a)"/>
+    <text class="d-attack-text" x="770" y="236">table copy</text>
+    <text class="d-attack-text" x="500" y="362" text-anchor="middle">offline: no rate limit, no logs, unlimited time</text>
+    <text class="d-attack-text" x="90" y="230" text-anchor="middle">online: credential</text>
+    <text class="d-attack-text" x="90" y="245" text-anchor="middle">stuffing via login</text>
+    <path class="d-attack" d="M90 252 V300 H295 V178" marker-end="url(#b1c8-arr-a)"/>
+  </g>
+
+  <g class="layer" data-layer="defence">
+    <rect class="d-box key" x="420" y="30" width="140" height="44" rx="8" data-tip="Pepper: an HMAC key held in NexaKMS (or Vault), never in the database. identity-svc sends it only the Argon2id output to MAC, never the password"/>
+    <text class="d-key-text" x="490" y="57" text-anchor="middle">NexaKMS: pepper</text>
+    <path class="d-keyflow" d="M490 74 V118" marker-end="url(#b1c8-arr-k)"/>
+    <text class="d-ok-text" x="302" y="238" text-anchor="start">rate limit + bot score</text>
+    <text class="d-ok-text" x="490" y="200" text-anchor="middle">Argon2id + salt</text>
+    <text class="d-ok-text" x="490" y="215" text-anchor="middle">breached-pw check</text>
+    <text class="d-ok-text" x="675" y="98" text-anchor="middle">PHC strings</text>
+    <rect class="d-box good" x="30" y="30" width="120" height="50" rx="8" data-tip="Passkeys: phishing-resistant, nothing reusable stored server-side"/>
+    <text class="d-ok-text" x="90" y="52" text-anchor="middle">passkey</text>
+    <text class="d-ok-text" x="90" y="68" text-anchor="middle">(WebAuthn)</text>
+    <path class="d-okflow" d="M90 80 V118" marker-end="url(#b1c8-arr)"/>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 8.2</span> The NexaShop login path. Switch between the two layers: the attacker path shows the offline route (a table copy) and the online route (credential stuffing); the defences layer shows what this chapter adds at each hop.</figcaption>
+</figure>
+<p class="fig-discussion">The attacker layer comes first. The offline arrow leaves the trust boundary entirely, which is why no control at NexaEdge or <code>identity-svc</code> can slow it down; only the format of what sits in <code>users.pw_hash</code> matters once a copy exists. The staging database is the quiet villain: it shares code with production, and staging data is rarely guarded as carefully. Now switch to the defences. The pepper arrow comes from outside the database, which is the whole point of a pepper. Passkeys enter on the far left and bypass the shared-secret problem entirely, because the server stores only a public key.</p>
+
+<h3 id="guess-cost" class="toc">Feel the numbers</h3>
+
+<p>Priya wrote a single equation on the board: <i>time to crack ≈ (candidates to try) ÷ (guesses per second)</i>. Everything else in this chapter turns one of those two knobs. Users and policy control the first; your choice of hashing function controls the second. Play with it below. The default rate is an illustrative order of magnitude for a fast hash on a multi-GPU rig, not a benchmark; change it to whatever you believe your adversary has.</p>
+
+<div class="card" data-widget="crack-cost" id="crack-cost">
+  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:0">
+    <label class="small"><b>Password type</b><br>
+      <select class="cc-space" style="width:100%;padding:.35rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">
+        <option value="10000">In the top 10,000 leaked list</option>
+        <option value="1000000000">Dictionary word + rules (~10⁹ variants)</option>
+        <option value="208827064576">8 random lowercase letters (26⁸)</option>
+        <option value="218340105584896">8 random mixed-case + digits (62⁸)</option>
+        <option value="3656158440062976">4 random words from a 7,776-word list</option>
+        <option value="3.226e21">12 random mixed-case + digits (62¹²)</option>
+      </select></label>
+    <label class="small"><b>Fast-hash guesses / second</b><br>
+      <input class="cc-rate" type="number" min="1" value="10000000000" style="width:100%;padding:.35rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></label>
+    <label class="small"><b>Slow hash costs × more per guess</b><br>
+      <input class="cc-slow" type="number" min="1" value="1000000" style="width:100%;padding:.35rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)"></label>
+  </div>
+  <output class="cc-out" style="display:block;white-space:pre-wrap;font-family:var(--mono, monospace);margin:.8rem 0 0"></output>
+  <p class="small muted">Expected time is half the search space divided by the rate. Salting multiplies the work by the number of users the attacker wants, because each user needs their own run.</p>
+</div>
+<script>
+(function () {
+  var w = document.getElementById("crack-cost"); if (!w) return;
+  var sp = w.querySelector(".cc-space"), rt = w.querySelector(".cc-rate"), sl = w.querySelector(".cc-slow"), out = w.querySelector(".cc-out");
+  function human(s) {
+    if (!isFinite(s)) return "forever";
+    if (s < 1) return "under a second";
+    var u = [["years", 31557600], ["days", 86400], ["hours", 3600], ["minutes", 60], ["seconds", 1]];
+    for (var i = 0; i < u.length; i++) { if (s >= u[i][1]) { var v = s / u[i][1]; return (v >= 1e6 ? v.toExponential(2) : v.toLocaleString(undefined, {maximumFractionDigits: 1})) + " " + u[i][0]; } }
+    return s + " seconds";
+  }
+  function run() {
+    var n = parseFloat(sp.value), r = Math.max(1, parseFloat(rt.value) || 1), k = Math.max(1, parseFloat(sl.value) || 1);
+    out.textContent = "Fast hash (e.g. unsalted SHA-256):  " + human(n / 2 / r) + "\nSlow, memory-hard hash:              " + human(n / 2 / (r / k));
+  }
+  [sp, rt, sl].forEach(function (e) { e.addEventListener("input", run); e.addEventListener("change", run); });
+  run();
+})();
+</script>
+
+<p>Try the first option with both settings. A password from a leaked list falls instantly whatever you do, which is why slow hashing alone cannot save <code>password123</code> and why we will also block known-breached passwords at sign-up. Now pick four random words. With a fast hash it lasts a while; with a slow hash it outlives the attacker.</p>
+
+<h3 id="root-cause" class="toc">Root cause</h3>
+
+<p>Nobody broke SHA-256. The 2021 monolith used a primitive built for speed as a password verifier, gave it no per-user input, wrote no scheme label beside the value, and then seeded staging from the same table with the same code. Each of those was a decision someone made once and nobody revisited, which is why the repair is a design (salt, a slow memory-hard function, a self-describing format, a migration path) and not a patch to one line.</p>
+
+<div class="callout note"><span class="ct">Threat card</span>
+<ul>
+  <li><b>Who:</b> A3 Bucket Browser (a leaked dump, backup or staging copy of <code>users</code>, guessing offline with unlimited time); A4 Trusted Insider reading logs.</li>
+  <li><b>Where:</b> TB4, services to storage, and TB5, because every backup and staging snapshot carries today's table into tomorrow. The login form itself sits on TB1.</li>
+  <li><b>Must hold:</b> a stolen table gives no practical offline guessing at scale (CADR-B1-08 at the end of the chapter).</li>
+</ul></div>
+
+<h2 id="salt">Salt: one lock per locker <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>The first fix costs almost nothing. A <b>salt</b> is a random value, generated fresh for each password from a cryptographically secure random number generator (Chapter 3's <code>secrets</code>, <code>crypto/rand</code>, <code>OsRng</code>), and hashed together with the password. It is stored right next to the hash, in the open. It is not a secret and does not need to be.</p>
+
+<figure class="fig art" id="fig-8-3">
+<svg viewBox="0 0 760 300" role="img" aria-labelledby="t83"><title id="t83">Two identical passwords produce identical hashes without salt and different hashes with salt</title>
+  <rect x="0" y="0" width="760" height="300" class="i-paper"/>
+  <text x="190" y="30" text-anchor="middle" class="i-text lg">Without salt</text>
+  <text x="570" y="30" text-anchor="middle" class="i-text lg">With salt</text>
+  <line x1="380" y1="20" x2="380" y2="280" class="i-line thin"/>
+  <!-- left: two users -->
+  <circle cx="70" cy="85" r="22" class="i-leaf"/><circle cx="70" cy="85" r="22" class="i-line"/>
+  <text x="70" y="90" text-anchor="middle" class="i-text sm">Asha</text>
+  <circle cx="70" cy="195" r="22" class="i-coral"/><circle cx="70" cy="195" r="22" class="i-line"/>
+  <text x="70" y="200" text-anchor="middle" class="i-text sm">Ravi</text>
+  <rect x="105" y="72" width="100" height="26" rx="6" class="i-sand"/><text x="155" y="90" text-anchor="middle" class="i-text sm">sunshine1</text>
+  <rect x="105" y="182" width="100" height="26" rx="6" class="i-sand"/><text x="155" y="200" text-anchor="middle" class="i-text sm">sunshine1</text>
+  <path d="M207 85 H245" class="i-line"/><path d="M207 195 H245" class="i-line"/>
+  <rect x="248" y="68" width="112" height="34" rx="8" class="i-sky"/><rect x="248" y="68" width="112" height="34" rx="8" class="i-line"/>
+  <text x="304" y="90" text-anchor="middle" class="i-text sm">8f3a…c41e</text>
+  <rect x="248" y="178" width="112" height="34" rx="8" class="i-sky"/><rect x="248" y="178" width="112" height="34" rx="8" class="i-line"/>
+  <text x="304" y="200" text-anchor="middle" class="i-text sm">8f3a…c41e</text>
+  <text x="304" y="145" text-anchor="middle" class="i-text">=</text>
+  <text x="190" y="258" text-anchor="middle" class="i-text sm">same password, same fingerprint:</text>
+  <text x="190" y="274" text-anchor="middle" class="i-text sm">crack one, get both</text>
+  <!-- right: salt shakers -->
+  <circle cx="420" cy="85" r="22" class="i-leaf"/><circle cx="420" cy="85" r="22" class="i-line"/>
+  <text x="420" y="90" text-anchor="middle" class="i-text sm">Asha</text>
+  <circle cx="420" cy="195" r="22" class="i-coral"/><circle cx="420" cy="195" r="22" class="i-line"/>
+  <text x="420" y="200" text-anchor="middle" class="i-text sm">Ravi</text>
+  <rect x="452" y="72" width="88" height="26" rx="6" class="i-sand"/><text x="496" y="90" text-anchor="middle" class="i-text sm">sunshine1</text>
+  <rect x="452" y="182" width="88" height="26" rx="6" class="i-sand"/><text x="496" y="200" text-anchor="middle" class="i-text sm">sunshine1</text>
+  <!-- shakers -->
+  <path d="M552 58 h24 l-4 40 h-16 z" class="i-mint"/><path d="M552 58 h24 l-4 40 h-16 z" class="i-line thin"/>
+  <circle cx="560" cy="66" r="1.8" class="i-ink"/><circle cx="568" cy="66" r="1.8" class="i-ink"/>
+  <text x="564" y="114" text-anchor="middle" class="i-text sm">salt A</text>
+  <path d="M552 168 h24 l-4 40 h-16 z" class="i-violet"/><path d="M552 168 h24 l-4 40 h-16 z" class="i-line thin"/>
+  <circle cx="560" cy="176" r="1.8" class="i-ink"/><circle cx="568" cy="176" r="1.8" class="i-ink"/>
+  <text x="564" y="224" text-anchor="middle" class="i-text sm">salt B</text>
+  <path d="M582 85 H612" class="i-line"/><path d="M582 195 H612" class="i-line"/>
+  <rect x="615" y="68" width="124" height="34" rx="8" class="i-mint"/><rect x="615" y="68" width="124" height="34" rx="8" class="i-line"/>
+  <text x="677" y="90" text-anchor="middle" class="i-text sm">c90d…17ab</text>
+  <rect x="615" y="178" width="124" height="34" rx="8" class="i-violet"/><rect x="615" y="178" width="124" height="34" rx="8" class="i-line"/>
+  <text x="677" y="200" text-anchor="middle" class="i-text sm">5e22…b803</text>
+  <text x="677" y="145" text-anchor="middle" class="i-text">≠</text>
+  <text x="570" y="258" text-anchor="middle" class="i-text sm">each password gets its own random sprinkle:</text>
+  <text x="570" y="274" text-anchor="middle" class="i-text sm">every account needs its own attack</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.3</span> Salt in one picture. Asha and Ravi chose the same password; with a per-password random salt their stored fingerprints no longer match, and no precomputed table covers either one.</figcaption>
+</figure>
+<p class="fig-discussion">The salt shakers are visible to everyone, including the burglar, and that is fine. Salt does three specific jobs. It hides the fact that two users share a password, as on the right. It kills <b>precomputed tables</b> (lookup tables and rainbow tables that map common passwords to their hashes, built once and reused against every unsalted table on the internet), because a table would need to be rebuilt for every possible salt. And it forces the attacker to attack each account separately: one guess now tests one user, not 9,871. What salt does <i>not</i> do is make a single guess against a single user any slower. If Lena wants only the CEO's account, salt changes nothing. That is the job of the next section.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Salt: random, per password, at least 16 bytes, stored alongside the hash, regenerated whenever the password changes. Never a username, never an email, never a constant, never reused. The username looks unique until you realise <code>admin</code> exists on a million other systems, and an attacker can precompute tables for it.</p>
+</div>
+
+<h2 id="slow">Slow on purpose: work factors and memory <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>"So we make the hash slow," Kabir said. "Can't we just run SHA-256 a hundred thousand times?"</p>
+
+<p>"That's basically what PBKDF2 does," Priya said, "and it was a big improvement in its day. Then the attackers bought GPUs."</p>
+
+<p>The family of <b>password hashing functions</b> (sometimes called password-based key derivation functions) grew up in three generations, and the reason each generation exists tells you how to choose between them.</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Function</th><th>Year</th><th>How it slows the attacker</th><th>Where it stands today</th></tr></thead>
+<tbody>
+<tr><td><b>PBKDF2</b> (RFC 8018, NIST SP 800-132)</td><td>2000</td><td>Iterates HMAC thousands of times. Costs CPU time only.</td><td>Acceptable when FIPS-validated primitives are mandatory. OWASP: 600,000 iterations of HMAC-SHA-256 (210,000 for HMAC-SHA-512).</td></tr>
+<tr><td><b>bcrypt</b></td><td>1999</td><td>Expensive Blowfish key setup repeated 2<sup>cost</sup> times; needs a small (4 KiB) table in fast memory, which GPUs dislike somewhat.</td><td>Fine for legacy systems. OWASP: cost 10 or more. Only the first 72 bytes of input count.</td></tr>
+<tr><td><b>scrypt</b> (RFC 7914)</td><td>2009</td><td>Memory-hard: fills a large buffer and reads it back in a data-dependent order.</td><td>Acceptable when Argon2id is unavailable. OWASP minimum: N=2<sup>17</sup> (128 MiB), r=8, p=1.</td></tr>
+<tr><td><b>Argon2id</b> (RFC 9106)</td><td>2015 (id variant 2016)</td><td>Memory-hard with tunable memory, passes and lanes; hybrid access pattern resists GPU attacks and limits side-channel leakage.</td><td>The default for new systems. Argon2 won the Password Hashing Competition in 2015; Argon2id was added in 2016 and standardised in RFC 9106 (2021).</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>Why does memory matter so much? Because of what an attacker's hardware is good at. A GPU is thousands of small, simple cores sharing a limited pool of memory. For SHA-256 or PBKDF2, each core needs only a few hundred bytes of state, so every core can guess at once. An ASIC (custom silicon) is even more extreme: you can pack enormous numbers of tiny SHA-256 engines onto a chip. But if every single guess needs, say, 19 MiB of memory that it must keep reading and writing, the arithmetic flips. Memory is expensive in silicon, and memory bandwidth is shared. The attacker can no longer run thousands of guesses in parallel per card; most cores sit idle, starved, waiting for RAM.</p>
+
+<figure class="fig" id="fig-8-4">
+<svg viewBox="0 0 960 360" role="img" aria-labelledby="t84"><title id="t84">GPU cores all busy on a fast hash versus mostly idle on a memory-hard hash</title>
+  <text class="d-label" x="240" y="28" text-anchor="middle">Fast hash (SHA-256, PBKDF2)</text>
+  <text class="d-label" x="720" y="28" text-anchor="middle">Memory-hard hash (Argon2id, 19 MiB per guess)</text>
+  <rect class="d-zone" x="30" y="40" width="420" height="230" rx="12"/>
+  <rect class="d-zone" x="510" y="40" width="420" height="230" rx="12"/>
+  <!-- left grid of busy cores -->
+  <g data-tip="Each core keeps a few hundred bytes of state, so all of them guess at once">
+    <rect class="d-box good" x="50" y="60" width="380" height="140" rx="8"/>
+    <g>
+      <rect class="i-leaf" x="62" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="98" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="134" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="170" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="206" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="242" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="278" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="314" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="350" y="72" width="30" height="24" rx="3"/><rect class="i-leaf" x="386" y="72" width="30" height="24" rx="3"/>
+      <rect class="i-leaf" x="62" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="98" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="134" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="170" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="206" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="242" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="278" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="314" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="350" y="104" width="30" height="24" rx="3"/><rect class="i-leaf" x="386" y="104" width="30" height="24" rx="3"/>
+      <rect class="i-leaf" x="62" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="98" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="134" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="170" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="206" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="242" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="278" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="314" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="350" y="136" width="30" height="24" rx="3"/><rect class="i-leaf" x="386" y="136" width="30" height="24" rx="3"/>
+      <rect class="i-leaf" x="62" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="98" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="134" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="170" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="206" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="242" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="278" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="314" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="350" y="168" width="30" height="24" rx="3"/><rect class="i-leaf" x="386" y="168" width="30" height="24" rx="3"/>
+    </g>
+  </g>
+  <rect class="d-box store" x="50" y="214" width="380" height="40" rx="8" data-tip="Shared GPU memory: barely touched by a fast hash"/>
+  <text class="d-text" x="240" y="239" text-anchor="middle">GPU memory: barely used</text>
+  <text class="d-ok-text" x="240" y="292" text-anchor="middle">every core guessing: attacker's best case</text>
+  <!-- right grid mostly idle -->
+  <rect class="d-box bad" x="530" y="60" width="380" height="140" rx="8" data-tip="Only as many guesses run as fit in memory; the other cores wait"/>
+  <g>
+    <rect class="i-coral" x="542" y="72" width="30" height="24" rx="3"/><rect class="i-coral" x="578" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="614" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="650" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="686" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="722" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="758" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="794" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="830" y="72" width="30" height="24" rx="3"/><rect class="d-box" x="866" y="72" width="30" height="24" rx="3"/>
+    <rect class="d-box" x="542" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="578" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="614" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="650" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="686" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="722" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="758" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="794" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="830" y="104" width="30" height="24" rx="3"/><rect class="d-box" x="866" y="104" width="30" height="24" rx="3"/>
+    <rect class="d-box" x="542" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="578" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="614" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="650" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="686" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="722" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="758" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="794" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="830" y="136" width="30" height="24" rx="3"/><rect class="d-box" x="866" y="136" width="30" height="24" rx="3"/>
+    <rect class="d-box" x="542" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="578" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="614" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="650" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="686" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="722" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="758" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="794" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="830" y="168" width="30" height="24" rx="3"/><rect class="d-box" x="866" y="168" width="30" height="24" rx="3"/>
+  </g>
+  <rect class="i-sky" x="530" y="214" width="380" height="40" rx="8" data-tip="Each in-flight guess pins its own 19 MiB block of memory"/>
+  <rect class="i-line thin" x="530" y="214" width="380" height="40" rx="8"/>
+  <text class="d-text" x="720" y="239" text-anchor="middle">GPU memory: full, 19 MiB per guess</text>
+  <text class="d-attack-text" x="720" y="292" text-anchor="middle">most cores idle, starved for memory bandwidth</text>
+  <text class="d-small" x="480" y="330" text-anchor="middle">Schematic, not to scale. The real ratio depends on the card, the parameters and the attacker's tuning.</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.4</span> Why memory-hardness hurts attackers. A fast hash keeps every core busy; a memory-hard hash makes the number of parallel guesses depend on memory, the one resource the attacker cannot cheaply multiply.</figcaption>
+</figure>
+<p class="fig-discussion">On your login server, the picture is reversed and pleasantly so. You hash one password at a time, perhaps a few dozen in parallel at peak, and a server has gigabytes of RAM. Spending 19 MiB and a few tens of milliseconds per login is nothing to you. The defender pays the cost once per legitimate login; the attacker pays it once per guess, billions of times. Notice also the honesty clause under the figure: exact speed-ups vary, and anybody quoting you a precise "Argon2 is N thousand times slower to crack" number without stating the hardware and parameters is guessing.</p>
+
+<h3 id="argon2-inside" class="toc">Inside Argon2id</h3>
+
+<p>Priya cleared half the board and drew a grid. "You don't need to implement this," she said. "You need to understand it well enough to set three numbers without guessing, and to know why the 'id' matters."</p>
+
+<p>Argon2 takes the password, the salt, an optional secret key, optional associated data, and three cost parameters:</p>
+
+<dl class="kv">
+  <dt>m</dt><dd>Memory, in KiB. The function fills this many 1 KiB blocks. <code>m=19456</code> is 19 MiB.</dd>
+  <dt>t</dt><dd>Time cost: the number of passes over the whole memory.</dd>
+  <dt>p</dt><dd>Parallelism: the memory is split into this many <b>lanes</b> that can be filled by separate threads.</dd>
+</dl>
+
+<p>First, everything (parameters, password, salt, secret, associated data) is hashed with BLAKE2b into a 64-byte seed called H<sub>0</sub>. The seed fills the first two blocks of each lane. Every following block is computed by a compression function from the previous block and one <i>earlier</i> block chosen somewhere in memory. Which earlier block? That choice is the difference between the three variants.</p>
+
+<ul>
+  <li><b>Argon2d</b> picks the earlier block based on the data computed so far. That is great against GPU attackers, who cannot predict which memory they will need, but the memory access pattern depends on the password, so an attacker sharing the machine (a co-tenant watching cache timing) could learn something.</li>
+  <li><b>Argon2i</b> picks blocks independently of the password. Safe against those side channels, but it is more exposed to time-memory trade-off attacks, where an attacker recomputes some blocks instead of storing them.</li>
+  <li><b>Argon2id</b> uses Argon2i's data-independent addressing for the first half of the first pass, then Argon2d's data-dependent addressing for the rest. RFC 9106 says plainly that Argon2id must be supported and is the recommended variant.</li>
+</ul>
+
+<figure class="fig" id="fig-8-5">
+<svg viewBox="0 0 960 400" role="img" aria-labelledby="t85"><title id="t85">Argon2id data flow from inputs through H0, memory lanes and passes, to the output tag</title>
+  <defs><marker id="b1c8-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+  <rect class="d-box" x="20" y="40" width="150" height="230" rx="10" data-tip="Every input, including all parameters, feeds the seed, so changing any of them changes the output"/>
+  <text class="d-label" x="95" y="62" text-anchor="middle">inputs</text>
+  <text class="d-text" x="95" y="90" text-anchor="middle">password</text>
+  <text class="d-text" x="95" y="115" text-anchor="middle">salt (16 B)</text>
+  <text class="d-key-text" x="95" y="140" text-anchor="middle">secret (pepper)</text>
+  <text class="d-small" x="95" y="165" text-anchor="middle">associated data</text>
+  <text class="d-small" x="95" y="190" text-anchor="middle">m, t, p, tag length</text>
+  <text class="d-small" x="95" y="212" text-anchor="middle">type = id</text>
+  <text class="d-small" x="95" y="234" text-anchor="middle">version 0x13</text>
+  <path class="d-flow" d="M170 155 H210" marker-end="url(#b1c8-arr2)"/>
+  <rect class="d-box hl" x="212" y="125" width="100" height="60" rx="10" data-tip="H0 = BLAKE2b-512 over all inputs and parameters"/>
+  <text class="d-text" x="262" y="150" text-anchor="middle">H₀</text>
+  <text class="d-small" x="262" y="167" text-anchor="middle">BLAKE2b</text>
+  <path class="d-flow" d="M312 155 H350" marker-end="url(#b1c8-arr2)"/>
+  <!-- memory matrix -->
+  <rect class="d-zone" x="352" y="40" width="440" height="260" rx="10"/>
+  <text class="d-label" x="572" y="60" text-anchor="middle">memory: m blocks of 1 KiB, split into p lanes and 4 slices</text>
+  <g>
+    <rect class="i-mint" x="370" y="75" width="100" height="44" rx="4" data-tip="Pass 1, slices 1-2: data-independent addressing (the Argon2i half)"/>
+    <rect class="i-mint" x="472" y="75" width="100" height="44" rx="4"/>
+    <rect class="i-coral" x="574" y="75" width="100" height="44" rx="4" data-tip="Pass 1, slices 3-4 and all later passes: data-dependent addressing (the Argon2d half)"/>
+    <rect class="i-coral" x="676" y="75" width="100" height="44" rx="4"/>
+    <rect class="i-mint" x="370" y="127" width="100" height="44" rx="4"/>
+    <rect class="i-mint" x="472" y="127" width="100" height="44" rx="4"/>
+    <rect class="i-coral" x="574" y="127" width="100" height="44" rx="4"/>
+    <rect class="i-coral" x="676" y="127" width="100" height="44" rx="4"/>
+    <rect class="i-sand" x="370" y="179" width="100" height="44" rx="4"/>
+    <rect class="i-sand" x="472" y="179" width="100" height="44" rx="4"/>
+    <rect class="i-sand" x="574" y="179" width="100" height="44" rx="4"/>
+    <rect class="i-sand" x="676" y="179" width="100" height="44" rx="4"/>
+  </g>
+  <text class="d-text" x="471" y="102" text-anchor="middle">lane 0 · slices 1–2</text>
+  <text class="d-text" x="675" y="102" text-anchor="middle">lane 0 · slices 3–4</text>
+  <text class="d-text" x="471" y="154" text-anchor="middle">lane 1 (if p=2)</text>
+  <text class="d-text" x="675" y="154" text-anchor="middle">lane 1</text>
+  <path class="d-flow dash" d="M370 175 H776"/>
+  <text class="d-text" x="572" y="206" text-anchor="middle">later passes 2 … t (every lane): all data-dependent</text>
+  <path class="d-flow dash" d="M640 97 C 600 60, 520 60, 500 92" marker-end="url(#b1c8-arr2)"/>
+  <text class="d-small" x="572" y="248" text-anchor="middle">each new block = G(previous block, an earlier block)</text>
+  <text class="d-ok-text" x="470" y="276" text-anchor="middle">pass 1, first half: data-independent</text>
+  <text class="d-attack-text" x="690" y="276" text-anchor="middle">rest: GPU / trade-off resistant</text>
+  <path class="d-flow" d="M792 170 H830" marker-end="url(#b1c8-arr2)"/>
+  <rect class="d-box good" x="832" y="130" width="110" height="80" rx="10" data-tip="XOR of the last block of every lane, then a variable-length BLAKE2b hash to the tag length"/>
+  <text class="d-text" x="887" y="160" text-anchor="middle">tag</text>
+  <text class="d-small" x="887" y="178" text-anchor="middle">32 bytes</text>
+  <text class="d-small" x="887" y="194" text-anchor="middle">(XOR lanes → H′)</text>
+  <text class="d-small" x="480" y="345" text-anchor="middle">Mint = data-independent addressing · Coral = data-dependent addressing · Sand = later passes (t ≥ 2)</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.5</span> Argon2id end to end. Inputs are condensed into H<sub>0</sub>, memory is filled lane by lane, the addressing mode switches halfway through the first pass, and the final blocks are folded into the tag.</figcaption>
+</figure>
+<p class="fig-discussion">Every parameter goes into H<sub>0</sub>, so a hash computed with <code>t=2</code> can only be verified with <code>t=2</code>. You have to store the parameters with the hash, which is what the PHC string below does. The "secret" input on the left is a built-in slot for a pepper, but it only works when the pepper bytes sit in your own process, because the function needs them to fill memory. A pepper that stays inside a KMS has to be applied to the output instead, as the pepper section shows. And the attacker must hold most of the memory grid to compute the tag efficiently. Trade-off attacks let them store less and recompute more, but Argon2id's design keeps that bargain expensive, and the data-dependent half makes it worse for them.</p>
+
+<h3 id="params" class="toc">Choosing the numbers</h3>
+
+<p>Two authorities give parameter advice, and they aim at slightly different readers.</p>
+
+<p><b>RFC 9106</b> (section 4) gives two recommended settings: a first choice of <code>t=1, p=4, m=2 GiB</code>, and, for memory-constrained environments, <code>t=3, p=4, m=64 MiB</code>, both with a 128-bit salt and a 256-bit tag. Two gibibytes per login is realistic for disk encryption or a password manager unlocking a vault once a day. It is not realistic for a web login service handling thousands of sign-ins a minute.</p>
+
+<p><b>The OWASP Password Storage Cheat Sheet</b> targets web services. Its minimum for Argon2id is <code>m=19 MiB, t=2, p=1</code>, and it lists equivalent trade-offs that spend more memory for fewer passes or vice versa:</p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>m (memory)</th><th>m in KiB</th><th>t (passes)</th><th>p</th></tr></thead>
+<tbody>
+<tr><td>46 MiB</td><td>47104</td><td>1</td><td>1</td></tr>
+<tr><td>19 MiB</td><td>19456</td><td>2</td><td>1</td></tr>
+<tr><td>12 MiB</td><td>12288</td><td>3</td><td>1</td></tr>
+<tr><td>9 MiB</td><td>9216</td><td>4</td><td>1</td></tr>
+<tr><td>7 MiB</td><td>7168</td><td>5</td><td>1</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>OWASP describes these rows as giving an equal level of defence. Treat them as floors, not targets. <span class="tag est">Established practice</span> <span class="tag rec">Author recommendation</span> Start from the 19 MiB row or the 46 MiB row, measure on the actual pods that will run <code>identity-svc</code>, and raise memory until a single hash costs what your login latency budget can afford at peak concurrency. Re-measure every year or two; hardware gets faster, and your parameters should keep up. Because the parameters live in every stored hash, raising them later is painless, as we will see. You will often see the 46 MiB row called "the OWASP baseline"; OWASP presents the rows as equivalent, with <code>m=19 MiB, t=2, p=1</code> as its stated minimum. <a href="appendix-a.html">Appendix A</a> keeps the same numbers on one page.</p>
+
+<h3 id="phc" class="toc">The PHC string: a hash that describes itself</h3>
+
+<p>When Kabir first saw a modern password hash in a database, he thought it was corrupted. It looked like this:</p>
+
+<pre><code class="language-plaintext">$argon2id$v=19$m=19456,t=2,p=1$3q2+7wHL0kV1o8yFqk2nzA$Lq3yW1tRh0f0sC9yJmB8Yq6v8Qm0fO3kz2c5H9oR1aE</code></pre>
+
+<p>It is the <b>PHC string format</b>, named after the Password Hashing Competition that produced Argon2. It packs everything needed to verify the password into one column, separated by dollar signs.</p>
+
+<figure class="fig" id="fig-8-6">
+<svg viewBox="0 0 960 250" role="img" aria-labelledby="t86"><title id="t86">The five fields of a PHC string for Argon2id</title>
+  <rect class="d-box hl" x="20" y="40" width="130" height="50" rx="8" data-tip="Algorithm identifier: lets one column hold several schemes during a migration"/>
+  <text class="d-text" x="85" y="70" text-anchor="middle">$argon2id</text>
+  <rect class="d-box" x="155" y="40" width="80" height="50" rx="8" data-tip="Argon2 version 0x13 = 19 decimal"/>
+  <text class="d-text" x="195" y="70" text-anchor="middle">$v=19</text>
+  <rect class="d-box key" x="240" y="40" width="200" height="50" rx="8" data-tip="Cost parameters: memory in KiB, passes, lanes"/>
+  <text class="d-text" x="340" y="70" text-anchor="middle">$m=19456,t=2,p=1</text>
+  <rect class="d-box" x="445" y="40" width="220" height="50" rx="8" data-tip="Salt: 16 random bytes, base64 without padding"/>
+  <text class="d-text" x="555" y="70" text-anchor="middle">$3q2+7wHL0kV1o8yFqk2nzA</text>
+  <rect class="d-box good" x="670" y="40" width="270" height="50" rx="8" data-tip="The 32-byte tag, base64 without padding"/>
+  <text class="d-text" x="805" y="70" text-anchor="middle">$Lq3yW1tRh0f0…H9oR1aE</text>
+  <path class="d-flow" d="M85 92 V140"/><path class="d-flow" d="M195 92 V140"/><path class="d-flow" d="M340 92 V140"/><path class="d-flow" d="M555 92 V140"/><path class="d-flow" d="M805 92 V140"/>
+  <text class="d-text" x="85" y="160" text-anchor="middle">algorithm</text>
+  <text class="d-small" x="85" y="178" text-anchor="middle">which function</text>
+  <text class="d-text" x="195" y="160" text-anchor="middle">version</text>
+  <text class="d-small" x="195" y="178" text-anchor="middle">0x13</text>
+  <text class="d-text" x="340" y="160" text-anchor="middle">parameters</text>
+  <text class="d-small" x="340" y="178" text-anchor="middle">memory KiB · passes · lanes</text>
+  <text class="d-text" x="555" y="160" text-anchor="middle">salt</text>
+  <text class="d-small" x="555" y="178" text-anchor="middle">public, unique, random</text>
+  <text class="d-text" x="805" y="160" text-anchor="middle">hash (tag)</text>
+  <text class="d-small" x="805" y="178" text-anchor="middle">what we compare</text>
+  <text class="d-small" x="480" y="225" text-anchor="middle">Example values only. Encoding is standard base64 alphabet with the padding removed.</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.6</span> Anatomy of a PHC string. Algorithm, version, parameters, salt and tag travel together, so the verifier never has to guess how a hash was made.</figcaption>
+</figure>
+<p class="fig-discussion">The left-hand box is what makes migrations possible. A column that holds <code>$argon2id$…</code> for some users and a legacy marker for others can be verified row by row, each according to its own label. The parameter box is what makes tuning painless: when you raise <code>m</code> next year, old hashes still verify with their old parameters, and you upgrade each one the next time its owner logs in. Nothing in the string is secret. If the column alone is enough to verify a password, it is also enough for an attacker to guess against, which is the motivation for the pepper.</p>
+
+<h2 id="build">Building it right in identity-svc <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>By lunch, Priya had split the work. Marcus would own the database migration. Kabir would write the new password module for <code>identity-svc</code> (Python today, with Go and Rust ports for the services being split out of the monolith) and Lena would attack whatever he produced in CryptoRange before it shipped.</p>
+
+<p>Kabir started by writing down exactly what he was replacing. It is worth looking at. The last time I met this function it was called <code>make_pw_digest()</code>, in a Django 1.x billing app, and before that as a Spring <code>PasswordUtil.sha256Hex</code>; the language changes, the six lines do not.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>This is the legacy code Lena cracked. Do not copy it.</p></div>
+<pre><code class="language-python"># identity_svc/legacy_auth.py  (the monolith, 2021). BROKEN: do not use.
+import hashlib
+
+def hash_password(password: str) -&gt; str:
+    return hashlib.sha256(password.encode()).hexdigest()   # fast, unsalted
+
+def check_password(stored: str, password: str) -&gt; bool:
+    return hash_password(password) == stored                # not constant-time either</code></pre>
+
+<p>Four problems in six lines: a fast hash, no salt, no record of which scheme produced the value, and a variable-time string comparison. Here is the replacement, using maintained libraries in each language: <code>argon2-cffi</code> for Python, <code>golang.org/x/crypto/argon2</code> for Go, and the RustCrypto <code>argon2</code> crate for Rust.</p>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>The three tabs below are meant to ship once you have tuned the cost parameters on your own pods.</p></div>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+<div class="tab-panel">
+<pre><code class="language-python"># identity_svc/passwords.py      pip install "argon2-cffi&gt;=23.1"
+import logging
+from argon2 import PasswordHasher, Type, extract_parameters
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
+log = logging.getLogger(__name__)
+
+# OWASP minimum row: m=19 MiB, t=2, p=1. Tune upward after measuring on real pods.
+_ph = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1,
+                     hash_len=32, salt_len=16)          # Argon2id is the default type
+
+def hash_password(password: str) -&gt; str:
+    """Return a PHC string; the salt is generated inside, from os.urandom."""
+    return _ph.hash(password)
+
+def _sane(stored: str) -&gt; bool:
+    """Bound what we read from storage before computing anything."""
+    try:
+        p = extract_parameters(stored)
+    except InvalidHashError:
+        return False
+    return (p.type is Type.ID and 1 &lt;= p.time_cost &lt;= 10
+            and 1 &lt;= p.parallelism &lt;= 8 and p.memory_cost &lt;= 262_144)   # 256 MiB cap
+
+def verify_password(stored: str, password: str) -&gt; tuple[bool, str | None]:
+    """Return (ok, new_hash). new_hash is set when stored params are outdated."""
+    if not _sane(stored):
+        log.warning("rejected out-of-range or foreign password hash")
+        return False, None
+    try:
+        _ph.verify(stored, password)                    # constant-time compare inside
+    except VerifyMismatchError:
+        return False, None
+    except (VerificationError, InvalidHashError):
+        return False, None                              # corrupt or foreign hash: log at WARN
+    if _ph.check_needs_rehash(stored):
+        return True, _ph.hash(password)
+    return True, None</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">// internal/password/argon2id.go     go get golang.org/x/crypto/argon2
+package password
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strings"
+
+	"golang.org/x/crypto/argon2"
+)
+
+type Params struct {
+	Memory  uint32 // KiB
+	Time    uint32
+	Threads uint8
+	SaltLen int
+	KeyLen  uint32
+}
+
+// Default is the OWASP minimum row. Raise after measuring.
+var Default = Params{Memory: 19456, Time: 2, Threads: 1, SaltLen: 16, KeyLen: 32}
+
+var (
+	b64       = base64.RawStdEncoding
+	ErrFormat = errors.New("password: unrecognised hash")
+)
+
+func Hash(pw []byte, p Params) (string, error) {
+	salt := make([]byte, p.SaltLen)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	tag := argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, p.KeyLen)
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version,
+		p.Memory, p.Time, p.Threads, b64.EncodeToString(salt), b64.EncodeToString(tag)), nil
+}
+
+// Verify returns ok, and needsRehash when the stored parameters are below want.
+func Verify(pw []byte, encoded string, want Params) (ok, needsRehash bool, err error) {
+	f := strings.Split(encoded, "$")
+	if len(f) != 6 || f[1] != "argon2id" {
+		return false, false, ErrFormat
+	}
+	var v int
+	var p Params
+	if _, err := fmt.Sscanf(f[2], "v=%d", &amp;v); err != nil || v != argon2.Version {
+		return false, false, ErrFormat
+	}
+	if _, err := fmt.Sscanf(f[3], "m=%d,t=%d,p=%d", &amp;p.Memory, &amp;p.Time, &amp;p.Threads); err != nil {
+		return false, false, ErrFormat
+	}
+	// Refuse absurd parameters: a planted hash must not become a memory bomb,
+	// and t=0 would make argon2.IDKey panic.
+	if p.Time == 0 || p.Time &gt; 10 || p.Threads == 0 || p.Threads &gt; 8 ||
+		p.Memory &lt; 8*uint32(p.Threads) || p.Memory &gt; 262144 { // 256 MiB, same cap as the Python and Rust ports
+		return false, false, ErrFormat
+	}
+	salt, err := b64.DecodeString(f[4])
+	if err != nil || len(salt) &lt; 8 {
+		return false, false, ErrFormat
+	}
+	tag, err := b64.DecodeString(f[5])
+	if err != nil || len(tag) &lt; 16 || len(tag) &gt; 64 {
+		return false, false, ErrFormat
+	}
+	got := argon2.IDKey(pw, salt, p.Time, p.Memory, p.Threads, uint32(len(tag)))
+	ok = subtle.ConstantTimeCompare(got, tag) == 1
+	needsRehash = p.Memory &lt; want.Memory || p.Time &lt; want.Time || len(salt) &lt; want.SaltLen
+	return ok, needsRehash, nil
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">// src/password.rs        Cargo.toml: argon2 = { version = "0.5", features = ["std"] }
+use argon2::{
+    password_hash::{errors::InvalidValue, rand_core::OsRng, Error, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    Algorithm, Argon2, Params, Version,
+};
+
+const M_KIB: u32 = 19_456; // OWASP minimum row; tune upward
+const T: u32 = 2;
+const P: u32 = 1;
+
+fn hasher() -&gt; Argon2&lt;'static&gt; {
+    let params = Params::new(M_KIB, T, P, Some(32)).expect("static params are valid");
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+}
+
+pub fn hash_password(password: &amp;str) -&gt; Result&lt;String, Error&gt; {
+    let salt = SaltString::generate(&amp;mut OsRng); // 16 random bytes from the OS
+    Ok(hasher().hash_password(password.as_bytes(), &amp;salt)?.to_string())
+}
+
+/// Ok((matches, needs_rehash)). Err only for malformed stored hashes.
+pub fn verify_password(stored: &amp;str, password: &amp;str) -&gt; Result&lt;(bool, bool), Error&gt; {
+    let parsed = PasswordHash::new(stored)?;
+    // Bound the stored parameters BEFORE computing anything: verify_password
+    // reads algorithm, version and params from the PHC string itself.
+    let old = Params::try_from(&amp;parsed)?;
+    if old.m_cost() &gt; 262_144 || old.t_cost() &gt; 10 || old.p_cost() &gt; 8 {
+        return Err(Error::ParamValueInvalid(InvalidValue::TooLong)); // log at WARN
+    }
+    match hasher().verify_password(password.as_bytes(), &amp;parsed) {
+        Ok(()) =&gt; {
+            let stale = parsed.algorithm != argon2::ARGON2ID_IDENT
+                || old.m_cost() &lt; M_KIB
+                || old.t_cost() &lt; T;
+            Ok((true, stale))
+        }
+        Err(Error::Password) =&gt; Ok((false, false)),
+        Err(e) =&gt; Err(e),
+    }
+}</code></pre>
+</div>
+</div>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>Use the library's own PHC encoder and verifier when it has one (Python and Rust above). Go's <code>x/crypto/argon2</code> only gives you the raw function, so the Go port has to parse the string itself. A hash string in your database is input like any other. If an attacker can write one row (say, through an admin import feature), a verifier that trusts the stored parameters lets them plant <code>m=4194304</code> and turn every login for that account into a 4 GiB allocation, and library verifiers do trust them. Whichever language you use, bound the parameters you read from storage before you compute anything; the Go port does it explicitly, and the Python and Rust versions add the same check in front of the library call. Pick the cap from your capacity plan: it has to sit below the pod's memory limit divided by the number of hashes the pod may run at once, and all three ports must agree on it.</p></div>
+
+<h3 id="tuning" class="toc">Tuning without taking down the login page</h3>
+
+<p>The first time Kabir deployed the new module to a staging pod, Diego's dashboards lit up. A load test pushed 400 concurrent logins; each wanted 19 MiB; the pod had a 2 GiB memory limit. The arithmetic is unforgiving: 400 × 19 MiB is about 7.4 GiB. The kernel's cgroup OOM killer took the container down for exceeding its limit, Kubernetes reported <code>OOMKilled</code> and restarted it, and the load test cheerfully killed it again.</p>
+
+<p>"Memory-hard cuts both ways," Diego said, scrolling through the restart events. "You've built a very efficient way for someone to OOM us by mashing the login button."</p>
+
+<p>The fix is to treat password hashing as a scarce resource with explicit admission control:</p>
+<ul>
+  <li><b>Bound concurrency.</b> A semaphore or worker pool sized so that <i>workers × m</i> fits comfortably in the pod's memory limit. Excess requests wait briefly or receive a <code>429</code>.</li>
+  <li><b>Rate-limit before hashing.</b> NexaEdge throttles per IP, per account and per device fingerprint before a request ever reaches the expensive step.</li>
+  <li><b>Measure the real cost.</b> Benchmark on production-like nodes, not your laptop. Record p50 and p99 for one hash and for a burst.</li>
+  <li><b>Separate the pool.</b> Run login on its own deployment, so a credential-stuffing wave cannot starve order checkout.</li>
+</ul>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>Size the semaphore from your own pod limit; 32 is this pod's number, not a rule.</p></div>
+
+<pre><code class="language-python"># Bound concurrent hashes so workers * memory_cost fits in the pod limit.
+import asyncio
+from identity_svc.passwords import verify_password
+
+_HASH_SLOTS = asyncio.Semaphore(32)   # 32 * 19 MiB ≈ 608 MiB of the 2 GiB limit
+
+async def verify_bounded(stored: str, password: str):
+    async with _HASH_SLOTS:
+        # Argon2 releases the GIL inside argon2-cffi, so a thread keeps the event loop free
+        return await asyncio.to_thread(verify_password, stored, password)</code></pre>
+
+<h3 id="fallbacks" class="toc">When Argon2id is not an option</h3>
+
+<p>Sometimes the choice is made for you. Nadia asked about the regulated payments tenant first: if a contract requires a FIPS 140-3 validated cryptographic module, Argon2 is out, because it is not an approved algorithm, and PBKDF2 with HMAC-SHA-256 at 600,000 iterations (OWASP's figure) is the usual answer. It only counts when it runs inside the validated module, such as OpenSSL's FIPS provider or, in Go, the standard library's <code>crypto/pbkdf2</code> (Go 1.24 and later) in FIPS mode. Book 3 covers what "validated" demands in practice. An old platform might only ship bcrypt. Here is how the alternatives look and what to watch for:</p>
+
+<div class="callout prod"><span class="ct">Production-shaped fragments</span><p>Store the cost parameters and the salt next to the output, and bound them when you read them back, exactly as in the Argon2id code above.</p></div>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Go: bcrypt</button><button>Go: scrypt</button><button>Python: PBKDF2</button></div>
+<div class="tab-panel">
+<pre><code class="language-go">import "golang.org/x/crypto/bcrypt"
+
+// Cost 12 is a common modern choice; OWASP's floor is 10. Output is a "$2a$12$..." string.
+hash, err := bcrypt.GenerateFromPassword(pw, 12)   // returns ErrPasswordTooLong above 72 bytes
+if err != nil { return err }
+err = bcrypt.CompareHashAndPassword(hash, pw)      // nil means match</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">import "golang.org/x/crypto/scrypt"
+
+// OWASP minimum: N=2^17 (128 MiB with r=8), r=8, p=1. Salt from crypto/rand, 16 bytes.
+key, err := scrypt.Key(pw, salt, 1&lt;&lt;17, 8, 1, 32)
+// Store N, r, p and the salt with the key, e.g. in your own PHC-style string.</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-python">import hashlib, hmac, secrets
+
+ITER = 600_000          # OWASP for PBKDF2-HMAC-SHA256 (FIPS-friendly)
+
+def hash_pw(pw: str) -&gt; tuple[bytes, bytes]:
+    salt = secrets.token_bytes(16)
+    return salt, hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, ITER, dklen=32)
+
+def verify_pw(pw: str, salt: bytes, stored: bytes) -&gt; bool:
+    candidate = hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), salt, ITER, dklen=32)
+    return hmac.compare_digest(candidate, stored)   # store salt and ITER with the key</code></pre>
+</div>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>bcrypt only looks at the first 72 bytes of its input. Older libraries silently truncated; a user with a long passphrase effectively had a shorter one, and two passphrases sharing the first 72 bytes matched each other. Go's <code>x/crypto/bcrypt</code> now returns an error instead, and recent releases of Python's <code>bcrypt</code> package also refuse over-long input, but check the version you actually ship. The tempting fix, pre-hashing with SHA-256 and feeding the raw 32 bytes to bcrypt, introduces a different bug: raw digests can contain a zero byte, which some bcrypt implementations treat as end-of-string. If you must pre-hash for bcrypt, encode the digest (base64) first, or better, move to Argon2id.</p>
+</div>
+
+<h3 id="pepper" class="toc">Pepper: the part of the lock the burglar didn't take</h3>
+
+<p>Lena tested Kabir's first build that evening and reported back the next morning with a shrug. "Much better. I'm getting a few thousand guesses a second on the whole rig instead of billions. I still found 41 accounts from the top of the leaked list, because nothing saves <code>password1</code>. But here's my real question: why does stealing one table give me everything I need to start guessing?"</p>
+
+<p>A <b>pepper</b> answers that question. It is a secret key, shared across all passwords (or a small number of versions of it), that is mixed in with the hash and stored somewhere other than the database: in NexaKMS, in Vault, ideally inside an HSM that performs the operation without ever releasing the key. A database dump on its own then contains values nobody can test guesses against, because every guess needs the pepper.</p>
+
+<p>There are three common ways to apply one, and they differ in the one thing that matters most: where the password goes.</p>
+<ol>
+  <li><b>MAC the Argon2id output.</b> Compute <code>Argon2id(password, salt)</code> inside <code>identity-svc</code>, then <code>HMAC-SHA-256(pepper, tag)</code>, and store the MAC in place of the tag. When the pepper key lives in a KMS or HSM, the MAC is a service call that carries only a salted, 32-byte slow-hash output. The plaintext password never leaves the process. This is what NexaSphere ships. <span class="tag prop">Proposed architecture</span></li>
+  <li><b>Pre-hash the password with HMAC.</b> Compute <code>HMAC-SHA-256(pepper, password)</code> and feed the result to Argon2id. Simple and portable. But if a KMS performs the HMAC, every login sends the plaintext password to the KMS, to its request logs and along the network path to it, which contradicts the chapter's own rule that plaintext passwords stay out of logs and traces. It is only sensible when the pepper bytes sit in <code>identity-svc</code>'s own memory.</li>
+  <li><b>Use Argon2's secret input.</b> Argon2 has a built-in slot for a secret key, the <i>K</i> input of RFC 9106 (Figure 8.5). Rust's <code>argon2</code> crate exposes it as <code>Argon2::new_with_secret</code>; <code>argon2-cffi</code>'s high-level API and Go's <code>x/crypto/argon2</code> do not. The key has to be in process here too.</li>
+</ol>
+
+<p>The three forms produce different stored values for the same password, salt and pepper, so a hash written one way never verifies another way. Pick one per deployment. <code>identity-svc</code> has to be verifiable from Python, Go and Rust, and only the first form keeps the pepper in the KMS while keeping the password out of it, so NexaSphere uses it in all three tabs below, with the same Unicode normalisation step in front of Argon2id. The stored string keeps the PHC layout, but its last field is the MAC, not the Argon2 tag. A standard PHC verifier will therefore reject it, which is the point: every check has to go through this module.</p>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>The only NexaKMS-specific call is <code>kms_hmac</code>. AWS KMS <code>GenerateMac</code> with an HMAC key, the Vault transit <code>hmac</code> endpoint and an HSM's HMAC mechanism all have this shape, and none of them lets the key out. The lab's stand-in keeps its keys in process, so it shows the call, not the custody.</p></div>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+<div class="tab-panel">
+<pre><code class="language-python"># identity_svc/pepper.py
+import base64, hmac, os, unicodedata
+from argon2.low_level import Type, hash_secret_raw
+from identity_svc.passwords import _sane          # same bounds check as before
+from identity_svc.kms import kms_hmac             # kms_hmac(key_id, data) -&gt; 32 bytes, HMAC-SHA-256 computed inside NexaKMS
+
+CURRENT_PEPPER = "p1"
+M_KIB, T, P = 19_456, 2, 1
+
+def nfkc(password: str) -&gt; bytes:
+    return unicodedata.normalize("NFKC", password).encode("utf-8")   # same string, same bytes, every time
+
+def _b64(raw: bytes) -&gt; str:
+    return base64.b64encode(raw).rstrip(b"=").decode()
+
+def _unb64(text: str) -&gt; bytes:
+    return base64.b64decode(text + "=" * (-len(text) % 4))
+
+def _tag(material: bytes, salt: bytes, m: int, t: int, p: int) -&gt; bytes:
+    return hash_secret_raw(material, salt, time_cost=t, memory_cost=m,
+                           parallelism=p, hash_len=32, type=Type.ID)
+
+def hash_with_pepper(password: str, kid: str = CURRENT_PEPPER) -&gt; str:
+    salt = os.urandom(16)
+    mac = kms_hmac(kid, _tag(nfkc(password), salt, M_KIB, T, P))   # the KMS sees 32 salted bytes
+    return f"$argon2id$v=19$m={M_KIB},t={T},p={P}${_b64(salt)}${_b64(mac)}"
+
+def verify_peppered(stored: str, material: bytes, kid: str) -&gt; bool:
+    if not _sane(stored):
+        return False
+    try:
+        _, _, _, params, salt_b64, mac_b64 = stored.split("$")
+        m, t, p = (int(x.split("=")[1]) for x in params.split(","))
+        salt, mac = _unb64(salt_b64), _unb64(mac_b64)
+        if len(salt) &lt; 8:
+            return False
+        got = kms_hmac(kid, _tag(material, salt, m, t, p))
+    except ValueError:
+        return False
+    return hmac.compare_digest(got, mac)
+
+def needs_rehash(stored: str) -&gt; bool:
+    params = stored.split("$")[3]
+    m, t, _ = (int(x.split("=")[1]) for x in params.split(","))
+    return m &lt; M_KIB or t &lt; T</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">// internal/password/pepper.go
+package password
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"fmt"
+
+	"golang.org/x/crypto/argon2"
+	"golang.org/x/text/unicode/norm"
+)
+
+// KMS is the one call this module needs: HMAC-SHA-256 under key kid, computed inside the KMS.
+type KMS interface {
+	HMAC(ctx context.Context, kid string, data []byte) ([]byte, error)
+}
+
+func HashPeppered(ctx context.Context, k KMS, kid string, pw []byte, p Params) (string, error) {
+	salt := make([]byte, p.SaltLen)
+	if _, err := rand.Read(salt); err != nil {
+		return "", err
+	}
+	// NFKC must match Python's nfkc(), or the two languages stop verifying each other.
+	tag := argon2.IDKey(norm.NFKC.Bytes(pw), salt, p.Time, p.Memory, p.Threads, p.KeyLen)
+	mac, err := k.HMAC(ctx, kid, tag) // the KMS sees 32 salted bytes, never the password
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version,
+		p.Memory, p.Time, p.Threads, b64.EncodeToString(salt), b64.EncodeToString(mac)), nil
+}
+
+// VerifyPeppered takes the material already normalised (or the legacy hex, in the wrapped branch).
+// parse is Verify's field splitting and bounds checks from argon2id.go, factored out.
+func VerifyPeppered(ctx context.Context, k KMS, kid string, material []byte, encoded string) (bool, error) {
+	p, salt, want, err := parse(encoded)
+	if err != nil {
+		return false, err
+	}
+	got, err := k.HMAC(ctx, kid, argon2.IDKey(material, salt, p.Time, p.Memory, p.Threads, 32))
+	if err != nil {
+		return false, err
+	}
+	return subtle.ConstantTimeCompare(got, want) == 1, nil
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: argon2 = { version = "0.5", features = ["std"] }, base64 = "0.22", unicode-normalization = "0.1"
+use argon2::password_hash::rand_core::{OsRng, RngCore};
+use base64::{engine::general_purpose::STANDARD_NO_PAD as B64, Engine};
+use unicode_normalization::UnicodeNormalization;
+
+/// The one call this module needs: HMAC-SHA-256 under key `kid`, computed inside the KMS.
+pub trait Kms {
+    fn hmac(&self, kid: &amp;str, data: &amp;[u8]) -&gt; Result&lt;Vec&lt;u8&gt;, Box&lt;dyn std::error::Error&gt;&gt;;
+}
+
+// Lives in src/password.rs next to hasher(). Same Argon2id-then-MAC order as the Python and Go tabs.
+pub fn hash_with_pepper(kms: &amp;impl Kms, kid: &amp;str, password: &amp;str) -&gt; Result&lt;String, Box&lt;dyn std::error::Error&gt;&gt; {
+    let mut salt = [0u8; 16];
+    OsRng.fill_bytes(&amp;mut salt);
+    let nfkc: String = password.nfkc().collect(); // must match Python's NFKC step
+    let mut tag = [0u8; 32];
+    hasher().hash_password_into(nfkc.as_bytes(), &amp;salt, &amp;mut tag)?;
+    let mac = kms.hmac(kid, &amp;tag)?; // the KMS sees 32 salted bytes, never the password
+    Ok(format!("$argon2id$v=19$m={M_KIB},t={T},p={P}${}${}", B64.encode(salt), B64.encode(mac)))
+}
+// Verification mirrors it: parse and bound the stored string, recompute the tag from the stored
+// salt and parameters, ask the KMS for the MAC, compare with subtle::ConstantTimeEq.</code></pre>
+</div>
+</div>
+
+<p>Two things come with a pepper. <b>Version it.</b> Store a <code>pepper_kid</code> column beside each hash. You cannot re-pepper a hash without the password, so rotation works the same way as parameter upgrades: new logins get the new pepper, old hashes keep verifying under the old one until their owners return. And <b>a pepper never replaces a salt</b>. It is one value for everyone; it does nothing about duplicates or per-user attack cost. It only helps in the specific, and very common, case where the database leaks and the key store does not.</p>
+
+<p>The price is a new dependency on the login path: one KMS round trip per login, with its own latency and request quota. Budget both in the load test. NexaSphere fails closed. If NexaKMS is unreachable, the login endpoint answers 503 and never falls back to an unpeppered check, and the runbook treats a KMS outage as a login outage. If that dependency is too heavy for a deployment, the same construction works with the pepper key bytes held in process, fetched at start-up from the KMS or Vault. You lose the HSM property and keep the rest, and the stored format does not change.</p>
+
+<div class="callout warn"><span class="ct">Do not lose the pepper</span><p>If the pepper is destroyed, every password hash becomes unverifiable and every user must reset. Back it up with the same care as any other root key (Book 3 covers key ceremonies and HSM backup). Equally, if the pepper is stored in the same database, or in an environment variable baked into the same container image the attacker also pulled, it adds nothing.</p></div>
+
+<h3 id="migration" class="toc">Migrating 2.3 million hashes without a password reset</h3>
+
+<p>Production held about 2.3 million NexaShop accounts, every one of them an unsalted SHA-256 digest. Grace, the CISO, joined the afternoon meeting by video. "I am not emailing two million customers asking them to reset their passwords because of an engineering decision from 2021," Grace said. "What are my options?"</p>
+
+<p>Priya laid out three, and the trade-offs are the kind every team faces:</p>
+
+<ul>
+  <li><b>Force a global reset.</b> Clean and immediate, but it hurts customers, floods support, and trains users to click "reset your password" emails, which is exactly what phishers want.</li>
+  <li><b>Rehash on login only.</b> When a user logs in successfully, you briefly hold their plaintext password, so you can compute the new hash and replace the old one. Zero customer impact, but dormant accounts keep their weak hashes indefinitely.</li>
+  <li><b>Wrap now, upgrade on login.</b> Immediately replace every legacy value <code>h = SHA-256(pw)</code> with <code>HMAC(pepper, Argon2id(h))</code>: run Argon2id over the stored hash with a fresh salt, then have NexaKMS MAC the result. You never need the password for this; you hash the hash. Every row is protected by a slow, peppered function from day one. Then, as users log in, replace the wrapped value with a clean <code>HMAC(pepper, Argon2id(pw))</code>.</li>
+</ul>
+
+<p>They chose the third. Marcus was suspicious. "If we're wrapping anyway, why bother re-hashing on login? Isn't <code>Argon2id(SHA-256(pw))</code> good enough?"</p>
+
+<p>"Mostly," Priya said. "But an unsalted SHA-256 of a password also exists in other breach dumps. Someone holding our wrapped table and a list of unsalted SHA-256 hashes from another site can feed those known hashes straight into Argon2id and never guess a password. It's called hash shucking. Only the pepper stops it, and only while the pepper stays secret."</p>
+
+<p>"So the clean re-hash is the real fix," Marcus said.</p>
+
+<p>"Once a user has logged in, the SHA-256 is out of the picture for good. Yes."</p>
+
+<figure class="fig" id="fig-8-7">
+<svg viewBox="0 0 960 430" role="img" aria-labelledby="t87"><title id="t87">Rehash-on-login decision flow across legacy, wrapped and current hash schemes</title>
+  <defs>
+    <marker id="b1c8-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c8-arr3-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    <marker id="b1c8-arr3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  </defs>
+  <rect class="d-box hl" x="30" y="30" width="170" height="54" rx="10" data-tip="Request has already passed rate limiting and bot scoring at NexaEdge"/>
+  <text class="d-text" x="115" y="54" text-anchor="middle">login(email, pw)</text>
+  <text class="d-small" x="115" y="71" text-anchor="middle">after rate limit</text>
+  <path class="d-flow" d="M200 57 H250" marker-end="url(#b1c8-arr3)"/>
+  <rect class="d-box" x="252" y="30" width="170" height="54" rx="10" data-tip="Unknown users still pay for one dummy hash so timing does not reveal account existence"/>
+  <text class="d-text" x="337" y="54" text-anchor="middle">load row</text>
+  <text class="d-small" x="337" y="71" text-anchor="middle">missing? verify dummy</text>
+  <path class="d-flow" d="M422 57 H472" marker-end="url(#b1c8-arr3)"/>
+  <rect class="d-box key" x="474" y="22" width="180" height="70" rx="10" data-tip="The scheme column decides which verifier runs"/>
+  <text class="d-text" x="564" y="50" text-anchor="middle">switch scheme</text>
+  <text class="d-small" x="564" y="68" text-anchor="middle">+ pepper_kid</text>
+  <!-- three branches -->
+  <path class="d-flow" d="M520 92 L170 150" marker-end="url(#b1c8-arr3)"/>
+  <path class="d-flow" d="M564 92 V150" marker-end="url(#b1c8-arr3)"/>
+  <path class="d-flow" d="M610 92 L820 150" marker-end="url(#b1c8-arr3)"/>
+  <rect class="d-box bad" x="60" y="152" width="230" height="70" rx="10" data-tip="Only exists until day 0 of the migration; the batch job wraps all of these"/>
+  <text class="d-text" x="175" y="178" text-anchor="middle">sha256-legacy</text>
+  <text class="d-small" x="175" y="196" text-anchor="middle">compare_digest(sha256(pw), h)</text>
+  <text class="d-small" x="175" y="211" text-anchor="middle">(gone after day-0 batch)</text>
+  <rect class="d-box" x="450" y="152" width="230" height="70" rx="10" data-tip="HMAC(pepper, Argon2id(sha256hex(pw))): protects dormant rows immediately"/>
+  <text class="d-text" x="565" y="178" text-anchor="middle">argon2id-wrapped</text>
+  <text class="d-small" x="565" y="196" text-anchor="middle">HMAC(pep, Argon2id(sha256(pw)))</text>
+  <text class="d-small" x="565" y="211" text-anchor="middle">all rows on day 0</text>
+  <rect class="d-box good" x="710" y="152" width="230" height="70" rx="10" data-tip="The target state: HMAC(pepper, Argon2id(NFKC(pw)))"/>
+  <text class="d-text" x="825" y="178" text-anchor="middle">argon2id-v2</text>
+  <text class="d-small" x="825" y="196" text-anchor="middle">HMAC(pep, Argon2id(NFKC(pw)))</text>
+  <text class="d-small" x="825" y="211" text-anchor="middle">target state</text>
+  <path class="d-flow" d="M175 222 V270 H440" marker-end="url(#b1c8-arr3)"/>
+  <path class="d-flow" d="M565 222 V264" marker-end="url(#b1c8-arr3)"/>
+  <path class="d-flow" d="M825 222 V270 H690" marker-end="url(#b1c8-arr3)"/>
+  <rect class="d-box hl" x="442" y="266" width="246" height="50" rx="10"/>
+  <text class="d-text" x="565" y="296" text-anchor="middle">password correct?</text>
+  <path class="d-attack" d="M442 291 H300 V360" marker-end="url(#b1c8-arr3-a)"/>
+  <text class="d-attack-text" x="370" y="284" text-anchor="middle">no</text>
+  <rect class="d-box bad" x="200" y="362" width="200" height="50" rx="10"/>
+  <text class="d-text" x="300" y="384" text-anchor="middle">generic failure</text>
+  <text class="d-small" x="300" y="400" text-anchor="middle">same message, same timing</text>
+  <path class="d-okflow" d="M688 291 H800 V360" marker-end="url(#b1c8-arr3-ok)"/>
+  <text class="d-ok-text" x="740" y="284" text-anchor="middle">yes</text>
+  <rect class="d-box good" x="660" y="362" width="280" height="50" rx="10" data-tip="Rehash whenever the scheme, parameters or pepper version are not current"/>
+  <text class="d-text" x="800" y="384" text-anchor="middle">not current? rehash as argon2id-v2</text>
+  <text class="d-small" x="800" y="400" text-anchor="middle">then issue session (and MFA step)</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.7</span> Transparent rehash-on-login. A scheme column routes each row to the right verifier; any successful login whose hash is not on the current scheme, parameters or pepper version is upgraded on the spot.</figcaption>
+</figure>
+<p class="fig-discussion">In this diagram the plaintext password exists in exactly one place: the "password correct?" step, in memory, for the length of one request. That is the only moment a clean re-hash is possible, which is why the upgrade lives there. The left branch is drawn in red because it should be empty within hours of the migration starting; the day-0 batch wraps every legacy row. The dummy-hash note in "load row" matters too. If unknown emails returned instantly while real ones took 40 ms of Argon2id, a stopwatch would reveal which customers have accounts. The dummy path has to include the KMS call too: a real check that waits on NexaKMS while the dummy skips it leaks the same fact, just more quietly.</p>
+
+<div class="tabs stepper">
+<div class="tab-buttons"><button>1 · Schema</button><button>2 · Day-0 wrap</button><button>3 · Login path</button><button>4 · Watch</button><button>5 · Sunset</button></div>
+<div class="tab-panel">
+<p>Marcus adds two columns, <code>pw_scheme</code> and <code>pepper_kid</code>, with <code>pw_scheme</code> defaulting to <code>'sha256-legacy'</code> for existing rows. New registrations immediately write <code>argon2id-v2</code>. The migration is additive; nothing breaks if it is rolled back.</p>
+<pre><code class="language-sql">ALTER TABLE users ADD COLUMN pw_scheme  text NOT NULL DEFAULT 'sha256-legacy';
+ALTER TABLE users ADD COLUMN pepper_kid text;</code></pre>
+</div>
+<div class="tab-panel">
+<p>A batch job walks the table in chunks of 5,000 rows, computes <code>HMAC(pepper_p1, Argon2id(legacy_hex))</code> for each, and updates <code>pw_hash</code>, <code>pw_scheme='argon2id-wrapped'</code> and <code>pepper_kid='p1'</code> in the same transaction. At 19 MiB per hash and a bounded worker pool, Diego estimates the run at a few hours on dedicated nodes. The job makes 2.3 million KMS calls, so it is throttled to a slice of the request quota and runs off-peak, leaving the rest for logins. The old hex values are then gone, including from the next backup onward.</p>
+<p>Backups taken <i>before</i> the job still contain the weak hashes. Nadia schedules them for expiry under the normal retention policy and restricts access in the meantime.</p>
+</div>
+<div class="tab-panel">
+<p>The login handler switches on <code>pw_scheme</code>, verifies, and upgrades. The code is below the stepper.</p>
+</div>
+<div class="tab-panel">
+<p>A metric counts rows per scheme. Within a month, active customers have moved to <code>argon2id-v2</code>; the wrapped count shrinks to the long tail of dormant accounts. Alerts fire if any <code>sha256-legacy</code> row reappears (a forgotten import path, an old admin tool).</p>
+</div>
+<div class="tab-panel">
+<p>After a published period (NexaSphere chose twelve months), wrapped accounts that never logged in get their hash cleared and must use "forgot password" with email verification. The <code>sha256-legacy</code> code path is deleted, and a test asserts it stays deleted.</p>
+</div>
+</div>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>Abridged for the page. In production the metrics, the alert on an unknown scheme and the 503 on a KMS error live in the same function.</p></div>
+
+<pre><code class="language-python"># identity_svc/login.py  (abridged; errors and metrics trimmed)
+import hashlib, secrets
+from identity_svc.pepper import (CURRENT_PEPPER, hash_with_pepper, needs_rehash,
+                                 nfkc, verify_peppered)
+
+# Computed once at start-up, through the same pipeline as a real hash (KMS call included).
+DUMMY = hash_with_pepper(secrets.token_urlsafe(16))
+
+def check_login(repo, email: str, password: str) -&gt; bool:
+    row = repo.find_by_email(email)
+    if row is None:
+        # Same pipeline as a real check, KMS call included, so timing
+        # does not reveal whether the account exists.
+        verify_peppered(DUMMY, nfkc(password), CURRENT_PEPPER)
+        return False
+
+    if row.pw_scheme == "argon2id-v2":
+        ok = verify_peppered(row.pw_hash, nfkc(password), row.pepper_kid)
+    elif row.pw_scheme == "argon2id-wrapped":
+        legacy_hex = hashlib.sha256(password.encode()).hexdigest().encode()
+        ok = verify_peppered(row.pw_hash, legacy_hex, row.pepper_kid)
+    else:
+        ok = False                             # unknown scheme: fail closed, alert
+
+    if ok and (row.pw_scheme != "argon2id-v2" or row.pepper_kid != CURRENT_PEPPER
+               or needs_rehash(row.pw_hash)):
+        repo.update_password(row.id, hash_with_pepper(password),
+                             scheme="argon2id-v2", pepper_kid=CURRENT_PEPPER)
+    return ok</code></pre>
+
+<div class="callout note"><span class="ct">One subtlety</span><p>The wrapped branch hashes the raw UTF-8 bytes exactly as the 2021 code did, with no Unicode normalisation, because that is what the legacy digest was computed over. The <code>argon2id-v2</code> branch normalises with NFKC. Migrations are full of tiny mismatches like this; a single test account with the password <code>café</code> (typed once with a precomposed é and once with e plus a combining accent) catches it.</p></div>
+
+<h3 id="around" class="toc">Everything around the hash</h3>
+
+<p>A perfect hash in a sloppy login flow still loses. Lena's second run, aimed at a CryptoRange replica of the staging login API rather than the table, found three problems in under an hour, none of them cryptographic in the narrow sense.</p>
+
+<p><b>Account enumeration.</b> The old API answered "no such user" for unknown emails and "wrong password" for known ones. Different words, and, after the switch to Argon2id, wildly different response times. The fix is one generic message for every failure, the dummy hash shown above, and the same discipline in the registration and reset flows, which leak existence just as easily ("this email is already registered").</p>
+
+<p><b>Credential stuffing.</b> Slow hashes do nothing here; the attacker already has the right password from somebody else's breach. Defences live at the edges: per-account and per-IP throttling at NexaEdge, bot detection, alerting on login-failure spikes across many accounts, and MFA, which turns a correct password into a necessary but insufficient step.</p>
+
+<p><b>Breached and weak passwords at sign-up.</b> Lena's 41 surviving cracks were all on public leak lists. NIST SP 800-63B, in its 2025 revision (SP 800-63B-4), tells verifiers to compare new passwords against a blocklist of commonly used, expected or compromised values, and to stop doing the things that made <code>Kabir@2025</code> inevitable: no composition rules (mandatory symbols and digits), no forced periodic changes unless there is evidence of compromise. It sets a minimum length of 15 characters when a password is the only factor and 8 when it is part of multi-factor authentication, asks verifiers to permit at least 64 characters, and to accept spaces and Unicode. Check the current text before you encode exact numbers into policy, but the direction is clear and has been for years: length and blocklists, not complexity theatre. The check is not only for newcomers. Run it whenever a password changes, and consider running it at login for existing accounts: nothing in SP 800-63B-4 forbids checking at login, and it requires a forced change when there is evidence of compromise, such as a stored password turning up on a fresh breach list.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>A breached-password check is the bank teller who glances at a banknote under the UV lamp. They are not judging your handwriting or the colour of your wallet; they check one thing, whether this exact note is on the list of known fakes, and that one check stops most of the trouble.</p>
+</div>
+
+<p>A popular way to check without sending the password anywhere is a <b>k-anonymity range query</b>, as offered by the Pwned Passwords service: hash the candidate with SHA-1 locally, send only the first five hex characters, receive every suffix in that bucket, and compare locally. The service never learns the password or even its full hash. (SHA-1 is fine in this role; it is an index into a public list, not a security boundary.) Many teams prefer to download the corpus and query it offline instead, to avoid an external dependency on the sign-up path.</p>
+
+<p><b>Password reset.</b> A reset token is a password with a short life. Generate it with a CSPRNG (at least 128 bits, Chapter 3), store only its hash, expire it in minutes, make it single-use, invalidate it when the password changes, and send it only to an already-verified channel. On successful reset, revoke existing sessions; a user resetting because they suspect compromise expects the attacker to be logged out too.</p>
+
+<p><b>Logs.</b> Kabir grepped a week of staging logs for the word "password" and found the request body of every failed login, plaintext included, in a debug line someone had left in the 2021 monolith. Plaintext passwords in logs are a breach with extra steps. Redact at the logging layer, and add a test that submits a canary password and asserts it never reaches the log sink.</p>
+
+<h2 id="mfa">More than one factor <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>On Thursday, Aiko from the NexaGo mobile team joined the whiteboard session with a question from product: "If passwords are this fragile, do we just add SMS codes and call it done?"</p>
+
+<p>Multi-factor authentication (MFA) asks for evidence from more than one category: something you know (a password, a PIN), something you have (a phone, a security key), something you are (a fingerprint, a face, usually unlocking something you have). The categories matter less than a question most MFA comparisons skip: <i>what happens when the user is on a convincing fake login page?</i></p>
+
+<div class="table-wrap">
+<table>
+<thead><tr><th>Factor</th><th>How it works</th><th>Phishing-resistant?</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>SMS / voice code</td><td>Server sends a one-time code over the phone network</td><td>No</td><td>SIM-swap and number-porting fraud; NIST SP 800-63B treats the phone network as a <i>restricted</i> authenticator. Better than nothing, worst of the options.</td></tr>
+<tr><td>TOTP app (RFC 6238)</td><td>Phone and server share a secret; code = HMAC over the current 30-second time step, truncated to 6 digits</td><td>No</td><td>No phone network needed, but a fake site can relay the code in real time. The server must store the shared secret <i>encrypted</i> (not hashed: it needs it back), with a key in NexaKMS.</td></tr>
+<tr><td>Push approval</td><td>App shows "Approve sign-in?"</td><td>Weak</td><td>"MFA fatigue": attackers spam prompts until someone taps Approve. Number matching helps.</td></tr>
+<tr><td>Passkey / security key (WebAuthn)</td><td>Device signs a server challenge with a private key bound to the site's domain</td><td>Yes</td><td>The browser will not use a NexaShop credential on <code>nexashop-login.example</code>. Nothing reusable is stored on the server.</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>The TOTP row deserves one more sentence, because it brings this chapter full circle. Kabir's first instinct was to hash TOTP secrets "like passwords". It can't work: to check a code, the server must compute the same HMAC, so it needs the secret itself. That puts TOTP seeds in the same class as API keys, encrypted at rest with AEAD (Chapter 5) under a key the database never sees.</p>
+
+<h2 id="passkeys">Passkeys: a key that refuses the wrong door <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>"Here's the thing I actually want to build," Priya said, and drew a key with a little shape cut into its bow: a tiny house with the NexaShop logo. "Everything we did this week makes stolen password tables less useful. Passkeys make the table not exist."</p>
+
+<p>A <b>passkey</b> is a WebAuthn credential: a public/private key pair created by the user's device for one specific website. The private key stays in the device's secure hardware or in the platform's credential manager (synced end-to-end encrypted across the user's devices, in the case of synced passkeys). The website stores only the public key. To log in, the site sends a random challenge; the device asks the user to unlock it with a fingerprint, face or PIN, and signs the challenge. You already know every building block. It is Chapter 3's randomness, Chapter 7's signatures, and a domain check done by the browser.</p>
+
+<figure class="fig art" id="fig-8-8">
+<svg viewBox="0 0 760 320" role="img" aria-labelledby="t88"><title id="t88">A passkey opens the real NexaShop door and is refused by a look-alike door</title>
+  <rect x="0" y="0" width="760" height="320" class="i-paper"/>
+  <rect x="0" y="270" width="760" height="50" class="i-sand"/>
+  <!-- real door -->
+  <rect x="80" y="70" width="170" height="200" rx="10" class="i-mint"/><rect x="80" y="70" width="170" height="200" rx="10" class="i-line"/>
+  <rect x="100" y="40" width="130" height="34" rx="8" class="i-leaf"/><rect x="100" y="40" width="130" height="34" rx="8" class="i-line"/>
+  <text x="165" y="62" text-anchor="middle" class="i-text sm">nexashop.example</text>
+  <circle cx="225" cy="175" r="9" class="i-sun"/><circle cx="225" cy="175" r="9" class="i-line thin"/>
+  <path d="M120 120 l45 -28 l45 28 v50 h-90 z" class="i-paper"/><path d="M120 120 l45 -28 l45 28 v50 h-90 z" class="i-line thin"/>
+  <text x="165" y="150" text-anchor="middle" class="i-text sm">✓ opens</text>
+  <!-- fake door -->
+  <rect x="510" y="70" width="170" height="200" rx="10" class="i-rose"/><rect x="510" y="70" width="170" height="200" rx="10" class="i-line"/>
+  <rect x="505" y="40" width="180" height="34" rx="8" class="i-coral"/><rect x="505" y="40" width="180" height="34" rx="8" class="i-line"/>
+  <text x="595" y="62" text-anchor="middle" class="i-text sm">nexashop-login.example</text>
+  <circle cx="530" cy="175" r="9" class="i-sun"/><circle cx="530" cy="175" r="9" class="i-line thin"/>
+  <path d="M560 115 l70 70 M630 115 l-70 70" class="i-line"/>
+  <text x="595" y="215" text-anchor="middle" class="i-text sm">key will not turn</text>
+  <!-- person holding phone with key -->
+  <circle cx="380" cy="130" r="26" class="i-sun"/><circle cx="380" cy="130" r="26" class="i-line"/>
+  <circle cx="371" cy="126" r="2.5" class="i-ink"/><circle cx="389" cy="126" r="2.5" class="i-ink"/>
+  <path d="M370 140 q10 8 20 0" class="i-line thin"/>
+  <path d="M352 268 v-80 a28 28 0 0 1 56 0 v80" class="i-sky"/><path d="M352 268 v-80 a28 28 0 0 1 56 0 v80" class="i-line"/>
+  <text x="380" y="245" text-anchor="middle" class="i-text sm">Kabir</text>
+  <rect x="404" y="176" width="34" height="56" rx="6" class="i-ink"/>
+  <rect x="408" y="182" width="26" height="40" rx="3" class="i-violet"/>
+  <circle cx="421" cy="196" r="6" class="i-sun"/><rect x="419" y="200" width="4" height="14" class="i-sun"/>
+  <!-- arrows -->
+  <path d="M352 200 C 310 200, 290 190, 255 180" class="i-line"/><path d="M262 172 l-8 8 l10 4" class="i-line"/>
+  <path d="M440 200 C 470 200, 490 190, 505 180" class="i-line"/>
+  <path d="M482 165 l18 18 M500 165 l-18 18" class="i-line i-stroke-coral"/>
+  <text x="380" y="300" text-anchor="middle" class="i-text sm">the browser checks the address on the door before the key ever leaves the pocket</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.8</span> A key that knows its door. A passkey is scoped to the site that created it, so a look-alike domain gets nothing to replay, however convincing the page looks.</figcaption>
+</figure>
+<p class="fig-discussion">The important actor in this picture is not Kabir, who could be fooled by the fake door as easily as anyone. It is the browser, which reads the real domain from the address bar and will only offer credentials registered for that domain. That moves phishing resistance from human vigilance to machine enforcement, where it holds up far better. And the server behind the real door stores a public key: if Lena steals that table, she gets a list of public keys and nothing to guess against.</p>
+
+<h3 id="webauthn" class="toc">The WebAuthn ceremonies</h3>
+
+<p>WebAuthn (a W3C standard; Level 2 has been a Recommendation since 2021 and Level 3 followed in August 2026) together with the FIDO Alliance's CTAP2 protocol for talking to authenticators makes up FIDO2. There are two ceremonies: registration, which creates a credential, and authentication, which uses it.</p>
+
+<figure class="fig" id="fig-8-9">
+<svg viewBox="0 0 960 470" role="img" aria-labelledby="t89"><title id="t89">WebAuthn registration and authentication sequence between authenticator, browser and identity-svc</title>
+  <defs>
+    <marker id="b1c8-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c8-arr4-k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+  </defs>
+  <rect class="d-box key" x="40" y="20" width="170" height="44" rx="8" data-tip="Platform authenticator (phone, laptop secure hardware) or a roaming security key"/>
+  <text class="d-text" x="125" y="47" text-anchor="middle">Authenticator</text>
+  <rect class="d-box hl" x="395" y="20" width="170" height="44" rx="8" data-tip="Enforces origin, puts the real origin into clientDataJSON"/>
+  <text class="d-text" x="480" y="47" text-anchor="middle">Browser</text>
+  <rect class="d-box" x="750" y="20" width="170" height="44" rx="8" data-tip="Relying party: identity-svc behind NexaEdge"/>
+  <text class="d-text" x="835" y="47" text-anchor="middle">identity-svc (RP)</text>
+  <path class="d-flow dash" d="M125 64 V450"/><path class="d-flow dash" d="M480 64 V450"/><path class="d-flow dash" d="M835 64 V450"/>
+  <text class="d-label" x="20" y="92">Registration</text>
+  <path class="d-flow" d="M835 108 H484" marker-end="url(#b1c8-arr4)"/>
+  <text class="d-small" x="660" y="102" text-anchor="middle">options: challenge, rp.id, user.id, algs [-8, -7, -257]</text>
+  <path class="d-flow" d="M480 140 H129" marker-end="url(#b1c8-arr4)"/>
+  <text class="d-small" x="302" y="134" text-anchor="middle">create(rp.id, clientDataHash)</text>
+  <rect class="d-box good" x="20" y="152" width="210" height="34" rx="6" data-tip="User verification: fingerprint, face or device PIN, checked locally"/>
+  <text class="d-small" x="125" y="173" text-anchor="middle">user verifies · new key pair</text>
+  <path class="d-keyflow" d="M129 204 H476" marker-end="url(#b1c8-arr4-k)"/>
+  <text class="d-key-text" x="302" y="198" text-anchor="middle">credential id + public key + attestation</text>
+  <path class="d-flow" d="M484 232 H831" marker-end="url(#b1c8-arr4)"/>
+  <text class="d-small" x="660" y="226" text-anchor="middle">attestationObject + clientDataJSON (origin, challenge)</text>
+  <rect class="d-box store" x="740" y="242" width="200" height="34" rx="6" data-tip="Store credential id, public key, sign count, BE/BS flags, transports"/>
+  <text class="d-small" x="840" y="263" text-anchor="middle">verify · store public key</text>
+  <line class="d-flow dash" x1="20" y1="292" x2="940" y2="292"/>
+  <text class="d-label" x="20" y="314">Authentication</text>
+  <path class="d-flow" d="M835 330 H484" marker-end="url(#b1c8-arr4)"/>
+  <text class="d-small" x="660" y="324" text-anchor="middle">fresh challenge, rpId, userVerification: required</text>
+  <path class="d-flow" d="M480 362 H129" marker-end="url(#b1c8-arr4)"/>
+  <text class="d-small" x="302" y="356" text-anchor="middle">get(rp.id, clientDataHash)</text>
+  <rect class="d-box good" x="20" y="372" width="210" height="34" rx="6"/>
+  <text class="d-small" x="125" y="393" text-anchor="middle">user verifies · signs</text>
+  <path class="d-keyflow" d="M129 420 H476" marker-end="url(#b1c8-arr4-k)"/>
+  <text class="d-key-text" x="302" y="414" text-anchor="middle">authenticatorData + signature</text>
+  <path class="d-flow" d="M484 444 H831" marker-end="url(#b1c8-arr4)"/>
+  <text class="d-small" x="660" y="438" text-anchor="middle">check challenge, origin, rpIdHash, UV flag, signature, count</text>
+</svg>
+<figcaption><span class="fig-num">Figure 8.9</span> WebAuthn in two ceremonies. Registration stores a public key; authentication proves possession of the matching private key by signing a fresh challenge that the browser has bound to the real origin.</figcaption>
+</figure>
+<p class="fig-discussion">The challenge is the thread through this picture. The server generates it from a CSPRNG and remembers it; the browser wraps it into <code>clientDataJSON</code> together with the origin the user is <i>actually</i> on; the authenticator signs over its own <code>authenticatorData</code> (which starts with the SHA-256 hash of the RP ID) concatenated with a hash of that client data. A phishing site cannot produce a valid response for <code>nexashop.example</code>, because the browser will record the phishing origin, and the authenticator will not find a credential for the phishing RP ID in the first place. Replay fails because each challenge is single-use. The key arrows are the only places key material moves, and only the public half ever reaches the server.</p>
+
+<p>On every authentication the server must check six things:</p>
+<ul>
+  <li>The challenge matches one it issued, and it has not been used before.</li>
+  <li>The origin in <code>clientDataJSON</code> is one of your exact origins.</li>
+  <li>The <code>rpIdHash</code> equals SHA-256 of your RP ID.</li>
+  <li>The user-present flag is set and, for passwordless login, so is user-verified.</li>
+  <li>The signature verifies under the stored public key with the stored algorithm.</li>
+  <li>The signature counter behaves.</li>
+</ul>
+<p>Synced passkeys commonly report a counter of zero, and the specification allows that; when both stored and received counts are zero, there is nothing to compare. When either value is non-zero and the new counter fails to increase (stays the same or goes backwards), treat it as a possible cloned authenticator.</p>
+
+<p>Real libraries do this checking for you, and you should use them rather than parse CBOR yourself. NexaShop's web flow looks like this:</p>
+
+<div class="callout prod"><span class="ct">Production-shaped</span><p>These sketches leave the session and credential stores abstract; swap in your own. Verification itself stays in the library.</p></div>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Browser (JS)</button><button>Python (py_webauthn)</button><button>Go (go-webauthn)</button></div>
+<div class="tab-panel">
+<pre><code class="language-javascript">// Registration in the browser. parseCreationOptionsFromJSON / toJSON are WebAuthn
+// Level 3 helpers; older browsers need a small base64url shim (not shown).
+async function registerPasskey() {
+  if (!PublicKeyCredential.parseCreationOptionsFromJSON) {
+    throw new Error("load the base64url shim for this browser");
+  }
+  const res = await fetch("/webauthn/register/begin", { method: "POST", credentials: "same-origin" });
+  const options = PublicKeyCredential.parseCreationOptionsFromJSON(await res.json());
+  const cred = await navigator.credentials.create({ publicKey: options });
+  await fetch("/webauthn/register/finish", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(cred.toJSON()),
+  });
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-python"># pip install "webauthn&gt;=2.0"   (py_webauthn by Duo Labs)
+from webauthn import (generate_registration_options, verify_registration_response,
+                      generate_authentication_options, verify_authentication_response,
+                      options_to_json)
+from webauthn.helpers.structs import (AuthenticatorSelectionCriteria,
+                                      ResidentKeyRequirement, UserVerificationRequirement)
+
+RP_ID, ORIGIN = "nexashop.example", "https://www.nexashop.example"
+
+def begin_registration(user, sessions):
+    opts = generate_registration_options(
+        rp_id=RP_ID, rp_name="NexaShop",
+        user_id=user.webauthn_handle,          # 32 random bytes, never the email
+        user_name=user.email,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,          # discoverable passkey
+            user_verification=UserVerificationRequirement.REQUIRED),
+    )
+    sessions.put(user.id, "reg_challenge", opts.challenge)          # single use, short TTL
+    return options_to_json(opts)
+
+def finish_registration(user, body: str, sessions, creds):
+    v = verify_registration_response(
+        credential=body,
+        expected_challenge=sessions.pop(user.id, "reg_challenge"),
+        expected_rp_id=RP_ID, expected_origin=ORIGIN,
+        require_user_verification=True)
+    creds.save(user.id, v.credential_id, v.credential_public_key,
+               v.sign_count, backed_up=v.credential_backed_up)
+
+# Username-first flow: the user typed an email, then began_login stored a challenge.
+# (For usernameless login, find the user from the response's userHandle instead
+# and apply the same ownership check against that user.)
+def finish_login(user, body: str, sessions, creds):
+    stored = creds.lookup_from_response(body)                      # by credential id
+    if stored is None or stored.user_id != user.id:
+        raise AuthFailed()            # a valid passkey, but not this account's
+    v = verify_authentication_response(
+        credential=body,
+        expected_challenge=sessions.pop(user.id, "auth_challenge"),
+        expected_rp_id=RP_ID, expected_origin=ORIGIN,
+        credential_public_key=stored.public_key,
+        credential_current_sign_count=stored.sign_count,
+        require_user_verification=True)
+    creds.update_sign_count(stored.id, v.new_sign_count)</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">import (
+	"log"
+	"net/http"
+
+	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/webauthn"
+)
+
+// Fail at start-up on a bad RP ID or origin, not with a nil pointer at first login.
+func mustWebAuthn() *webauthn.WebAuthn {
+	wa, err := webauthn.New(&amp;webauthn.Config{
+		RPDisplayName: "NexaShop",
+		RPID:          "nexashop.example",
+		RPOrigins:     []string{"https://www.nexashop.example"},
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			ResidentKey:      protocol.ResidentKeyRequirementRequired,
+			UserVerification: protocol.VerificationRequired,
+		},
+	})
+	if err != nil {
+		log.Fatalf("webauthn config: %v", err)
+	}
+	return wa
+}
+
+var wa = mustWebAuthn()
+
+// Username-first login. For usernameless sign-in use wa.FinishDiscoverableLogin
+// with a handler that maps the userHandle to the account.
+func FinishLogin(w http.ResponseWriter, r *http.Request) {
+	u := loadUser(r)          // implements webauthn.User
+	sess := loadSession(r)    // webauthn.SessionData saved by BeginLogin
+	cred, err := wa.FinishLogin(u, sess, r)
+	if err != nil {
+		http.Error(w, "authentication failed", http.StatusUnauthorized) // generic
+		return
+	}
+	if cred.Authenticator.CloneWarning {
+		flagForReview(u, cred) // counter failed to increase
+	}
+	saveCredential(u, cred)   // persists the updated sign count
+	startSession(w, u)
+}</code></pre>
+</div>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Teams roll out passkeys and leave account recovery as "click the link we emailed you". The attacker simply phishes the recovery flow instead. Recovery is part of authentication: encourage users to register more than one passkey, offer printed recovery codes (generated with a CSPRNG and stored <i>hashed</i>, like passwords), and treat email-only recovery for high-value accounts as a step down that deserves extra friction, notification and a cooling-off period.</p>
+</div>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>Consumer passkeys: request attestation <code>none</code>, require resident keys and user verification, accept synced credentials (the backup-eligible flag will be set). Workforce or high-assurance flows may require hardware-bound keys: request attestation, validate it against the FIDO Metadata Service, and reject backup-eligible credentials by policy. Use an opaque random <code>user.id</code>, never an email address, because the user handle is stored on the authenticator and emails change.</p></div>
+
+<h2 id="expert">Expert corner: where the edges are <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>On Friday afternoon, Priya took Kabir and Lena to the café on the ground floor. It had become a habit: the week's real lessons happened over filter coffee, after the code was merged. "You can store passwords correctly now," Priya said. "Let's talk about how experts get it wrong anyway."</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>Time-memory trade-offs.</b> An attacker can compute a memory-hard function with less memory by recomputing blocks on demand. For Argon2i with a single pass, published trade-off attacks (Alwen and Blocki, first against the original version in 2016, then against the current v1.3 in 2017) reduce the effective cost noticeably, which is one reason RFC 9106 recommends Argon2id and why <code>t=1</code> with Argon2i alone is discouraged. Argon2id's data-dependent half makes the trade-off much more expensive, because the attacker cannot predict which blocks they will need.</p>
+<p><b>Side channels.</b> The data-dependent half of Argon2id leaks memory access patterns that depend on the password. On a dedicated login server this hardly matters; on shared hardware with hostile co-tenants, the data-independent first half means a cache-timing observer can only use the leaked access pattern after paying for half a pass of memory-hard work per candidate, instead of filtering guesses almost for free as with Argon2d. That is the design rationale for the hybrid, and why "just use Argon2d, it's stronger against GPUs" is the wrong call for servers.</p>
+<p><b>Hash shucking.</b> Any construction of the form <i>slow(fast(password))</i>, where <i>fast</i> is unsalted, lets an attacker skip the password guessing for any user whose <i>fast</i> value appears in another breach. The day-0 wrap is protected only by the pepper. Book 2, Chapter 10 attacks exactly this in CryptoRange.</p>
+<p><b>Pre-hashing pitfalls.</b> Raw binary fed to bcrypt can contain a NUL byte; hex or base64 encoding avoids it. Any pre-hash changes the input domain, so apply the password policy (length limits, normalisation) <i>before</i> it, not after. Applying the pepper to Argon2id's output sidesteps most of this, because Argon2id always sees the normalised password.</p>
+<p><b>Denial of service.</b> A login endpoint that allocates tens of MiB per request is a gift to anyone with a botnet. Admission control (bounded workers, rate limits before hashing) is part of the cryptographic design, not an afterthought.</p>
+</div>
+
+<details class="math"><summary>Optional math: how much does a slow hash buy you?</summary>
+<p>Let a password be drawn from a space of size <i>N</i> with some distribution. Against a uniformly random choice, an attacker expects about <i>N</i>/2 guesses. With a cost of <i>c</i> seconds per guess per device and <i>D</i> devices, the expected time is <i>N c</i> / (2<i>D</i>). Salting multiplies the work by the number of targeted accounts <i>U</i>, since no guess can be shared across accounts: total ≈ <i>U N c</i> / (2<i>D</i>).</p>
+<p>Four words chosen uniformly from a 7,776-word list give <i>N</i> = 7776<sup>4</sup> ≈ 3.7 × 10<sup>15</sup>, about 51.7 bits. If a fast hash allows 10<sup>10</sup> guesses per second on a rig, that is about 1.8 × 10<sup>5</sup> seconds, roughly two days. If the slow hash makes each guess 10<sup>6</sup> times more expensive, it is about 5,800 years. Human-chosen passwords are not uniform, so real attackers do far better on most accounts, by trying likely candidates first. A slow hash scales every account's cost by the same factor; it cannot change the order in which passwords fall.</p>
+<p>Memory-hard functions are usually analysed by <b>cumulative memory complexity</b>: the sum over time of the memory in use. An ideal memory-hard function with memory <i>m</i> and time <i>t</i> forces an attacker's area-time cost (the silicon-and-seconds product that governs ASIC economics) to scale with memory × running time (roughly <i>t</i> · <i>m</i><sup>2</sup> for <i>m</i> blocks over <i>t</i> passes), which is what makes custom hardware unprofitable.</p>
+</details>
+
+<h3 id="opaque" class="toc">Beyond hashing: when the server never sees the password</h3>
+
+<p>Every scheme in this chapter still sends the plaintext password to the server over TLS. A compromised <code>identity-svc</code> process, or a debug log, sees it. <b>Augmented PAKE</b> protocols (password-authenticated key exchange) such as OPAQUE, published through the IRTF's Crypto Forum Research Group as RFC 9807 in 2025, let a client prove knowledge of a password without the server ever receiving it, and without the server storing anything an attacker can use for precomputation. They are elegant and starting to appear in production. They are also more complex to deploy than passkeys, which reach the same goal of "nothing reusable on the server" with mainstream browser support. <span class="tag exp">Experimental</span> <span class="tag rec">Author recommendation</span> For a consumer web product in 2026, invest in passkeys first; consider OPAQUE when you control both client and server and passkeys do not fit.</p>
+
+<h3 id="review" class="toc">What reviewers look for</h3>
+
+<p>When Kabir eventually leads reviews (and he will, in Chapter 14), this is the list he will keep open in a second tab for anything touching authentication:</p>
+<ul>
+  <li>Password hashing function is Argon2id (or scrypt, bcrypt, PBKDF2 with a documented reason), via a maintained library, with parameters at or above the OWASP table.</li>
+  <li>Salt is per password, 16 bytes or more, from a CSPRNG; nothing user-derived.</li>
+  <li>Stored format is self-describing (PHC string or an explicit scheme column); there is a working rehash path.</li>
+  <li>Parameter parsing is bounded; hostile hash strings cannot exhaust memory.</li>
+  <li>Comparison is constant-time, or done inside the library.</li>
+  <li>Pepper, if used, is in a KMS or HSM, versioned and backed up, and the KMS sees only slow-hash output, never the password.</li>
+  <li>Login, registration and reset do not reveal whether an account exists, by message or by timing.</li>
+  <li>Concurrency is bounded and rate limits sit in front of the hash.</li>
+  <li>New passwords are checked against a breached-password list; no composition rules or forced rotation.</li>
+  <li>Plaintext passwords never reach logs, traces, analytics or error reports, and a test proves it.</li>
+  <li>TOTP secrets and other verifier-side secrets that must be recovered are encrypted, not hashed.</li>
+  <li>WebAuthn verification checks challenge, origin, RP ID hash, UV flag, signature and counter, via a maintained library, and the credential belongs to the account being authenticated.</li>
+  <li>Recovery flows are at least as strong as the weakest factor they replace.</li>
+</ul>
+
+<h2 id="lab">Lab LAB-B1-08: Crack, fix, migrate, go passwordless</h2>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>Run the attack steps only against the synthetic data these scripts generate, on your own machine or inside your local CryptoRange-lite container (<a href="appendix-c.html">Appendix C</a>). Never point guessing tools at real systems or real data.</p></div>
+
+<dl class="kv">
+  <dt>Goal</dt><dd>Feel the speed gap between a fast and a slow hash, implement Argon2id with a KMS-applied pepper and rehash-on-login, and register a passkey against a local relying party.</dd>
+  <dt>Type</dt><dd>Attack + Build + Defend</dd>
+  <dt>Languages</dt><dd>Python (required), Go or Rust (port of the password module)</dd>
+  <dt>Setup</dt><dd>Python 3.11+ with <code>pip install argon2-cffi webauthn flask</code>; Chrome or Edge for the virtual authenticator; 1 to 2 GB of free RAM for the tuning step. The hash-table steps use SQLite and the small scripts below, so they need no services. The companion lab repository is forthcoming (<a href="appendix-c.html">Appendix C</a> explains the layout); when it ships, its <code>b1-08-signin</code> service (profile <code>ch08</code>, port 8108) adds the legacy sign-in page. Until then every step runs from this page.</dd>
+</dl>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>These four files exist to be attacked, measured or poked at. They keep keys in process, use a fixed random seed and hold state in memory. Do not lift them into a service.</p></div>
+
+<div class="tabs">
+<div class="tab-buttons"><button>gen_users.py</button><button>guess.py</button><button>kms.py</button><button>rp.py</button></div>
+<div class="tab-panel">
+<pre><code class="language-python"># gen_users.py   python gen_users.py --n 2000 --scheme sha256   (or --scheme argon2id)
+import argparse, hashlib, random, secrets, sqlite3
+
+BASE = ["sunshine", "welcome", "nexashop", "bengaluru", "monsoon",
+        "cricket", "dosa", "lotus", "password", "tiger"]
+SUFFIX = ["", "1", "123", "!", "@2025", "2025"]
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--n", type=int, default=2000)
+ap.add_argument("--scheme", choices=["sha256", "argon2id"], default="sha256")
+args = ap.parse_args()
+
+rng = random.Random(8)            # fixed seed: reproducible lab data, never for real secrets
+db = sqlite3.connect("users.db")
+db.execute("DROP TABLE IF EXISTS users")
+db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, pw_hash TEXT)")
+if args.scheme == "argon2id":
+    from argon2 import PasswordHasher
+    ph = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1)
+
+for i in range(args.n):
+    # about two in three people choose something guessable, the rest a random string
+    pw = rng.choice(BASE) + rng.choice(SUFFIX) if rng.random() &lt; 0.65 else secrets.token_urlsafe(9)
+    h = hashlib.sha256(pw.encode()).hexdigest() if args.scheme == "sha256" else ph.hash(pw)
+    db.execute("INSERT INTO users (email, pw_hash) VALUES (?, ?)", (f"user-{i:04d}@lab.test", h))
+db.commit()</code></pre>
+<p>Create the word list once: <code>printf 'sunshine\nwelcome\nnexashop\nbengaluru\nmonsoon\ncricket\ndosa\nlotus\npassword\ntiger\n' &gt; lab-words.txt</code>. Building the Argon2id table takes a minute or two.</p>
+</div>
+<div class="tab-panel">
+<pre><code class="language-python"># guess.py   python guess.py --wordlist lab-words.txt
+import argparse, hashlib, sqlite3, time
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--wordlist", default="lab-words.txt")
+ap.add_argument("--seconds", type=int, default=60)
+args = ap.parse_args()
+
+SUFFIX = ["", "1", "123", "!", "@2025", "2025"]            # the same "rules" gen_users.py used
+words = [w.strip() for w in open(args.wordlist) if w.strip()]
+candidates = [w + s for w in words for s in SUFFIX]
+rows = sqlite3.connect("users.db").execute("SELECT email, pw_hash FROM users").fetchall()
+
+def bench(fn, seconds=2.0):
+    n, t0 = 0, time.time()
+    while time.time() - t0 &lt; seconds:
+        fn(); n += 1
+    return n / (time.time() - t0)
+
+found, start = set(), time.time()
+if rows[0][1].startswith("$argon2id$"):
+    from argon2 import PasswordHasher
+    from argon2.exceptions import VerifyMismatchError
+    ph = PasswordHasher(time_cost=2, memory_cost=19_456, parallelism=1)   # match the stored cost, or the rate is wrong
+    label, rate = "argon2id m=19456 t=2 p=1", bench(lambda: ph.hash("x"))
+    for email, stored in rows:                        # salted: each account is its own attack
+        if time.time() - start &gt; args.seconds:
+            break
+        for guess in candidates:
+            try:
+                ph.verify(stored, guess); found.add(email); break
+            except VerifyMismatchError:
+                pass
+else:
+    label, rate = "sha256-unsalted", bench(lambda: hashlib.sha256(b"x").hexdigest())
+    table = {}
+    for email, stored in rows:
+        table.setdefault(stored, []).append(email)
+    for guess in candidates:                          # one hash per guess, tested against every row
+        found.update(table.get(hashlib.sha256(guess.encode()).hexdigest(), []))
+print(f"scheme={label}  rate=~{rate:.2g} guesses/s (1 core)  "
+      f"recovered={len(found)}/{len(rows)} in {time.time() - start:.0f}s")</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-python"># identity_svc/kms.py   LAB STAND-IN for NexaKMS: the keys sit in this process,
+# so it shows the shape of the call, not real custody.
+import hashlib, hmac
+
+_KEYS = {"p1": hashlib.sha256(b"lab pepper p1").digest(),
+         "p2": hashlib.sha256(b"lab pepper p2").digest()}
+
+def kms_hmac(key_id: str, data: bytes) -&gt; bytes:
+    assert len(data) == 32, "tripwire: the KMS must only ever see a 32-byte Argon2id output"
+    return hmac.new(_KEYS[key_id], data, hashlib.sha256).digest()</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-python"># rp.py   flask --app rp run    then open http://localhost:5000
+from flask import Flask, jsonify, request
+from webauthn import (generate_registration_options, verify_registration_response,
+                      generate_authentication_options, verify_authentication_response,
+                      options_to_json)
+from webauthn.helpers.structs import (AuthenticatorSelectionCriteria,
+                                      ResidentKeyRequirement, UserVerificationRequirement)
+
+RP_ID, ORIGIN = "localhost", "http://localhost:5000"     # localhost is a secure context
+UV = UserVerificationRequirement.REQUIRED
+app, state = Flask(__name__), {}                        # one user, one challenge at a time
+
+def as_json(opts):
+    return app.response_class(options_to_json(opts), mimetype="application/json")
+
+@app.post("/register/begin")
+def reg_begin():
+    opts = generate_registration_options(
+        rp_id=RP_ID, rp_name="NexaShop lab", user_name="kabir@lab.test",
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UV))
+    state["challenge"] = opts.challenge
+    return as_json(opts)
+
+@app.post("/register/finish")
+def reg_finish():
+    v = verify_registration_response(
+        credential=request.get_data(as_text=True), expected_challenge=state.pop("challenge"),
+        expected_rp_id=RP_ID, expected_origin=ORIGIN, require_user_verification=True)
+    state["cred"] = (v.credential_public_key, v.sign_count)
+    return jsonify(ok=True, sign_count=v.sign_count)
+
+@app.post("/login/begin")
+def login_begin():
+    opts = generate_authentication_options(rp_id=RP_ID, user_verification=UV)
+    state["challenge"] = opts.challenge
+    return as_json(opts)
+
+@app.post("/login/finish")
+def login_finish():
+    public_key, count = state["cred"]
+    v = verify_authentication_response(
+        credential=request.get_data(as_text=True), expected_challenge=state.pop("challenge"),
+        expected_rp_id=RP_ID, expected_origin=ORIGIN, require_user_verification=True,
+        credential_public_key=public_key, credential_current_sign_count=count)
+    state["cred"] = (public_key, v.new_sign_count)
+    return jsonify(ok=True, sign_count=v.new_sign_count)
+
+@app.get("/")
+def page():
+    return """&lt;button id=reg&gt;Register&lt;/button&gt; &lt;button id=login&gt;Log in&lt;/button&gt;
+&lt;script&gt;
+const post = (p, b) =&gt; fetch(p, {method: "POST", body: b &amp;&amp; JSON.stringify(b)}).then(r =&gt; r.json());
+reg.onclick = async () =&gt; {
+  const o = PublicKeyCredential.parseCreationOptionsFromJSON(await post("/register/begin"));
+  alert(JSON.stringify(await post("/register/finish", (await navigator.credentials.create({publicKey: o})).toJSON())));
+};
+login.onclick = async () =&gt; {
+  const o = PublicKeyCredential.parseRequestOptionsFromJSON(await post("/login/begin"));
+  alert(JSON.stringify(await post("/login/finish", (await navigator.credentials.get({publicKey: o})).toJSON())));
+};
+&lt;/script&gt;"""</code></pre>
+</div>
+</div>
+
+<ul class="checklist" data-key="b1-ch08-lab">
+  <li><label><input type="checkbox"><span>Save <code>gen_users.py</code> and the word list, then run <code>python gen_users.py --n 2000 --scheme sha256</code> to create synthetic users in <code>users.db</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>python guess.py --wordlist lab-words.txt</code> against the SHA-256 table. Record the guesses per second and the accounts recovered.</span></label></li>
+  <li><label><input type="checkbox"><span>Count duplicate hashes with one query, <code>sqlite3 users.db "select count(*) - count(distinct pw_hash) from users"</code>, and explain the number in a sentence.</span></label></li>
+  <li><label><input type="checkbox"><span>Implement <code>passwords.py</code> from the Python tab (<code>m=19456, t=2, p=1</code>), run <code>gen_users.py --scheme argon2id</code>, and rerun <code>guess.py</code>. Record the new rate.</span></label></li>
+  <li><label><input type="checkbox"><span>Benchmark one hash and a burst of 50 concurrent hashes (a <code>ThreadPoolExecutor</code> is enough); choose parameters that keep p99 under your stated budget, and write the numbers down.</span></label></li>
+  <li><label><input type="checkbox"><span>Save <code>kms.py</code> and add the peppered module from the pepper section, with a <code>pepper_kid</code> column. Confirm the tripwire: call <code>kms_hmac("p1", b"hunter2")</code> and watch it refuse anything that is not a 32-byte Argon2id output.</span></label></li>
+  <li><label><input type="checkbox"><span>Implement the day-0 wrap job and the rehash-on-login handler; show a row moving from <code>sha256-legacy</code> to <code>argon2id-wrapped</code> to <code>argon2id-v2</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Write tests: wrong password fails, unknown user takes about as long as a known user, a hostile PHC string with <code>m=4194304</code> is rejected, and a canary password never appears in logs.</span></label></li>
+  <li><label><input type="checkbox"><span>Port the password module to Go or Rust and verify it accepts hashes produced by the Python version.</span></label></li>
+  <li><label><input type="checkbox"><span>Save <code>rp.py</code>, start it, open the page, enable a virtual authenticator with resident keys and user verification in the DevTools WebAuthn panel, and complete registration and login.</span></label></li>
+</ul>
+
+<p><b>Expected output</b> (your numbers will differ; the shape should not):</p>
+<pre><code class="language-plaintext">$ python guess.py --wordlist lab-words.txt          # users.db built with --scheme sha256
+scheme=sha256-unsalted  rate=~1.8e+06 guesses/s (1 core)  recovered=1300/2000 in 0s
+$ python guess.py --wordlist lab-words.txt          # users.db rebuilt with --scheme argon2id
+scheme=argon2id m=19456 t=2 p=1  rate=~25 guesses/s (1 core)  recovered=~25/2000 in 60s
+$ pytest -q tests/test_passwords.py
+..........                                                                  [100%]</code></pre>
+
+<p>The first run finishes in well under a second because the whole candidate list is tiny, and the single hash per guess tests every row at once. The second spends its minute on a handful of accounts, one at a time.</p>
+
+<p><b>Stretch goals.</b> Add a k-anonymity breached-password check against a locally downloaded corpus; implement pepper rotation from <code>p1</code> to <code>p2</code> and prove both verify during the overlap; make the Go port's parser fuzz-safe with <code>go test -fuzz</code>.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-08</span><span class="title">Customer credential storage and passwordless roadmap for NexaID</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Owner</dt><dd>Priya Raman (security architecture). Implemented by Kabir Sethi (<code>identity-svc</code>) and Marcus Ohene (database migration).</dd>
+    <dt>Decided</dt><dd>Month 2, after the SEC-2291 post-mortem. Review by month 14, or sooner if OWASP or NIST change their guidance or a CryptoRange rerun regresses.</dd>
+    <dt>Supersedes</dt><dd>The unwritten 2021 decision to store <code>sha256(password)</code>. Not yet amended.</dd>
+    <dt>Problem</dt><dd>NexaShop stores 2.3 million customer passwords as unsalted SHA-256 digests. A CryptoRange exercise recovered 65% of a staging copy overnight.</dd>
+    <dt>Requirements</dt><dd><ul><li>A stolen <code>users</code> table must not allow practical offline guessing at scale.</li><li>No forced global reset; no customer-visible downtime.</li><li>Parameters and algorithms must be upgradable without user action.</li><li>Path to phishing-resistant, passwordless login.</li></ul></dd>
+    <dt>Threat model</dt><dd>Offline attacker with a database or backup copy; online credential stuffer; phishing site relaying credentials and OTPs; insider with read access to logs.</dd>
+    <dt>Options considered</dt><dd><ul><li>Encrypt passwords with a KMS key (rejected: reversible; key compromise exposes all).</li><li>PBKDF2-HMAC-SHA-256, 600k iterations (kept as FIPS fallback only).</li><li>bcrypt cost 12 (rejected for new code: 72-byte limit, weaker memory-hardness).</li><li>HMAC of the password computed inside NexaKMS (rejected: every plaintext password would travel to the KMS and its logs).</li><li>Argon2id with a pepper that NexaKMS applies to the Argon2id output (chosen). The in-process pepper stays as the fallback if the KMS dependency proves too heavy.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>Memory-hard hashing adds login latency and a DoS surface, mitigated by admission control. The pepper adds one NexaKMS call per login (latency, request quota, and a login outage if the KMS is down, which fails closed) and a catastrophic-loss risk, mitigated by HSM-backed backup. The wrap stage depends on pepper secrecy until users re-hash.</dd>
+    <dt>Chosen architecture</dt><dd>Argon2id, <code>m=19456 KiB, t=2, p=1</code> minimum (to be raised after benchmarking), 16-byte salt, 32-byte tag, PHC strings; HMAC-SHA-256 pepper versioned by <code>pepper_kid</code> and applied by NexaKMS to the Argon2id output, so the KMS never sees a password; day-0 wrap of all legacy rows; rehash on login; 12-month sunset for dormant wrapped accounts; breached-password blocklist; passkeys offered in NexaShop and NexaGo, with TOTP as fallback MFA.</dd>
+    <dt>Implementation approach</dt><dd>Shared password module (Python, Go, Rust) with cross-language test vectors; bounded hashing pool in <code>identity-svc</code>; NexaEdge rate limits; py_webauthn and go-webauthn for the relying party.</dd>
+    <dt>Validation criteria</dt><dd>CryptoRange rerun recovers no accounts outside the breached-list floor within the time budget; no <code>sha256-legacy</code> rows after day 0; timing test for enumeration passes; log canary test passes; the KMS stand-in tripwire never fires on a non-32-byte input; load test at 3× peak with no OOM restarts.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc creation">Creation</span> <span class="lc storage">Storage</span> <span class="lc processing">Processing</span> <span class="lc backup">Backup</span> <span class="lc migration">Migration</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Attackers don't reverse password hashes; they guess. Your job is to make every guess expensive and individual.</li>
+  <li>Fast hashes (MD5, SHA-1, SHA-256, even with salt) are the wrong tool for passwords. Encryption is also wrong, because it can be undone.</li>
+  <li>Salt is random, per password, public, and stops precomputation, duplicate detection and batch attacks. It does not slow a single targeted guess.</li>
+  <li>Use Argon2id with at least the OWASP parameters, measured and raised on your own hardware; fall back to scrypt, bcrypt or PBKDF2 only for a stated reason.</li>
+  <li>Store PHC strings or an explicit scheme, and rehash on login; that is how you upgrade algorithms, parameters and peppers with zero user impact.</li>
+  <li>A pepper in a KMS protects against the common "database leaked, key store didn't" case, provided the KMS MACs the Argon2id output and never sees a password. Version it and never lose it.</li>
+  <li>The login flow matters as much as the hash: uniform errors and timing, rate limits before hashing, breached-password checks, careful reset tokens, no passwords in logs.</li>
+  <li>Phishing resistance comes from origin binding. Passkeys give it and leave nothing reusable on the server; account recovery must not quietly undo that.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="d">
+    <p class="q">1. Lena recovered <code>Kabir@2025</code> from an unsalted SHA-256 hash within minutes. What made this possible?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">SHA-256 has a practical preimage attack, so the digest was reversed directly</button>
+      <button class="opt" data-opt="b">The column was encrypted under a weak key that fell to the same GPU rig</button>
+      <button class="opt" data-opt="c">The password was longer than SHA-256 can absorb, so only a prefix was hashed</button>
+      <button class="opt" data-opt="d">SHA-256 is fast, so rule-based guesses could be hashed and compared in bulk</button>
+    </div>
+    <p class="explain">Nobody reversed SHA-256. The attacker guessed likely passwords, hashed each with a function designed to be fast, and compared. A predictable password plus a fast hash is the whole story.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">2. Which statement about salt is correct?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It is public and random per password; it defeats precomputed tables but does not slow one targeted guess</button>
+      <button class="opt" data-opt="b">It must stay secret, and one table-wide value is enough to separate identical passwords from each other</button>
+      <button class="opt" data-opt="c">The username makes a good salt because it is already unique per account and needs no extra storage</button>
+      <button class="opt" data-opt="d">It slows every single guess against one account, which is why it is stored beside the hash and the tag</button>
+    </div>
+    <p class="explain">Salt is public, random and per password. Usernames repeat across systems, and a table-wide salt still lets duplicates and batch guessing through. Slowing each guess is the job of the hashing function.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">3. Why does RFC 9106 recommend Argon2id rather than Argon2d for password hashing on servers?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Argon2d is not memory-hard at all, so a GPU attacker gets the same speed-up as on plain SHA-256</button>
+      <button class="opt" data-opt="b">Argon2id accepts a larger salt than Argon2d, which blocks precomputation better across large tables</button>
+      <button class="opt" data-opt="c">Its first half avoids password-dependent memory access; the rest resists GPU and trade-off attacks</button>
+      <button class="opt" data-opt="d">Argon2d cannot take a secret key input, so no pepper could ever be mixed into the hash by the library</button>
+    </div>
+    <p class="explain">The hybrid gets most of Argon2d's resistance to hardware attacks while keeping the first half of the first pass free of password-dependent access patterns.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">4. NexaSphere wraps legacy hashes as HMAC(pepper, Argon2id(SHA-256(pw))) on day 0. Why still rehash to HMAC(pepper, Argon2id(pw)) at login?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Argon2id cannot accept the 64-character hex string that the wrapped form feeds it as its password input</button>
+      <button class="opt" data-opt="b">Wrapped hashes cannot be verified at all once the pepper has been rotated to a newer version</button>
+      <button class="opt" data-opt="c">The wrapped form is slower to verify, because it runs Argon2id over twice as much input data</button>
+      <button class="opt" data-opt="d">A leaked pepper would let an attacker test unsalted SHA-256 values from other breaches directly</button>
+    </div>
+    <p class="explain">The inner unsalted SHA-256 value may exist in other leaked datasets. An attacker who obtains the pepper can test those values directly. Clean re-hashes remove that dependency.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">5. How should a server store TOTP shared secrets?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Hashed with Argon2id and a per-user salt, exactly as for passwords</button>
+      <button class="opt" data-opt="b">Encrypted with an AEAD under a key that the database host never holds</button>
+      <button class="opt" data-opt="c">In plaintext, since each code expires after thirty seconds anyway</button>
+      <button class="opt" data-opt="d">Base64-encoded in a separate column, so a dump does not show the value directly</button>
+    </div>
+    <p class="explain">The server must recompute the HMAC to check a code, so it needs the secret back. That calls for encryption, with key custody in NexaKMS. Base64 is encoding, not protection.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">6. What makes a passkey phishing-resistant where a TOTP code is not?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The browser binds the credential and signed data to the real origin, so a look-alike gets nothing</button>
+      <button class="opt" data-opt="b">The credential is regenerated for each login attempt, so there is never anything left over to replay</button>
+      <button class="opt" data-opt="c">The authenticator encrypts the challenge under the site's TLS key before it signs anything with it</button>
+      <button class="opt" data-opt="d">Passkeys are only offered over TLS 1.3, which refuses connections to look-alike hostnames</button>
+    </div>
+    <p class="explain">A TOTP code typed into a fake page can be relayed. A WebAuthn assertion is scoped by the browser to the origin the user is actually on, and the authenticator only holds credentials for the genuine RP ID.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">7. A load test on the new login service causes repeated OOM restarts. What is the best first fix?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Switch back to SHA-256 until traffic dies down, then raise the cost again</button>
+      <button class="opt" data-opt="b">Lower Argon2id memory to 1 MiB so every pod can run many more hashes at once</button>
+      <button class="opt" data-opt="c">Cap concurrent hashes so workers × memory fits the pod limit, and rate-limit before hashing</button>
+      <button class="opt" data-opt="d">Remove rate limiting in front of the service so requests finish faster and free memory sooner</button>
+    </div>
+    <p class="explain">Memory-hard hashing needs admission control. Keep the parameters at or above the floor and control how many hashes run at once.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">Offline vs online attack</div><div class="back"><span>Offline: attacker holds the table and guesses at hardware speed, unseen. Online: guesses go through your login, where rate limits and MFA apply.</span></div></div>
+  <div class="flashcard"><div class="front">Salt</div><div class="back"><span>Random, per-password, public value (16+ bytes) hashed with the password. Stops precomputation and duplicate detection; forces per-account work.</span></div></div>
+  <div class="flashcard"><div class="front">Pepper</div><div class="back"><span>Secret key applied to every hash and kept in a KMS/HSM, versioned. NexaSphere has the KMS MAC the Argon2id output, so the KMS never sees a password. Helps when the DB leaks without the key.</span></div></div>
+  <div class="flashcard"><div class="front">Argon2id parameters</div><div class="back"><span>m = memory in KiB, t = passes, p = lanes. OWASP minimum m=19 MiB, t=2, p=1 (or equivalents such as 46 MiB, t=1).</span></div></div>
+  <div class="flashcard"><div class="front">PHC string</div><div class="back"><span>$argon2id$v=19$m=…,t=…,p=…$salt$hash: algorithm, version, parameters, salt and tag in one self-describing value.</span></div></div>
+  <div class="flashcard"><div class="front">Rehash on login</div><div class="back"><span>After a successful verify, if the stored scheme, parameters or pepper are outdated, compute a fresh hash from the plaintext you briefly hold and replace it.</span></div></div>
+  <div class="flashcard"><div class="front">Hash shucking</div><div class="back"><span>Attacking slow(fast(pw)) by feeding known fast-hash values from other breaches straight into the slow layer, skipping password guessing.</span></div></div>
+  <div class="flashcard"><div class="front">WebAuthn RP ID</div><div class="back"><span>The domain a credential is scoped to. The authenticator signs over its SHA-256 hash; the browser refuses to use it on other origins.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · the following Monday, 10:40">
+  <p>The CryptoRange rerun finished on Sunday night. Lena had been handed the <code>p1</code> pepper for it, to model NexaKMS leaking too; without it, the table gave her nothing to guess against at all. Her report was short: <code>recovered: 41 / 12,400</code>, every one on the public breached list. Those 41 accounts were flagged for a forced reset at next login, and the blocklist now ran on every password change, not only at sign-up. At the bottom she had added one line: <em>nothing left for me here.</em> Kabir printed it and stuck it on the side of his monitor. His own test account had a new password by then, four random words that lived in his password manager and nowhere in his head.</p>
+  <p>The post-mortem took forty minutes and one whiteboard. At the end of it, while the others drifted back to their desks, Priya stopped Kabir at the door. "Tomás's partner-integration client needs a second reviewer. It talks to the new carrier's API. I'd like it to be you."</p>
+  <p>Twenty minutes later the pull request was open on his screen: <code>feat(partner): carrier rates client v2</code>, one approval already. Kabir scrolled past the retry logic and the nice structured logging. Then line 48 stopped him.</p>
+</div>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>This is the line from the pull request, as submitted. Do not copy it.</p></div>
+
+<pre><code class="language-go">// partner-integration-svc/internal/carrier/client.go
+tr := &amp;http.Transport{
+	TLSClientConfig: &amp;tls.Config{
+		// TODO: carrier staging cert is self-signed, fix before prod
+		InsecureSkipVerify: true,
+	},
+}</code></pre>
+
+<p>The URL still said <code>https://</code>. He could not yet say who, exactly, that padlock was protecting him from.</p>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>Biryukov, A., Dinu, D., Khovratovich, D., Josefsson, S. <i>RFC 9106: Argon2 Memory-Hard Function for Password Hashing and Proof-of-Work Applications</i>. IRTF/CFRG, 2021.</li>
+  <li>OWASP. <i>Password Storage Cheat Sheet</i> (Argon2id, scrypt, bcrypt and PBKDF2 parameters; pepper guidance).</li>
+  <li>OWASP. <i>Authentication Cheat Sheet</i> and <i>Forgot Password Cheat Sheet</i>.</li>
+  <li>OWASP. <i>Application Security Verification Standard (ASVS) 5.0</i>, 2025: authentication and credential storage requirements.</li>
+  <li>NIST. <i>SP 800-63B-4: Digital Identity Guidelines, Authentication and Authenticator Management</i>, 2025.</li>
+  <li>NIST. <i>SP 800-132: Recommendation for Password-Based Key Derivation</i>, 2010.</li>
+  <li>Moriarty, K., Kaliski, B., Rusch, A. <i>RFC 8018: PKCS #5: Password-Based Cryptography Specification Version 2.1</i>, 2017.</li>
+  <li>Percival, C., Josefsson, S. <i>RFC 7914: The scrypt Password-Based Key Derivation Function</i>, 2016.</li>
+  <li>Provos, N., Mazières, D. <i>A Future-Adaptable Password Scheme</i> (bcrypt). USENIX Annual Technical Conference, 1999.</li>
+  <li>M'Raihi, D. et al. <i>RFC 6238: TOTP: Time-Based One-Time Password Algorithm</i>, 2011.</li>
+  <li>W3C. <i>Web Authentication: An API for accessing Public Key Credentials, Level 2</i> (Recommendation, 2021) and <i>Level 3</i> (Recommendation, August 2026).</li>
+  <li>FIDO Alliance. <i>Client to Authenticator Protocol (CTAP) 2</i> and the FIDO Metadata Service.</li>
+  <li>Bourdrez, D., Krawczyk, H., Lewi, K., Wood, C. <i>RFC 9807: The OPAQUE Augmented Password-Authenticated Key Exchange (aPAKE) Protocol</i>. IRTF/CFRG, 2025.</li>
+  <li>Alwen, J., Blocki, J. <i>Efficiently Computing Data-Independent Memory-Hard Functions</i>. CRYPTO 2016.</li>
+  <li>Alwen, J., Blocki, J. <i>Towards Practical Attacks on Argon2i and Balloon Hashing</i>. IEEE European Symposium on Security and Privacy, 2017.</li>
+  <li>Amazon Web Services. <i>AWS KMS Developer Guide: HMAC keys</i> (<code>GenerateMac</code>, <code>VerifyMac</code>); HashiCorp. <i>Vault transit secrets engine</i> (<code>hmac</code> endpoint).</li>
+  <li>Hunt, T. <i>Pwned Passwords API</i> (k-anonymity range queries).</li>
+  <li>Password Hashing Competition (2013–2015), and the PHC string format specification.</li>
+  <li>Library documentation: <code>argon2-cffi</code>; Go <code>golang.org/x/crypto/argon2</code>, <code>bcrypt</code>, <code>scrypt</code>; RustCrypto <code>argon2</code>; <code>py_webauthn</code>; <code>go-webauthn/webauthn</code>.</li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/05_platform_and_secdev.md</em></li>
+  <li>Author's course notes: <em>Learning/08-Identity-OAuth-OIDC/01-identity-and-auth-foundations.md</em></li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/08-common-mistakes-and-hardening.md</em></li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch07.html"><small>Previous</small>Chapter 7 · Digital Signatures</a>
+  <a class="next" href="ch09.html"><small>Next</small>Chapter 9 · TLS 1.3 and HTTPS for Developers</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

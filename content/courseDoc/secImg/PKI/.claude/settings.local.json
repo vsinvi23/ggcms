@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cd *)",
+      "Bash(grep -c '```mermaid' \"C:\\\\Vivek\\\\Pesonal\\\\courseDoc\\\\PKI\\\\chapters\\\\part01-foundations\\\\01-why-pki-exists.md\")",
+      "Bash(grep -c '```mermaid' \"C:\\\\Vivek\\\\Pesonal\\\\courseDoc\\\\PKI\\\\chapters\\\\part01-foundations\\\\02-cryptography-deep-dive.md\")",
+      "Bash(grep -c '```mermaid' \"C:\\\\Vivek\\\\Pesonal\\\\courseDoc\\\\PKI\\\\chapters\\\\part03-tls-deep-dive\\\\05-tls-deep-dive.md\")",
+      "Bash(grep -c '```java' \"C:\\\\Vivek\\\\Pesonal\\\\courseDoc\\\\PKI\\\\chapters\\\\part03-tls-deep-dive\\\\05-tls-deep-dive.md\")",
+      "Bash(grep -c '```go' \"C:\\\\Vivek\\\\Pesonal\\\\courseDoc\\\\PKI\\\\chapters\\\\part03-tls-deep-dive\\\\05-tls-deep-dive.md\")",
+      "Bash(grep -c \"^\\\\`\\\\`\\\\`mermaid\" 08-cloud-native-pki.md)",
+      "Bash(grep -c \"^\\\\`\\\\`\\\\`go\" 08-cloud-native-pki.md)",
+      "Bash(grep -c \"^\\\\`\\\\`\\\\`java\" 08-cloud-native-pki.md)"
+    ]
+  }
+}

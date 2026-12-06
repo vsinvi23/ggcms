@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="Lit diya lamp with marigold petals">
+  <defs>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".9"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2a1d"/><stop offset="1" stop-color="#1c2a22"/></linearGradient>
+    <linearGradient id="cu" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e0944f"/><stop offset="1" stop-color="#8a4318"/></linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)"/>
+  <circle cx="400" cy="270" r="260" fill="url(#glow)"/>
+  <path d="M400 150C350 230 370 270 400 290C430 270 450 230 400 150Z" fill="#f5b942"/>
+  <path d="M400 210C380 250 388 270 400 280C412 270 420 250 400 210Z" fill="#fff3c4"/>
+  <path d="M240 320C250 420 340 450 400 450C460 450 550 420 560 320C500 350 300 350 240 320Z" fill="url(#cu)"/>
+  <ellipse cx="400" cy="325" rx="160" ry="20" fill="#6e3512"/>
+  <rect x="360" y="445" width="80" height="26" rx="8" fill="#8a4318"/>
+  <g fill="#f08a24"><circle cx="190" cy="500" r="22"/><circle cx="230" cy="520" r="20"/><circle cx="600" cy="505" r="22"/><circle cx="640" cy="525" r="18"/><circle cx="560" cy="530" r="16"/></g>
+  <g fill="#f5b942"><circle cx="190" cy="500" r="10"/><circle cx="230" cy="520" r="9"/><circle cx="600" cy="505" r="10"/><circle cx="640" cy="525" r="8"/></g>
+</svg>

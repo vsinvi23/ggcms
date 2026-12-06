@@ -1,0 +1,1554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 14 — Testing Crypto Code</title>
+<meta name="description" content="Chapter 14 of Cryptography for Modern Developers: known-answer tests, negative tests, property tests, Wycheproof, fuzzing, CI gates and a crypto code-review checklist, told through Kabir's first review as lead.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Chapter 14 · Part IV Engineering Discipline</div>
+  <h1>Testing and Reviewing Cryptographic Code</h1>
+  <p class="epigraph">"A crypto bug never throws an exception. It just smiles, returns bytes, and waits for someone cleverer than you." — Priya Raman</p>
+  <div class="opener-meta"><span>≈ 45 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-14</span><span>CADR-B1-14</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="85" cy="85" r="50" fill="none" stroke-width="12"/>
+    <path d="M122 122 L178 178" stroke-width="18" fill="none"/>
+    <path d="M60 86 L78 104 L112 66" fill="none" stroke-width="10"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Monday 09:05 · Review room Kaveri">
+  <p>The pull request had forty-one green ticks and a title that sounded finished: <code>#2187 payments-svc: refund signing, nexacrypt envelope v2, carrier ES256 verify</code>. Marcus had opened it at eleven on Sunday night, which meant he wanted it merged by lunch. It added Ed25519 signatures to refund approvals, moved <code>nexacrypt</code> to a second envelope version, and registered a new signing key in NexaKMS. Tomás had added the carrier signature code on top, because the new carrier integration went live on Thursday and the carrier signed every webhook with ECDSA.</p>
+  <p>Kabir had printed the diff. Nobody prints diffs any more, and Priya had laughed at him for it, but there was something about a pen in his hand that made him slower, and slow was what this needed. The review room smelled of the filter coffee Diego brewed too strong. On the whiteboard, under three weeks of other people's arrows, someone had written <em>Kabir leads #2187</em> and underlined it twice.</p>
+  <p>His laptop showed the CI summary. <code>nexacrypt: 41 passed, 0 failed, coverage 93.4%</code>. Ninety-three percent. A month ago that number would have made him feel safe.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>Tests are green, coverage is above the bar, and Lena already looked at the design doc. I need this merged before the carrier goes live on Thursday. What is left to review?</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>The tests. Every one of them seals something and then opens it again. If <code>Seal</code> and <code>Open</code> are wrong in the same way, they still pass.</div></div>
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>Wrong in the same way how? It is AES-GCM from the standard library. We did not write AES.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Nobody writes AES, Marcus. People write the forty lines around it. That is where my pager lives.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Give me until three. I want to add tests that try to break it, and if they all pass, I will approve it myself.</div></div>
+</div>
+
+<p>This chapter is the one the whole book has been walking towards. You can now pick the right primitive, the right mode, the right library. Every one of those choices still has to survive contact with real code, written on a deadline, reviewed by someone tired. Testing and review are how a team finds out whether it built what it thinks it built. Kabir is about to discover that the green ticks on #2187 hide six separate defects, and that almost every one needed a different kind of test, or a different pair of eyes, to see it.</p>
+
+<h3 id="outcomes" class="toc">What you'll be able to do</h3>
+<ul>
+  <li>Explain why ordinary round-trip tests are nearly blind to cryptographic bugs, and what a test oracle is.</li>
+  <li>Write known-answer tests against published vectors (RFC 4231, RFC 5869, RFC 8032) in Python, Go and Rust.</li>
+  <li>Build negative and property-based tests that prove tampering, wrong keys and wrong context are rejected.</li>
+  <li>Run Project Wycheproof vectors against your wrapper layer and read the results correctly, including "acceptable".</li>
+  <li>Fuzz a binary envelope parser and a signature decoder with Go native fuzzing, Atheris and cargo-fuzz, and turn crashes into regression tests.</li>
+  <li>Design CI gates for crypto changes and lead a crypto code review with a checklist that produces useful comments.</li>
+</ul>
+
+<h2 id="green-lies">Green ticks that lie <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Start with a padlock. You buy one, you lock it, you open it with the key that came in the box. Did you just test the padlock? You tested something. You proved the key fits. You learned nothing at all about whether a bent hairpin also opens it, whether it springs open when dropped, or whether every padlock from that factory shares the same key.</p>
+
+<p>Most tests that developers write for crypto code are the key-from-the-box test. Encrypt a string, decrypt it, assert you got the string back. That test is worth having. It catches typos, wrong buffer sizes and missing imports. It cannot catch the bugs that matter, because the bugs that matter are about what happens when someone who is not you touches the bytes.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>A locksmith testing a new lock does three things you might not think of. They open it with the correct key (does it work?). They try a hundred wrong keys and a set of picks (does it refuse?). And they compare it against a reference lock from a factory they trust (does it behave like the known-good one?). Crypto testing has exactly the same three moves, with fancier names: round-trip tests, negative tests, and known-answer tests.</p>
+</div>
+
+<figure class="fig art" id="fig-14-1">
+  <svg viewBox="0 0 720 300" role="img" aria-labelledby="t141">
+    <title id="t141">Two padlocks: one opened by its own key with a green tick, one also opened by a hairpin with a warning sign</title>
+    <rect x="10" y="10" width="340" height="280" rx="18" class="i-sand"/>
+    <rect x="370" y="10" width="340" height="280" rx="18" class="i-sand"/>
+    <!-- left lock -->
+    <path d="M130 120 v-30 a50 50 0 0 1 100 0 v10" class="i-line"/>
+    <rect x="110" y="120" width="140" height="110" rx="16" class="i-sun"/>
+    <rect x="110" y="120" width="140" height="110" rx="16" class="i-line"/>
+    <circle cx="180" cy="165" r="12" class="i-ink"/>
+    <rect x="176" y="170" width="8" height="26" class="i-ink"/>
+    <!-- key -->
+    <circle cx="300" cy="180" r="18" class="i-violet"/>
+    <circle cx="300" cy="180" r="18" class="i-line"/>
+    <rect x="236" y="176" width="48" height="8" rx="3" class="i-violet"/>
+    <rect x="240" y="184" width="6" height="10" class="i-violet"/>
+    <rect x="252" y="184" width="6" height="7" class="i-violet"/>
+    <circle cx="70" cy="70" r="26" class="i-leaf"/>
+    <path d="M57 70 l9 10 l18 -20" class="i-line"/>
+    <text x="180" y="262" text-anchor="middle" class="i-text">Opens with its own key</text>
+    <text x="180" y="280" text-anchor="middle" class="i-text sm">the round-trip test: passes</text>
+    <!-- right lock (open) -->
+    <path d="M490 105 v-35 a50 50 0 0 1 100 0 v20" class="i-line"/>
+    <rect x="470" y="120" width="140" height="110" rx="16" class="i-coral"/>
+    <rect x="470" y="120" width="140" height="110" rx="16" class="i-line"/>
+    <circle cx="540" cy="165" r="12" class="i-ink"/>
+    <rect x="536" y="170" width="8" height="26" class="i-ink"/>
+    <!-- hairpin -->
+    <path d="M660 140 q-30 0 -40 20 q-10 20 -60 8" class="i-line"/>
+    <path d="M660 150 q-26 0 -34 16" class="i-line thin"/>
+    <polygon points="430,46 456,92 404,92" class="i-sun"/>
+    <polygon points="430,46 456,92 404,92" class="i-line"/>
+    <text x="430" y="86" text-anchor="middle" class="i-text">!</text>
+    <text x="540" y="262" text-anchor="middle" class="i-text">Also opens with a hairpin</text>
+    <text x="540" y="280" text-anchor="middle" class="i-text sm">the negative test nobody wrote</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.1</span> The key-from-the-box test. A lock that opens with its own key can still open with a hairpin; only a test that tries the hairpin will tell you.</figcaption>
+</figure>
+<p class="fig-discussion">Look at the right-hand lock and ask what test would have failed. Not the round trip: the correct key still opens it. You need a test whose expected result is <em>refusal</em>. In crypto code the hairpins are flipped bits, swapped headers, truncated tags, the wrong key, the wrong context string and malformed signatures. Every one of them should produce one boring, identical error, and most test suites never check a single one.</p>
+
+<h3 id="oracle" class="toc">Why crypto bugs are quiet</h3>
+
+<p>When a sorting function is wrong, you can see it. The list comes back out of order. When an encryption function is wrong, the output still looks like random noise. Correct ciphertext and badly broken ciphertext look identical to a human and to most tests. That is the heart of the problem, and testers have a word for it: the <b>test oracle</b>, meaning the thing that tells you what the right answer is. For a sort, the oracle is easy (is each element less than the next?). For AES-GCM, you cannot eyeball the answer. You need an outside source of truth.</p>
+
+<p>The second reason is that crypto bugs are usually about <em>absence</em>. A missing check. A context string that should have been authenticated and was not. A length that was never validated. Tests are good at confirming that code does something; they are poor at noticing that code forgot to do something, unless the test was written specifically to look for the forgetting.</p>
+
+<p>The third reason is that the attacker chooses the inputs. Your users send well-formed JSON. Lena sends a six-byte envelope with a length field that claims to be 200 bytes long, a signature with an extra byte on the front, and the same webhook twice with slightly different bytes. Your tests need to think like Lena, or a machine needs to do it for them.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A round-trip test asks "does it work for me?" Crypto testing has to ask "does it refuse everyone else, and does it give the same answer as a reference I trust?" If your test suite only asks the first question, a 93% coverage number tells you very little.</p>
+</div>
+
+<p>I have reviewed crypto wrappers in several companies with excellent coverage numbers and no negative tests at all. Coverage measures which lines ran. It says nothing about whether any test would have noticed if a line had been deleted. Keep that sentence in mind; we come back to it in the Expert corner when we talk about mutation testing.</p>
+
+<h2 id="ladder">The ladder of crypto tests <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya drew it on the whiteboard in Kaveri while Marcus went to find more coffee. It started as a triangle and turned into a ladder, because, as Priya put it, "pyramids imply you stop at the top, and you never stop."</p>
+
+<figure class="fig" id="fig-14-2">
+  <svg viewBox="0 0 900 470" role="img" aria-labelledby="t142">
+    <title id="t142">The ladder of crypto tests: from round-trip tests at the bottom to human review at the top, with what each rung catches</title>
+    <text x="250" y="28" text-anchor="middle" class="d-label">Each rung adds a different source of truth</text>
+    <text x="680" y="28" text-anchor="middle" class="d-label">What it catches in nexacrypt</text>
+    <rect x="190" y="44" width="120" height="44" rx="8" class="d-box i-violet" data-tip="A person who reads the design, the keys, and the tests, with a checklist."/>
+    <text x="250" y="71" text-anchor="middle" class="d-text">Human review</text>
+    <rect x="160" y="96" width="180" height="44" rx="8" class="d-box i-rose" data-tip="Coverage-guided random inputs against parsers and decoders. Finds panics and hangs."/>
+    <text x="250" y="123" text-anchor="middle" class="d-text">Fuzzing</text>
+    <rect x="130" y="148" width="240" height="44" rx="8" class="d-box i-coral" data-tip="Same input to two implementations; any disagreement means at least one is wrong."/>
+    <text x="250" y="175" text-anchor="middle" class="d-text">Differential tests</text>
+    <rect x="100" y="200" width="300" height="44" rx="8" class="d-box i-sun" data-tip="Thousands of curated edge-case vectors with expected valid / invalid / acceptable results."/>
+    <text x="250" y="227" text-anchor="middle" class="d-text">Wycheproof vectors</text>
+    <rect x="70" y="252" width="360" height="44" rx="8" class="d-box i-leaf" data-tip="Random inputs checked against laws: round trip, tamper rejection, context binding."/>
+    <text x="250" y="279" text-anchor="middle" class="d-text">Property-based tests</text>
+    <rect x="40" y="304" width="420" height="44" rx="8" class="d-box i-mint" data-tip="Flip, truncate, swap, wrong key, wrong context. The expected result is a refusal."/>
+    <text x="250" y="331" text-anchor="middle" class="d-text">Negative tests</text>
+    <rect x="20" y="356" width="460" height="44" rx="8" class="d-box i-sky" data-tip="Published inputs and outputs from RFCs and NIST CAVP. An outside oracle."/>
+    <text x="250" y="383" text-anchor="middle" class="d-text">Known-answer tests (KATs)</text>
+    <rect x="20" y="408" width="460" height="40" rx="8" class="d-box" data-tip="Seal then open. Necessary, nowhere near sufficient."/>
+    <text x="250" y="433" text-anchor="middle" class="d-small">Round-trip tests (what #2187 had: 41 of them)</text>
+    <g>
+      <path d="M470 66 H560" class="d-flow dash"/><text x="570" y="70" class="d-small">a debug log printing decrypted payloads</text>
+      <path d="M350 118 H560" class="d-flow dash"/><text x="570" y="122" class="d-small">panic in the v1 envelope parser on 6 bytes</text>
+      <path d="M380 170 H560" class="d-flow dash"/><text x="570" y="174" class="d-small">Go and Python services disagree on kid encoding</text>
+      <path d="M410 222 H560" class="d-flow dash"/><text x="570" y="226" class="d-small">ES256 verifier accepts padded, malleable signatures</text>
+      <path d="M440 274 H560" class="d-flow dash"/><text x="570" y="278" class="d-small">context string silently not authenticated</text>
+      <path d="M470 326 H560" class="d-flow dash"/><text x="570" y="330" class="d-small">two different error messages (an oracle)</text>
+      <path d="M490 378 H560" class="d-flow dash"/><text x="570" y="382" class="d-small">wrong HMAC key derivation label after upgrade</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.2</span> The ladder of crypto tests. Each rung brings in a new source of truth; the right-hand column shows a nexacrypt bug of the kind each rung is built to catch. Five of these seven were hiding in #2187.</figcaption>
+</figure>
+<p class="fig-discussion">Read the ladder from the bottom. Round-trip tests only use your own code as the oracle, so they agree with whatever your code does. Known-answer tests import an oracle from outside (a published standard). Negative and property tests replace "the right answer" with a <em>law</em> the code must obey, such as "any changed byte is rejected". Wycheproof imports the accumulated memory of past attacks. Differential tests use a second implementation as the oracle. Fuzzing uses the simplest law of all: do not crash. Human review sits at the top because it is the only rung that can ask whether the design was right in the first place. Hover the rungs for one-line definitions.</p>
+
+<p>None of these rungs is exotic. Every one of them can be written by a developer in an afternoon, in the language they already use, with libraries that already exist. The rest of this chapter climbs the ladder one rung at a time, with Kabir's review of #2187 as the running case.</p>
+
+<h2 id="kats">Known-answer tests: borrowing someone else's truth <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>A <b>known-answer test</b> (KAT) feeds a primitive a published input and checks the output byte for byte against a published answer. The answer comes from the standard itself, so for once your test has an oracle that is not your own code. If your HMAC wrapper accidentally hashes the key twice, swaps the argument order, or uses the hex string of the key instead of its bytes, a KAT fails on the first run.</p>
+
+<p>Kabir's first question about #2187 was simple: which functions in <code>nexacrypt</code> wrap a primitive, and does each one have at least one KAT? The answer was "none of them". The team had trusted the standard library, which was reasonable, and forgotten that their own wrappers sit between the standard library and the caller, which was not.</p>
+
+<h3 id="kat-sources" class="toc">Where the vectors come from</h3>
+
+<p>Good vectors live in documents you can cite in a code comment. These are the ones I reach for first:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Primitive</th><th>Source of vectors</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>HMAC-SHA-256 / 384 / 512</td><td>RFC 4231, section 4</td><td>Seven test cases, including keys longer than the block size and truncated output.</td></tr>
+<tr><td>HKDF-SHA-256</td><td>RFC 5869, Appendix A</td><td>Covers zero-length salt and info, which is exactly where wrappers go wrong.</td></tr>
+<tr><td>Ed25519</td><td>RFC 8032, section 7.1</td><td>Signing is deterministic, so you can check the exact signature bytes.</td></tr>
+<tr><td>ChaCha20-Poly1305</td><td>RFC 8439, section 2.8.2 and Appendix A.5</td><td>Full AEAD vector including AAD and tag.</td></tr>
+<tr><td>AES-GCM, SHA-2, SHA-3, ECDSA</td><td>NIST CAVP test vectors (now served through the ACVP programme)</td><td>Large response files; pick a handful for unit tests and run the rest in a slower job.</td></tr>
+<tr><td>Argon2id</td><td>RFC 9106, section 5</td><td>Check that your wrapper passes parameters in the right units (KiB, not bytes).</td></tr>
+</tbody></table></div>
+
+<p>A small warning from the author's own notes, because I tripped over it while writing this chapter: older checklists often say "use RFC 2202 for HMAC vectors". RFC 2202 only covers HMAC-MD5 and HMAC-SHA-1. For the SHA-2 family you want RFC 4231. A KAT copied from the wrong RFC will fail, and you will waste an hour wondering whether your code or the document is broken.</p>
+
+<h3 id="kat-code" class="toc">KATs in three languages</h3>
+
+<p>The <code>nexacrypt</code> partner webhook tag is a plain HMAC-SHA-256 over the request, and the envelope keys come from HKDF. The Python tab tests both against RFC 4231 and RFC 5869. The Go tab runs the same HMAC cases in table form. The Rust tab checks Ed25519 signing against RFC 8032, because #2187's refund approvals are Ed25519 signatures, and the same KAT belongs in every language that signs or verifies them.</p>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+<div class="tab-panel">
+<pre><code class="language-python"># tests/test_kat.py  (pytest; cryptography &gt;= 42)
+import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+from nexacrypt.webhook import webhook_tag   # our wrapper: HMAC-SHA-256(key, msg)
+
+# RFC 4231, section 4.2 and 4.3 (test cases 1 and 2)
+HMAC_SHA256_VECTORS = [
+    (bytes([0x0B] * 20), b"Hi There",
+     "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"),
+    (b"Jefe", b"what do ya want for nothing?",
+     "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"),
+]
+
+@pytest.mark.parametrize("key,msg,expected", HMAC_SHA256_VECTORS)
+def test_webhook_tag_matches_rfc4231(key, msg, expected):
+    assert webhook_tag(key, msg).hex() == expected
+
+
+def test_hkdf_sha256_rfc5869_case1():
+    # RFC 5869, Appendix A.1
+    ikm = bytes([0x0B] * 22)
+    salt = bytes.fromhex("000102030405060708090a0b0c")
+    info = bytes.fromhex("f0f1f2f3f4f5f6f7f8f9")
+    okm = HKDF(algorithm=hashes.SHA256(), length=42, salt=salt, info=info).derive(ikm)
+    assert okm.hex() == (
+        "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf"
+        "34007208d5b887185865"
+    )</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">// internal/nexacrypt/kat_test.go
+package nexacrypt_test
+
+import (
+	"crypto/hmac"
+	"encoding/hex"
+	"testing"
+
+	"example.com/nexasphere/internal/nexacrypt"
+)
+
+// RFC 4231, section 4.2 and 4.3.
+func TestWebhookTagRFC4231(t *testing.T) {
+	cases := []struct {
+		name string
+		key  []byte
+		msg  []byte
+		want string
+	}{
+		{"case1", hexBytes(t, "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b"), []byte("Hi There"),
+			"b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"},
+		{"case2", []byte("Jefe"), []byte("what do ya want for nothing?"),
+			"5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := nexacrypt.WebhookTag(tc.key, tc.msg)
+			if !hmac.Equal(got, hexBytes(t, tc.want)) {
+				t.Fatalf("got %x, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func hexBytes(t *testing.T, s string) []byte {
+	t.Helper()
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">// tests/kat_ed25519.rs   (ed25519-dalek 2.x, hex 0.4)
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier};
+
+// RFC 8032, section 7.1, TEST 1 (empty message)
+const SK: &amp;str = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60";
+const PK: &amp;str = "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a";
+const SIG: &amp;str = "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155\
+                   5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b";
+
+#[test]
+fn ed25519_rfc8032_test1() {
+    let sk: [u8; 32] = hex::decode(SK).unwrap().try_into().unwrap();
+    let signing_key = SigningKey::from_bytes(&amp;sk);
+
+    assert_eq!(hex::encode(signing_key.verifying_key().to_bytes()), PK);
+
+    let sig = signing_key.sign(b"");
+    assert_eq!(hex::encode(sig.to_bytes()), SIG);
+
+    let expected: [u8; 64] = hex::decode(SIG).unwrap().try_into().unwrap();
+    assert!(signing_key
+        .verifying_key()
+        .verify(b"", &amp;Signature::from_bytes(&amp;expected))
+        .is_ok());
+}</code></pre>
+</div>
+</div>
+
+<p>Notice two habits in that code. Every vector carries a comment naming the RFC section, so the next reviewer can check it in thirty seconds. And the tests call <em>our</em> wrapper (<code>webhook_tag</code>, <code>WebhookTag</code>) rather than the library directly, because the library already has its own KATs. What we need to pin down is the forty lines in between.</p>
+
+<div class="callout note"><span class="ct">Why KATs survive upgrades</span>
+<p>KATs earn their keep months later. When someone bumps a dependency, changes a default, or "tidies" a wrapper by moving the label from <code>info</code> to <code>salt</code> in an HKDF call, the output silently changes and every round-trip test still passes. Only a KAT notices. Worse, your production data was encrypted under keys derived the old way, so the "tidy" change would have made last month's data unreadable. A KAT is cheap insurance against your future self.</p>
+</div>
+
+<h2 id="negative">Negative tests: proving the lock refuses <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>A <b>negative test</b> is a test whose passing condition is a failure: the code must reject the input. For AEAD envelopes there is a short, almost mechanical list of hairpins to try. Kabir wrote them on a sticky note and stuck it to his monitor, where it still is.</p>
+
+<ul>
+  <li>Flip one bit in every byte position of the envelope, one position at a time.</li>
+  <li>Truncate the envelope at every interesting length: zero, one, inside the header, inside the nonce, one byte short of the tag.</li>
+  <li>Open with the wrong key, and with the right key but the wrong key id in the header.</li>
+  <li>Open with the wrong context (the associated data), for example a refund context instead of an order-link context.</li>
+  <li>Check that every failure produces the same error type and the same message.</li>
+</ul>
+
+<p>To make sense of those, you need the shape of a <code>nexacrypt</code> v2 envelope. Chapter 13 introduced v1, with its <code>NX</code> magic bytes, version, algorithm id and a variable-length key id. Version 2, added in #2187, keeps the magic, version and algorithm id but fixes the key id at exactly eight bytes, so the parser no longer has to trust a length byte. Here it is with the hairpins drawn on. (For testing, #2187 also exposes low-level <code>Seal(key, kid, plaintext, context)</code> and <code>Open(key, envelope, context)</code> functions underneath Chapter 13's <code>Envelope</code> type, so tests can supply keys directly instead of going through NexaKMS.)</p>
+
+<div class="layer-toggles" data-target="svg-b1c14-env"><button data-layer="aad">What the tag covers</button><button data-layer="tamper" data-off>Tampering attempts</button></div>
+<figure class="fig" id="fig-14-3">
+  <svg id="svg-b1c14-env" viewBox="0 0 900 360" role="img" aria-labelledby="t143">
+    <title id="t143">Byte layout of a nexacrypt v2 envelope with the authenticated regions and tampering attempts</title>
+    <defs>
+      <marker id="b1c14-arr-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+      <marker id="b1c14-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    </defs>
+    <text x="450" y="30" text-anchor="middle" class="d-label">nexacrypt v2 envelope (bytes on the wire)</text>
+    <rect x="40" y="130" width="60" height="56" rx="6" class="d-box i-sand" data-tip="2 bytes, ASCII NX. Anything else: DecryptError."/>
+    <text x="70" y="155" text-anchor="middle" class="d-text">NX</text><text x="70" y="173" text-anchor="middle" class="d-small">2 B</text>
+    <rect x="100" y="130" width="50" height="56" rx="6" class="d-box i-sun" data-tip="1 byte. Must equal 0x02 on this path."/>
+    <text x="125" y="155" text-anchor="middle" class="d-text">ver</text><text x="125" y="173" text-anchor="middle" class="d-small">1 B</text>
+    <rect x="150" y="130" width="50" height="56" rx="6" class="d-box i-coral" data-tip="1 byte algorithm id, looked up in an allowlist (0x01 = AES-256-GCM)."/>
+    <text x="175" y="155" text-anchor="middle" class="d-text">alg</text><text x="175" y="173" text-anchor="middle" class="d-small">1 B</text>
+    <rect x="200" y="130" width="120" height="56" rx="6" class="d-box i-sky" data-tip="Exactly 8 bytes. Selects the key in NexaKMS. Not secret, but authenticated."/>
+    <text x="260" y="155" text-anchor="middle" class="d-text">key id</text><text x="260" y="173" text-anchor="middle" class="d-small">8 B</text>
+    <rect x="320" y="130" width="130" height="56" rx="6" class="d-box i-mint" data-tip="12 bytes from the OS CSPRNG. Unique per key. Not secret."/>
+    <text x="385" y="155" text-anchor="middle" class="d-text">nonce</text><text x="385" y="173" text-anchor="middle" class="d-small">12 B</text>
+    <rect x="450" y="130" width="260" height="56" rx="6" class="d-box hl" data-tip="AES-256-GCM ciphertext, same length as the plaintext."/>
+    <text x="580" y="155" text-anchor="middle" class="d-text">ciphertext</text><text x="580" y="173" text-anchor="middle" class="d-small">n bytes</text>
+    <rect x="710" y="130" width="150" height="56" rx="6" class="d-box key i-violet" data-tip="16-byte GCM tag over header + context + ciphertext."/>
+    <text x="785" y="155" text-anchor="middle" class="d-text">tag</text><text x="785" y="173" text-anchor="middle" class="d-small">16 B</text>
+    <text x="180" y="112" text-anchor="middle" class="d-small">header (12 B)</text>
+    <path d="M40 118 H320" class="d-flow"/>
+    <g class="layer" data-layer="aad">
+      <rect x="40" y="230" width="200" height="40" rx="6" class="d-box key" data-tip="All 12 header bytes are fed to GCM as associated data."/>
+      <text x="140" y="255" text-anchor="middle" class="d-key-text">header (as AAD)</text>
+      <rect x="250" y="230" width="200" height="40" rx="6" class="d-box key" data-tip="Supplied by the caller, never read from the envelope. e.g. orders-svc|order-link"/>
+      <text x="350" y="255" text-anchor="middle" class="d-key-text">+ caller context</text>
+      <rect x="460" y="230" width="250" height="40" rx="6" class="d-box key" data-tip="Encrypted and authenticated."/>
+      <text x="585" y="255" text-anchor="middle" class="d-key-text">+ ciphertext</text>
+      <path d="M710 250 C 760 250, 785 230, 785 192" class="d-keyflow" marker-end="url(#b1c14-arr-key)"/>
+      <text x="450" y="300" text-anchor="middle" class="d-key-text">the tag covers all three; change any of them and Open fails</text>
+    </g>
+    <g class="layer" data-layer="tamper">
+      <path d="M125 70 V126" class="d-attack" marker-end="url(#b1c14-arr-atk)"/>
+      <text x="110" y="62" text-anchor="middle" class="d-attack-text">0x02→0x01</text>
+      <path d="M260 70 V126" class="d-attack" marker-end="url(#b1c14-arr-atk)"/>
+      <text x="260" y="62" text-anchor="middle" class="d-attack-text">swap kid</text>
+      <path d="M550 70 V126" class="d-attack" marker-end="url(#b1c14-arr-atk)"/>
+      <text x="550" y="62" text-anchor="middle" class="d-attack-text">flip a bit</text>
+      <path d="M785 70 V126" class="d-attack" marker-end="url(#b1c14-arr-atk)"/>
+      <text x="785" y="62" text-anchor="middle" class="d-attack-text">truncate</text>
+      <rect x="300" y="318" width="300" height="34" rx="6" class="d-box bad"/>
+      <text x="450" y="340" text-anchor="middle" class="d-attack-text">every attempt → one identical DecryptError</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.3</span> Anatomy of a nexacrypt v2 envelope. Toggle the layers to see which bytes the GCM tag covers and where the negative tests aim their hairpins.</figcaption>
+</figure>
+<p class="fig-discussion">The important box is the one that is <em>not</em> in the envelope: the caller context. It is supplied by the code that opens the envelope (for an order link, the string <code>orders-svc|order-link</code>), and it is authenticated but never transmitted. That is how an order-link token is prevented from being replayed as a refund token: the bytes are fine, but the context does not match, so the tag fails. Switch on the tampering layer and count the arrows. Each one is a negative test, and each one must end in the same red box. If the version check produced "unsupported version" and the tag check produced "authentication failed", an attacker could tell the two apart, and distinguishable errors are how padding oracles were born.</p>
+
+<h3 id="negative-code" class="toc">The wrapper and its hairpins</h3>
+
+<p>Here is the Python side of the envelope, trimmed to what matters for testing. It is short on purpose: a wrapper you can read in one screen is a wrapper you can review.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>Key lookup by key id, NexaKMS calls and metrics are omitted. In production the key comes from NexaKMS (Chapter 12), not from a parameter.</p>
+</div>
+
+<pre><code class="language-python"># nexacrypt/envelope.py
+import os
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.exceptions import InvalidTag
+
+MAGIC, VERSION, ALG_AES256GCM = b"NX", 0x02, 0x01
+KID_LEN, NONCE_LEN, TAG_LEN = 8, 12, 16
+HEADER_LEN = 2 + 1 + 1 + KID_LEN          # magic, version, alg, kid
+MIN_LEN = HEADER_LEN + NONCE_LEN + TAG_LEN
+
+
+class DecryptError(Exception):
+    """The only failure Open ever reports. It never says why."""
+
+
+def seal(key: bytes, kid: bytes, plaintext: bytes, context: bytes) -&gt; bytes:
+    if len(kid) != KID_LEN:
+        raise ValueError("kid must be 8 bytes")
+    header = MAGIC + bytes([VERSION, ALG_AES256GCM]) + kid
+    nonce = os.urandom(NONCE_LEN)
+    # header has a fixed length, so header + context is unambiguous
+    return header + nonce + AESGCM(key).encrypt(nonce, plaintext, header + context)
+
+
+def open_envelope(key: bytes, envelope: bytes, context: bytes) -&gt; bytes:
+    if (len(envelope) &lt; MIN_LEN or envelope[:2] != MAGIC
+            or envelope[2] != VERSION or envelope[3] != ALG_AES256GCM):
+        raise DecryptError("decryption failed")
+    header = envelope[:HEADER_LEN]
+    nonce = envelope[HEADER_LEN:HEADER_LEN + NONCE_LEN]
+    body = envelope[HEADER_LEN + NONCE_LEN:]
+    try:
+        return AESGCM(key).decrypt(nonce, body, header + context)
+    except InvalidTag:
+        raise DecryptError("decryption failed") from None</code></pre>
+
+<p>And the negative tests. They are boring to read, which is a compliment.</p>
+
+<pre><code class="language-python"># tests/test_envelope_negative.py
+import pytest
+from nexacrypt.envelope import seal, open_envelope, DecryptError, MIN_LEN
+
+KEY = bytes(range(32))            # test-only key
+OTHER_KEY = bytes(range(1, 33))
+KID = b"ord-2026"                 # exactly 8 bytes
+CTX = b"orders-svc|order-link"
+
+
+@pytest.fixture
+def env() -&gt; bytes:
+    return seal(KEY, KID, b'{"order":"NX-48213","cust":"C-90211"}', CTX)
+
+
+def test_every_byte_is_protected(env):
+    for i in range(len(env)):
+        bad = bytearray(env)
+        bad[i] ^= 0x01
+        with pytest.raises(DecryptError):
+            open_envelope(KEY, bytes(bad), CTX)
+
+
+@pytest.mark.parametrize("cut", [0, 1, 3, 12, 20, MIN_LEN - 1])
+def test_truncated_envelopes_fail(env, cut):
+    with pytest.raises(DecryptError):
+        open_envelope(KEY, env[:cut], CTX)
+
+
+def test_missing_last_tag_byte_fails(env):
+    with pytest.raises(DecryptError):
+        open_envelope(KEY, env[:-1], CTX)
+
+
+def test_wrong_key_fails(env):
+    with pytest.raises(DecryptError):
+        open_envelope(OTHER_KEY, env, CTX)
+
+
+def test_wrong_context_fails(env):
+    with pytest.raises(DecryptError):
+        open_envelope(KEY, env, b"payments-svc|refund")
+
+
+def test_all_failures_look_the_same(env):
+    messages = set()
+    flipped = bytearray(env)
+    flipped[30] ^= 0x80           # inside the ciphertext (header 12 B + nonce 12 B)
+    wrong_version = env[:2] + b"\x01" + env[3:]
+    for bad in (env[:3], wrong_version, env[:-1], bytes(flipped)):
+        with pytest.raises(DecryptError) as exc:
+            open_envelope(KEY, bad, CTX)
+        messages.add(str(exc.value))
+    assert messages == {"decryption failed"}</code></pre>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>The original #2187 had a branch in the Go <code>Seal</code> that handled an empty context by calling <code>gcm.Seal(nonce, nonce, plaintext, nil)</code>, and a matching branch in <code>Open</code> that did the same. A later refactor changed the condition to "if the context is short", and both sides kept agreeing with each other. Round trips passed. Context binding was gone for every caller that used a short context, which included the order-link tokens. <code>test_wrong_context_fails</code> fails on the first run against that code. It took Kabir four minutes to write and it found the most serious bug in the PR.</p>
+</div>
+
+<p>When Kabir pasted the failure into the PR thread, Marcus replied with a single word that I will not print, followed by "good catch". That is the right reaction. The bug was not stupid. It was the kind of bug that every team writes, and the only defence is a test that expects refusal.</p>
+
+<p>The nonce deserves its own negative thought. GCM's security collapses if a nonce repeats under the same key: the two ciphertexts share a keystream, so XOR-ing them cancels the keystream and leaves the XOR of the two plaintexts, and the authentication key can be recovered too. You met this in Chapter 5. Try it again in the widget below, then think about how you would <em>test</em> for it. You cannot test that a random nonce never repeats, but you can test that two seals of the same plaintext produce different envelopes, and you can test that your nonce comes from the CSPRNG by mocking the source and asserting it was called. That is the bridge to property tests.</p>
+
+<div class="widget" data-widget="nonce-reuse"></div>
+
+<h2 id="properties">Property-based tests: laws, not examples <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Negative tests are examples you thought of. <b>Property-based tests</b> let a machine think of the examples. You state a law that must hold for every input ("for any plaintext and any context, opening what you sealed returns the plaintext"), and the framework generates hundreds of random inputs, including the nasty ones humans forget: empty strings, a single zero byte, 4,095 bytes, a context that happens to look like a header. When a law breaks, the framework <em>shrinks</em> the failing input to the smallest example it can find, so you get "fails for plaintext <code>b''</code> and context <code>b'\x00'</code>" instead of a 3 KB blob.</p>
+
+<p>The useful laws for an AEAD wrapper are few, and I would want every one of them in any envelope library I review:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Law</th><th>Statement</th><th>The bug it catches</th></tr></thead>
+<tbody>
+<tr><td>Round trip</td><td>open(seal(p, c), c) = p for all p, c</td><td>Length and offset errors at awkward sizes (0, 1, block boundaries).</td></tr>
+<tr><td>Integrity</td><td>flipping any single byte of the envelope makes open fail</td><td>Header bytes that are parsed but not authenticated.</td></tr>
+<tr><td>Context binding</td><td>open(seal(p, c1), c2) fails whenever c1 ≠ c2</td><td>The #2187 "short context" bug.</td></tr>
+<tr><td>Freshness</td><td>seal(p, c) ≠ seal(p, c) on two calls</td><td>A fixed or cached nonce.</td></tr>
+<tr><td>Key separation</td><td>open with a different key fails</td><td>A wrapper that ignores the key id and uses a default key.</td></tr>
+</tbody></table></div>
+
+<p>Python has Hypothesis, Go has <code>pgregory.net/rapid</code> (and the older gopter), Rust has proptest and quickcheck. The tabs below implement the same laws in all three, against the <code>nexacrypt</code> wrapper in each language.</p>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+<div class="tab-panel">
+<pre><code class="language-python"># tests/test_envelope_properties.py   (hypothesis &gt;= 6)
+import pytest
+from hypothesis import assume, given, strategies as st
+
+from nexacrypt.envelope import seal, open_envelope, DecryptError
+
+KEY = bytes(range(32))
+KID = b"ord-2026"
+
+
+@given(pt=st.binary(max_size=4096), ctx=st.binary(max_size=256))
+def test_round_trip(pt, ctx):
+    assert open_envelope(KEY, seal(KEY, KID, pt, ctx), ctx) == pt
+
+
+@given(pt=st.binary(max_size=1024), c1=st.binary(max_size=64), c2=st.binary(max_size=64))
+def test_context_is_bound(pt, c1, c2):
+    assume(c1 != c2)
+    env = seal(KEY, KID, pt, c1)
+    with pytest.raises(DecryptError):
+        open_envelope(KEY, env, c2)
+
+
+@given(pt=st.binary(max_size=512), data=st.data())
+def test_any_flipped_byte_is_rejected(pt, data):
+    env = bytearray(seal(KEY, KID, pt, b"ctx"))
+    i = data.draw(st.integers(min_value=0, max_value=len(env) - 1), label="index")
+    env[i] ^= data.draw(st.integers(min_value=1, max_value=255), label="mask")
+    with pytest.raises(DecryptError):
+        open_envelope(KEY, bytes(env), b"ctx")
+
+
+@given(pt=st.binary(max_size=256))
+def test_two_seals_never_match(pt):
+    assert seal(KEY, KID, pt, b"") != seal(KEY, KID, pt, b"")</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">// internal/nexacrypt/envelope_prop_test.go   (pgregory.net/rapid)
+package nexacrypt_test
+
+import (
+	"bytes"
+	"testing"
+
+	"example.com/nexasphere/internal/nexacrypt"
+	"pgregory.net/rapid"
+)
+
+var (
+	testKey = bytes.Repeat([]byte{0x42}, 32) // test-only key
+	testKID = []byte("ord-2026")
+)
+
+func TestEnvelopeLaws(t *testing.T) {
+	rapid.Check(t, func(t *rapid.T) {
+		pt := rapid.SliceOfN(rapid.Byte(), 0, 4096).Draw(t, "pt")
+		c1 := rapid.SliceOfN(rapid.Byte(), 0, 64).Draw(t, "c1")
+		c2 := rapid.SliceOfN(rapid.Byte(), 0, 64).Draw(t, "c2")
+
+		env, err := nexacrypt.Seal(testKey, testKID, pt, c1)
+		if err != nil {
+			t.Fatalf("seal: %v", err)
+		}
+
+		// Law 1: round trip
+		got, err := nexacrypt.Open(testKey, env, c1)
+		if err != nil || !bytes.Equal(got, pt) {
+			t.Fatalf("round trip failed: %v", err)
+		}
+
+		// Law 2: context binding
+		if !bytes.Equal(c1, c2) {
+			if _, err := nexacrypt.Open(testKey, env, c2); err == nil {
+				t.Fatalf("opened with the wrong context")
+			}
+		}
+
+		// Law 3: integrity of every byte
+		i := rapid.IntRange(0, len(env)-1).Draw(t, "i")
+		bad := bytes.Clone(env)
+		bad[i] ^= 0x01
+		if _, err := nexacrypt.Open(testKey, bad, c1); err == nil {
+			t.Fatalf("tampered byte %d accepted", i)
+		}
+	})
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">// tests/envelope_props.rs   (proptest 1.x)
+use nexacrypt::envelope::{open, seal};
+use proptest::prelude::*;
+
+const KEY: [u8; 32] = [0x42; 32]; // test-only key
+const KID: &amp;[u8; 8] = b"ord-2026";
+
+proptest! {
+    #[test]
+    fn round_trip(pt in prop::collection::vec(any::&lt;u8&gt;(), 0..4096),
+                  ctx in prop::collection::vec(any::&lt;u8&gt;(), 0..256)) {
+        let env = seal(&amp;KEY, KID, &amp;pt, &amp;ctx).unwrap();
+        prop_assert_eq!(open(&amp;KEY, &amp;env, &amp;ctx).unwrap(), pt);
+    }
+
+    #[test]
+    fn context_is_bound(pt in prop::collection::vec(any::&lt;u8&gt;(), 0..512),
+                        c1 in prop::collection::vec(any::&lt;u8&gt;(), 0..64),
+                        c2 in prop::collection::vec(any::&lt;u8&gt;(), 0..64)) {
+        prop_assume!(c1 != c2);
+        let env = seal(&amp;KEY, KID, &amp;pt, &amp;c1).unwrap();
+        prop_assert!(open(&amp;KEY, &amp;env, &amp;c2).is_err());
+    }
+
+    #[test]
+    fn any_flipped_byte_is_rejected(pt in prop::collection::vec(any::&lt;u8&gt;(), 0..512),
+                                    idx in any::&lt;prop::sample::Index&gt;()) {
+        let mut env = seal(&amp;KEY, KID, &amp;pt, b"ctx").unwrap();
+        let i = idx.index(env.len());
+        env[i] ^= 0x01;
+        prop_assert!(open(&amp;KEY, &amp;env, b"ctx").is_err());
+    }
+}</code></pre>
+</div>
+</div>
+
+<p>Kabir ran the Go version against the original #2187 code. rapid found the context bug in eleven iterations and shrank it to <code>c1 = []</code>, <code>c2 = [0x00]</code>. The failure message was one line. It is hard to argue with one line.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Keep property tests fast enough to run on every pull request (a few hundred cases per law is plenty), and run a larger configuration nightly. Save the seeds of any failure: Hypothesis keeps an example database, rapid prints a seed you can replay with <code>-rapid.seed</code>, and proptest writes a <code>proptest-regressions</code> file that you should commit. Fixed test keys are fine in tests; make them obviously fake (all <code>0x42</code>) so nobody copies one into a config file.</p>
+</div>
+
+<h2 id="wycheproof">Wycheproof: the memory of past attacks <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>KATs prove that you compute the right answer for normal inputs. They say almost nothing about abnormal ones. What happens when an ECDSA signature has <code>r = 0</code>? When an X25519 public key is a point of small order? When an AES-GCM tag is truncated to 4 bytes? Each of those questions has a history of real libraries getting it wrong, and somebody had to collect the history.</p>
+
+<p><b>Project Wycheproof</b> is that collection. Google security engineers released it in 2016 as a set of test vectors that encode known attacks and edge cases for common algorithms: AES-GCM, ChaCha20-Poly1305, ECDSA, EdDSA, RSA (PKCS#1 v1.5, OAEP, PSS), ECDH, X25519, HKDF, and many more. At the time of writing it is maintained in the C2SP GitHub organisation. The vectors are plain JSON, so any language can use them.</p>
+
+<h3 id="wycheproof-format" class="toc">Reading a Wycheproof file</h3>
+
+<p>Each file has a list of <code>testGroups</code>. A group fixes the shared parameters (a public key, a key size, a tag size), and holds a list of <code>tests</code>. Every test has a <code>tcId</code>, a human <code>comment</code> such as "replaced r by r + 2**256", a list of <code>flags</code>, the inputs, and a <code>result</code> that is one of three words:</p>
+
+<ul>
+  <li><b>valid</b>: a correct implementation must accept it.</li>
+  <li><b>invalid</b>: a correct implementation must reject it. These are the gold.</li>
+  <li><b>acceptable</b>: either outcome is allowed (for example a legacy encoding that some libraries tolerate). Do not fail the build on these; record what your code does and make a conscious choice.</li>
+</ul>
+
+<p>The trick that makes Wycheproof useful for application teams, not only library authors, is where you plug it in. You do not test the library through your whole service. You test the lowest layer of <em>your</em> code that still accepts raw parameters. In <code>nexacrypt</code> that is <code>aead_open(key, nonce, ct_and_tag, aad)</code> for AEAD and <code>VerifyES256(pub, msg, sig)</code> for partner signatures.</p>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python (AES-GCM)</button><button>Go (ECDSA P-256, P1363)</button></div>
+<div class="tab-panel">
+<pre><code class="language-python"># tests/test_wycheproof_aesgcm.py
+# Vectors: a pinned checkout of the Wycheproof repository (path depends on version).
+import json
+import pathlib
+import pytest
+
+from nexacrypt.primitives import aead_open, PrimitiveError
+
+FILE = pathlib.Path("third_party/wycheproof/testvectors_v1/aes_gcm_test.json")
+
+
+def cases():
+    data = json.loads(FILE.read_text())
+    for group in data["testGroups"]:
+        if group["tagSize"] != 128:        # nexacrypt only ever uses 16-byte tags
+            continue
+        for tc in group["tests"]:
+            yield pytest.param(tc, id=f"tc{tc['tcId']}")
+
+
+@pytest.mark.parametrize("tc", cases())
+def test_wycheproof_aes_gcm(tc):
+    key, iv = bytes.fromhex(tc["key"]), bytes.fromhex(tc["iv"])
+    aad, msg = bytes.fromhex(tc["aad"]), bytes.fromhex(tc["msg"])
+    sealed = bytes.fromhex(tc["ct"] + tc["tag"])
+    try:
+        accepted = aead_open(key, iv, sealed, aad) == msg
+    except PrimitiveError:
+        accepted = False
+
+    if tc["result"] == "valid":
+        assert accepted, f"valid vector rejected: {tc['comment']}"
+    elif tc["result"] == "invalid":
+        assert not accepted, f"invalid vector accepted: {tc['comment']}"
+    # "acceptable": either outcome is allowed; log it in a report job instead</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">// internal/nexacrypt/wycheproof_test.go
+package nexacrypt_test
+
+import (
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"testing"
+
+	"example.com/nexasphere/internal/nexacrypt"
+)
+
+type wpFile struct {
+	TestGroups []struct {
+		PublicKey struct {
+			Uncompressed string `json:"uncompressed"`
+		} `json:"publicKey"`
+		Tests []struct {
+			TcID    int      `json:"tcId"`
+			Comment string   `json:"comment"`
+			Flags   []string `json:"flags"`
+			Msg     string   `json:"msg"`
+			Sig     string   `json:"sig"`
+			Result  string   `json:"result"`
+		} `json:"tests"`
+	} `json:"testGroups"`
+}
+
+func TestWycheproofES256(t *testing.T) {
+	raw, err := os.ReadFile("testdata/wycheproof/ecdsa_secp256r1_sha256_p1363_test.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f wpFile
+	if err := json.Unmarshal(raw, &amp;f); err != nil {
+		t.Fatal(err)
+	}
+	for _, g := range f.TestGroups {
+		pub := mustHex(t, g.PublicKey.Uncompressed)
+		for _, tc := range g.Tests {
+			ok := nexacrypt.VerifyES256(pub, mustHex(t, tc.Msg), mustHex(t, tc.Sig))
+			switch tc.Result {
+			case "valid":
+				if !ok {
+					t.Errorf("tc %d %q: valid signature rejected", tc.TcID, tc.Comment)
+				}
+			case "invalid":
+				if ok {
+					t.Errorf("tc %d %q %v: invalid signature accepted", tc.TcID, tc.Comment, tc.Flags)
+				}
+			}
+		}
+	}
+}
+
+func mustHex(t *testing.T, s string) []byte {
+	t.Helper()
+	b, err := hex.DecodeString(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}</code></pre>
+</div>
+</div>
+
+<h3 id="wycheproof-finding" class="toc">What Wycheproof found in #2187</h3>
+
+<p>Lena's question, which Priya had passed on as Friday's parting shot (what happens if you send the verifier a signature one byte too long?), had been aimed at exactly this layer. The AES-GCM run passed: <code>aead_open</code> is a thin shell over pyca/cryptography, and the library is tested against these vectors upstream. The ES256 run did not. First it crashed outright on the vectors flagged <code>SignatureSize</code>, which carry signatures only two bytes long. Once Kabir wrapped the call so the crash became a test failure, a second group of failures appeared, all with comments like "replaced r by r + 2**256". Here is the function Tomás had written to turn the carrier's raw 64-byte <code>r || s</code> signature (the JWS ES256 format from RFC 7518) into the two integers Go's <code>ecdsa.Verify</code> expects:</p>
+
+<pre><code class="language-go">// BEFORE: "tolerant" decoding from #2187. Do not copy.
+func VerifyES256(pubUncompressed, msg, sig []byte) bool {
+	pub, err := parseP256(pubUncompressed)
+	if err != nil {
+		return false
+	}
+	half := len(sig) / 2
+	// The carrier sometimes left-pads; keep the last 32 bytes of each half.
+	r := new(big.Int).SetBytes(sig[half-32 : half])
+	s := new(big.Int).SetBytes(sig[len(sig)-32:])
+	h := sha256.Sum256(msg)
+	return ecdsa.Verify(pub, h[:], r, s)
+}</code></pre>
+
+<p>Two defects live in those lines. A signature shorter than 64 bytes makes <code>half-32</code> negative and the slice panics, which in a webhook handler means a goroutine crash triggered by an unauthenticated request. And a 66-byte signature whose <code>r</code> has had 2<sup>256</sup> added to it gets silently truncated back to the original <code>r</code>, so it verifies. The signature bytes are different; the verdict is the same. That property has a name: the verifier is <b>malleable</b>.</p>
+
+<p>"So what?" asked Tomás, fairly. "It is still a valid signature from the carrier. Nobody forged anything." Lena answered by booting the CryptoRange replica of <code>partner-integration-svc</code>.</p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The demonstration below ran against an isolated NexaSphere CryptoRange container with synthetic data, under an authorized test plan. Never replay or modify third-party traffic outside a lab you are permitted to test.</p>
+</div>
+
+<div class="scene" data-place="NexaSphere CryptoRange · partner-integration-svc replica · 11:47">
+  <p>Lena put a captured, genuine "shipment delivered, release payout" webhook on the screen. Then she sent it twice. The second copy bounced, as designed: <code>partner-integration-svc</code> keeps a replay cache keyed on the SHA-256 of the signature bytes, and it had seen those bytes before. Then she padded the signature to 66 bytes, added 2<sup>256</sup> to <code>r</code>, and sent it a third time. New signature bytes, new cache key, valid signature. The replica logged <code>payout released: NX-SHP-77120</code>, again.</p>
+  <p>"Same carrier, same message, paid twice," Lena said, cheerful in the way only a pentester can be about money leaving a building. "The crypto is fine. The glue is the problem."</p>
+</div>
+
+<p>The fix is to be strict, which is almost always the fix. The JWS spec says an ES256 signature is exactly 64 bytes. Anything else is not a signature.</p>
+
+<pre><code class="language-go">// AFTER: strict decoding (Go 1.25+ for ecdsa.ParseUncompressedPublicKey)
+func VerifyES256(pubUncompressed, msg, sig []byte) bool {
+	if len(sig) != 64 {
+		return false
+	}
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), pubUncompressed)
+	if err != nil {
+		return false
+	}
+	r := new(big.Int).SetBytes(sig[:32])
+	s := new(big.Int).SetBytes(sig[32:])
+	h := sha256.Sum256(msg)
+	return ecdsa.Verify(pub, h[:], r, s) // rejects r or s of zero or &gt;= n
+}</code></pre>
+
+<p>Tomás also moved the replay cache key from the signature bytes to a hash of the <em>signed message</em> plus the carrier's event id, which is what it should have been all along: you deduplicate events, not encodings of approvals. Even a perfectly strict ECDSA verifier still admits a second valid signature for the same message, because (r, n − s) verifies whenever (r, s) does. Never treat ECDSA signature bytes as a unique identifier.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p>Wycheproof's greatest hits read like a history of this field. The ECDSA files contain signatures with <code>r = 0</code> and <code>s = 0</code>; Java 15 to 18 accepted exactly such signatures in 2022 (CVE-2022-21449, the "psychic signatures" bug), which a Wycheproof run against those builds would have flagged. The X25519 files contain low-order public points that force an all-zero shared secret, which you should reject if your protocol needs contributory behaviour. The RSA PKCS#1 v1.5 signature files contain encodings with garbage hidden in the padding, the shape of Bleichenbacher's 2006 forgery. When a Wycheproof test fails, read the <code>comment</code> and <code>flags</code> first: they usually tell you the attack class before you have opened a debugger.</p>
+</div>
+
+<h2 id="differential">Differential tests and golden files <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>NexaSphere runs <code>nexacrypt</code> in three languages: Python in <code>partner-integration-svc</code>, Go in <code>orders-svc</code> and <code>payments-svc</code>, Rust in the NexaLocker gateway. An order-link token sealed by Go must open in Python. That requirement hands you a free oracle: two independent implementations of the same format. If they disagree on any input, at least one of them is wrong.</p>
+
+<p>A <b>differential test</b> feeds the same input to two implementations and compares the results. The cheapest way to run one across languages is a <b>golden file</b>: one implementation writes a JSON file of inputs and outputs, the file is committed, and every other implementation reads it in its own test suite. Because AEAD sealing is randomised, the golden file records envelopes produced by the writer and asks the readers to open them (and to reject the tampered copies stored alongside).</p>
+
+<pre><code class="language-json">{
+  "format": "nexacrypt-envelope-v2",
+  "generator": "go/internal/nexacrypt 2.0.0",
+  "key_hex": "4242424242424242424242424242424242424242424242424242424242424242",
+  "cases": [
+    { "name": "empty plaintext, empty context",
+      "context_hex": "", "plaintext_hex": "",
+      "envelope_hex": "4e58 02 01 6f72642d32303236 ...", "expect": "open" },
+    { "name": "kid swapped to ord-2025",
+      "context_hex": "6f72646572732d737663", "plaintext_hex": "7b7d",
+      "envelope_hex": "4e58 02 01 6f72642d32303235 ...", "expect": "reject" }
+  ]
+}</code></pre>
+
+<p>The first golden-file run during the #2187 review surfaced a disagreement that no single-language test could have found: the Python reader padded short key ids with spaces, the Go writer padded them with zero bytes, and so a key id like <code>pay-v3</code> produced two different headers. It had not bitten anyone yet only because every production key id happened to be exactly eight characters. The fix was a rule in the format spec ("key ids are exactly 8 bytes; shorter ids are rejected at key creation") and a golden case that proves both sides refuse a 6-byte id.</p>
+
+<p>For primitives, differential testing usually means comparing two libraries: pyca/cryptography against Go's <code>crypto/ecdsa</code>, or RustCrypto against <code>aws-lc-rs</code>. Library authors do this at scale. Application teams mostly need the cross-language golden file, because their own format is the part nobody else is testing.</p>
+
+<h2 id="fuzzing">Fuzzing: let the machine be rude <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Any code that parses bytes an attacker controls should be fuzzed. That includes your envelope parser, your token parser, your signature decoder, anything that reads a length field. A <b>fuzzer</b> generates enormous numbers of inputs, runs your function on each one, and watches for crashes, hangs, and out-of-memory conditions. Modern fuzzers are <b>coverage-guided</b>: they instrument your code, notice when an input reaches a branch no previous input reached, keep that input in a <b>corpus</b>, and mutate it further. Over minutes they learn the shape of your format without being told.</p>
+
+<figure class="fig" id="fig-14-4">
+  <svg viewBox="0 0 900 400" role="img" aria-labelledby="t144">
+    <title id="t144">Coverage-guided fuzzing loop with corpus, mutator, target, coverage feedback, and crash triage into a regression test</title>
+    <defs>
+      <marker id="b1c14-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c14-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+      <marker id="b1c14-arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect x="40" y="60" width="170" height="70" rx="10" class="d-box store i-sand" data-tip="Seed inputs plus every input that reached new code. Committed or cached between runs."/>
+    <text x="125" y="92" text-anchor="middle" class="d-text">Corpus</text>
+    <text x="125" y="112" text-anchor="middle" class="d-small">seeds + interesting inputs</text>
+    <rect x="300" y="60" width="170" height="70" rx="10" class="d-box i-sky" data-tip="Flips bits, inserts bytes, splices two inputs, copies magic values seen in comparisons."/>
+    <text x="385" y="92" text-anchor="middle" class="d-text">Mutator</text>
+    <text x="385" y="112" text-anchor="middle" class="d-small">flip, insert, splice</text>
+    <rect x="560" y="60" width="200" height="70" rx="10" class="d-box hl" data-tip="The function under test, compiled with coverage instrumentation."/>
+    <text x="660" y="92" text-anchor="middle" class="d-text">ParseEnvelope(data)</text>
+    <text x="660" y="112" text-anchor="middle" class="d-small">instrumented target</text>
+    <rect x="560" y="210" width="200" height="60" rx="10" class="d-box good" data-tip="Did this input hit an edge in the control-flow graph that no earlier input hit?"/>
+    <text x="660" y="236" text-anchor="middle" class="d-text">New coverage?</text>
+    <text x="660" y="255" text-anchor="middle" class="d-small">yes: keep the input</text>
+    <rect x="300" y="300" width="200" height="60" rx="10" class="d-box bad" data-tip="Panic, hang, OOM or failed assertion. The input is saved to disk."/>
+    <text x="400" y="326" text-anchor="middle" class="d-attack-text">Crash!</text>
+    <text x="400" y="345" text-anchor="middle" class="d-small">input saved to disk</text>
+    <rect x="40" y="300" width="190" height="60" rx="10" class="d-box good i-mint" data-tip="Commit the crashing input to testdata/fuzz so plain go test replays it forever."/>
+    <text x="135" y="326" text-anchor="middle" class="d-text">Regression test</text>
+    <text x="135" y="345" text-anchor="middle" class="d-small">testdata/fuzz/…</text>
+    <path d="M210 95 H296" class="d-flow" marker-end="url(#b1c14-arr)"/>
+    <path d="M470 95 H556" class="d-flow" marker-end="url(#b1c14-arr)"/>
+    <path d="M660 130 V206" class="d-flow" marker-end="url(#b1c14-arr)"/>
+    <path d="M560 240 C 300 240, 140 220, 125 134" class="d-okflow" marker-end="url(#b1c14-arr-ok)"/>
+    <text x="330" y="226" text-anchor="middle" class="d-ok-text">feedback: grow the corpus</text>
+    <path d="M760 95 C 840 95, 840 330, 504 330" class="d-attack" marker-end="url(#b1c14-arr-bad)"/>
+    <text x="830" y="210" text-anchor="middle" class="d-attack-text">panic</text>
+    <path d="M300 330 H234" class="d-flow" marker-end="url(#b1c14-arr)"/>
+    <text x="450" y="30" text-anchor="middle" class="d-label">Thousands of loops per second; the corpus slowly learns your format</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.4</span> The coverage-guided fuzzing loop. Inputs that reach new code go back into the corpus; inputs that crash become permanent regression tests.</figcaption>
+</figure>
+<p class="fig-discussion">Follow the green arrow first. It is why fuzzing works far better than random noise: an input that gets one byte further into your parser is kept and mutated again, so the fuzzer climbs your format one branch at a time. The red arrow is the payoff. Notice where it ends: not in a bug tracker but in <code>testdata/</code>, as a file that every future test run replays. A fuzz finding that is not turned into a regression test will come back, usually in someone else's refactor.</p>
+
+<h3 id="fuzz-finding" class="toc">The six-byte crash</h3>
+
+<p>The <code>nexacrypt</code> Go package still has to read v1 envelopes from Chapter 13, which carry a one-byte key-id length followed by the key id. Chapter 13's <code>Open</code> checked that length carefully. But #2187 pulled header parsing out into a new <code>ParseEnvelope</code> function so that v1 and v2 could share it, and the bounds check did not make the trip. Nobody noticed, because no test ever handed the parser a short v1 envelope. Kabir wrote a fuzz target over <code>ParseEnvelope</code>, gave it one valid v2 envelope and one v1 envelope as seeds, and ran it for sixty seconds on his laptop. It took under a second.</p>
+
+<pre><code class="language-bash">$ go test ./internal/nexacrypt -run='^$' -fuzz='^FuzzParseEnvelope$' -fuzztime=60s
+fuzz: elapsed: 0s, gathering baseline coverage: 0/2 completed
+fuzz: elapsed: 0s, gathering baseline coverage: 2/2 completed, now fuzzing with 8 workers
+--- FAIL: FuzzParseEnvelope (0.38s)
+    --- FAIL: FuzzParseEnvelope (0.00s)
+        panic: runtime error: slice bounds out of range [:10] with capacity 6
+
+    Failing input written to testdata/fuzz/FuzzParseEnvelope/5c1e0a9b3f2d7e41
+    To re-run:
+    go test -run=FuzzParseEnvelope/5c1e0a9b3f2d7e41</code></pre>
+
+<p>The input was <code>4e 58 01 01 05 61</code>: magic <code>NX</code>, version 1, algorithm 1, "the key id is five bytes long", and then one byte. The v1 parser believed the length field and sliced past the end of the buffer. In Go that is a panic; in C it would have been an out-of-bounds read. Either way, an unauthenticated six-byte request could crash the worker that handles it. The fix was the rule from the author's course notes that I would tattoo on every parser author: <em>treat envelope bytes as hostile and bounds-check every length field before you use it</em>.</p>
+
+<p>Here are fuzz targets for the envelope parser in all three languages. Go has fuzzing built into <code>go test</code> since Go 1.18. Python uses Google's Atheris, a coverage-guided fuzzer built on libFuzzer. Rust uses <code>cargo-fuzz</code>, also libFuzzer underneath.</p>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Go</button><button>Python (Atheris)</button><button>Rust (cargo-fuzz)</button></div>
+<div class="tab-panel">
+<pre><code class="language-go">// internal/nexacrypt/fuzz_test.go
+package nexacrypt_test
+
+import (
+	"bytes"
+	"testing"
+
+	"example.com/nexasphere/internal/nexacrypt"
+)
+
+func FuzzParseEnvelope(f *testing.F) {
+	good, err := nexacrypt.Seal(bytes.Repeat([]byte{0x42}, 32), []byte("ord-2026"), []byte("seed"), nil)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(good)                        // a valid v2 envelope
+	f.Add([]byte{'N', 'X', 0x01, 0x01, 0x03, 'k', 'i', 'd'}) // a v1-style header
+
+	f.Fuzz(func(t *testing.T, data []byte) {
+		env, err := nexacrypt.ParseEnvelope(data)
+		if err != nil {
+			return // rejecting is fine; panicking is not
+		}
+		// Property: anything we accept must re-encode to the same bytes.
+		if !bytes.Equal(env.Marshal(), data) {
+			t.Fatalf("parse/marshal mismatch for %x", data)
+		}
+	})
+}
+
+func FuzzVerifyES256(f *testing.F) {
+	f.Add(make([]byte, 64))
+	f.Add([]byte{0x05, 0x01})
+	f.Fuzz(func(t *testing.T, sig []byte) {
+		_ = nexacrypt.VerifyES256(carrierTestKey, []byte("payload"), sig) // must not panic
+	})
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-python"># fuzz/fuzz_envelope.py   (pip install atheris; run: python fuzz/fuzz_envelope.py -max_total_time=60)
+import sys
+import atheris
+
+with atheris.instrument_imports():
+    from nexacrypt.envelope_format import parse_envelope, EnvelopeFormatError
+
+
+def test_one_input(data: bytes) -&gt; None:
+    try:
+        env = parse_envelope(data)
+    except EnvelopeFormatError:
+        return                      # clean rejection is the expected outcome
+    if env.to_bytes() != data:      # accepted input must round-trip exactly
+        raise AssertionError("parse/serialise mismatch")
+
+
+atheris.Setup(sys.argv, test_one_input)
+atheris.Fuzz()</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">// fuzz/fuzz_targets/parse_envelope.rs
+// setup: cargo install cargo-fuzz; cargo fuzz init; run: cargo +nightly fuzz run parse_envelope -- -max_total_time=60
+#![no_main]
+use libfuzzer_sys::fuzz_target;
+use nexacrypt::envelope::Envelope;
+
+fuzz_target!(|data: &amp;[u8]| {
+    if let Ok(env) = Envelope::parse(data) {
+        assert_eq!(env.to_bytes(), data, "parse/serialise mismatch");
+    }
+});</code></pre>
+</div>
+</div>
+
+<p>Two details in those targets are worth copying. First, the targets catch the parser's own error type and nothing else, so a clean rejection passes and any other exception or panic is a finding. Second, each one checks a small property on the inputs it accepts (parse then serialise gives back the same bytes). A fuzzer that only looks for crashes is useful; a fuzzer that also checks a law is far more useful, because it finds logic bugs that do not crash.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Run a short fuzz smoke test (30 to 60 seconds per target) on every pull request that touches a parser, and a long run (hours) nightly with a persistent corpus. Commit crashing inputs as regression cases: Go replays everything under <code>testdata/fuzz/</code> on a plain <code>go test</code>. If your project is open source, Google's OSS-Fuzz will run your targets continuously for free; for internal code, ClusterFuzzLite runs the same idea inside your CI. Fuzz your own formats first: JWT and X.509 parsers in mainstream libraries are already fuzzed heavily, while your envelope parser has been fuzzed by nobody.</p>
+</div>
+
+<h2 id="constant-time">The bug no unit test sees: timing <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>One of Kabir's findings did not come from a test at all. It came from reading. In <code>partner-integration-svc</code>, the Python HMAC check for the older partners' webhooks ended like this:</p>
+
+<pre><code class="language-python">expected = hmac.new(secret, body, hashlib.sha256).hexdigest()
+if expected == request.headers["X-Nexa-Signature"]:   # BEFORE: early-exit comparison
+    process(body)</code></pre>
+
+<p>Python's <code>==</code> on strings stops at the first differing character. In principle, an attacker who can measure response times precisely can guess the correct tag one character at a time: a guess with the right first character takes a tiny bit longer to reject. Over a network the signal is small and noisy, and exploiting it is hard. "Hard" is not a property I would bet a payout endpoint on, and the fix costs nothing. Chapter 4 introduced constant-time comparison; this is where you check that it survived contact with the codebase.</p>
+
+<div class="tabs">
+<div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+<div class="tab-panel">
+<pre><code class="language-python">import hashlib
+import hmac
+
+
+def verify_partner_webhook(secret: bytes, timestamp: bytes, body: bytes, header_sig: str) -&gt; bool:
+    try:
+        received = bytes.fromhex(header_sig)
+    except ValueError:
+        return False
+    expected = hmac.new(secret, timestamp + b"." + body, hashlib.sha256).digest()
+    return hmac.compare_digest(expected, received)    # constant-time for equal lengths</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-go">func VerifyPartnerWebhook(secret, timestamp, body, received []byte) bool {
+	m := hmac.New(sha256.New, secret)
+	m.Write(timestamp)
+	m.Write([]byte("."))
+	m.Write(body)
+	return hmac.Equal(m.Sum(nil), received) // uses crypto/subtle internally
+}</code></pre>
+</div>
+<div class="tab-panel">
+<pre><code class="language-rust">use hmac::{Hmac, Mac};
+use sha2::Sha256;
+
+pub fn verify_partner_webhook(secret: &amp;[u8], timestamp: &amp;[u8], body: &amp;[u8], received: &amp;[u8]) -&gt; bool {
+    let mut mac = Hmac::&lt;Sha256&gt;::new_from_slice(secret).expect("HMAC accepts any key length");
+    mac.update(timestamp);
+    mac.update(b".");
+    mac.update(body);
+    mac.verify_slice(received).is_ok() // constant-time comparison inside the hmac crate
+}</code></pre>
+</div>
+</div>
+
+<p>(The timestamp is there so the receiver can reject stale webhooks; the freshness window check is omitted for brevity. Chapter 4 covered why the dot separator and a fixed field order matter.)</p>
+
+<p>How do you <em>test</em> for constant time? Mostly, you do not do it in unit tests, because timing in a shared CI runner is noise. You do three other things. You ban the pattern with a linter rule (next section), so <code>==</code> on a MAC never reaches review. You use the library's comparison function and treat any hand-written comparison loop as a review blocker. And for code that genuinely must be constant-time (inside a crypto library, or firmware for NexaLocker), you use statistical tools in the style of <b>dudect</b> (Reparaz, Balasch and Verbauwhede, 2017), which run the code on two classes of inputs many thousands of times and test whether the timing distributions differ, or taint-tracking tools that flag secret-dependent branches and memory accesses in the compiled binary. Compilers can turn careful constant-time source into branchy machine code, so the check has to look at what actually runs.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"Fixing" a timing leak by adding a random sleep. Random delays add noise that an attacker averages away with more samples. The comparison itself has to take the same time regardless of where the inputs differ.</p>
+</div>
+
+<h2 id="ci-gates">CI gates: making the ladder automatic <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Every test so far was written by hand during one review. That does not scale, and it does not survive the next deadline. The point of a review like #2187 is to leave behind <b>gates</b>: automated checks in the CI pipeline that block a merge when a crypto change breaks a rule, so the next reviewer starts from a higher floor. Diego, who owns the build platform, joined Kaveri after lunch with a laptop and the expression of someone about to be asked for more CI minutes.</p>
+
+<div class="layer-toggles" data-target="svg-b1c14-ci"><button data-layer="caught">What each gate caught in #2187</button><button data-layer="nightly" data-off>Nightly jobs</button></div>
+<figure class="fig" id="fig-14-5">
+  <svg id="svg-b1c14-ci" viewBox="0 0 960 430" role="img" aria-labelledby="t145">
+    <title id="t145">CI pipeline for nexacrypt changes with gates for static rules, unit and KAT tests, property tests, Wycheproof, fuzz smoke, review and merge</title>
+    <defs>
+      <marker id="b1c14-ci-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c14-ci-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect x="20" y="70" width="920" height="120" rx="12" class="d-zone"/>
+    <text x="40" y="92" class="d-label">Pull request pipeline (target: under 10 minutes)</text>
+    <rect x="40" y="110" width="100" height="56" rx="8" class="d-box" data-tip="A change under internal/nexacrypt or any file importing crypto packages triggers the crypto job."/>
+    <text x="90" y="136" text-anchor="middle" class="d-text">PR</text><text x="90" y="153" text-anchor="middle" class="d-small">#2187</text>
+    <rect x="160" y="110" width="120" height="56" rx="8" class="d-box i-sun" data-tip="Semgrep crypto rules, gosec, CodeQL: banned APIs, == on MACs, raw aes.NewCipher outside nexacrypt."/>
+    <text x="220" y="136" text-anchor="middle" class="d-text">Static rules</text><text x="220" y="153" text-anchor="middle" class="d-small">Semgrep, gosec</text>
+    <rect x="300" y="110" width="120" height="56" rx="8" class="d-box i-sky" data-tip="Unit, KAT and negative tests, with -race."/>
+    <text x="360" y="136" text-anchor="middle" class="d-text">KAT + negative</text><text x="360" y="153" text-anchor="middle" class="d-small">go test, pytest</text>
+    <rect x="440" y="110" width="120" height="56" rx="8" class="d-box i-leaf" data-tip="A few hundred cases per law on every PR."/>
+    <text x="500" y="136" text-anchor="middle" class="d-text">Properties</text><text x="500" y="153" text-anchor="middle" class="d-small">rapid, Hypothesis</text>
+    <rect x="580" y="110" width="120" height="56" rx="8" class="d-box i-coral" data-tip="Pinned Wycheproof checkout; all valid/invalid vectors for algorithms nexacrypt uses."/>
+    <text x="640" y="136" text-anchor="middle" class="d-text">Wycheproof</text><text x="640" y="153" text-anchor="middle" class="d-small">pinned vectors</text>
+    <rect x="720" y="110" width="100" height="56" rx="8" class="d-box i-rose" data-tip="60 seconds per fuzz target on PRs that touch a parser."/>
+    <text x="770" y="136" text-anchor="middle" class="d-text">Fuzz</text><text x="770" y="153" text-anchor="middle" class="d-small">60 s smoke</text>
+    <rect x="840" y="110" width="90" height="56" rx="8" class="d-box i-violet" data-tip="CODEOWNERS: one crypto reviewer must approve changes under internal/nexacrypt."/>
+    <text x="885" y="136" text-anchor="middle" class="d-text">Review</text><text x="885" y="153" text-anchor="middle" class="d-small">CODEOWNERS</text>
+    <path d="M140 138 H156" class="d-flow" marker-end="url(#b1c14-ci-arr)"/>
+    <path d="M280 138 H296" class="d-flow" marker-end="url(#b1c14-ci-arr)"/>
+    <path d="M420 138 H436" class="d-flow" marker-end="url(#b1c14-ci-arr)"/>
+    <path d="M560 138 H576" class="d-flow" marker-end="url(#b1c14-ci-arr)"/>
+    <path d="M700 138 H716" class="d-flow" marker-end="url(#b1c14-ci-arr)"/>
+    <path d="M820 138 H836" class="d-flow" marker-end="url(#b1c14-ci-arr)"/>
+    <text x="480" y="40" text-anchor="middle" class="d-label">Any red gate blocks the merge; exceptions need a written, expiring waiver</text>
+    <g class="layer" data-layer="caught">
+      <path d="M220 170 V228" class="d-attack" marker-end="url(#b1c14-ci-atk)"/>
+      <rect x="150" y="232" width="140" height="44" rx="6" class="d-box bad"/>
+      <text x="220" y="251" text-anchor="middle" class="d-attack-text">== on HMAC</text><text x="220" y="267" text-anchor="middle" class="d-small">partner webhook</text>
+      <path d="M360 170 V228" class="d-attack" marker-end="url(#b1c14-ci-atk)"/>
+      <rect x="300" y="232" width="120" height="44" rx="6" class="d-box bad"/>
+      <text x="360" y="251" text-anchor="middle" class="d-attack-text">2 error texts</text><text x="360" y="267" text-anchor="middle" class="d-small">oracle</text>
+      <path d="M500 170 V228" class="d-attack" marker-end="url(#b1c14-ci-atk)"/>
+      <rect x="440" y="232" width="120" height="44" rx="6" class="d-box bad"/>
+      <text x="500" y="251" text-anchor="middle" class="d-attack-text">context unbound</text><text x="500" y="267" text-anchor="middle" class="d-small">short-ctx branch</text>
+      <path d="M640 170 V228" class="d-attack" marker-end="url(#b1c14-ci-atk)"/>
+      <rect x="580" y="232" width="120" height="44" rx="6" class="d-box bad"/>
+      <text x="640" y="251" text-anchor="middle" class="d-attack-text">malleable ES256</text><text x="640" y="267" text-anchor="middle" class="d-small">padding tolerance</text>
+      <path d="M770 170 V228" class="d-attack" marker-end="url(#b1c14-ci-atk)"/>
+      <rect x="715" y="232" width="110" height="44" rx="6" class="d-box bad"/>
+      <text x="770" y="251" text-anchor="middle" class="d-attack-text">6-byte panic</text><text x="770" y="267" text-anchor="middle" class="d-small">v1 parser</text>
+      <path d="M885 170 V228" class="d-attack" marker-end="url(#b1c14-ci-atk)"/>
+      <rect x="840" y="232" width="95" height="44" rx="6" class="d-box bad"/>
+      <text x="887" y="251" text-anchor="middle" class="d-attack-text">debug log</text><text x="887" y="267" text-anchor="middle" class="d-small">plaintext</text>
+    </g>
+    <g class="layer" data-layer="nightly">
+      <rect x="20" y="310" width="920" height="100" rx="12" class="d-zone"/>
+      <text x="40" y="332" class="d-label">Nightly (main branch)</text>
+      <rect x="60" y="346" width="190" height="48" rx="8" class="d-box i-rose" data-tip="Hours per target, persistent corpus, crashes filed automatically."/>
+      <text x="155" y="375" text-anchor="middle" class="d-text">Long fuzz runs</text>
+      <rect x="270" y="346" width="190" height="48" rx="8" class="d-box i-leaf" data-tip="10,000+ cases per law."/>
+      <text x="365" y="375" text-anchor="middle" class="d-text">Big property runs</text>
+      <rect x="480" y="346" width="200" height="48" rx="8" class="d-box i-sky" data-tip="Changes the code on purpose and checks that some test fails."/>
+      <text x="580" y="375" text-anchor="middle" class="d-text">Mutation testing</text>
+      <rect x="700" y="346" width="220" height="48" rx="8" class="d-box i-sand" data-tip="Seal and open through the real staging NexaKMS, not a mock."/>
+      <text x="810" y="375" text-anchor="middle" class="d-text">Staging NexaKMS path</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.5</span> The nexacrypt CI gates. Toggle the layers to see which gate would now catch each #2187 defect, and which slower jobs run nightly.</figcaption>
+</figure>
+<p class="fig-discussion">Two things to notice. First, the gates are ordered by cost: static rules take seconds and catch the cheapest mistakes, so they run first and fail fast. Second, the right-most gate is still a person. The debug log that printed decrypted order payloads (<code>log.Debug("opened envelope", "plaintext", string(pt))</code>) is perfectly legal Go and passed every automated check; Kabir found it by reading. Afterwards Diego added a test that runs the envelope code with a capturing logger and asserts that a marker plaintext never appears in the output, which turned a review finding into a gate. That is the general pattern: every human finding should ask "can a machine catch this next time?"</p>
+
+<h3 id="semgrep" class="toc">Static rules for your own codebase</h3>
+
+<p>General-purpose linters already know about MD5, <code>math/rand</code> and ECB. What they do not know is <em>your</em> rules: that raw AES calls belong only inside <code>internal/nexacrypt</code>, that partner webhooks must use <code>hmac.compare_digest</code>. Semgrep makes those rules cheap to write.</p>
+
+<pre><code class="language-yaml"># .semgrep/crypto.yml
+rules:
+  - id: nexa-mac-compared-with-eq
+    languages: [python]
+    severity: ERROR
+    message: Compare MACs with hmac.compare_digest, never ==
+    pattern-either:
+      - pattern: hmac.new(...).hexdigest() == $X
+      - pattern: $X == hmac.new(...).hexdigest()
+      - pattern: hmac.new(...).digest() == $X
+      - pattern: $X == hmac.new(...).digest()
+
+  - id: nexa-raw-aes-outside-nexacrypt
+    languages: [go]
+    severity: ERROR
+    message: Use internal/nexacrypt; raw AES belongs only in the wrapper
+    pattern-either:
+      - pattern: aes.NewCipher(...)
+      - pattern: cipher.NewGCM(...)
+    paths:
+      exclude:
+        - "internal/nexacrypt/**"
+
+  - id: nexa-insecure-random-for-tokens
+    languages: [go]
+    severity: ERROR
+    message: math/rand is not a CSPRNG; use crypto/rand
+    pattern-either:
+      - pattern: rand.Intn(...)
+      - pattern: rand.Read(...)
+    paths:
+      include:
+        - "internal/**/token*.go"</code></pre>
+
+<p>Pattern rules have blind spots. The first rule misses a comparison where the digest was stored in a variable two lines earlier, unless you add a dataflow version of it. The third rule is crude because both <code>math/rand</code> and <code>crypto/rand</code> export <code>Read</code>; a real rule checks the import path. Treat static rules as a net with holes, never as proof, and keep a human gate behind them.</p>
+
+<h3 id="ci-yaml" class="toc">Wiring it together</h3>
+
+<pre><code class="language-yaml"># .github/workflows/nexacrypt-gates.yml   (excerpt)
+name: nexacrypt-gates
+on:
+  pull_request:
+    paths: ["internal/nexacrypt/**", "services/**/crypto/**", ".semgrep/**"]
+permissions:
+  contents: read
+jobs:
+  crypto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@&lt;full-commit-sha&gt;      # pin actions by SHA, not by tag
+      - uses: actions/setup-go@&lt;full-commit-sha&gt;
+        with:
+          go-version: "1.25.x"
+      - name: Static rules
+        run: semgrep scan --config .semgrep/crypto.yml --error
+      - name: Unit, KAT, negative and property tests
+        run: go test ./internal/nexacrypt/... -race -count=1
+      - name: Wycheproof (pinned vectors in testdata/)
+        run: go test ./internal/nexacrypt/... -run Wycheproof -count=1
+      - name: Fuzz smoke
+        run: |
+          go test ./internal/nexacrypt -run='^$' -fuzz='^FuzzParseEnvelope$' -fuzztime=60s
+          go test ./internal/nexacrypt -run='^$' -fuzz='^FuzzVerifyES256$' -fuzztime=60s</code></pre>
+
+<p>Note that <code>go test -fuzz</code> runs one target in one package at a time, hence two lines. Pin the Wycheproof vectors to a specific commit and copy the files you need into <code>testdata/</code>; a test suite whose inputs change underneath it is a flaky test suite. And keep the PR pipeline under ten minutes. A crypto gate that makes every build slow will be disabled "temporarily" by somebody under pressure, and temporary has a way of lasting a year.</p>
+
+<h2 id="review">Leading a crypto code review <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Tests catch what someone thought to test. Review catches what nobody thought of: the wrong design, the missing threat, the debug line. Kabir had sat in on a dozen reviews with Priya by now. This was the first one he ran, and Priya's only contribution, he noticed later, was refilling the tea.</p>
+
+<p>A good crypto review starts away from the diff. Priya's habit, which Kabir copied onto the whiteboard, is to ask five questions before reading a single line of code.</p>
+
+<figure class="fig art" id="fig-14-6">
+  <svg viewBox="0 0 760 330" role="img" aria-labelledby="t146">
+    <title id="t146">Kabir at a whiteboard listing five review questions while Priya holds a cup of tea</title>
+    <rect x="20" y="20" width="460" height="290" rx="14" class="i-paper"/>
+    <rect x="20" y="20" width="460" height="290" rx="14" class="i-line"/>
+    <text x="250" y="56" text-anchor="middle" class="i-text lg">Before the diff: five questions</text>
+    <circle cx="52" cy="92" r="13" class="i-sun"/><text x="52" y="97" text-anchor="middle" class="i-text sm">1</text>
+    <text x="76" y="97" class="i-text">Who holds the key, and where does it live?</text>
+    <circle cx="52" cy="136" r="13" class="i-coral"/><text x="52" y="141" text-anchor="middle" class="i-text sm">2</text>
+    <text x="76" y="141" class="i-text">What happens if that key leaks?</text>
+    <circle cx="52" cy="180" r="13" class="i-mint"/><text x="52" y="185" text-anchor="middle" class="i-text sm">3</text>
+    <text x="76" y="185" class="i-text">How do we rotate it, and have we tried?</text>
+    <circle cx="52" cy="224" r="13" class="i-sky"/><text x="52" y="229" text-anchor="middle" class="i-text sm">4</text>
+    <text x="76" y="229" class="i-text">What does the verifier check besides the tag?</text>
+    <circle cx="52" cy="268" r="13" class="i-violet"/><text x="52" y="273" text-anchor="middle" class="i-text sm">5</text>
+    <text x="76" y="273" class="i-text">What do the errors and logs reveal?</text>
+    <!-- Kabir -->
+    <circle cx="560" cy="120" r="30" class="i-sand"/><circle cx="560" cy="120" r="30" class="i-line"/>
+    <path d="M532 108 q28 -30 56 0" class="i-line"/>
+    <rect x="525" y="155" width="70" height="100" rx="20" class="i-leaf"/><rect x="525" y="155" width="70" height="100" rx="20" class="i-line"/>
+    <path d="M528 175 L470 140" class="i-line"/>
+    <rect x="460" y="130" width="14" height="22" rx="3" class="i-rose" transform="rotate(-30 467 141)"/>
+    <text x="560" y="280" text-anchor="middle" class="i-text sm">Kabir</text>
+    <!-- Priya -->
+    <circle cx="680" cy="130" r="28" class="i-sand"/><circle cx="680" cy="130" r="28" class="i-line"/>
+    <path d="M652 126 q28 -40 56 0 v20" class="i-line"/>
+    <rect x="648" y="162" width="64" height="94" rx="20" class="i-violet"/><rect x="648" y="162" width="64" height="94" rx="20" class="i-line"/>
+    <rect x="626" y="190" width="26" height="28" rx="5" class="i-paper"/><rect x="626" y="190" width="26" height="28" rx="5" class="i-line"/>
+    <path d="M626 198 q-10 6 0 12" class="i-line thin"/>
+    <path d="M634 184 q4 -8 0 -14 M642 184 q4 -8 0 -14" class="i-line thin"/>
+    <text x="680" y="280" text-anchor="middle" class="i-text sm">Priya (tea)</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.6</span> Five questions before the diff. Priya's review opener, now in Kabir's handwriting, on the Kaveri whiteboard.</figcaption>
+</figure>
+<p class="fig-discussion">These questions come straight from the threat-modelling habit of Chapter 2, compressed to fit on a whiteboard. Notice that none of them mentions an algorithm. By Chapter 14 the algorithm is usually the least likely thing to be wrong; you chose AES-GCM and Ed25519 from a short approved list in Chapter 13. What goes wrong is custody (questions 1 to 3), verification (question 4) and leakage (question 5). For #2187, question 4 led straight to the ES256 decoder and question 5 led to both the debug log and the two different error strings.</p>
+
+<h3 id="review-steps" class="toc">The review, step by step</h3>
+
+<div class="tabs stepper">
+<div class="tab-buttons"><button>Read the design</button><button>Map the keys</button><button>Read the tests first</button><button>Run the gates</button><button>Write the comments</button><button>Close the loop</button></div>
+<div class="tab-panel">
+<p><b>Read the design note, not the code.</b> What is being protected, from whom, and for how long? For #2187: order-link tokens (confidential, integrity-protected, valid 30 days), and inbound carrier webhooks (authentic, fresh, processed once). If the PR has no design note, the first review comment asks for one, and that is a perfectly good review.</p>
+</div>
+<div class="tab-panel">
+<p><b>Draw the keys.</b> For every key: where it is generated, where it is stored, who can use it, how it is identified, how it rotates. Kabir drew three boxes: the envelope key (NexaKMS, key id in the header), the partner HMAC secrets (Vault, per partner), and the carrier's ECDSA public key (pinned in config, fetched from the carrier's published JWKS, rotation untested). That last note became a follow-up ticket.</p>
+</div>
+<div class="tab-panel">
+<p><b>Read the tests before the implementation.</b> The tests tell you what the author believed the code must do. Missing tests tell you what nobody checked. #2187 had 41 tests, all round trips. No KATs, no negative tests, no fuzz targets. That list is itself the most useful review comment you can write.</p>
+</div>
+<div class="tab-panel">
+<p><b>Run the ladder against the PR.</b> Add the KATs, negative tests, property laws, Wycheproof run and fuzz target on a branch of the PR. Here is where the context bug, the malleable decoder and the parser panic surfaced, each with a reproducible failing test attached.</p>
+</div>
+<div class="tab-panel">
+<p><b>Write comments that a tired person can act on.</b> Each one states the problem, the consequence, the fix, and links a failing test. Label severity honestly: blocker, should-fix, nit. Never write "this looks insecure" with nothing else. Examples follow below the stepper.</p>
+</div>
+<div class="tab-panel">
+<p><b>Close the loop.</b> Every finding gets either a fix with its test, a ticket with an owner and a date, or a written waiver signed by someone allowed to accept the risk. Then ask the question from Figure 14.5: could a gate catch this next time? Two of the six #2187 findings became new automated rules.</p>
+</div>
+</div>
+
+<h3 id="review-comments" class="toc">What a useful review comment looks like</h3>
+
+<p>Here are three of Kabir's comments on #2187, lightly trimmed. Read them for shape, not for content.</p>
+
+<pre><code class="language-text">[BLOCKER] envelope.go:88  Context is not authenticated when len(ctx) &lt; 16.
+Impact: an order-link token can be opened under any short context, e.g. reused
+as a refund token (both contexts are under 16 bytes today).
+Fix: always pass header||ctx as AAD; delete the short-context branch in Seal and Open.
+Test: TestEnvelopeLaws fails on main with c1=[] c2=[0x00] (seed in CI log).
+
+[BLOCKER] partner/es256.go:31  Signature decoding tolerates padding and panics on
+short input. Impact: unauthenticated request crashes the handler (tc 121 etc.);
+malleable signatures bypass the replay cache (CryptoRange repro by Lena, ticket SEC-4471).
+Fix: require len(sig) == 64; key the replay cache on event id + message hash.
+Test: TestWycheproofES256, FuzzVerifyES256.
+
+[SHOULD-FIX] envelope.py:41  Unknown kid raises KeyError; every other failure
+raises DecryptError. Impact: distinguishable errors give an attacker a free oracle
+on header parsing and on which key ids exist.
+Fix: catch the lookup failure and raise DecryptError("decryption failed") on every path.
+Test: test_all_failures_look_the_same.</code></pre>
+
+<p>Every comment names a file and line, the consequence in NexaSphere terms, the fix, and a test that proves it. Marcus fixed all three in under an hour, partly because there was nothing to argue about. Arguments in code review usually come from comments that state an opinion without a consequence.</p>
+
+<h3 id="checklist" class="toc">The NexaSphere crypto review checklist</h3>
+
+<p>The author's course notes carry a 46-item checklist; the version below is the condensed one Kabir kept at his desk, grouped the way you meet problems in a diff. Tick items as you review; your ticks are saved in this browser.</p>
+
+<div class="checklist-meter"><div class="m"><i></i></div></div>
+<ul class="checklist" data-key="b1-ch14-review">
+  <li><label><input type="checkbox"> Encryption is AEAD (AES-GCM, ChaCha20-Poly1305, XChaCha20-Poly1305) through the approved wrapper; no ECB, no unauthenticated CBC or CTR.</label></li>
+  <li><label><input type="checkbox"> No MD5, SHA-1, DES, 3DES or RC4 outside a documented legacy shim; RSA is at least 2048 bits (3072 for new long-lived keys) with OAEP or PSS.</label></li>
+  <li><label><input type="checkbox"> Keys, nonces, salts and tokens come from the OS CSPRNG; no <code>math/rand</code>, <code>random</code>, or time seeds anywhere near security.</label></li>
+  <li><label><input type="checkbox"> Nonces are unique per key; random 96-bit GCM nonces stay within 2<sup>32</sup> messages per key (NIST SP 800-38D), or the design uses XChaCha20 or counters.</label></li>
+  <li><label><input type="checkbox"> Every ciphertext and token carries a version and key id, and both are authenticated (in the AAD or the signed header).</label></li>
+  <li><label><input type="checkbox"> Associated data comes from the trusted caller, never from the envelope being opened.</label></li>
+  <li><label><input type="checkbox"> Signatures and MACs are verified before the data is used; the verifier pins the algorithm and key, not the message.</label></li>
+  <li><label><input type="checkbox"> Signature and token decoding is strict (exact lengths, canonical encodings); signature bytes are never used as unique identifiers.</label></li>
+  <li><label><input type="checkbox"> All secret comparisons are constant-time library calls.</label></li>
+  <li><label><input type="checkbox"> Every decrypt or verify failure returns one generic error; logs contain no keys, tokens, or plaintext, with a test that proves it.</label></li>
+  <li><label><input type="checkbox"> Parsers bounds-check every length field and have a fuzz target.</label></li>
+  <li><label><input type="checkbox"> Wrappers have KATs from a cited standard, negative tests, and property tests for round trip, integrity and context binding.</label></li>
+  <li><label><input type="checkbox"> Long-term keys live in NexaKMS, Vault or an HSM; code holds handles; rotation is documented and has been rehearsed.</label></li>
+  <li><label><input type="checkbox"> TLS verification and hostname checks are on; no <code>InsecureSkipVerify</code> or <code>verify=False</code>.</label></li>
+  <li><label><input type="checkbox"> Dependencies are pinned, the crypto library version is current, and the change has a crypto inventory entry (algorithm, library, owner, rotation).</label></li>
+</ul>
+
+<div class="callout author"><span class="ct">Author's note</span>
+<p>A checklist is a floor, not a ceiling. Its job is to stop you forgetting the obvious when you are tired, so your attention is free for the thing the checklist does not cover. In every serious crypto bug I have reviewed, the root cause was on a checklist somewhere, and the reviewer had either not used one or had ticked the box without looking.</p>
+</div>
+
+<h2 id="expert-limits">What tests cannot prove <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>By three o'clock #2187 had 112 tests instead of 41, and Kabir approved it, as promised. Priya asked him one more question before he left the room: "How do you know your new tests would fail if the code were wrong?" It is the right question, and it has a practical answer.</p>
+
+<p><b>Mutation testing</b> changes your code on purpose (deletes a line, flips a comparison, replaces an argument with <code>nil</code>) and reruns the tests. If no test fails, the mutant "survived", and you have found a line your tests do not really check. The #2187 context bug is exactly the mutant "replace <code>aad</code> with <code>nil</code>", and on the original 41 tests it would have survived. Tools exist for each language: mutmut for Python, cargo-mutants for Rust, and several community tools for Go. Mutation runs are slow, so they belong in the nightly job, pointed at the wrapper package only. A wrapper with 93% line coverage and a 40% mutation score is a wrapper with a lot of untested lines.</p>
+
+<p>Beyond that, the ladder runs out. Testing shows the presence of bugs, never their absence, and a few classes of property are out of its reach:</p>
+
+<ul>
+  <li><b>Side channels</b> beyond simple timing (cache access patterns, power, electromagnetic leakage on NexaLocker hardware) need specialist measurement, not unit tests.</li>
+  <li><b>Mathematical correctness</b> of the primitives themselves is the job of the library and, increasingly, of formal methods. Projects such as HACL* and fiat-crypto generate verified implementations of field arithmetic and primitives, and their code now ships in mainstream software: fiat-crypto output is part of Go's standard library elliptic-curve code, and CPython has used HACL* for its built-in hash implementations since 3.12. This is a large part of why "use the standard library" is good advice.</li>
+  <li><b>Protocol design</b> flaws (a missing transcript binding, a downgrade path) are found by protocol analysis tools such as Tamarin or ProVerif, and by people who have seen the attack before. TLS 1.3 was analysed this way before RFC 8446 was published.</li>
+  <li><b>Compliance validation</b> is a separate track. A FIPS 140-3 module's algorithms are validated through NIST's ACVP programme by an accredited lab; your KATs do not make a module validated, and a validated module does not make your wrapper correct. Chapter 13 covered where that line falls.</li>
+</ul>
+
+<div class="expert"><span class="bt">Expert corner: what senior reviewers look for</span>
+<p>When I review a crypto wrapper I read in a fixed order: the error paths first (what is returned, what is logged, whether failures are uniform), then the parsing of untrusted bytes (lengths, offsets, version handling), then the construction of AAD and signed data (is every field included, is the encoding unambiguous, does anything come from the attacker), and only then the happy path. Bugs cluster in the order I just listed. Happy paths get exercised by every user on every request; error paths get exercised by attackers.</p>
+</div>
+
+<h2 id="lab">Lab LAB-B1-14: Break the green build <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p><b>Goal.</b> Take a deliberately flawed copy of <code>nexacrypt</code> whose 41 round-trip tests all pass, and climb the test ladder until every planted defect is caught by a failing test. Then fix the code until the ladder is green again, and add one CI gate.</p>
+
+<p><b>Type.</b> Audit and Build. <b>Languages.</b> Go (required), plus Python or Rust (choose one). <b>Environment.</b> The practice environment from Appendix C: Go 1.25+, Python 3.12+ with <code>cryptography</code>, <code>hypothesis</code> and <code>atheris</code>, or Rust stable with <code>proptest</code> and <code>cargo-fuzz</code> (nightly toolchain for fuzzing). The replay demonstration in step 6 runs only inside the CryptoRange-lite container.</p>
+
+<div class="checklist-meter"><div class="m"><i></i></div></div>
+<ul class="checklist" data-key="b1-ch14-lab">
+  <li><label><input type="checkbox"> Clone the lab repository, run the existing suite, and confirm 41 passing tests and the coverage figure. Write down that number; you will laugh at it later.</label></li>
+  <li><label><input type="checkbox"> Add RFC 4231 KATs for <code>WebhookTag</code> and an RFC 5869 KAT for the HKDF helper. One of them fails. Find out why (hint: look at the order of <code>salt</code> and <code>info</code>).</label></li>
+  <li><label><input type="checkbox"> Add the negative tests from this chapter: flip every byte, truncate at six lengths, wrong key, wrong context, uniform errors. Record which ones fail.</label></li>
+  <li><label><input type="checkbox"> Add property tests for round trip, context binding, integrity and freshness. Note the shrunk counterexample for each failure.</label></li>
+  <li><label><input type="checkbox"> Copy the pinned Wycheproof files for AES-GCM and ECDSA P-256 (P1363) into <code>testdata/</code> and run them against <code>aead_open</code> and <code>VerifyES256</code>. List the failing <code>tcId</code>s and their flags.</label></li>
+  <li><label><input type="checkbox"> In CryptoRange-lite only: replay a captured lab webhook with a padded signature against the lab replica and observe the duplicate payout log line. Then apply the strict decoder and the event-id replay key, and confirm the replay is refused.</label></li>
+  <li><label><input type="checkbox"> Write a fuzz target for <code>ParseEnvelope</code>, run it for 60 seconds, commit the crashing input under <code>testdata/fuzz/</code>, and fix the parser.</label></li>
+  <li><label><input type="checkbox"> Add one Semgrep rule that would have caught one of the defects, and wire the whole ladder into a CI workflow that finishes in under ten minutes.</label></li>
+  <li><label><input type="checkbox"> Write three review comments in the blocker / should-fix format, each with a linked failing test.</label></li>
+</ul>
+
+<p><b>Expected output.</b> Before your fixes, a run of the full suite should look roughly like this (names and counts depend on what you wrote):</p>
+
+<pre><code class="language-text">--- FAIL: TestHKDFRFC5869Case1            (wrong salt/info order)
+--- FAIL: TestEnvelopeLaws                (context binding: c1=[] c2=[0x00])
+--- FAIL: TestWycheproofES256             (tc 121..151 SignatureSize: panic; r + 2**256: accepted)
+--- FAIL: FuzzParseEnvelope/5c1e0a9b...   (slice bounds out of range)
+FAIL    example.com/nexasphere/internal/nexacrypt
+tests/test_envelope_negative.py::test_all_failures_look_the_same FAILED</code></pre>
+
+<p>After your fixes: everything green, a mutation score you can explain, and a CI run under ten minutes.</p>
+
+<p><b>Stretch goals.</b> Build a cross-language golden file and make the Python and Go implementations open each other's envelopes. Run mutmut or cargo-mutants on the wrapper and kill every surviving mutant that touches AAD construction. Add the capturing-logger test that proves no plaintext reaches the logs.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-14</span><span class="title">Mandatory test ladder and review gates for cryptographic code</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>Crypto changes at NexaSphere were merged on the strength of round-trip tests and line coverage. Review #2187 found six defects (one unauthenticated context, one malleable and crashable signature decoder, one parser panic, one non-constant-time MAC check, distinguishable errors, plaintext in debug logs) behind 41 passing tests and 93% coverage.</dd>
+    <dt>Requirements</dt><dd><ul><li>Every wrapper around a primitive has an external oracle (KAT or Wycheproof).</li><li>Every decrypt and verify path has negative tests and uniform errors.</li><li>Every parser of untrusted bytes is fuzzed.</li><li>The PR pipeline stays under ten minutes.</li></ul></dd>
+    <dt>Threat model</dt><dd>Attackers control envelope bytes, tokens, webhook bodies and signatures; they can replay, truncate, pad and flip bits, and can measure error responses and coarse timing. Insiders under deadline pressure may weaken tests or skip review.</dd>
+    <dt>Options considered</dt><dd><ul><li>A: Rely on library correctness and code review only.</li><li>B: Manual security testing before each release.</li><li>C: An automated test ladder in CI plus a required crypto reviewer via CODEOWNERS.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>A misses wrapper bugs entirely, which is where all six #2187 defects lived. B finds bugs late and does not prevent regressions. C costs CI minutes and initial effort, and static rules give false positives; it is the only option that keeps fixes fixed.</dd>
+    <dt>Chosen architecture</dt><dd>Option C. Gates in cost order: Semgrep crypto rules, unit + KAT + negative, property laws, pinned Wycheproof, 60-second fuzz smoke, crypto CODEOWNERS approval. Nightly: long fuzz with persistent corpus, large property runs, mutation testing on <code>internal/nexacrypt</code>, staging NexaKMS path.</dd>
+    <dt>Implementation approach</dt><dd>Lab LAB-B1-14 code becomes the template. Wycheproof vectors are vendored at a pinned commit. Crashing fuzz inputs are committed as regression cases. Waivers expire after 90 days and are tracked by the AppSec team.</dd>
+    <dt>Validation criteria</dt><dd>All six #2187 defects, reintroduced one at a time on a branch, each fail at least one gate. PR pipeline p95 under ten minutes. Mutation score on AAD-construction and decode functions at 100%.</dd>
+  </dl>
+  <p class="small muted">Lifecycle stages: <span class="lc processing">Processing</span> <span class="lc transmission">Transmission</span> <span class="lc storage">Storage</span> · Author: Kabir Sethi, reviewed by Priya Raman · Approved by Grace Liu</p>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>A round-trip test uses your own code as the oracle, so it agrees with your bugs. High coverage on round-trip tests means very little.</li>
+  <li>KATs import truth from a standard; cite the RFC section next to every vector, and use RFC 4231 (not RFC 2202) for HMAC-SHA-256.</li>
+  <li>The most valuable crypto tests expect refusal: flipped bytes, truncation, wrong key, wrong context, all producing one identical error.</li>
+  <li>Property tests turn security requirements into laws; context binding is the law most often broken in real wrappers.</li>
+  <li>Wycheproof encodes years of attacks; plug it into the lowest layer of your code that still takes raw parameters, and never fail the build on "acceptable".</li>
+  <li>Strict decoding is the fix for most signature-handling bugs, and ECDSA signature bytes are never a unique identifier.</li>
+  <li>Fuzz every parser you own, check a law inside the fuzz target, and turn every crash into a committed regression input.</li>
+  <li>Constant-time is enforced by library calls, lint rules and review, not by unit tests on a noisy CI runner.</li>
+  <li>Review starts with keys, verification and leakage, and every human finding should end with the question "could a gate catch this next time?"</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="c">
+    <p class="q">#2187 had 41 passing tests and 93% coverage. Why did that not reveal the context-binding bug?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Coverage tools do not instrument cryptographic code.</button>
+      <button class="opt" data-opt="b">AES-GCM does not support associated data in Go.</button>
+      <button class="opt" data-opt="c">Seal and Open made the same mistake, and every test only checked that they agreed with each other.</button>
+      <button class="opt" data-opt="d">The tests used a fixed key.</button>
+    </div>
+    <p class="explain">Round-trip tests use the code under test as their own oracle. When both halves skip the AAD in the same way, the round trip still succeeds. Only a test expecting refusal under a different context exposes it.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">Where should you look for HMAC-SHA-256 known-answer vectors?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">RFC 2202</button>
+      <button class="opt" data-opt="b">RFC 4231</button>
+      <button class="opt" data-opt="c">RFC 8032</button>
+      <button class="opt" data-opt="d">RFC 8446</button>
+    </div>
+    <p class="explain">RFC 4231 provides HMAC-SHA-224/256/384/512 test cases. RFC 2202 covers only HMAC-MD5 and HMAC-SHA-1; RFC 8032 is EdDSA; RFC 8446 is TLS 1.3.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">A Wycheproof test has <code>"result": "acceptable"</code>. What should your harness do?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Fail the build if your code accepts it.</button>
+      <button class="opt" data-opt="b">Fail the build if your code rejects it.</button>
+      <button class="opt" data-opt="c">Delete the vector from your copy.</button>
+      <button class="opt" data-opt="d">Allow either outcome, but record what your code does and decide consciously.</button>
+    </div>
+    <p class="explain">"Acceptable" marks inputs where either behaviour is defensible, often legacy encodings. Treat them as information, not as failures.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">Why did the malleable ES256 decoder allow a duplicate payout even though no signature was forged?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The replay cache was keyed on signature bytes, and padded signatures produced new bytes that still verified.</button>
+      <button class="opt" data-opt="b">ECDSA P-256 is broken.</button>
+      <button class="opt" data-opt="c">The carrier's private key had leaked.</button>
+      <button class="opt" data-opt="d">Go's ecdsa.Verify does not check r and s ranges.</button>
+    </div>
+    <p class="explain">The verdict was correct; the identity was wrong. Deduplicate on the event (id plus message hash), require exactly 64-byte signatures, and remember that (r, n − s) is also valid for any ECDSA signature.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">Which of these is the best way to keep MAC comparisons constant-time across a large codebase?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">A unit test that measures comparison time in CI.</button>
+      <button class="opt" data-opt="b">Adding a random sleep after every failed comparison.</button>
+      <button class="opt" data-opt="c">Library calls such as hmac.compare_digest or hmac.Equal, plus a lint rule that bans == on MACs, plus review.</button>
+      <button class="opt" data-opt="d">Comparing Base64 strings instead of raw bytes.</button>
+    </div>
+    <p class="explain">CI timing is too noisy to test reliably and random delays are averaged away. Enforce the safe call with tooling and review; use dudect-style statistical testing only for code that must itself be constant-time.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">A fuzz target for ParseEnvelope catches the parser's own error type and returns. What else should it ideally check?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">That the function took less than one millisecond.</button>
+      <button class="opt" data-opt="b">A law on accepted inputs, such as "parse then serialise returns the same bytes".</button>
+      <button class="opt" data-opt="c">That the input decrypts successfully.</button>
+      <button class="opt" data-opt="d">Nothing; crash detection is all fuzzing can do.</button>
+    </div>
+    <p class="explain">Crash-only fuzzing finds memory and panic bugs. Adding a property lets the fuzzer find logic bugs too, such as two different byte strings that parse to the same envelope.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">Mutation testing reports that the mutant "replace aad with nil in Seal" survived. What does that tell you?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">AES-GCM ignores associated data.</button>
+      <button class="opt" data-opt="b">The mutation tool is broken.</button>
+      <button class="opt" data-opt="c">Line coverage of Seal is below 100%.</button>
+      <button class="opt" data-opt="d">No test checks that associated data is actually authenticated; add a wrong-context negative or property test.</button>
+    </div>
+    <p class="explain">A surviving mutant means the line ran but no test noticed its behaviour changing. That is exactly the gap that hid the #2187 context bug.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">Test oracle</div><div class="back">The source of truth that tells a test what the correct result is. Crypto tests need an oracle outside your own code.</div></div>
+  <div class="flashcard"><div class="front">Known-answer test (KAT)</div><div class="back">Feed a primitive a published input and compare the output byte for byte with the published answer (RFC or NIST CAVP).</div></div>
+  <div class="flashcard"><div class="front">Negative test</div><div class="back">A test that passes only if the code refuses the input: tampered, truncated, wrong key, wrong context.</div></div>
+  <div class="flashcard"><div class="front">Property-based test</div><div class="back">States a law for all inputs; the framework generates many inputs and shrinks any failure to a minimal example.</div></div>
+  <div class="flashcard"><div class="front">Project Wycheproof</div><div class="back">Curated JSON test vectors encoding known attacks and edge cases, with results valid, invalid or acceptable.</div></div>
+  <div class="flashcard"><div class="front">Signature malleability</div><div class="back">Different signature bytes that verify for the same message. Harmless for authenticity, dangerous if bytes are used as identifiers.</div></div>
+  <div class="flashcard"><div class="front">Coverage-guided fuzzing</div><div class="back">Mutates inputs and keeps those that reach new code, learning a format's structure; crashes become regression tests.</div></div>
+  <div class="flashcard"><div class="front">Mutation testing</div><div class="back">Deliberately breaks code and checks a test fails; surviving mutants reveal lines that run but are not really tested.</div></div>
+</div>
+
+<h2 id="closing">Epilogue: the glass lantern</h2>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday 16:30 · CISO's office, 7th floor">
+  <p>Grace Liu's office had one chair too few, so Kabir presented standing up, which helped. He had four slides. The first showed 41 green ticks. The second showed the same PR with 112 tests, six of them red on the original code, each labelled with the defect it caught. The third was Figure 14.5 with the "caught" layer switched on. The fourth was one sentence: <em>Every finding is now a gate.</em></p>
+  <p>Grace read the CADR on paper, which Kabir took as a good sign, and asked two questions. How much did the gates add to build time? (Six minutes forty, measured.) And would the same ladder have caught the AES-ECB order tokens from his first week? Kabir had thought about that on the way up the stairs. "The Semgrep rule would have. And the negative test that swaps blocks between two tokens would have failed on the first run." Grace nodded, signed the CADR, and wrote <em>roll out to all services Q1</em> in the margin.</p>
+  <p>Priya, leaning on the doorframe with the inevitable cup of tea, said nothing at all. Kabir decided later that this was the highest praise available.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>Sorry, sorry, I know I'm not on the invite. Grace, the paperwork came back signed. Rules of engagement, scope, CryptoRange replicas of the whole platform. It's on.</div></div>
+  <div class="line"><div class="who grace">GL</div><div class="say"><b class="name">Grace</b>Already? I signed that on Tuesday.</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>Authorized red-team engagement, six weeks, every service on the platform. Codename <b>Operation Glass Lantern</b>. Because a lantern shows you everything inside, and the glass is only as strong as its weakest pane.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Every service? Including the ones we just fixed?</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b><i>Especially</i> those. You built the ladder, Kabir. Now I get to climb it from the other side.</div></div>
+</div>
+
+<figure class="fig art" id="fig-14-7">
+  <svg viewBox="0 0 720 320" role="img" aria-labelledby="t147">
+    <title id="t147">A glass lantern with six panes, each labelled with a NexaSphere service, one pane cracked, glowing on a night background</title>
+    <rect x="0" y="0" width="720" height="320" rx="18" class="i-violet"/>
+    <circle cx="80" cy="60" r="3" class="i-sun"/><circle cx="160" cy="34" r="2" class="i-sun"/><circle cx="620" cy="50" r="3" class="i-sun"/><circle cx="560" cy="90" r="2" class="i-sun"/><circle cx="660" cy="130" r="2" class="i-sun"/>
+    <circle cx="360" cy="175" r="120" class="i-sun" opacity="0.18"/>
+    <path d="M330 52 a30 30 0 0 1 60 0" class="i-line i-stroke-sun"/>
+    <rect x="300" y="60" width="120" height="16" rx="4" class="i-coral"/>
+    <polygon points="290,76 430,76 450,270 270,270" class="i-sky" opacity="0.55"/>
+    <polygon points="290,76 430,76 450,270 270,270" class="i-line i-stroke-sun"/>
+    <path d="M360 76 V270 M280 173 H440" class="i-line i-stroke-sun"/>
+    <rect x="262" y="270" width="196" height="18" rx="4" class="i-coral"/>
+    <path d="M360 205 q-10 -30 0 -50 q10 20 0 50" class="i-sun"/>
+    <path d="M395 100 l12 22 l-8 10 l14 24" class="i-line i-stroke-rose"/>
+    <text x="322" y="128" text-anchor="middle" class="i-text sm">orders</text>
+    <text x="398" y="150" text-anchor="middle" class="i-text sm">payments</text>
+    <text x="318" y="228" text-anchor="middle" class="i-text sm">identity</text>
+    <text x="404" y="228" text-anchor="middle" class="i-text sm">partner</text>
+    <text x="150" y="190" text-anchor="middle" class="i-text lg">Operation</text>
+    <text x="150" y="214" text-anchor="middle" class="i-text lg">Glass Lantern</text>
+    <text x="580" y="200" text-anchor="middle" class="i-text sm">Book 2 begins</text>
+    <text x="580" y="218" text-anchor="middle" class="i-text sm">in CryptoRange</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 14.7</span> Operation Glass Lantern. Every service is a pane of glass; Lena's job in Book 2 is to find the cracked one before anyone else does.</figcaption>
+</figure>
+<p class="fig-discussion">Look at the cracked pane, upper right. Book 1 has been about building each pane well: AEAD instead of ECB, Argon2id instead of SHA-256, strict verification instead of hopeful parsing, and, in this chapter, the tests and gates that keep those choices from rotting. Book 2 turns the lantern around. Each of its chapters is one finding from Lena's engagement: an exploit demonstrated in CryptoRange, its root cause, the defensive engineering that fixes it, and the detection that would have spotted it. You now have everything you need to read those findings the way a defender should: as review comments with a failing test attached.</p>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>Krawczyk, H. and Eronen, P. <em>RFC 5869: HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</em>, IETF, 2010. Appendix A test vectors.</li>
+  <li>Nystrom, M. <em>RFC 4231: Identifiers and Test Vectors for HMAC-SHA-224, HMAC-SHA-256, HMAC-SHA-384, and HMAC-SHA-512</em>, IETF, 2005.</li>
+  <li>Cheng, P. and Glenn, R. <em>RFC 2202: Test Cases for HMAC-MD5 and HMAC-SHA-1</em>, IETF, 1997 (for contrast with RFC 4231).</li>
+  <li>Josefsson, S. and Liusvaara, I. <em>RFC 8032: Edwards-Curve Digital Signature Algorithm (EdDSA)</em>, IETF, 2017. Section 7 test vectors.</li>
+  <li>Nir, Y. and Langley, A. <em>RFC 8439: ChaCha20 and Poly1305 for IETF Protocols</em>, IETF, 2018.</li>
+  <li>Jones, M. <em>RFC 7518: JSON Web Algorithms (JWA)</em>, IETF, 2015. Section 3.4 (ECDSA signature encoding for JWS).</li>
+  <li>Biryukov, A., Dinu, D., Khovratovich, D. and Josefsson, S. <em>RFC 9106: Argon2 Memory-Hard Function</em>, IETF, 2021.</li>
+  <li>NIST. <em>SP 800-38D: Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</em>, 2007 (limits on random 96-bit IVs).</li>
+  <li>NIST Cryptographic Algorithm Validation Program (CAVP) and Automated Cryptographic Validation Protocol (ACVP) test vectors; FIPS 140-3.</li>
+  <li>Project Wycheproof test vectors, originally released by Google (2016), maintained in the C2SP GitHub organisation at the time of writing.</li>
+  <li>Go documentation: <em>Go Fuzzing</em> (native fuzzing since Go 1.18); packages <code>crypto/hmac</code>, <code>crypto/ecdsa</code>, <code>crypto/subtle</code>.</li>
+  <li>Hypothesis (Python), proptest (Rust) and rapid (<code>pgregory.net/rapid</code>, Go) property-based testing libraries; Atheris (Python) and cargo-fuzz / libFuzzer (Rust) fuzzers; OSS-Fuzz and ClusterFuzzLite.</li>
+  <li>Reparaz, O., Balasch, J. and Verbauwhede, I. "Dude, is my code constant time?", DATE 2017.</li>
+  <li>CVE-2022-21449: Java ECDSA signature verification accepts zero-valued signatures ("psychic signatures"), 2022.</li>
+  <li>OWASP Application Security Verification Standard 5.0 (2025), cryptography requirements; OWASP Cryptographic Storage Cheat Sheet.</li>
+  <li>Semgrep rule syntax documentation; CodeQL and gosec documentation for cryptographic checks.</li>
+  <li>Author's course notes: Learning/06-Cryptography-Engineering/19-developer-crypto-checklist.md</li>
+  <li>Author's course notes: Learning/06-Cryptography-Engineering/12-secure-coding-for-crypto-apis.md</li>
+  <li>Author's course notes: Cryptography_Engineering_Handbook/06_ops_compliance_cases.md (crypto observability metrics, versioned envelopes, inventory scanning)</li>
+  <li>Author's course notes: Cryptography_Engineering_Handbook/05_platform_and_secdev.md (B6 cryptographic testing, B7 static analysis, crypto code review checklist)</li>
+  <li>Author's course notes: Learning/06-Cryptography-Engineering/13-constant-time-and-side-channels.md and 17-case-studies-and-incident-lessons.md</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch13.html"><small>Previous</small>Chapter 13 · Choosing and Using Cryptographic Libraries</a>
+  <a href="appendix-a.html" class="next"><small>Next</small>Appendix A · Algorithm Selection Quick Reference</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

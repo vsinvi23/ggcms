@@ -1,0 +1,1326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 9 — TLS 1.3 and HTTPS</title>
+<meta name="description" content="Chapter 9 of Cryptography for Modern Developers: how TLS 1.3 works, from the sealed-envelope intuition to the handshake, key schedule and record layer, and how to configure HTTPS servers and clients correctly in Python, Go and Rust.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener leaf">
+  <div class="ch-label">Chapter 9 · Part III · Protocols for Applications</div>
+  <h1>TLS 1.3 and HTTPS for Developers</h1>
+  <p class="epigraph">"[x] tests · [x] retries · [x] structured logging · [ ] TLS verification (see TODO, line 48)" <br>— the checklist in the pull request template for <i>feat(partner): carrier rates client v2</i>, as ticked by its author</p>
+  <div class="opener-meta"><span>≈ 45 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-09</span><span>CADR-B1-09</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <rect x="40" y="70" width="150" height="100" rx="10"/>
+    <path d="M40 74 L115 125 L190 74" fill="none" stroke-width="6"/>
+    <rect x="150" y="30" width="80" height="62" rx="12"/>
+    <path d="M168 30 v-12 a22 22 0 0 1 44 0 v12" fill="none" stroke-width="8"/>
+    <circle cx="190" cy="60" r="8"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Monday 12:20">
+  <svg class="scene-art" viewBox="0 0 220 150" role="img" aria-label="A laptop showing a highlighted line of code">
+    <rect x="20" y="18" width="180" height="104" rx="10" class="i-ink"/>
+    <rect x="30" y="28" width="160" height="84" rx="4" class="i-paper"/>
+    <rect x="38" y="38" width="90" height="7" rx="3" class="i-sky"/>
+    <rect x="38" y="52" width="120" height="7" rx="3" class="i-mint"/>
+    <rect x="34" y="64" width="150" height="12" rx="3" class="i-rose"/>
+    <text x="40" y="73" class="i-text sm">InsecureSkipVerify</text>
+    <rect x="38" y="84" width="70" height="7" rx="3" class="i-violet"/>
+    <rect x="38" y="97" width="104" height="7" rx="3" class="i-sun"/>
+    <path d="M5 130 h210 l-14 12 h-182 z" class="i-sand"/>
+    <path d="M5 130 h210 l-14 12 h-182 z" class="i-line thin"/>
+  </svg>
+  <p class="dropcap">Kabir's comment had been on the pull request for forty minutes: <i>This turns off certificate verification. Can we not?</i> Tomás had answered with a link to the carrier's support ticket and a thumbs-up on his own reply. Nobody else had weighed in. The branch was due in production on Thursday.</p>
+  <p>Line 48 of <code>partner-integration-svc/internal/carrier/client.go</code> still read <code>InsecureSkipVerify: true</code>, with <code>// TODO: carrier staging cert is self-signed, fix before prod</code> above it. Kabir knew the flag was wrong the way he knew <code>eval</code> was wrong, because everybody said so. Ask him what an attacker would do with it and he had nothing.</p>
+  <div class="dialogue">
+    <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>I flagged it, but I can't actually say why it's bad. The URL is still <code>https://</code>. The traffic is still encrypted.</div></div>
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Suppose <code>rates.carrier.example</code> resolves to somebody else's server. What does your client do?</div></div>
+    <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Connects. Sends the request. With the API key in the header.</div></div>
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Through a very secure tunnel to whoever answered. Keep going.</div></div>
+    <div class="line"><span class="who tomas">TR</span><div class="say"><b class="name">Tomás</b>In my defence, the carrier's staging box really does have a self-signed certificate, and the ticket has been open for nine days.</div></div>
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Then we trust their staging certificate on purpose, in staging only, instead of trusting the entire planet in every environment. Kabir, grab a marker. Before Thursday you are going to learn what actually happens between <code>https://</code> and the first byte of JSON.</div></div>
+  </div>
+</div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain, without jargon, what TLS protects (and what it leaves exposed) using the postcard and sealed-envelope picture.</li>
+  <li>Walk through a TLS 1.3 handshake message by message, and say which messages are encrypted and why.</li>
+  <li>Describe how the key schedule turns one Diffie-Hellman secret into separate, transcript-bound keys for each direction and phase.</li>
+  <li>Configure HTTPS servers and clients correctly in Python, Go and Rust, including private CAs for staging, without ever disabling verification.</li>
+  <li>Deploy HSTS safely and recognise the eleven TLS mistakes that show up again and again in code review.</li>
+  <li>Reason about the expert edges: 0-RTT replay, downgrade protection, ticket keys, Encrypted Client Hello and hybrid post-quantum key exchange.</li>
+</ul>
+
+<div class="callout note"><span class="ct">Threat card</span><p><b>Boundary:</b> TB3, traffic to and from partners (TB1 for customers). <b>Persona:</b> A5 Middlebox, with A1 Café Listener on public networks. <b>Asset:</b> the carrier API key, and the rates NexaSphere quotes to customers. <b>STRIDE:</b> Spoofing the carrier, Tampering with rates in flight, Information disclosure of the key.</p></div>
+
+<h2 id="postcard">Postcards and sealed envelopes <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya drew two things on the whiteboard. On the left, a postcard. On the right, an envelope with a red wax seal and a little padlock where the flap met the paper.</p>
+
+<p>"Plain HTTP is a postcard," Priya said. "Everybody who handles it can read it. The Wi-Fi at the airport café, the router in the hotel basement, your internet provider, whoever runs the cable under the sea. And they can write on it. Change the delivery address. Scribble out the amount."</p>
+
+<p>Kabir nodded. That part he knew. The padlock in the browser meant the postcard had become an envelope.</p>
+
+<p>"Good. Now suppose a stranger in the post office lobby says, 'I work for the carrier, give me your parcel and I'll seal it for you.'"</p>
+
+<p>"Then I get a beautifully sealed envelope," Kabir said slowly, "and the stranger has my parcel."</p>
+
+<p>"Encryption without identity is that stranger."</p>
+
+<p>That is the chapter in miniature. <b>TLS</b> (Transport Layer Security, the protocol behind the padlock and behind the "s" in <code>https</code>) does two jobs at once. It seals the envelope, so nobody in the middle can read or change what is inside. And it checks the identity of the person you are handing it to, so the envelope goes to the carrier and not to someone in the lobby wearing a carrier's jacket. Turn off the second job and the first job is worth very little.</p>
+
+<figure class="fig art" id="fig-9-1">
+  <svg viewBox="0 0 760 330" role="img" aria-labelledby="t9-1"><title id="t9-1">A postcard read by onlookers versus a sealed envelope delivered to a verified recipient</title>
+    <rect x="10" y="10" width="740" height="310" rx="18" class="i-sand"/>
+    <!-- left: postcard -->
+    <text x="190" y="44" text-anchor="middle" class="i-text lg">HTTP: a postcard</text>
+    <rect x="70" y="70" width="240" height="150" rx="8" class="i-paper"/>
+    <rect x="70" y="70" width="240" height="150" rx="8" class="i-line"/>
+    <line x1="200" y1="82" x2="200" y2="208" class="i-line thin"/>
+    <rect x="262" y="80" width="38" height="44" rx="3" class="i-coral"/>
+    <text x="82" y="104" class="i-text sm">card: 4111 ...</text>
+    <text x="82" y="124" class="i-text sm">amount: ₹4,999</text>
+    <text x="82" y="144" class="i-text sm">deliver to:</text>
+    <text x="82" y="160" class="i-text sm">Locker 17</text>
+    <path d="M210 150 h80 M210 170 h80 M210 190 h60" class="i-line thin"/>
+    <!-- onlookers -->
+    <circle cx="70" cy="262" r="20" class="i-violet"/><circle cx="64" cy="258" r="3" class="i-ink"/><circle cx="77" cy="258" r="3" class="i-ink"/>
+    <circle cx="190" cy="270" r="20" class="i-rose"/><circle cx="184" cy="266" r="3" class="i-ink"/><circle cx="197" cy="266" r="3" class="i-ink"/>
+    <circle cx="310" cy="262" r="20" class="i-sky"/><circle cx="304" cy="258" r="3" class="i-ink"/><circle cx="317" cy="258" r="3" class="i-ink"/>
+    <path d="M70 240 L120 220 M190 248 L190 222 M310 240 L270 220" class="i-line thin"/>
+    <text x="190" y="308" text-anchor="middle" class="i-text sm">Wi-Fi, router, ISP: all can read and edit</text>
+    <!-- divider -->
+    <line x1="380" y1="40" x2="380" y2="300" class="i-line thin"/>
+    <!-- right: envelope -->
+    <text x="570" y="44" text-anchor="middle" class="i-text lg">HTTPS: a sealed envelope</text>
+    <rect x="440" y="80" width="230" height="140" rx="8" class="i-paper"/>
+    <rect x="440" y="80" width="230" height="140" rx="8" class="i-line"/>
+    <path d="M440 84 L555 160 L670 84" class="i-line"/>
+    <circle cx="555" cy="160" r="22" class="i-rose"/>
+    <path d="M546 158 v-6 a9 9 0 0 1 18 0 v6" class="i-line"/>
+    <rect x="543" y="157" width="24" height="16" rx="3" class="i-sun"/>
+    <!-- recipient with badge -->
+    <circle cx="700" cy="262" r="22" class="i-mint"/><circle cx="693" cy="258" r="3" class="i-ink"/><circle cx="707" cy="258" r="3" class="i-ink"/>
+    <rect x="610" y="248" width="62" height="34" rx="6" class="i-leaf"/>
+    <text x="641" y="270" text-anchor="middle" class="i-text sm">ID ✓</text>
+    <text x="510" y="258" text-anchor="middle" class="i-text sm">sealed: no reading,</text>
+    <text x="510" y="276" text-anchor="middle" class="i-text sm">no silent edits</text>
+    <text x="570" y="308" text-anchor="middle" class="i-text sm">handed only to the verified recipient</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.1</span> Postcard and envelope. HTTP exposes every byte to each hop on the path; HTTPS seals the bytes and, just as importantly, checks the identity of whoever receives them.</figcaption>
+</figure>
+<p class="fig-discussion">The right-hand side carries two separate symbols, the wax seal with its padlock and the green ID badge, and they stand for the two jobs of TLS. The seal is confidentiality and integrity. The badge is authentication. <code>InsecureSkipVerify: true</code> keeps the seal and throws away the badge check, which is why it feels safe in a demo and is unsafe in production.</p>
+
+<h3 id="three-promises" class="toc">The three promises, and the things TLS never promised</h3>
+
+<p>Kabir wrote three words under the envelope, and Priya let him keep them because they were right.</p>
+
+<ul>
+  <li><b>Confidentiality.</b> Nobody between the two ends can read the bytes.</li>
+  <li><b>Integrity.</b> Nobody between the two ends can change, drop, reorder or replay bytes without the connection noticing and dying. (One caveat: a connection cut short at the very end is only detected if the application insists on the <code>close_notify</code> goodbye, and many HTTP clients shrug when it is missing.)</li>
+  <li><b>Authentication.</b> The client knows it is talking to the server that owns the name it asked for. Optionally, with mutual TLS, the server also learns who the client is.</li>
+</ul>
+
+<p>Then Priya drew a second column, labelled "Not TLS's job", and this one got longer.</p>
+
+<ul>
+  <li><b>It does not hide who you are talking to.</b> The IP address is visible, and in most deployments the hostname is visible too, because it travels in plaintext in the very first message so that the server can pick the right certificate. (There is a fix for this called Encrypted Client Hello. We will meet it at Level 4.)</li>
+  <li><b>It does not hide how much you send or when.</b> Sizes and timing leak. A 2 MB response after clicking "download invoice" looks different from a 300-byte "OK".</li>
+  <li><b>It does not protect data once it arrives.</b> The moment NexaEdge decrypts a request, the plaintext is in memory, in logs if someone is careless, and then in a database. Chapter 12 covers protecting specific fields beyond the transport.</li>
+  <li><b>It does not decide whether the authenticated client is allowed to do something.</b> Identity is not authorisation. A carrier with a perfectly valid client certificate still should not be able to read another carrier's shipments.</li>
+  <li><b>It cannot save you from a compromised endpoint.</b> If malware sits inside the browser or the server, it reads the plaintext before encryption or after decryption.</li>
+</ul>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>TLS builds a private, tamper-proof pipe between two programs, and it checks the name on the other end of the pipe. What goes into the pipe, who is allowed to send what, and what happens after the pipe ends are all still your problem.</p>
+</div>
+
+<h3 id="what-is-https" class="toc">What "HTTPS" actually means</h3>
+
+<p>HTTPS is ordinary HTTP (the same <code>GET /v1/rates</code>, the same headers, the same JSON) sent through a TLS connection instead of a bare TCP connection. HTTP/1.1 and HTTP/2 run on TLS over TCP. HTTP/3 runs on QUIC, which carries the same TLS 1.3 handshake inside its own packets (RFC 9001). So when someone says "we use HTTPS", what they really mean is "we use TLS, and we put HTTP inside it". Every security property comes from the TLS part.</p>
+
+<p>The names are a little historical. TLS grew out of an older protocol called SSL, which Netscape designed in the 1990s. Every version of SSL is broken and forbidden (RFC 7568 deprecated SSL 3.0 in 2015). TLS 1.0 and 1.1 were formally deprecated by RFC 8996 in March 2021. TLS 1.2 (RFC 5246, 2008) is still common and acceptable when configured carefully. TLS 1.3 is the version this chapter is about and the version every new service should prefer. TLS 1.3 was first published as RFC 8446 (August 2018) and republished with clarifications as RFC 9846 in 2026; the protocol on the wire is unchanged. Section numbers in this chapter follow RFC 8446 numbering, because that is what most code comments and tools still cite. When a vendor still sells you an "SSL certificate", they mean an X.509 certificate used with TLS. The product name never caught up.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>Think of the handshake as two strangers meeting at a counter to set up a private conversation. They each bring a pot of paint and mix colours in public (you met this trick in Chapter 6: Diffie-Hellman), so that they end up with a shared secret colour nobody watching can reproduce. Then the clerk behind the counter shows a passport stamped by an embassy the visitor already trusts (the certificate), and signs a note saying "I am the person in this passport, and I saw exactly this conversation" (the CertificateVerify signature). Only after both checks pass do they start whispering in the shared colour.</p>
+</div>
+
+<figure class="fig art" id="fig-9-2">
+  <svg viewBox="0 0 760 340" role="img" aria-labelledby="t9-2"><title id="t9-2">Kabir's laptop and NexaEdge mixing paint, showing a passport and signing a note</title>
+    <rect x="10" y="10" width="740" height="320" rx="18" class="i-paper"/>
+    <!-- client character -->
+    <rect x="40" y="120" width="120" height="84" rx="10" class="i-sky"/>
+    <rect x="52" y="132" width="96" height="58" rx="4" class="i-paper"/>
+    <circle cx="82" cy="156" r="5" class="i-ink"/><circle cx="118" cy="156" r="5" class="i-ink"/>
+    <path d="M86 172 q14 10 28 0" class="i-line"/>
+    <rect x="28" y="204" width="144" height="10" rx="4" class="i-ink"/>
+    <text x="100" y="240" text-anchor="middle" class="i-text">Client</text>
+    <text x="100" y="258" text-anchor="middle" class="i-text sm">(NexaGo, a browser,</text>
+    <text x="100" y="272" text-anchor="middle" class="i-text sm">or your Go service)</text>
+    <!-- server character -->
+    <rect x="600" y="100" width="120" height="120" rx="12" class="i-violet"/>
+    <rect x="614" y="114" width="92" height="20" rx="4" class="i-paper"/>
+    <rect x="614" y="142" width="92" height="20" rx="4" class="i-paper"/>
+    <rect x="614" y="170" width="92" height="20" rx="4" class="i-paper"/>
+    <circle cx="696" cy="124" r="4" class="i-leaf"/><circle cx="696" cy="152" r="4" class="i-leaf"/><circle cx="696" cy="180" r="4" class="i-leaf"/>
+    <text x="660" y="240" text-anchor="middle" class="i-text">Server</text>
+    <text x="660" y="258" text-anchor="middle" class="i-text sm">(NexaEdge at</text>
+    <text x="660" y="272" text-anchor="middle" class="i-text sm">api.nexashop.example)</text>
+    <!-- step 1 paint pots -->
+    <circle cx="245" cy="70" r="20" class="i-sun"/><text x="245" y="104" text-anchor="middle" class="i-text sm">1 · my paint</text>
+    <circle cx="515" cy="70" r="20" class="i-coral"/><text x="515" y="104" text-anchor="middle" class="i-text sm">1 · my paint</text>
+    <circle cx="380" cy="60" r="26" class="i-rose"/><text x="380" y="100" text-anchor="middle" class="i-text sm">shared secret colour</text>
+    <path d="M268 70 Q320 40 352 56 M492 70 Q440 40 408 56" class="i-line"/>
+    <!-- step 2 passport -->
+    <rect x="400" y="140" width="100" height="70" rx="6" class="i-leaf"/>
+    <rect x="410" y="150" width="30" height="34" rx="3" class="i-paper"/>
+    <path d="M450 156 h40 M450 168 h40 M450 180 h30" class="i-line thin"/>
+    <circle cx="482" cy="198" r="9" class="i-rose"/>
+    <text x="450" y="228" text-anchor="middle" class="i-text sm">2 · passport</text>
+    <text x="450" y="242" text-anchor="middle" class="i-text sm">(certificate)</text>
+    <path d="M580 175 L506 175" class="i-line"/><path d="M392 175 L180 175" class="i-line thin"/>
+    <!-- step 3 signed note -->
+    <rect x="250" y="134" width="110" height="80" rx="6" class="i-sand"/>
+    <path d="M262 152 h86 M262 166 h86 M262 180 h60" class="i-line thin"/>
+    <path d="M300 200 q10 -14 20 0 t20 0" class="i-line"/>
+    <text x="305" y="228" text-anchor="middle" class="i-text sm">3 · signed note</text>
+    <text x="305" y="242" text-anchor="middle" class="i-text sm">"I saw this chat"</text>
+    <!-- step 4 whisper -->
+    <rect x="200" y="280" width="360" height="32" rx="16" class="i-mint"/>
+    <text x="380" y="301" text-anchor="middle" class="i-text sm">4 · whisper in the shared colour (AEAD-encrypted records)</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.2</span> The handshake as a short story. Mix paint in public, show a passport, sign a note about the conversation, then speak privately. Every full TLS 1.3 handshake does these four things, in this order; resumption (Level 4) skips the passport and the note.</figcaption>
+</figure>
+<p class="fig-discussion">The order matters, and it is the first thing that surprises people who learned TLS 1.2. In TLS 1.3 the paint mixing happens first, in the very first two messages. That means the passport (step 2) and the signed note (step 3) can already travel inside the encrypted channel. A passive eavesdropper never sees which certificate the server presented. Hold on to step 3, too: the note is a signature over the whole conversation so far, which is how TLS 1.3 stops an attacker from quietly editing the negotiation.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"The connection is encrypted, so it is secure." Encryption to an unauthenticated peer protects you only against attackers who are lazy enough to just listen. Anyone able to sit in the path (a rogue Wi-Fi hotspot, a compromised router, a malicious container on the same node) can answer the handshake themselves, complete it with their own key, and relay your traffic to the real server. You will see Lena do exactly this in the lab.</p>
+</div>
+
+<h2 id="where-tls-lives">Where TLS lives in NexaSphere <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Before the handshake, the map. Priya wiped the postcard away and drew the path a NexaShop checkout request actually takes. Kabir had seen the architecture diagram on his first day, but he had never asked where the envelope gets opened.</p>
+
+<p>TLS sits between the application protocol and the transport. Underneath it, TCP delivers bytes in order and has no idea what they mean. Above it, HTTP thinks it is writing to an ordinary socket. TLS itself has two layers. The <b>handshake protocol</b> negotiates parameters, authenticates the server (and optionally the client), and agrees on keys. The <b>record protocol</b> chops the byte stream into records, encrypts and authenticates each one with an AEAD cipher (Chapter 5), and hands them to TCP. A small <b>alert protocol</b> carries error messages and the polite <code>close_notify</code> goodbye.</p>
+
+<div class="layer-toggles" data-target="svg-b1c9-path"><button data-layer="tls">TLS hops</button><button data-layer="plain">Plaintext zones</button><button data-layer="keys">Private keys</button><button data-layer="attack" data-off>Attacker</button></div>
+<figure class="fig" id="fig-9-3">
+  <svg id="svg-b1c9-path" viewBox="0 0 960 470" role="img" aria-labelledby="t9-3"><title id="t9-3">Request path from customer to NexaEdge to internal services and a partner carrier, with TLS hops and plaintext zones</title>
+    <defs>
+      <marker id="b1c9-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c9-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+      <marker id="b1c9-arr-at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <!-- protocol stack -->
+    <text x="20" y="28" class="d-label">Protocol stack</text>
+    <rect x="20" y="40" width="150" height="34" rx="6" class="d-box" data-tip="HTTP/1.1 or HTTP/2: the application protocol. It does not know it is encrypted."/><text x="95" y="62" text-anchor="middle" class="d-text">HTTP</text>
+    <rect x="20" y="78" width="150" height="34" rx="6" class="d-box hl" data-tip="Handshake protocol: negotiate, authenticate, derive keys."/><text x="95" y="100" text-anchor="middle" class="d-text">TLS handshake</text>
+    <rect x="20" y="116" width="150" height="34" rx="6" class="d-box hl" data-tip="Record protocol: fragment, AEAD-encrypt, authenticate every record."/><text x="95" y="138" text-anchor="middle" class="d-text">TLS record</text>
+    <rect x="20" y="154" width="150" height="34" rx="6" class="d-box" data-tip="TCP: reliable ordered bytes, no security."/><text x="95" y="176" text-anchor="middle" class="d-text">TCP</text>
+    <rect x="20" y="192" width="150" height="34" rx="6" class="d-box" data-tip="IP: addresses are always visible."/><text x="95" y="214" text-anchor="middle" class="d-text">IP</text>
+    <!-- zones -->
+    <rect x="200" y="40" width="160" height="400" rx="10" class="d-zone"/><text x="280" y="60" text-anchor="middle" class="d-label">Internet</text>
+    <rect x="380" y="40" width="380" height="400" rx="10" class="d-zone"/><text x="570" y="60" text-anchor="middle" class="d-label">AWS eu-central-1 · EKS</text>
+    <rect x="780" y="40" width="160" height="400" rx="10" class="d-zone"/><text x="860" y="60" text-anchor="middle" class="d-label">Carrier network</text>
+    <line x1="370" y1="40" x2="370" y2="440" class="d-boundary"/>
+    <line x1="770" y1="40" x2="770" y2="440" class="d-boundary"/>
+    <!-- boxes -->
+    <rect x="215" y="250" width="130" height="50" rx="8" class="d-box" data-tip="Customer browser or the NexaGo app"/><text x="280" y="272" text-anchor="middle" class="d-text">Customer</text><text x="280" y="288" text-anchor="middle" class="d-small">browser / NexaGo</text>
+    <rect x="400" y="250" width="130" height="50" rx="8" class="d-box hl" data-tip="NexaEdge terminates public TLS 1.3 with the api.nexashop.example certificate"/><text x="465" y="272" text-anchor="middle" class="d-text">NexaEdge</text><text x="465" y="288" text-anchor="middle" class="d-small">TLS termination</text>
+    <rect x="600" y="160" width="140" height="46" rx="8" class="d-box" data-tip="orders-svc, reached over mesh mTLS with internal certificates"/><text x="670" y="188" text-anchor="middle" class="d-text">orders-svc</text>
+    <rect x="600" y="250" width="140" height="50" rx="8" class="d-box" data-tip="partner-integration-svc: the Go client from the pull request lives here"/><text x="670" y="272" text-anchor="middle" class="d-text">partner-</text><text x="670" y="288" text-anchor="middle" class="d-text">integration-svc</text>
+    <rect x="600" y="350" width="140" height="46" rx="8" class="d-box store" data-tip="PostgreSQL holds the orders. TLS to the database is a separate hop."/><text x="670" y="378" text-anchor="middle" class="d-text">PostgreSQL</text>
+    <rect x="795" y="250" width="130" height="50" rx="8" class="d-box" data-tip="The carrier's rates API, public certificate in production, self-signed in staging"/><text x="860" y="272" text-anchor="middle" class="d-text">Carrier API</text><text x="860" y="288" text-anchor="middle" class="d-small">rates.carrier.example</text>
+    <!-- base flows -->
+    <path d="M345 275 L398 275" class="d-flow" marker-end="url(#b1c9-arr)"/>
+    <path d="M530 268 L598 192" class="d-flow" marker-end="url(#b1c9-arr)"/>
+    <path d="M530 275 L598 275" class="d-flow" marker-end="url(#b1c9-arr)"/>
+    <path d="M612 206 L612 226 L588 226 L588 373 L598 373" class="d-flow dash" marker-end="url(#b1c9-arr)"/>
+    <path d="M740 275 L793 275" class="d-flow" marker-end="url(#b1c9-arr)"/>
+    <!-- tls layer -->
+    <g class="layer" data-layer="tls">
+      <path d="M345 262 L398 262" class="d-okflow" marker-end="url(#b1c9-arr-ok)"/><text x="366" y="244" text-anchor="end" class="d-ok-text">TLS 1.3</text>
+      <text x="555" y="184" text-anchor="middle" class="d-ok-text">mesh mTLS</text>
+      <path d="M740 262 L793 262" class="d-okflow" marker-end="url(#b1c9-arr-ok)"/><text x="766" y="244" text-anchor="end" class="d-ok-text">TLS 1.3</text>
+      <text x="584" y="364" text-anchor="end" class="d-ok-text">TLS to DB</text>
+    </g>
+    <!-- plaintext layer -->
+    <g class="layer" data-layer="plain">
+      <rect x="404" y="310" width="122" height="34" rx="6" class="d-box bad"/><text x="465" y="331" text-anchor="middle" class="d-attack-text">plaintext in RAM</text>
+      <text x="465" y="364" text-anchor="middle" class="d-small">logs? traces? dumps?</text>
+    </g>
+    <!-- keys layer -->
+    <g class="layer" data-layer="keys">
+      <rect x="400" y="96" width="130" height="40" rx="6" class="d-box key" data-tip="The private key for the public certificate. Whoever holds it can be NexaEdge."/><text x="465" y="114" text-anchor="middle" class="d-key-text">edge private key</text><text x="465" y="128" text-anchor="middle" class="d-small">+ ticket keys (STEK)</text>
+      <path d="M465 136 L465 248" class="d-keyflow"/>
+      <rect x="600" y="96" width="140" height="40" rx="6" class="d-box key"/><text x="670" y="114" text-anchor="middle" class="d-key-text">workload certs</text><text x="670" y="128" text-anchor="middle" class="d-small">short-lived, internal CA</text>
+    </g>
+    <!-- attacker layer -->
+    <g class="layer" data-layer="attack">
+      <circle cx="770" cy="360" r="26" class="d-box bad" data-tip="A rogue proxy in the path. Works only if the client skips certificate verification."/><text x="770" y="364" text-anchor="middle" class="d-attack-text">MITM</text>
+      <path d="M740 290 Q760 320 760 334" class="d-attack" marker-end="url(#b1c9-arr-at)"/>
+      <path d="M780 334 Q790 310 810 302" class="d-attack" marker-end="url(#b1c9-arr-at)"/>
+      <text x="860" y="400" text-anchor="middle" class="d-attack-text">needs a cert the</text>
+      <text x="860" y="416" text-anchor="middle" class="d-attack-text">client will accept</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.3</span> Where the envelopes open. Each arrow is its own TLS connection with its own keys; between connections, inside a process, data is plaintext. Toggle the attacker to see where Tomás's skipped verification would let a proxy sit.</figcaption>
+</figure>
+<p class="fig-discussion">Start with the customer's arrow. Their TLS session ends at NexaEdge, and a new, independent session starts for every onward call, so "we use TLS" describes each hop separately. Now switch on the plaintext layer: the box inside NexaEdge is real. TLS termination at a gateway is normal and sensible, but it means the gateway's memory, its access logs and its tracing pipeline all see decrypted requests, so they belong inside your threat model (Chapter 2). Finally, the attacker in the carrier hop does not need to break any mathematics. It only needs the client to accept a certificate it should have rejected.</p>
+
+<h3 id="handshake-story" class="toc">The handshake, told as a story</h3>
+
+<p>Here is the conversation between <code>partner-integration-svc</code> and the carrier's API, slowed down so that every sentence is visible. Read it once as a story. We will draw it as a proper sequence diagram right after.</p>
+
+<p>The client speaks first. Its opening message, the <b>ClientHello</b>, says roughly: "Hello. Here is 32 bytes of fresh randomness. I speak TLS 1.3 (and 1.2 if I must). I can encrypt with AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305. I can do key exchange with X25519 or P-256, and to save time I have already generated an X25519 key pair; here is my public half. I accept server signatures made with ECDSA P-256, RSA-PSS or Ed25519. I am trying to reach <code>rates.carrier.example</code>. I would like to speak HTTP/2, or HTTP/1.1 if you prefer." In protocol terms those are the <code>random</code> field, <code>supported_versions</code>, the cipher suite list, <code>supported_groups</code>, <code>key_share</code>, <code>signature_algorithms</code>, <code>server_name</code> (SNI) and ALPN.</p>
+
+<p>Notice the gamble. The client sends a key share before it knows which group the server likes. Almost every server today accepts X25519, so the gamble almost always pays off and saves an entire round trip. If it does not, the server replies with a <b>HelloRetryRequest</b> naming the group it wants, and the client tries again. That costs one extra round trip and nothing else.</p>
+
+<p>The server answers with a <b>ServerHello</b>: its own randomness, the chosen cipher suite, the confirmation that TLS 1.3 is in use, and its own X25519 public key. At this exact moment both sides can compute the same shared secret, the shared paint colour, by combining their private key with the other side's public key. From that secret they derive <i>handshake traffic keys</i> (the Level 4 section on the key schedule shows how). Everything the server says after ServerHello is encrypted.</p>
+
+<p>Still in the same flight, the server sends four encrypted messages. <b>EncryptedExtensions</b> carries the remaining negotiated options, such as the ALPN choice. <b>Certificate</b> carries the server's certificate chain: its own certificate for <code>rates.carrier.example</code>, plus the intermediate CA certificates needed to link it to a root the client trusts. <b>CertificateVerify</b> is a signature, made with the private key matching that certificate, over a hash of every handshake message so far. <b>Finished</b> is a MAC, keyed from that side's handshake traffic secret, over the whole transcript including the CertificateVerify.</p>
+
+<p>Now the client does the work that <code>InsecureSkipVerify</code> skips. It builds a chain from the server's certificate to one of its trusted roots and checks every signature and validity period along the way. It checks that the certificate is valid for <code>rates.carrier.example</code>. It verifies the CertificateVerify signature with the public key from the certificate, which proves the server actually holds the private key and saw the same transcript. It checks the Finished MAC. If all of that passes, it sends its own Finished, and from then on both sides switch to <i>application traffic keys</i> and the HTTP request flows.</p>
+
+<p>One round trip from the first hello to the first byte of the HTTP request. TLS 1.2 needed two.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>1 · ClientHello</button><button>2 · ServerHello</button><button>3 · Encrypted flight</button><button>4 · Client checks</button><button>5 · Finished</button><button>6 · Data</button><button>7 · Afterwards</button></div>
+  <div class="tab-panel"><p><b>Client → Server, plaintext.</b> Random, <code>supported_versions</code> = [TLS 1.3, TLS 1.2], cipher suites, <code>supported_groups</code>, a <code>key_share</code> for its best-guess group (usually X25519, and increasingly the hybrid <code>X25519MLKEM768</code>), <code>signature_algorithms</code>, SNI and ALPN. The <code>legacy_version</code> field still says 0x0303 (TLS 1.2) so that old middleboxes do not panic; the real version lives in <code>supported_versions</code>.</p></div>
+  <div class="tab-panel"><p><b>Server → Client, plaintext.</b> Server random, chosen suite (say <code>TLS_AES_128_GCM_SHA256</code>), <code>supported_versions</code> = TLS 1.3, and the server's <code>key_share</code>. Both sides now compute the ECDHE shared secret and derive the client and server <i>handshake</i> traffic secrets from it plus a hash of ClientHello and ServerHello.</p></div>
+  <div class="tab-panel"><p><b>Server → Client, encrypted with handshake keys.</b> EncryptedExtensions, an optional CertificateRequest (only for mutual TLS), Certificate (chain), CertificateVerify (signature over the transcript), Finished (MAC over the transcript). A passive observer sees only opaque records.</p></div>
+  <div class="tab-panel"><p><b>Client, locally.</b> Build and validate the chain to a trusted root, check validity dates, check the name against the subjectAltName, check the key usage, verify CertificateVerify with the leaf's public key, verify Finished. Any failure: send an alert (for example <code>bad_certificate</code> or <code>unknown_ca</code>) and close.</p></div>
+  <div class="tab-panel"><p><b>Client → Server, encrypted.</b> If the server asked for a client certificate, the client sends Certificate and CertificateVerify first. Then Finished, a MAC over the full transcript. The server verifies it.</p></div>
+  <div class="tab-panel"><p><b>Both directions, encrypted with application keys.</b> HTTP requests and responses travel as AEAD-protected records. The client may send its request immediately after its Finished, in the same flight.</p></div>
+  <div class="tab-panel"><p><b>Server → Client, encrypted.</b> One or more NewSessionTicket messages, which let the client resume later with a pre-shared key. Either side can send KeyUpdate to roll the traffic keys forward. Closing politely uses a <code>close_notify</code> alert.</p></div>
+</div>
+
+<figure class="fig" id="fig-9-4">
+  <div class="layer-toggles" data-target="svg-b1c9-seq"><button data-layer="enc">Encrypted region</button><button data-layer="mtls" data-off>Mutual TLS messages</button><button data-layer="keys">Key milestones</button></div>
+  <svg id="svg-b1c9-seq" viewBox="0 0 900 560" role="img" aria-labelledby="t9-4"><title id="t9-4">TLS 1.3 full handshake sequence diagram</title>
+    <defs>
+      <marker id="b1c9-sq" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c9-sq-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect x="60" y="20" width="200" height="40" rx="8" class="d-box hl"/><text x="160" y="45" text-anchor="middle" class="d-text">Client</text>
+    <rect x="640" y="20" width="200" height="40" rx="8" class="d-box hl"/><text x="740" y="45" text-anchor="middle" class="d-text">Server</text>
+    <line x1="160" y1="60" x2="160" y2="540" class="d-flow dash"/>
+    <line x1="740" y1="60" x2="740" y2="540" class="d-flow dash"/>
+    <g class="layer" data-layer="enc">
+      <rect x="170" y="153" width="560" height="317" rx="8" class="d-box hl" data-tip="Everything in this band is encrypted with handshake or application traffic keys"/>
+      <text x="450" y="166" text-anchor="middle" class="d-label">encrypted from here on</text>
+    </g>
+    <path d="M160 84 L738 84" class="d-flow" marker-end="url(#b1c9-sq)" data-tip="Plaintext. Carries SNI, which reveals the hostname."/>
+    <text x="450" y="76" text-anchor="middle" class="d-text">ClientHello</text>
+    <text x="450" y="97" text-anchor="middle" class="d-small">random · supported_versions · cipher_suites · supported_groups</text>
+    <text x="450" y="109" text-anchor="middle" class="d-small">key_share · signature_algorithms · SNI · ALPN</text>
+    <path d="M740 133 L162 133" class="d-flow" marker-end="url(#b1c9-sq)"/>
+    <text x="450" y="127" text-anchor="middle" class="d-text">ServerHello</text>
+    <text x="450" y="147" text-anchor="middle" class="d-small">random · cipher_suite · key_share · supported_versions</text>
+    <path d="M740 190 L162 190" class="d-flow" marker-end="url(#b1c9-sq)"/><text x="450" y="185" text-anchor="middle" class="d-text">{EncryptedExtensions}</text>
+    <g class="layer" data-layer="mtls"><path d="M740 218 L162 218" class="d-flow dash" marker-end="url(#b1c9-sq)"/><text x="450" y="213" text-anchor="middle" class="d-text">{CertificateRequest}</text></g>
+    <path d="M740 246 L162 246" class="d-flow" marker-end="url(#b1c9-sq)" data-tip="The server's chain. Hidden from passive observers in TLS 1.3."/><text x="450" y="241" text-anchor="middle" class="d-text">{Certificate}</text>
+    <path d="M740 274 L162 274" class="d-flow" marker-end="url(#b1c9-sq)" data-tip="Signature over the transcript hash with the certificate's private key"/><text x="450" y="269" text-anchor="middle" class="d-text">{CertificateVerify}</text>
+    <path d="M740 302 L162 302" class="d-flow" marker-end="url(#b1c9-sq)" data-tip="HMAC over the transcript with the server finished_key"/><text x="450" y="297" text-anchor="middle" class="d-text">{Finished}</text>
+    <g class="layer" data-layer="mtls">
+      <path d="M160 340 L738 340" class="d-flow dash" marker-end="url(#b1c9-sq)"/><text x="450" y="335" text-anchor="middle" class="d-text">{Certificate} {CertificateVerify}</text>
+    </g>
+    <path d="M160 372 L738 372" class="d-flow" marker-end="url(#b1c9-sq)"/><text x="450" y="367" text-anchor="middle" class="d-text">{Finished}</text>
+    <path d="M160 420 L738 420" class="d-okflow" marker-end="url(#b1c9-sq-ok)"/><path d="M740 446 L162 446" class="d-okflow" marker-end="url(#b1c9-sq-ok)"/>
+    <text x="450" y="414" text-anchor="middle" class="d-ok-text">[Application data]  ⇄</text>
+    <path d="M740 500 L162 500" class="d-flow dash" marker-end="url(#b1c9-sq)"/><text x="450" y="494" text-anchor="middle" class="d-text">[NewSessionTicket]</text>
+    <text x="450" y="520" text-anchor="middle" class="d-small">post-handshake, encrypted; lets the client resume with a PSK</text>
+    <g class="layer" data-layer="keys">
+      <rect x="20" y="132" width="130" height="34" rx="6" class="d-box key"/><text x="85" y="153" text-anchor="middle" class="d-key-text">handshake keys</text>
+      <rect x="750" y="132" width="130" height="34" rx="6" class="d-box key"/><text x="815" y="153" text-anchor="middle" class="d-key-text">handshake keys</text>
+      <rect x="20" y="300" width="130" height="34" rx="6" class="d-box key"/><text x="85" y="321" text-anchor="middle" class="d-key-text">verify chain + sig</text>
+      <rect x="20" y="398" width="130" height="34" rx="6" class="d-box key"/><text x="85" y="419" text-anchor="middle" class="d-key-text">app traffic keys</text>
+      <rect x="750" y="398" width="130" height="34" rx="6" class="d-box key"/><text x="815" y="419" text-anchor="middle" class="d-key-text">app traffic keys</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.4</span> The TLS 1.3 full handshake (RFC 8446 §2). Braces mark messages protected with handshake keys; square brackets mark application-key protection. Toggle mutual TLS to see the two extra client messages.</figcaption>
+</figure>
+<p class="fig-discussion">Before application data there is one arrow from the client and one bundle from the server, which is the single round trip. The shaded band starts immediately after ServerHello, so the Certificate sits inside it. In TLS 1.2 the certificate crossed the wire in plaintext, which let any observer fingerprint which site a user visited even when SNI was not enough. With the mutual-TLS layer switched on you can also see that client authentication fits into the same flight; it adds messages, not round trips.</p>
+
+<h3 id="suites" class="toc">What gets negotiated, and how little choice is left</h3>
+
+<p>Kabir had once copied a 400-character cipher string from a blog post into an nginx config, so he braced himself for complexity. TLS 1.3 turned out to be refreshingly boring. A TLS 1.3 <b>cipher suite</b> names only two things: the AEAD that protects records and the hash used inside HKDF. Key exchange and signature algorithms are negotiated separately, through their own extensions. RFC 8446 defines exactly five suites:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Suite</th><th>Code</th><th>Where you will meet it</th></tr></thead>
+<tbody>
+<tr><td><code>TLS_AES_128_GCM_SHA256</code></td><td>0x1301</td><td>Mandatory to implement. The default almost everywhere.</td></tr>
+<tr><td><code>TLS_AES_256_GCM_SHA384</code></td><td>0x1302</td><td>Common; required by some policies (CNSA 2.0 style profiles).</td></tr>
+<tr><td><code>TLS_CHACHA20_POLY1305_SHA256</code></td><td>0x1303</td><td>Faster in software on devices without AES hardware instructions.</td></tr>
+<tr><td><code>TLS_AES_128_CCM_SHA256</code></td><td>0x1304</td><td>Constrained IoT. Rarely enabled on web servers.</td></tr>
+<tr><td><code>TLS_AES_128_CCM_8_SHA256</code></td><td>0x1305</td><td>IoT only; 8-byte tag gives a weaker forgery margin. Avoid elsewhere.</td></tr>
+</tbody></table></div>
+
+<p>All five are AEADs. There is no CBC, no RC4, no 3DES, no "export" grade, no NULL encryption. The key exchange groups you will see are <code>x25519</code>, <code>secp256r1</code> (P-256), <code>secp384r1</code>, occasionally <code>x448</code>, and, increasingly, the hybrid post-quantum group <code>X25519MLKEM768</code>, which combines X25519 with ML-KEM-768 (FIPS 203). Signature schemes are things like <code>ecdsa_secp256r1_sha256</code>, <code>rsa_pss_rsae_sha256</code> and <code>ed25519</code>. RSA signatures in TLS 1.3 handshakes must use PSS padding; the old PKCS#1 v1.5 padding survives only for signatures inside certificates.</p>
+
+<div class="callout note"><span class="ct">Go developers, read this twice</span><p>In Go's <code>crypto/tls</code>, the <code>Config.CipherSuites</code> field has no effect on TLS 1.3. The 1.3 suites are fixed by the runtime and ordered sensibly based on hardware. If you see a long <code>CipherSuites</code> list in a code review, it only shapes TLS 1.2 behaviour. It is not wrong, but it often signals that someone believes it does more than it does.</p></div>
+
+<h3 id="tls12-vs-13" class="toc">Why TLS 1.3 is mostly about what was removed</h3>
+
+<p>"Is TLS 1.3 just faster?" Kabir asked. Priya was shaking the marker at him before he had finished. The speed is a side effect. The real story of TLS 1.3 is a list of deletions, and each deletion closed a family of attacks that had kept people like Lena busy for twenty years.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Topic</th><th>TLS 1.2</th><th>TLS 1.3</th><th>Attack family closed</th></tr></thead>
+<tbody>
+<tr><td>Full handshake</td><td>2 round trips</td><td>1 round trip</td><td>(latency, not security)</td></tr>
+<tr><td>Key exchange</td><td>Static RSA or (EC)DHE</td><td>(EC)DHE or PSK only</td><td>Bleichenbacher/ROBOT, no forward secrecy</td></tr>
+<tr><td>Bulk ciphers</td><td>AEAD, CBC, RC4, 3DES</td><td>AEAD only</td><td>Padding oracles, Lucky Thirteen, BEAST, RC4 biases</td></tr>
+<tr><td>Handshake signature</td><td>Covers key-exchange params only</td><td>Covers the full transcript</td><td>Logjam-style downgrades (FREAK exploited a related client bug)</td></tr>
+<tr><td>Certificate</td><td>Sent in plaintext</td><td>Encrypted</td><td>Passive fingerprinting</td></tr>
+<tr><td>Renegotiation</td><td>Supported (needed RFC 5746 fix)</td><td>Removed; KeyUpdate instead</td><td>Renegotiation injection (CVE-2009-3555)</td></tr>
+<tr><td>Compression</td><td>Possible</td><td>Removed</td><td>CRIME</td></tr>
+<tr><td>Custom DH groups</td><td>Allowed</td><td>Named groups only</td><td>Weak/backdoored parameters, Logjam</td></tr>
+</tbody></table></div>
+
+<figure class="fig" id="fig-9-5">
+  <svg viewBox="0 0 900 300" role="img" aria-labelledby="t9-5"><title id="t9-5">Round trips before the first HTTP byte: TLS 1.2 versus TLS 1.3 versus 0-RTT</title>
+    <defs><marker id="b1c9-rt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <text x="20" y="30" class="d-label">Time after TCP connect →  (one round trip ≈ 130–200 ms Pune ↔ Frankfurt on mobile)</text>
+    <text x="20" y="80" class="d-text">TLS 1.2</text>
+    <rect x="130" y="62" width="240" height="30" rx="6" class="d-box" data-tip="ClientHello → ServerHello, Certificate, ServerKeyExchange, ServerHelloDone"/><text x="250" y="82" text-anchor="middle" class="d-text">RTT 1: hellos + cert</text>
+    <rect x="370" y="62" width="240" height="30" rx="6" class="d-box" data-tip="ClientKeyExchange, ChangeCipherSpec, Finished → ChangeCipherSpec, Finished"/><text x="490" y="82" text-anchor="middle" class="d-text">RTT 2: key exchange</text>
+    <rect x="610" y="62" width="160" height="30" rx="6" class="d-box good"/><text x="690" y="82" text-anchor="middle" class="d-ok-text">HTTP request</text>
+    <text x="20" y="150" class="d-text">TLS 1.3</text>
+    <rect x="130" y="132" width="240" height="30" rx="6" class="d-box hl" data-tip="ClientHello with key_share → ServerHello … Finished"/><text x="250" y="152" text-anchor="middle" class="d-text">RTT 1: everything</text>
+    <rect x="370" y="132" width="160" height="30" rx="6" class="d-box good"/><text x="450" y="152" text-anchor="middle" class="d-ok-text">HTTP request</text>
+    <text x="20" y="220" class="d-text">1.3 + 0-RTT</text>
+    <rect x="130" y="202" width="160" height="30" rx="6" class="d-box bad" data-tip="Early data rides with the ClientHello, under a key from a previous session's PSK. Replayable."/><text x="210" y="222" text-anchor="middle" class="d-attack-text">early data (replayable)</text>
+    <rect x="290" y="202" width="80" height="30" rx="6" class="d-box hl"/><text x="330" y="222" text-anchor="middle" class="d-small">handshake</text><rect x="370" y="202" width="140" height="30" rx="6" class="d-box good"/><text x="440" y="222" text-anchor="middle" class="d-ok-text">server response</text>
+    <line x1="130" y1="250" x2="770" y2="250" class="d-flow" marker-end="url(#b1c9-rt)"/>
+    <text x="130" y="272" class="d-small">0</text><text x="370" y="272" text-anchor="middle" class="d-small">1 RTT</text><text x="610" y="272" text-anchor="middle" class="d-small">2 RTT</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.5</span> Round trips before the first HTTP byte. TLS 1.3 saves one round trip on every new connection; 0-RTT saves another on resumption, at the price of replay risk.</figcaption>
+</figure>
+<p class="fig-discussion">On a phone in Pune talking to a server in Frankfurt, one round trip is easily 130 to 200 milliseconds on mobile, so the saving is something customers feel on the first page load. The red box on the bottom row is a warning label we will open properly at Level 4: data sent before the handshake finishes has weaker guarantees than everything after it.</p>
+
+<h3 id="forward-secrecy" class="toc">Forward secrecy, in one paragraph</h3>
+
+<p>With static RSA key exchange in TLS 1.2, the client encrypted the session secret with the server's long-term RSA public key. Anyone who recorded the traffic and later stole that private key (from a backup, a careless engineer, or a future quantum computer) could decrypt every recorded session. With ephemeral Diffie-Hellman, both sides throw their key-exchange private keys away after the handshake. The certificate key is used only to sign, never to encrypt secrets. Stealing it later lets an attacker impersonate the server in future, but it does not unlock the past. That property is called <b>forward secrecy</b>, and TLS 1.3 makes it mandatory for every full handshake. Two caveats, both for later: resumption can weaken it if ticket keys are handled badly, and the long-term "record now, decrypt later" threat from quantum computers attacks the Diffie-Hellman itself, which is why hybrid groups like <code>X25519MLKEM768</code> exist (Book 5 tells that story).</p>
+
+<h3 id="cert-role" class="toc">The certificate's job in the handshake</h3>
+
+<p>Chapter 10 is entirely about certificates and PKI, so here we only need the part TLS depends on. A <b>certificate</b> is a signed statement: "the public key inside this document belongs to whoever controls <code>rates.carrier.example</code>, and I, the issuing certificate authority, vouch for it until the expiry date written inside it." The client trusts a small set of root CAs in advance (the operating system's trust store, the <code>certifi</code> bundle in Python, the <code>webpki-roots</code> crate in Rust, or a private CA bundle you ship yourself). The server sends a chain that links its own certificate, through one or more intermediates, to one of those roots.</p>
+
+<p>The certificate alone proves nothing. Certificates are public; anyone can copy one and send it. What makes it proof is the CertificateVerify message: a signature over this handshake's transcript, which only the holder of the matching private key can produce. Chain validation answers "is this public key really bound to this name?" and CertificateVerify answers "does the party I am talking to right now hold the private key for it?" You need both answers. A client that skips either one is talking to whoever answered.</p>
+
+<figure class="fig" id="fig-9-6">
+  <div class="layer-toggles" data-target="svg-b1c9-verify"><button data-layer="skip" data-off>What InsecureSkipVerify removes</button></div>
+  <svg id="svg-b1c9-verify" viewBox="0 0 920 400" role="img" aria-labelledby="t9-6"><title id="t9-6">Client-side checks on the server certificate and the effect of disabling verification</title>
+    <defs><marker id="b1c9-vf" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c9-vf-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+    <rect x="20" y="40" width="150" height="56" rx="8" class="d-box hl"/><text x="95" y="64" text-anchor="middle" class="d-text">Certificate +</text><text x="95" y="82" text-anchor="middle" class="d-text">CertificateVerify</text>
+    <rect x="210" y="40" width="150" height="56" rx="8" class="d-box" data-tip="Leaf → intermediate → trusted root; every signature verifies"/><text x="285" y="64" text-anchor="middle" class="d-text">1 · chain to a</text><text x="285" y="82" text-anchor="middle" class="d-text">trusted root</text>
+    <rect x="390" y="40" width="150" height="56" rx="8" class="d-box" data-tip="notBefore ≤ now ≤ notAfter for every certificate in the chain"/><text x="465" y="64" text-anchor="middle" class="d-text">2 · validity</text><text x="465" y="82" text-anchor="middle" class="d-text">dates</text>
+    <rect x="570" y="40" width="150" height="56" rx="8" class="d-box" data-tip="The hostname must match a dNSName (or IP) in subjectAltName; CN is ignored (RFC 9525)"/><text x="645" y="64" text-anchor="middle" class="d-text">3 · hostname in</text><text x="645" y="82" text-anchor="middle" class="d-text">subjectAltName</text>
+    <rect x="750" y="40" width="150" height="56" rx="8" class="d-box" data-tip="Extended Key Usage must include serverAuth; basic constraints on CAs"/><text x="825" y="64" text-anchor="middle" class="d-text">4 · key usage</text><text x="825" y="82" text-anchor="middle" class="d-text">serverAuth, CA flags</text>
+    <rect x="390" y="150" width="330" height="56" rx="8" class="d-box" data-tip="Signature over 64 spaces, a context string, a zero byte and the transcript hash"/><text x="555" y="174" text-anchor="middle" class="d-text">5 · CertificateVerify signature</text><text x="555" y="192" text-anchor="middle" class="d-small">proves key possession, binds transcript</text>
+    <rect x="750" y="150" width="150" height="56" rx="8" class="d-box"/><text x="825" y="174" text-anchor="middle" class="d-text">6 · Finished MAC</text><text x="825" y="192" text-anchor="middle" class="d-small">keys and transcript match</text>
+    <rect x="560" y="270" width="200" height="50" rx="8" class="d-box good"/><text x="660" y="300" text-anchor="middle" class="d-ok-text">send HTTP request</text>
+    <path d="M170 68 L208 68" class="d-flow" marker-end="url(#b1c9-vf)"/><path d="M360 68 L388 68" class="d-flow" marker-end="url(#b1c9-vf)"/><path d="M540 68 L568 68" class="d-flow" marker-end="url(#b1c9-vf)"/><path d="M720 68 L748 68" class="d-flow" marker-end="url(#b1c9-vf)"/>
+    <path d="M825 96 Q825 130 720 165" class="d-flow" marker-end="url(#b1c9-vf)"/>
+    <path d="M720 178 L748 178" class="d-flow" marker-end="url(#b1c9-vf)"/>
+    <path d="M825 206 L700 268" class="d-okflow" marker-end="url(#b1c9-vf-ok)"/>
+    <text x="40" y="250" class="d-small">Any failed check: fatal alert</text>
+    <text x="40" y="266" class="d-small">(bad_certificate, unknown_ca,</text>
+    <text x="40" y="282" class="d-small">certificate_expired …) and close.</text>
+    <g class="layer" data-layer="skip">
+      <rect x="200" y="30" width="530" height="76" rx="10" class="d-box bad" opacity="0.35"/>
+      <path d="M200 30 L730 106 M730 30 L200 106" class="d-attack"/>
+      <text x="465" y="128" text-anchor="middle" class="d-attack-text">InsecureSkipVerify / verify=False / CERT_NONE skip checks 1 to 4</text>
+      <rect x="390" y="230" width="150" height="40" rx="6" class="d-box bad"/><text x="465" y="255" text-anchor="middle" class="d-attack-text">attacker's own cert</text>
+      <text x="465" y="296" text-anchor="middle" class="d-attack-text">5 and 6 still "pass": the attacker</text>
+      <text x="465" y="312" text-anchor="middle" class="d-attack-text">really does hold its own key</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.6</span> What a client checks before trusting the server. Toggle the red layer to see why "the handshake still succeeds" is no comfort when verification is off.</figcaption>
+</figure>
+<p class="fig-discussion">This is the diagram Kabir took back to Tomás. With verification disabled, the cryptographic checks at the bottom keep passing, because an attacker who presents a self-made certificate genuinely does hold the matching private key and genuinely computes the right Finished MAC. Every check that ties the key to the <i>name you asked for</i> lives in the top row, and that is the row the flag deletes. The connection is encrypted, authenticated, and tells you nothing about who is on the other end.</p>
+
+<h2 id="engineering">Building it right <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Priya's rule for TLS in application code fits on a sticky note: use the defaults of a maintained library, set a minimum version, give it the right trust anchors, and never turn verification off. <span class="tag rec">Author recommendation</span> I would sign that note myself. Almost every TLS bug I have found in production code came from someone fighting the defaults, not from the defaults being wrong. Here is what that looks like at NexaSphere, client side first, because clients are where the sharp edges are.</p>
+
+<h3 id="clients" class="toc">Clients: verify, always, with the right trust anchors</h3>
+
+<p>Removing the flag and hoping the carrier fixes staging would break the staging build the same afternoon. The fix Priya wanted was to trust the carrier's staging certificate (or better, the small CA that signed it) explicitly, in the staging configuration only, and keep full verification on. Production uses the system trust store. Both paths keep hostname checking.</p>
+
+<p>Tomás read the plan and asked the question Kabir had half expected. "If I trust their staging CA, what stops me trusting it in production?"</p>
+
+<p>"The config," Kabir said. "Staging gets a CA file. Production gets nothing, so the client falls back to the system roots." He turned his laptop around to show the two files side by side. Tomás looked at them for a while. "That's cleaner than what I had," he said, and went to rebase.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span><p>These snippets show the TLS-relevant lines. Production versions add retries, metrics, connection limits and configuration loading. File paths are illustrative.</p></div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># carrier_client.py  (Python 3.12+, httpx 0.28)
+import ssl
+import httpx
+
+def carrier_tls_context(ca_file: str | None) -&gt; ssl.SSLContext:
+    # create_default_context() turns on CERT_REQUIRED and check_hostname.
+    # With cafile, ONLY that CA is trusted (staging); without it, the system store.
+    ctx = ssl.create_default_context(cafile=ca_file)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2   # 1.3 preferred automatically
+    return ctx
+
+ctx = carrier_tls_context("config/staging/carrier-staging-ca.pem")
+with httpx.Client(verify=ctx, timeout=10.0, http2=False) as client:
+    r = client.get("https://rates.staging.carrier.example/v1/rates",
+                   params={"from": "BLR", "to": "FRA"})
+    r.raise_for_status()
+# httpx follows no redirects unless follow_redirects=True; requests follows
+# them by default, including https -&gt; http, so check r.history there.
+
+# What NOT to write, ever, outside a throwaway lab:
+#   httpx.Client(verify=False)
+#   requests.get(url, verify=False)
+#   ssl._create_unverified_context()
+#   ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// internal/carrier/client.go  (Go 1.24+)
+package carrier
+
+import (
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"time"
+)
+
+// NewHTTPClient trusts caFile only when it is set (staging);
+// otherwise the system roots are used (production).
+func NewHTTPClient(caFile string) (*http.Client, error) {
+	cfg := &amp;tls.Config{MinVersion: tls.VersionTLS12}
+
+	if caFile != "" {
+		pem, err := os.ReadFile(caFile)
+		if err != nil {
+			return nil, fmt.Errorf("read carrier CA: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("no certificates parsed from %s", caFile)
+		}
+		cfg.RootCAs = pool // replaces, not extends, the system roots
+	}
+
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = cfg
+	return &amp;http.Client{
+		Transport: tr,
+		Timeout:   10 * time.Second,
+		// The default client follows https -&gt; http redirects; refuse them.
+		CheckRedirect: func(req *http.Request, _ []*http.Request) error {
+			if req.URL.Scheme != "https" {
+				return errors.New("refusing non-HTTPS redirect")
+			}
+			return nil
+		},
+	}, nil
+}
+
+// Line 48 used to say: InsecureSkipVerify: true
+// The comment said "fix before prod". It never is.
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// src/carrier.rs  (reqwest 0.12 with the "rustls-tls" feature)
+use std::time::Duration;
+
+pub fn http_client(staging_ca_pem: Option&lt;&amp;[u8]&gt;) -&gt; Result&lt;reqwest::Client, reqwest::Error&gt; {
+    let mut builder = reqwest::Client::builder()
+        .use_rustls_tls()
+        .min_tls_version(reqwest::tls::Version::TLS_1_2)
+        .https_only(true)
+        .timeout(Duration::from_secs(10));
+
+    if let Some(pem) = staging_ca_pem {
+        // Adds the staging CA; certificate and hostname checks stay on.
+        builder = builder.add_root_certificate(reqwest::Certificate::from_pem(pem)?);
+    }
+    builder.build()
+}
+
+// rustls itself has no "skip verification" boolean. Turning checks off means
+// implementing ServerCertVerifier and installing it via a method literally
+// named .dangerous(). reqwest, which wraps rustls, does have a boolean:
+// danger_accept_invalid_certs(true) (and danger_accept_invalid_hostnames).
+// Treat any `danger` or `dangerous` in a diff as a stop sign.
+</code></pre>
+  </div>
+</div>
+
+<p>A note on the Go version, because Kabir asked about it. Setting <code>RootCAs</code> replaces the system pool rather than adding to it, which is what you want for a partner integration in staging: the client then trusts the carrier's staging CA and nothing else, so a certificate from any public CA for that hostname would be rejected. In Python, passing <code>cafile</code> to <code>create_default_context</code> has the same effect. In the Rust snippet, <code>add_root_certificate</code> adds to the bundled roots; if you want "only this CA", reqwest lets you switch off the built-in roots with <code>tls_built_in_root_certs(false)</code>. One Rust caveat: if the carrier's staging certificate is itself self-signed and not marked as a CA, rustls and its webpki verifier may refuse to use it as a trust anchor (you will see a CA-used-as-end-entity or similar error). The clean fix is the one above: have the staging leaf signed by a small private CA, and trust that CA.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Fixing a hostname mismatch by disabling hostname checks. The usual story: an internal service is reached by IP address, the certificate only lists a DNS name, verification fails, and someone sets <code>check_hostname = False</code> or writes a custom <code>VerifyPeerCertificate</code> that only checks the chain. Now any certificate from that CA, for any service, is accepted. The right fix is to put the name (or the IP, as an IP-type subjectAltName) in the certificate, or to connect by the name the certificate already has. In Go you can keep connecting by IP and still verify a name by setting <code>tls.Config.ServerName</code>.</p>
+</div>
+
+<h3 id="servers" class="toc">Servers: modern defaults, a sane minimum, and HSTS</h3>
+
+<p>Most NexaSphere traffic terminates at NexaEdge, so most developers never configure a public TLS server by hand. But plenty of internal services, admin tools and lab servers do, and every developer should know what a correct one looks like. The three versions below serve TLS 1.3 (Go and Python also accept 1.2), load a certificate chain and key from disk, and send an HSTS header.</p>
+
+<p class="small"><b>Educational listings, lab use only.</b> The Python server runs its handshake in the accept loop, and the HSTS <code>max-age</code> is a lab value.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># tls_server.py  (standard library only; lab use)
+import ssl
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)        # server role, secure defaults
+ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+ctx.load_cert_chain("tls/server-chain.pem", "tls/server.key")  # leaf + intermediates
+# TLS 1.3 suites are not configurable with set_ciphers(); OpenSSL picks safe ones.
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        body = b'{"status":"ok"}\n'
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        # lab value; production edges ramp up to 63072000 after an inventory
+        self.send_header("Strict-Transport-Security", "max-age=300")
+        self.end_headers()
+        self.wfile.write(body)
+
+srv = ThreadingHTTPServer(("0.0.0.0", 8443), Handler)
+# lab only: the handshake runs in the accept loop, so one stalled client blocks all
+srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+print("listening on https://localhost:8443")
+srv.serve_forever()
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// cmd/tlsserver/main.go  (Go 1.24+)
+package main
+
+import (
+	"crypto/tls"
+	"log"
+	"net/http"
+	"time"
+)
+
+func hsts(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// lab value; production edges ramp up to 63072000 after an inventory
+		w.Header().Set("Strict-Transport-Security", "max-age=300")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func main() {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"status":"ok"}` + "\n"))
+	})
+
+	srv := &amp;http.Server{
+		Addr:    ":8443",
+		Handler: hsts(mux),
+		TLSConfig: &amp;tls.Config{
+			MinVersion: tls.VersionTLS12,
+			// nil CurvePreferences = Go's defaults, which since Go 1.24
+			// include the hybrid X25519MLKEM768 group.
+		},
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	log.Fatal(srv.ListenAndServeTLS("tls/server-chain.pem", "tls/server.key"))
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// src/main.rs  (rustls 0.23, tokio-rustls 0.26, tokio 1)
+use std::sync::Arc;
+use rustls::pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use tokio_rustls::TlsAcceptor;
+
+#[tokio::main]
+async fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let certs: Vec&lt;CertificateDer&lt;'static&gt;&gt; =
+        CertificateDer::pem_file_iter("tls/server-chain.pem")?.collect::&lt;Result&lt;_, _&gt;&gt;()?;
+    let key = PrivateKeyDer::from_pem_file("tls/server.key")?;
+
+    // TLS 1.3 only; the default crypto provider (aws-lc-rs) picks suites and groups.
+    let config = rustls::ServerConfig::builder_with_protocol_versions(&amp;[&amp;rustls::version::TLS13])
+        .with_no_client_auth()
+        .with_single_cert(certs, key)?;
+    let acceptor = TlsAcceptor::from(Arc::new(config));
+
+    let listener = TcpListener::bind("0.0.0.0:8443").await?;
+    loop {
+        let (tcp, _peer) = listener.accept().await?;
+        let acceptor = acceptor.clone();
+        tokio::spawn(async move {
+            let Ok(mut tls) = acceptor.accept(tcp).await else { return };
+            let mut buf = [0u8; 4096];
+            let _ = tls.read(&amp;mut buf).await; // lab server: ignore the request
+            let body = "{\"status\":\"ok\"}\n";
+            // HSTS: lab value; production edges ramp up to 63072000 after an inventory
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\
+                 Strict-Transport-Security: max-age=300\r\n\
+                 Connection: close\r\n\r\n{}",
+                body.len(), body
+            );
+            let _ = tls.write_all(resp.as_bytes()).await;
+            let _ = tls.shutdown().await; // sends close_notify
+        });
+    }
+}
+</code></pre>
+  </div>
+</div>
+
+<p>Notice what is <i>not</i> in these servers. No cipher list. No curve list. No hand-picked signature algorithms. For TLS 1.3 the libraries already choose well, and every option you hard-code is one more thing to keep up to date for the next ten years. Where a policy forces you to restrict choices, do it in one shared configuration package, not in thirty services. A FIPS 140-3 deployment is the usual reason. It needs a validated cryptographic module doing the TLS work and only approved algorithms, and ChaCha20-Poly1305 is not one of them. Whether plain X25519 counts as an approved key agreement depends on your module's security policy, so read it. The X25519MLKEM768 hybrid is generally accepted because its ML-KEM half is approved. Book 3 covers validated modules properly.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span><p>Serve the full chain (leaf plus intermediates, not the root) from every endpoint; a missing intermediate is the most common cause of "works in my browser, fails in curl and Go" because browsers quietly repair chains and libraries do not. Keep private keys out of images and repositories, mounted from a secret store with tight file permissions. Automate issuance and renewal (ACME, Chapter 10), and alert relative to each certificate's own lifetime instead of a fixed number of days: a flat 21-day warning would fire for the whole life of a 7-day internal certificate and on every healthy renewal cycle of a 47-day public one. Chapter 10 builds that monitor. And keep the server clock synchronised: certificate validity, ticket ages and OCSP freshness all assume it. OCSP stapling (check it with <code>openssl s_client -status</code>) is fading now that Let's Encrypt shut down its OCSP service in 2025; Chapter 10 covers revocation. Manual renewal is running out of road anyway: under the CA/Browser Forum schedule, maximum public certificate lifetimes fell to 200 days in March 2026 and drop to 47 days by 2029.</p></div>
+
+<h3 id="hsts" class="toc">HSTS: closing the door you came in through</h3>
+
+<p>There is a gap TLS cannot close by itself. A customer types <code>nexashop.example</code> into a browser. Modern browsers try <code>https://</code> first for a typed name, but they silently fall back to <code>http://</code> if that fails, and an old <code>http://</code> link or bookmark still starts as a postcard. An attacker on the café Wi-Fi can block the HTTPS attempt or answer the plaintext request, never send the redirect, and proxy the whole session over HTTP while talking HTTPS to the real site. This trick, called SSL stripping, was demonstrated publicly by Moxie Marlinspike in 2009. HTTPS-first browsing narrowed the gap; the fallback keeps it open.</p>
+
+<p><span class="tag est">Established</span> <b>HTTP Strict Transport Security</b> (HSTS, RFC 6797) is a response header that tells the browser: "for the next <i>max-age</i> seconds, never talk to this host over plain HTTP, and never let the user click through a certificate error." After one successful HTTPS visit, the browser rewrites every <code>http://</code> link to that host into <code>https://</code> before sending anything, and the plaintext fallback disappears: if HTTPS fails, the page fails.</p>
+
+<p class="small"><b>Production reference.</b> The target value once your subdomain inventory is done.</p>
+
+<pre><code class="language-plaintext">Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
+</code></pre>
+
+<ul>
+  <li><code>max-age</code> is in seconds. 63072000 is two years. Start small (300 seconds) when you first deploy, watch for broken subdomains, then raise it step by step.</li>
+  <li><code>includeSubDomains</code> extends the rule to every subdomain. Wonderful, until you discover a forgotten <code>legacy-reports.nexashop.example</code> that only speaks HTTP. Inventory first.</li>
+  <li><code>preload</code> asks to be added to the list that browsers ship built in, which also protects the very first visit. Submission (via hstspreload.org) requires a max-age of at least one year, <code>includeSubDomains</code>, and HTTPS on every subdomain. Removal from the list takes months to reach users, so treat it as a one-way door.</li>
+  <li>Browsers ignore the header when it arrives over plain HTTP, and it does nothing for non-browser clients. Your Go and Python service clients are protected by the <code>https://</code> in their configuration, and only if you tell them to refuse redirects to <code>http://</code>: Go's <code>http.Client</code> and Python <code>requests</code> follow them by default. HSTS does nothing for them.</li>
+</ul>
+
+<h3 id="edge-config" class="toc">NexaEdge: one policy at the front door</h3>
+
+<p>Diego owns NexaEdge, and he joined the whiteboard session halfway through with a mug that said <i>It's always DNS</i>. The public edge needs TLS 1.2 for a few older partner integrations and some older Android devices still in the NexaGo user base, so it follows a profile in the style of Mozilla's "intermediate" configuration. In nginx syntax, which is what the NexaEdge team's local test harness uses:</p>
+
+<p class="small"><b>Production-shaped reference, illustrative.</b> Generate your own from Mozilla's tool and check the OpenSSL version first.</p>
+
+<pre><code class="language-nginx"># nexaedge/tls.conf  (illustrative; check against the current Mozilla generator)
+listen 443 ssl;
+http2 on;
+
+ssl_certificate     /etc/nexaedge/tls/api.nexashop.example.chain.pem;
+ssl_certificate_key /etc/nexaedge/tls/api.nexashop.example.key;
+
+ssl_protocols TLSv1.2 TLSv1.3;
+# TLS 1.2 only: ECDHE + AEAD suites; TLS 1.3 suites are left at their defaults
+ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+ssl_prefer_server_ciphers off;
+# Hybrid PQ group first; needs an OpenSSL build that supports it (3.5+)
+ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+
+ssl_session_cache shared:MozSSL:10m;
+ssl_session_timeout 1d;
+ssl_session_tickets off;   # until ticket-key rotation is automated (see Level 4)
+ssl_early_data off;        # no 0-RTT on an API that accepts POSTs
+
+add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
+</code></pre>
+
+<p>The curve line was the one Diego was least sure about: it offers the hybrid group first. <span class="tag exp">Experimental</span> only in the operational sense, because the group is standardised (RFC 10024) but a fleet that turns it on should do so behind a flag and watch handshake failures. Then he pointed at the session lines. <code>ssl_session_tickets off</code> is a deliberate, temporary choice: tickets are fine when their encryption keys rotate automatically, and dangerous when one static key lives on disk for a year (Level 4 explains why). <code>ssl_early_data off</code> is a policy decision dressed up as a TLS setting; NexaShop's checkout API takes POSTs that move money, and replaying one of them is not a risk worth one round trip.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p>Should internal service-to-service traffic be TLS 1.3 only? At NexaSphere, yes: every internal client is code that the company controls, so there is no legacy population to protect. Diego set the mesh's minimum to TLS 1.3, and the public edge keeps 1.2 for the long tail. Your minimum version should be set by the oldest client you are obliged to serve, not by habit.</p>
+</div>
+
+<h3 id="mtls" class="toc">Mutual TLS in one page</h3>
+
+<p>Normal TLS authenticates only the server. In <b>mutual TLS</b> (mTLS), the server sends a CertificateRequest and the client answers with its own certificate and CertificateVerify, in the same round trip. NexaPartner Hub uses it for carriers that push shipment events: each carrier gets a client certificate from a private NexaSphere CA, and the hub only accepts certificates chaining to that CA.</p>
+
+<p class="small"><b>Production reference, sketch.</b> Wire it into your server config; <code>partners.Authorize</code> is yours to write.</p>
+
+<pre><code class="language-go">// Partner-facing mTLS listener (sketch)
+cfg := &amp;tls.Config{
+	MinVersion: tls.VersionTLS13,
+	ClientAuth: tls.RequireAndVerifyClientCert,
+	ClientCAs:  partnerCAPool, // private partner CA ONLY, never the public roots
+	VerifyConnection: func(cs tls.ConnectionState) error {
+		// Identity is not authorisation: map the cert to a known partner ID.
+		return partners.Authorize(cs.PeerCertificates[0])
+	},
+}
+</code></pre>
+
+<p>Use a dedicated, private CA for client certificates; putting public roots in <code>ClientCAs</code> would let anyone with a cheap certificate for any domain log in. Use <code>RequireAndVerifyClientCert</code>, not <code>RequireAnyClientCert</code>, which asks for a certificate and then does not check it. And treat the verified certificate as an identity to authorise, never as a permission in itself. Public CAs are also removing the clientAuth usage from ordinary server certificates under current root-program rules, which shrinks that first risk but makes a private CA even more clearly the right tool. TLS 1.3 also allows a server to ask for a client certificate later, after the handshake (post-handshake authentication), but RFC 8740 forbids it under HTTP/2, so design for the certificate to arrive up front. The rest of mTLS, at fleet scale with service meshes and SPIFFE identities, belongs to Book 4.</p>
+
+<h3 id="mistakes" class="toc">The mistakes that keep coming back</h3>
+
+<p>Lena keeps a list and calls it "the greatest hits", and reads it aloud with real affection.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Mistake</th><th>How it looks in code or config</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>Verification disabled</td><td><code>InsecureSkipVerify: true</code>, <code>verify=False</code>, <code>CERT_NONE</code>, a Java trust-all <code>X509TrustManager</code>, a Rust <code>dangerous()</code> verifier, reqwest's <code>danger_accept_invalid_certs(true)</code></td><td>Trust the right CA explicitly; fail CI on these patterns</td></tr>
+<tr><td>Hostname check off</td><td><code>check_hostname = False</code>; custom verify callbacks that only check the chain</td><td>Fix the certificate's SAN or the name you dial; set <code>ServerName</code></td></tr>
+<tr><td>Old protocol versions</td><td>TLS 1.0/1.1 enabled "for compatibility"</td><td>Minimum 1.2 at the edge, 1.3 internally (RFC 8996)</td></tr>
+<tr><td>Static RSA or CBC in 1.2</td><td><code>TLS_RSA_WITH_AES_128_CBC_SHA</code> in cipher strings</td><td>ECDHE + AEAD suites only</td></tr>
+<tr><td>Incomplete chain</td><td>Server sends only the leaf</td><td>Serve leaf + intermediates; test with <code>openssl s_client -showcerts</code></td></tr>
+<tr><td>Public roots trusted for client certs</td><td><code>ClientCAs</code> loaded from the system pool</td><td>Private CA for client authentication</td></tr>
+<tr><td>Same key everywhere</td><td>One wildcard key in dev, staging and prod</td><td>Separate keys and certificates per environment</td></tr>
+<tr><td>Key log left on</td><td><code>SSLKEYLOGFILE</code> set in a production image; Go <code>KeyLogWriter</code> wired up</td><td>Lab only; scan images and env for it</td></tr>
+<tr><td>0-RTT on unsafe routes</td><td>Early data accepted for POST /checkout</td><td>Disable, or allow only idempotent requests and answer 425 Too Early</td></tr>
+<tr><td>Pinning without a backup</td><td>Mobile app pins one leaf certificate</td><td>Pin SPKI of CA or keys, always ship a backup pin, plan rotation</td></tr>
+<tr><td>Redirect without HSTS</td><td>HTTP → HTTPS redirect only</td><td>HSTS with a growing max-age; consider preload</td></tr>
+</tbody></table></div>
+
+<p>The worst one I saw had the flag behind an environment variable named <code>TLS_STRICT</code>, which defaulted to false. The comment promised it would flip before launch. It flipped two years later, during an audit, when a CI rule finally caught it.</p>
+
+<h3 id="ci-gate" class="toc">Making the pipeline say no</h3>
+
+<p>Kabir left his comment on the pull request, then did the part that would outlast it. NexaSphere already ran Semgrep, so he wrote two small rules that fail the build the next time anyone types <code>InsecureSkipVerify</code>, and pointed the existing linters (gosec rule G402 for Go, Bandit checks B501 and B323 for Python) at the same concern.</p>
+
+<p class="small"><b>Production reference.</b> Run it with <code>semgrep --config .semgrep/tls.yml .</code> (install with <code>pip install semgrep</code>).</p>
+
+<pre><code class="language-yaml"># .semgrep/tls.yml
+rules:
+  - id: go-tls-insecure-skip-verify
+    languages: [go]
+    severity: ERROR
+    message: &gt;
+      TLS certificate verification is disabled. Trust the correct CA via RootCAs
+      instead. See CADR-B1-09.
+    pattern-either:
+      - pattern: |
+          tls.Config{..., InsecureSkipVerify: true, ...}
+      - pattern: $C.InsecureSkipVerify = true
+    paths:
+      exclude: ["**/*_test.go", "cryptorange/**"]
+  - id: python-tls-verification-disabled
+    languages: [python]
+    severity: ERROR
+    message: Certificate or hostname verification disabled.
+    pattern-either:
+      - pattern: requests.$METHOD(..., verify=False, ...)
+      - pattern: httpx.$CLS(..., verify=False, ...)
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CTX.verify_mode = ssl.CERT_NONE
+      - pattern: $CTX.check_hostname = False
+</code></pre>
+
+<p>He also added a behavioural test. The client is pointed at a local server presenting a certificate from an untrusted CA, and the test asserts the request <i>fails</i>. Negative tests like this are the only way to know that verification is on, because a client with verification off and a client with verification on behave identically against a correctly configured server. Chapter 14 makes negative tests a habit.</p>
+
+<p class="small"><b>Production reference.</b> The negative test; it needs <code>testdata/carrier-staging-ca.pem</code> from your staging CA.</p>
+
+<pre><code class="language-go">// internal/carrier/client_test.go
+package carrier
+
+import (
+	"crypto/x509"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestCarrierClientRejectsUntrustedCert(t *testing.T) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}))
+	defer srv.Close() // httptest's cert is NOT signed by the staging CA
+
+	c, err := NewHTTPClient("testdata/carrier-staging-ca.pem")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Get(srv.URL)
+	if err == nil {
+		t.Fatal("expected certificate verification failure, got success")
+	}
+	// Any error is not enough: a refused connection would also "pass".
+	// Go 1.20+ wraps this in *tls.CertificateVerificationError; errors.As unwraps it.
+	var uaErr x509.UnknownAuthorityError
+	if !errors.As(err, &amp;uaErr) {
+		t.Fatalf("expected unknown-authority error, got %v", err)
+	}
+}
+</code></pre>
+
+<h3 id="inspect" class="toc">Looking at real handshakes</h3>
+
+<p>You will debug TLS more often than you configure it, so learn to look. <code>openssl s_client</code> is the stethoscope.</p>
+
+<p class="small"><b>Diagnostic commands.</b> Safe against your own hosts; the <code>SSLKEYLOGFILE</code> line is lab only.</p>
+
+<pre><code class="language-bash"># Negotiated version, suite, group, and the chain the server actually sends
+openssl s_client -connect api.nexashop.example:443 -servername api.nexashop.example \
+    -tls1_3 -showcerts &lt;/dev/null
+
+# Does the server still accept TLS 1.1? (You want a handshake failure here.)
+# OpenSSL 3.x refuses TLS 1.1 locally at its default security level, so lower it
+# for this probe or your own client fails before sending anything.
+openssl s_client -connect api.nexashop.example:443 -tls1_1 \
+    -cipher 'DEFAULT:@SECLEVEL=0' &lt;/dev/null
+
+# Check HSTS from the outside
+curl -sI https://api.nexashop.example/ | grep -i strict-transport-security
+
+# Lab only: decrypt your own traffic in Wireshark
+SSLKEYLOGFILE=$HOME/lab/keys.log curl -s https://localhost:8443/healthz --cacert tls/dev-ca.pem
+</code></pre>
+
+<p>Read the TLS 1.1 result carefully. A real refusal shows a server alert (<code>protocol_version</code>) or a handshake failure after the ClientHello went out; "no protocols available" means your own client refused to try, and tells you nothing about the server.</p>
+
+<p>For a broader report on a public endpoint, tools such as testssl.sh and SSLyze enumerate protocol versions, suites, certificate details and known weaknesses. Run them against your own hosts, and only against hosts you are authorised to test.</p>
+
+<h2 id="expert">Expert corner: the edges of TLS 1.3 <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>The following Tuesday, Lena booked an hour in the CryptoRange and invited Kabir, Tomás and Diego. "You fixed the flag," Lena said. "Now let me show you what it would have cost. Then I'll show you the parts of TLS 1.3 that still bite people who configure everything correctly."</p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span><p>The interception demo below runs only inside the isolated NexaSphere CryptoRange, against replica services and test certificates. Intercepting traffic you are not authorised to test is illegal in most jurisdictions. The point of the demo is the defensive lesson.</p></div>
+
+<h3 id="mitm-demo" class="toc">The demo: a proxy and a trusting client</h3>
+
+<p>Lena's setup was almost insultingly simple. A replica of the old <code>partner-integration-svc</code>, with line 48 restored, ran in one container. A replica of the carrier API ran in another. Between them, on the same lab network, Lena put an intercepting proxy that generated its own certificate for <code>rates.carrier.example</code> on the fly, signed by a CA nobody trusted. She then redirected the replica's DNS for the carrier hostname to the proxy, the sort of thing a compromised resolver, a poisoned cache or a malicious sidecar can do in the real world.</p>
+
+<p>The old client connected, received the proxy's certificate, did not check it, completed a perfectly valid TLS 1.3 handshake with the proxy, and sent its request with the carrier API key in the <code>Authorization</code> header. The proxy logged it in clear, opened its own correct TLS connection to the real carrier replica, and relayed the answer. Rates came back. Logs looked normal. The pentester edited one price in flight just to make the point, and the client accepted that too.</p>
+
+<p>Then she swapped in the fixed build. The handshake died at step one with <code>x509: certificate signed by unknown authority</code>, and the proxy logged nothing but a closed connection.</p>
+
+<figure class="fig" id="fig-9-7">
+  <div class="layer-toggles" data-target="svg-b1c9-mitm" data-exclusive><button data-layer="old">Old client (skip verify)</button><button data-layer="fixed" data-off>Fixed client</button></div>
+  <svg id="svg-b1c9-mitm" viewBox="0 0 920 380" role="img" aria-labelledby="t9-7"><title id="t9-7">Interception path in CryptoRange against a client that skips certificate verification</title>
+    <defs>
+      <marker id="b1c9-mt" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c9-mt-at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+      <marker id="b1c9-mt-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect x="10" y="20" width="900" height="340" rx="12" class="d-zone"/><text x="460" y="42" text-anchor="middle" class="d-label">NexaSphere CryptoRange · isolated lab network</text>
+    <rect x="40" y="150" width="190" height="64" rx="8" class="d-box" data-tip="Replica of partner-integration-svc"/><text x="135" y="176" text-anchor="middle" class="d-text">partner-integration</text><text x="135" y="194" text-anchor="middle" class="d-small">replica client</text>
+    <rect x="365" y="150" width="190" height="64" rx="8" class="d-box bad" data-tip="Intercepting proxy with a self-made CA"/><text x="460" y="176" text-anchor="middle" class="d-attack-text">intercepting proxy</text><text x="460" y="194" text-anchor="middle" class="d-small">forged cert, untrusted CA</text>
+    <rect x="690" y="150" width="190" height="64" rx="8" class="d-box" data-tip="Replica carrier API with a real (lab) certificate"/><text x="785" y="176" text-anchor="middle" class="d-text">carrier API replica</text><text x="785" y="194" text-anchor="middle" class="d-small">rates.carrier.example</text>
+    <rect x="365" y="70" width="190" height="40" rx="8" class="d-box" data-tip="Lab DNS answers the carrier hostname with the proxy's IP"/><text x="460" y="95" text-anchor="middle" class="d-text">lab DNS (redirected)</text>
+    <path d="M135 150 Q200 90 363 90" class="d-flow dash" marker-end="url(#b1c9-mt)"/>
+    <g class="layer" data-layer="old">
+      <path d="M230 172 L363 172" class="d-attack" marker-end="url(#b1c9-mt-at)"/><text x="296" y="164" text-anchor="middle" class="d-attack-text">TLS 1.3 ✓</text>
+      <path d="M555 172 L688 172" class="d-attack" marker-end="url(#b1c9-mt-at)"/><text x="622" y="164" text-anchor="middle" class="d-attack-text">TLS 1.3 ✓</text>
+      <rect x="350" y="250" width="220" height="70" rx="8" class="d-box bad"/>
+      <text x="460" y="272" text-anchor="middle" class="d-attack-text">proxy log (plaintext):</text>
+      <text x="460" y="290" text-anchor="middle" class="d-small">Authorization: Bearer ck_live_…</text>
+      <text x="460" y="306" text-anchor="middle" class="d-small">"price": 412.00 → 41.20 (edited)</text>
+      <path d="M460 214 L460 248" class="d-attack" marker-end="url(#b1c9-mt-at)"/>
+    </g>
+    <g class="layer" data-layer="fixed">
+      <path d="M230 196 L363 196" class="d-flow" marker-end="url(#b1c9-mt)"/>
+      <text x="296" y="236" text-anchor="middle" class="d-ok-text">unknown_ca → abort</text>
+      <rect x="60" y="250" width="270" height="56" rx="8" class="d-box good"/>
+      <text x="195" y="274" text-anchor="middle" class="d-ok-text">x509: certificate signed</text>
+      <text x="195" y="292" text-anchor="middle" class="d-ok-text">by unknown authority</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.7</span> Lena's CryptoRange demo. With verification skipped, the client completes two "valid" TLS 1.3 handshakes and the proxy reads and edits everything; with the fix, the handshake fails at the first check.</figcaption>
+</figure>
+<p class="fig-discussion">Both TLS 1.3 ticks on the old path are honest: both handshakes really did succeed. That is what makes this bug so hard to catch in monitoring. Nothing errors, latency barely moves, and the only evidence is in the proxy's log, which belongs to the attacker. The fixed path shows the only acceptable failure mode: a loud error at connection time.</p>
+
+<h3 id="root-cause" class="toc">Root cause</h3>
+
+<p>The flag was where the bug showed up, not where it started. Tomás had a real problem: a staging server whose certificate no public CA had signed, and a support ticket nobody answered. The library offered a one-line way to make the error disappear, and that was the one way that needed nobody's permission. Nothing in the pipeline objected, no test would have failed, and a deadline turned a TODO into a release. Staging needed its own explicit trust anchor, a negative test would have caught the flag, and CI should have refused it. Kabir made all three changes in the pull request, and the Level 3 sections above show each one.</p>
+
+<p>Kabir had been sitting on a question since the handshake story, and he asked it once the proxy had stopped making his stomach hurt.</p>
+
+<h3 id="key-schedule" class="toc">The key schedule: one secret, many keys</h3>
+
+<p>"So both sides have the shared paint colour," Kabir said. "Do they just use it as the AES key?"</p>
+
+<p>"Never. A raw Diffie-Hellman output isn't a uniform key, and one secret never does two jobs. You met both ideas in Chapters 4 and 6. TLS 1.3 pushes it through HKDF over and over, with a different label for each purpose."</p>
+
+<p>The <b>key schedule</b> (RFC 8446 §7.1) is a staircase of three secrets. Each step is an <code>HKDF-Extract</code> that mixes in new input keying material, and each secret then sprouts children through <code>HKDF-Expand-Label</code>, which is HKDF-Expand with a structured label beginning with the text <code>"tls13 "</code>. Most children also mix in a hash of the handshake transcript so far, which is what "transcript-bound" means: the keys depend on every negotiated byte, so a tampered negotiation produces different keys and the Finished check fails.</p>
+
+<figure class="fig" id="fig-9-8">
+  <svg viewBox="0 0 920 520" role="img" aria-labelledby="t9-8"><title id="t9-8">TLS 1.3 key schedule from PSK and ECDHE through early, handshake and master secrets</title>
+    <defs><marker id="b1c9-ks" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    <marker id="b1c9-ks2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker></defs>
+    <!-- inputs -->
+    <rect x="20" y="40" width="190" height="44" rx="8" class="d-box" data-tip="On a fresh handshake there is no PSK, so a string of zero bytes is used"/><text x="115" y="60" text-anchor="middle" class="d-text">PSK or 0^Hash.len</text><text x="115" y="76" text-anchor="middle" class="d-small">input keying material</text>
+    <rect x="20" y="200" width="190" height="44" rx="8" class="d-box hl" data-tip="The X25519 (or hybrid) shared secret from the key_share exchange"/><text x="115" y="220" text-anchor="middle" class="d-text">(EC)DHE shared secret</text><text x="115" y="236" text-anchor="middle" class="d-small">from key_share</text>
+    <rect x="20" y="360" width="190" height="44" rx="8" class="d-box"/><text x="115" y="380" text-anchor="middle" class="d-text">0^Hash.len</text><text x="115" y="396" text-anchor="middle" class="d-small">no new input</text>
+    <!-- secrets -->
+    <rect x="290" y="40" width="180" height="44" rx="8" class="d-box key" data-tip="HKDF-Extract(salt = 0, IKM = PSK)"/><text x="380" y="67" text-anchor="middle" class="d-key-text">Early Secret</text>
+    <rect x="290" y="200" width="180" height="44" rx="8" class="d-box key" data-tip="HKDF-Extract(salt = Derive-Secret(Early, &quot;derived&quot;, &quot;&quot;), IKM = ECDHE)"/><text x="380" y="227" text-anchor="middle" class="d-key-text">Handshake Secret</text>
+    <rect x="290" y="360" width="180" height="44" rx="8" class="d-box key" data-tip="HKDF-Extract(salt = Derive-Secret(Handshake, &quot;derived&quot;, &quot;&quot;), IKM = 0)"/><text x="380" y="387" text-anchor="middle" class="d-key-text">Master Secret</text>
+    <path d="M210 62 L288 62" class="d-keyflow" marker-end="url(#b1c9-ks)"/><text x="249" y="54" text-anchor="middle" class="d-small">Extract</text>
+    <path d="M210 222 L288 222" class="d-keyflow" marker-end="url(#b1c9-ks)"/><text x="249" y="214" text-anchor="middle" class="d-small">Extract</text>
+    <path d="M210 382 L288 382" class="d-keyflow" marker-end="url(#b1c9-ks)"/><text x="249" y="374" text-anchor="middle" class="d-small">Extract</text>
+    <path d="M380 84 L380 198" class="d-keyflow" marker-end="url(#b1c9-ks)"/><text x="392" y="146" class="d-small">Derive-Secret(., "derived", "") = salt</text>
+    <path d="M380 244 L380 358" class="d-keyflow" marker-end="url(#b1c9-ks)"/><text x="392" y="306" class="d-small">Derive-Secret(., "derived", "") = salt</text>
+    <!-- children -->
+    <rect x="560" y="20" width="340" height="34" rx="6" class="d-box"/><text x="730" y="41" text-anchor="middle" class="d-text">binder_key  ("ext binder" / "res binder")</text>
+    <rect x="560" y="64" width="340" height="34" rx="6" class="d-box"/><text x="730" y="85" text-anchor="middle" class="d-text">client_early_traffic_secret  ("c e traffic", CH)</text>
+    <rect x="560" y="180" width="340" height="34" rx="6" class="d-box"/><text x="730" y="201" text-anchor="middle" class="d-text">client_handshake_traffic_secret  ("c hs traffic")</text>
+    <rect x="560" y="224" width="340" height="34" rx="6" class="d-box"/><text x="730" y="245" text-anchor="middle" class="d-text">server_handshake_traffic_secret  ("s hs traffic")</text>
+    <rect x="560" y="330" width="340" height="34" rx="6" class="d-box"/><text x="730" y="351" text-anchor="middle" class="d-text">client_app_traffic_secret_0 ("c ap traffic")</text>
+    <rect x="560" y="372" width="340" height="34" rx="6" class="d-box"/><text x="730" y="393" text-anchor="middle" class="d-text">server_app_traffic_secret_0 ("s ap traffic")</text>
+    <rect x="560" y="414" width="340" height="30" rx="6" class="d-box"/><text x="730" y="434" text-anchor="middle" class="d-text">exporter_master_secret ("exp master")</text>
+    <rect x="560" y="452" width="340" height="30" rx="6" class="d-box"/><text x="730" y="472" text-anchor="middle" class="d-small">resumption_master_secret ("res master", to client Finished)</text>
+    <path d="M470 56 L558 37" class="d-flow" marker-end="url(#b1c9-ks2)"/><path d="M470 66 L558 81" class="d-flow" marker-end="url(#b1c9-ks2)"/>
+    <path d="M470 216 L558 197" class="d-flow" marker-end="url(#b1c9-ks2)"/><path d="M470 228 L558 241" class="d-flow" marker-end="url(#b1c9-ks2)"/>
+    <path d="M470 376 L558 347" class="d-flow" marker-end="url(#b1c9-ks2)"/><path d="M470 382 L558 389" class="d-flow" marker-end="url(#b1c9-ks2)"/><path d="M470 390 L558 429" class="d-flow" marker-end="url(#b1c9-ks2)"/><path d="M470 398 L558 467" class="d-flow" marker-end="url(#b1c9-ks2)"/>
+    <text x="730" y="168" text-anchor="middle" class="d-small">transcript: ClientHello … ServerHello</text>
+    <text x="730" y="318" text-anchor="middle" class="d-small">transcript: ClientHello … server Finished</text>
+    <text x="460" y="505" text-anchor="middle" class="d-small">Each traffic secret expands to a write key ("key") and a 12-byte IV ("iv") with HKDF-Expand-Label.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.8</span> The TLS 1.3 key schedule. Three HKDF-Extract steps form the spine; every leaf has its own label and, where shown, a transcript hash. Hover or tap the secrets for the exact formulas.</figcaption>
+</figure>
+<p class="fig-discussion">The "derived" arrows on the spine are not decoration. The step between each pair of secrets means the salt for the next Extract is itself a derived value, so the Early Secret influences the Handshake Secret without being used directly. And the client and server get <i>different</i> secrets ("c hs traffic" versus "s hs traffic"), so each direction has its own key and IV. If one direction's key ever leaked, the other direction would still be safe, and a record cannot be reflected back at its sender.</p>
+
+<details class="math"><summary>Optional maths: the helper functions</summary>
+<p><code>HKDF-Expand-Label(Secret, Label, Context, Length) = HKDF-Expand(Secret, HkdfLabel, Length)</code>, where <code>HkdfLabel</code> is the 2-byte length, then the label <code>"tls13 " + Label</code> with a 1-byte length prefix, then <code>Context</code> with a 1-byte length prefix.</p>
+<p><code>Derive-Secret(Secret, Label, Messages) = HKDF-Expand-Label(Secret, Label, Transcript-Hash(Messages), Hash.length)</code>.</p>
+<p>The Finished MAC is <code>HMAC(finished_key, Transcript-Hash(...))</code> with <code>finished_key = HKDF-Expand-Label(BaseKey, "finished", "", Hash.length)</code>, where BaseKey is that side's handshake traffic secret.</p>
+</details>
+
+<h3 id="records" class="toc">The record layer: how each chunk of data is sealed</h3>
+
+<p>Once keys exist, every chunk of data travels as a <b>record</b>. On the wire, a TLS 1.3 record has a 5-byte header (content type, a legacy version field fixed at 0x0303, and a 2-byte length) followed by the encrypted payload. Inside the encryption sits the real data, then a single byte giving the real content type, then optional zero padding. The outer content type always says <code>application_data</code> (23) once encryption starts, so an observer cannot even tell handshake messages from alerts from HTTP.</p>
+
+<p>The AEAD nonce is built, not sent. Each side keeps a 64-bit sequence number per direction, starting at zero whenever keys change. The nonce for a record is the 12-byte IV from the key schedule XORed with that sequence number (padded on the left with zeros). No two records under the same key ever share a nonce, and you will remember from Chapter 5 why that sentence matters so much for GCM. The 5-byte record header is the associated data, so it is authenticated even though it is not encrypted.</p>
+
+<figure class="fig" id="fig-9-9">
+  <svg viewBox="0 0 920 360" role="img" aria-labelledby="t9-9"><title id="t9-9">TLS 1.3 record protection: header as AAD, nonce from IV XOR sequence number, inner plaintext with real content type</title>
+    <defs><marker id="b1c9-rc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c9-rck" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <text x="20" y="30" class="d-label">Inner plaintext (TLSInnerPlaintext)</text>
+    <rect x="20" y="40" width="420" height="44" rx="6" class="d-box" data-tip="Up to 2^14 bytes of HTTP data"/><text x="230" y="67" text-anchor="middle" class="d-text">content (≤ 16,384 bytes of HTTP)</text>
+    <rect x="440" y="40" width="110" height="44" rx="6" class="d-box hl" data-tip="The real content type: 22 handshake, 21 alert, 23 application data"/><text x="495" y="60" text-anchor="middle" class="d-text">real type</text><text x="495" y="76" text-anchor="middle" class="d-small">1 byte</text>
+    <rect x="550" y="40" width="140" height="44" rx="6" class="d-box store" data-tip="Optional zeros. Lets a sender hide the true length."/><text x="620" y="60" text-anchor="middle" class="d-text">zero padding</text><text x="620" y="76" text-anchor="middle" class="d-small">optional</text>
+    <rect x="720" y="40" width="180" height="44" rx="6" class="d-box key"/><text x="810" y="60" text-anchor="middle" class="d-key-text">write key</text><text x="810" y="76" text-anchor="middle" class="d-small">from traffic secret</text>
+    <rect x="720" y="110" width="180" height="58" rx="6" class="d-box key" data-tip="Per-record nonce = static IV XOR 64-bit sequence number, left-padded to 12 bytes"/><text x="810" y="132" text-anchor="middle" class="d-key-text">nonce =</text><text x="810" y="152" text-anchor="middle" class="d-small">iv XOR seq_num (12 B)</text>
+    <rect x="300" y="130" width="300" height="56" rx="10" class="d-box hl" data-tip="AES-GCM, ChaCha20-Poly1305 or AES-CCM"/><text x="450" y="155" text-anchor="middle" class="d-text">AEAD-Encrypt</text><text x="450" y="173" text-anchor="middle" class="d-small">(key, nonce, AAD = header, inner plaintext)</text>
+    <path d="M355 84 L410 128" class="d-flow" marker-end="url(#b1c9-rc)"/>
+    <path d="M810 84 L602 145" class="d-keyflow" marker-end="url(#b1c9-rck)"/>
+    <path d="M720 140 L602 160" class="d-keyflow" marker-end="url(#b1c9-rck)"/>
+    <text x="20" y="232" class="d-label">On the wire (TLSCiphertext)</text>
+    <rect x="20" y="242" width="90" height="50" rx="6" class="d-box" data-tip="Always 23 (application_data) after keys are active"/><text x="65" y="264" text-anchor="middle" class="d-text">type 23</text><text x="65" y="280" text-anchor="middle" class="d-small">1 B</text>
+    <rect x="110" y="242" width="100" height="50" rx="6" class="d-box"/><text x="160" y="264" text-anchor="middle" class="d-text">0x0303</text><text x="160" y="280" text-anchor="middle" class="d-small">2 B legacy</text>
+    <rect x="210" y="242" width="90" height="50" rx="6" class="d-box"/><text x="255" y="264" text-anchor="middle" class="d-text">length</text><text x="255" y="280" text-anchor="middle" class="d-small">2 B</text>
+    <rect x="300" y="242" width="430" height="50" rx="6" class="d-box hl"/><text x="515" y="272" text-anchor="middle" class="d-text">encrypted record (content + type + padding)</text>
+    <rect x="730" y="242" width="170" height="50" rx="6" class="d-box good" data-tip="16-byte authentication tag for GCM and ChaCha20-Poly1305"/><text x="815" y="272" text-anchor="middle" class="d-ok-text">auth tag (16 B)</text>
+    <path d="M450 186 L515 240" class="d-flow" marker-end="url(#b1c9-rc)"/>
+    <path d="M20 310 L300 310" class="d-flow dash"/><text x="160" y="330" text-anchor="middle" class="d-small">5-byte header = associated data (authenticated, not encrypted)</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 9.9</span> Sealing one record. The header is authenticated but readable; the true content type hides inside the ciphertext; the nonce is never transmitted because both sides compute it from the IV and a counter.</figcaption>
+</figure>
+<p class="fig-discussion">If you squint, this is the same AEAD pattern you built for NexaShop order tokens in Chapter 5, with two improvements a protocol can afford. The nonce comes from a counter that both ends keep in lockstep, so it costs zero bytes and can never repeat under one key. And because the sequence number is part of the nonce, a record that is dropped, duplicated or reordered fails to decrypt. That is how TLS turns "per-record integrity" into "integrity of the whole stream".</p>
+
+<h3 id="downgrade" class="toc">Downgrade protection</h3>
+
+<p>An active attacker in the path would love to push both sides onto an older protocol version with weaker options. TLS 1.3 defends in two layers. First, the CertificateVerify signature and both Finished MACs cover the entire transcript, including the client's offered versions and groups, so any edit to the ClientHello is detected. Second, because an attacker could try to force the server into a TLS 1.2 handshake where those protections are weaker, a TLS 1.3-capable server that ends up negotiating TLS 1.2 writes a sentinel into the last 8 bytes of its ServerHello random: the ASCII bytes <code>44 4F 57 4E 47 52 44 01</code> ("DOWNGRD" followed by 0x01), or ending in 0x00 for TLS 1.1 and below. In a TLS 1.2 (EC)DHE handshake the server's ServerKeyExchange signature covers both randoms, so the attacker cannot remove the sentinel without breaking the signature, and a TLS 1.3-capable client that sees it aborts. Static-RSA key exchange has no server signature, so the sentinel protects nothing there (RFC 8446 §4.1.3), which is one more reason NexaEdge allows only ECDHE suites. In an ordinary TLS 1.3 handshake those 8 bytes are just random. Some tutorials and lab guides tell you to expect zeros there; they are wrong.</p>
+
+<p>Older clients had a self-inflicted version of the same problem: when a handshake failed, they reconnected at a lower version, and POODLE (2014) abused that habit to drag connections down to SSL 3.0. The patch was <code>TLS_FALLBACK_SCSV</code> (RFC 7507), a fake cipher suite value a client adds when it is retrying at a lower version; a server that supports something higher answers with an <code>inappropriate_fallback</code> alert. Modern browsers no longer fall back at all, but you will still see the alert in logs from older SDKs.</p>
+
+<h3 id="hrr" class="toc">HelloRetryRequest and the key_share gamble</h3>
+
+<p>When the client's guessed key share is for a group the server will not use, the server sends a HelloRetryRequest: a ServerHello whose random field is a fixed, special value (the SHA-256 hash of the string "HelloRetryRequest"), carrying the group it wants and optionally a cookie. The client then sends a second ClientHello with a key share for that group. The cost is one round trip, and the group choice is visible on the wire. This became newly relevant with post-quantum hybrids. A hybrid <code>X25519MLKEM768</code> key share is about 1.2 KB from the client, so a client that sends both a hybrid share and a classical share produces a ClientHello that no longer fits in one TCP segment, and some old middleboxes choke on that. Browsers spent much of 2024 finding and working around such boxes. The same middlebox caution explains a record you will meet in Wireshark during the lab: a lone, unencrypted ChangeCipherSpec message. TLS 1.3 does not need it, but in middlebox compatibility mode (RFC 8446 Appendix D.4) each side sends one dummy ChangeCipherSpec so the handshake looks like a resumed TLS 1.2 session to old boxes, and the receiver ignores it. If you manage NexaEdge-style infrastructure, test hybrid groups behind a flag and watch handshake failure rates before switching them on by default.</p>
+
+<h3 id="zero-rtt" class="toc">0-RTT: speed you borrow against replay</h3>
+
+<p>After a full handshake, the server sends NewSessionTicket messages. A ticket lets the client resume later using a pre-shared key (PSK) derived from the earlier session's resumption secret. Ticket lifetimes are capped at seven days by RFC 8446. Resumption should use the <code>psk_dhe_ke</code> mode, which mixes in a fresh ECDHE exchange so the resumed session keeps forward secrecy; the <code>psk_ke</code> mode skips that and should be avoided.</p>
+
+<p>On resumption, if the server allowed it, the client may also send <b>early data</b> together with its ClientHello: the HTTP request goes out at time zero, before the server has said anything. This is 0-RTT, and it has two weaknesses that are built into the design rather than bugs in any implementation. Early data is encrypted under a key derived only from the PSK, so it does not get forward secrecy from the new handshake. And the server has not contributed any fresh randomness yet, so it cannot tell a genuine first flight from a recorded copy replayed by an attacker, possibly against a different server in the same fleet. RFC 8446 says plainly that 0-RTT data does not have TLS's usual at-most-once guarantee.</p>
+
+<p>The mitigations live partly in TLS and partly in your application. Servers can use single-use tickets or an anti-replay window as described in RFC 8446 §8, which brings back shared state across a fleet. Applications must only accept requests that are safe to repeat (idempotent GETs for static content), and HTTP servers can answer <code>425 Too Early</code> (RFC 8470) to make the client retry after the handshake completes. A rule I give every team: <span class="tag rec">Author recommendation</span> 0-RTT is off by default and switched on per route by someone who can explain why a replay of that route is harmless.</p>
+
+<h3 id="stek" class="toc">Ticket keys: how resumption undoes forward secrecy</h3>
+
+<p>A session ticket is the server's own state, encrypted under a <b>session ticket encryption key</b> (STEK) and handed to the client to store. In TLS 1.2, the ticket contained the session's master secret itself, so anyone who obtained the STEK could decrypt every recorded session resumed with tickets under it. Many fleets historically used one STEK, generated at deploy time and kept for months, which undid forward secrecy for a large share of their traffic. Diego once found one in a Terraform variable, set on the day the load balancers were installed, fourteen months earlier. TLS 1.3 with <code>psk_dhe_ke</code> limits the damage, since the resumed session also mixes in fresh ECDHE, but a stolen STEK still lets an attacker decrypt 0-RTT data and forge resumption.</p>
+
+<p>The operational rules are simple to state and fiddly to run. Generate STEKs from a CSPRNG (Chapter 3), never derive them from the certificate key. Rotate them often, typically hourly to daily, with a window in which the previous key still decrypts. Distribute them across the fleet from a central manager, with each server holding only the current and previous key, in memory only. Never share them across environments. And if you cannot do all of that yet, turn tickets off, as Diego did at NexaEdge, and accept full handshakes on reconnect. That costs a little CPU and one round trip, which is far cheaper than a static STEK.</p>
+
+<h3 id="ech" class="toc">What still leaks: SNI and Encrypted Client Hello</h3>
+
+<p>TLS 1.3 encrypts the certificate, but the ClientHello is still plaintext, and it carries the hostname in the SNI extension. Anyone on the path can see that a NexaGo user connected to <code>api.nexashop.example</code>. <b>Encrypted Client Hello</b> (ECH) fixes this by splitting the ClientHello in two: an outer ClientHello with a shared, innocuous public name, and an inner ClientHello with the real name and sensitive extensions, encrypted with HPKE (Chapter 6) to a public key the server publishes in DNS. ECH is now a standard (RFC 9849, March 2026). The server publishes its ECH configuration in a DNS HTTPS record (RFC 9460; the <code>ech</code> parameter is defined in RFC 9848), and major browsers and some CDNs support it. It only helps if the DNS lookup is encrypted too (DNS over HTTPS or TLS); otherwise the resolver traffic gives away the name ECH was hiding. It helps most when many sites share one front end, because then the outer name reveals little. For a single-tenant API it hides less than you might hope, since the IP address still points at NexaSphere.</p>
+
+<h3 id="pq-hybrid" class="toc">Post-quantum key exchange is already here</h3>
+
+<p>A sufficiently large quantum computer would break X25519 and P-256, and an attacker who records today's handshakes could decrypt them later. That "harvest now, decrypt later" risk is why the hybrid group <code>X25519MLKEM768</code> combines classical X25519 with ML-KEM-768 from FIPS 203. Its codepoint is 0x11EC. RFC 10024 (August 2026) standardises it, along with SecP256r1MLKEM768 and SecP384r1MLKEM1024. The shared secret is a concatenation of both results, so the connection stays secure as long as either one holds. X25519MLKEM768 puts the ML-KEM secret first, which is why FIPS modules accept it. Chrome, Firefox and other major clients began offering it by default in 2024, Go enables it by default from Go 1.24, and OpenSSL supports it from version 3.5. The hybrid key share adds about 1.2 KB to the ClientHello, and certificate compression (RFC 8879) is one way to win some handshake bytes back on the server's side. Certificates and signatures remain classical for now; post-quantum authentication is a slower migration and a central theme of Book 5. For a developer in 2026 the practical advice is short: do not hard-code curve lists that exclude the hybrid group, and make sure your edge and your libraries are recent enough to offer it.</p>
+
+<h3 id="key-limits" class="toc">KeyUpdate, record limits and alerts</h3>
+
+<p>AEAD keys have usage limits. RFC 8446 §5.5 says AES-GCM keys should be updated before about 2<sup>24.5</sup> full-size records are protected under one key, which is roughly 390 GB of full-size records per direction (2<sup>24.5</sup> × 16 KiB). Long-lived connections (a gRPC stream between data centres, say) handle this with a <b>KeyUpdate</b> message: the sender derives the next application traffic secret with the label <code>"traffic upd"</code>, resets its sequence number and carries on. Some libraries, rustls among them, send KeyUpdate on their own as a key nears its limit. Others only respond to one, so for very long-lived, high-volume connections check what your stack does, or recycle the connection. Ordinary HTTPS connections are recycled long before the limit matters. TLS 1.3 removed renegotiation entirely; KeyUpdate is its narrow, safe replacement.</p>
+
+<p>Alerts are two bytes, a level and a description, and in TLS 1.3 all of them are fatal except <code>close_notify</code> and <code>user_canceled</code>. Alerts sent after the handshake keys are active are encrypted, so a passive observer cannot tell a bad certificate from a protocol error. When you are debugging, the alert names are your best clue: <code>unknown_ca</code> (48) usually means a missing intermediate or a client without your private CA; <code>certificate_expired</code> (45) means what it says; <code>handshake_failure</code> (40) usually means no common version, group or suite; <code>certificate_required</code> (116) means the server wanted a client certificate and got none; <code>decrypt_error</code> (51) means a signature or Finished check failed, often a key that does not match the certificate.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p>Why does CertificateVerify sign 64 space characters, then a context string such as <code>"TLS 1.3, server CertificateVerify"</code>, then a zero byte, then the transcript hash, instead of just the hash? The prefix makes the signed message impossible to confuse with a TLS 1.2 signature or with a signature from another protocol that uses the same key, and the context string separates server signatures from client signatures. It is the same domain-separation idea you met with HKDF labels in Chapter 4. Simplified tutorial diagrams that write <code>Sign(private_key, transcript_hash)</code> leave this out, and implementers who copied that simplification have produced incompatible, and occasionally unsafe, code.</p>
+</div>
+
+<h3 id="reviewers" class="toc">What reviewers look for</h3>
+
+<p>Priya's review checklist for anything touching TLS is short on purpose. Kabir copied it into the team wiki that afternoon.</p>
+
+<ul>
+  <li>Verification is on everywhere outside a lab, and a negative test proves it.</li>
+  <li>Trust anchors are explicit and environment-specific: system roots for public endpoints, a private CA bundle for internal and partner staging, never "all of the above" by accident.</li>
+  <li>Minimum version is TLS 1.2 at public edges and TLS 1.3 for internal traffic; no TLS 1.0/1.1, no static RSA, no CBC.</li>
+  <li>No hard-coded TLS 1.3 suite or group lists unless a written policy requires them, and if so they live in one shared package.</li>
+  <li>mTLS uses a private client CA, <code>RequireAndVerifyClientCert</code> (or the equivalent), and a separate authorisation step.</li>
+  <li>0-RTT is off, or limited to named idempotent routes; session tickets are off or their keys rotate automatically.</li>
+  <li>HSTS is present on browser-facing hosts, with an inventory of subdomains before <code>includeSubDomains</code>.</li>
+  <li>Certificates renew automatically, expiry is monitored, and keys never appear in repositories, images or logs. Neither does <code>SSLKEYLOGFILE</code>.</li>
+</ul>
+
+<h2 id="lab">Lab LAB-B1-09: a verified TLS 1.3 client, a server, and a proxy that fails</h2>
+
+<dl class="kv">
+  <dt>Lab ID</dt><dd>LAB-B1-09</dd>
+  <dt>Type</dt><dd>Build + Defend (the interception step is Attack, CryptoRange only)</dd>
+  <dt>Languages</dt><dd>Python 3.12+, Go 1.24+, Rust 1.80+ (choose at least two)</dd>
+  <dt>Environment</dt><dd>Your machine plus the CryptoRange-lite compose file printed in <a href="appendix-c.html">Appendix C</a> (profile <code>ch09</code>: services <code>b1-09-edge</code> and <code>mitm</code>)</dd>
+  <dt>Time</dt><dd>90 to 120 minutes</dd>
+</dl>
+
+<p><b>Goal.</b> Stand up a TLS 1.3 server with a certificate from your own lab CA, connect to it with clients that verify properly, prove with a negative test that they reject an untrusted certificate, and watch an intercepting proxy fail against them inside CryptoRange.</p>
+
+<p><b>Setup.</b> <a href="appendix-c.html">Appendix C</a> prints everything this lab needs: the lab CA script (save it as <code>scripts/lab-ca.sh</code>) and the compose file. The companion lab repository is forthcoming, so nothing here asks you to clone anything. Run the script from the directory Appendix C calls the repository root, where it creates <code>certs/</code> with a lab CA and a 7-day leaf for <code>localhost</code> and <code>127.0.0.1</code>. The compose file mounts that folder, so start the services from the folder that holds the compose file (<code>docker compose --profile ch09 up -d</code>). To run this chapter's own Go or Rust server instead of <code>b1-09-edge</code>, stop <code>b1-09-edge</code> first (both want port 8443) and copy <code>certs/server.crt</code> to <code>tls/server-chain.pem</code> and <code>certs/server.key</code> to <code>tls/server.key</code>. Delete the CA key when you finish.</p>
+
+<p>You also need the vulnerable client. It is deliberately the bug from the pull request, pointed at the proxy.</p>
+
+<p class="small"><b>Educational listing, lab use only. Do not ship.</b> The bug on purpose, with a fake token.</p>
+
+<pre><code class="language-python"># legacy_client.py  (LAB ONLY: verification off, traffic sent through the lab proxy)
+import httpx
+
+with httpx.Client(verify=False, proxy="http://127.0.0.1:8080", timeout=10.0) as c:
+    r = c.get("https://b1-09-edge:8443/healthz",
+              headers={"Authorization": "Bearer ck_test_lab_only_0001"})
+    print(r.status_code)   # the proxy cannot verify the lab CA upstream, so expect 502
+</code></pre>
+
+<div class="checklist-meter"></div>
+<ul class="checklist" data-key="b1-ch09-lab">
+  <li><label><input type="checkbox"><span>Run the lab CA script and confirm the leaf lists <code>DNS:localhost</code> and <code>IP:127.0.0.1</code>: <code>openssl x509 -in certs/server.crt -noout -ext subjectAltName</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Start <code>b1-09-edge</code> and <code>mitm</code> with the <code>ch09</code> profile, or run the Go or Rust server from this chapter on port 8443 with the full chain.</span></label></li>
+  <li><label><input type="checkbox"><span>Inspect it with <code>openssl s_client -connect localhost:8443 -tls1_3 -CAfile certs/lab-ca.crt</code> and record the version, suite and group (look for <code>X25519MLKEM768</code> with a recent OpenSSL).</span></label></li>
+  <li><label><input type="checkbox"><span>Confirm the server refuses TLS 1.1 with <code>openssl s_client -connect localhost:8443 -tls1_1 -cipher 'DEFAULT:@SECLEVEL=0' &lt;/dev/null</code>. Look for a server <code>protocol_version</code> alert or handshake failure; "no protocols available" means your client never tried.</span></label></li>
+  <li><label><input type="checkbox"><span>Write a Python and a Go (or Rust) client that trust only <code>certs/lab-ca.crt</code> and fetch <code>https://localhost:8443/healthz</code>. Your own server answers 200; with <code>b1-09-edge</code> any HTTP status proves the handshake worked.</span></label></li>
+  <li><label><input type="checkbox"><span>Write the negative test: point each client at a server using a certificate from a second, untrusted CA, and assert the request fails with an unknown-authority error, not just any error.</span></label></li>
+  <li><label><input type="checkbox"><span>Change the client to dial <code>127.0.0.2</code> (on macOS: <code>sudo ifconfig lo0 alias 127.0.0.2</code>, or dial the machine's LAN IP) and observe the hostname error. Fix it properly (SAN or <code>ServerName</code>), not by disabling the check.</span></label></li>
+  <li><label><input type="checkbox"><span>CryptoRange only: run <code>legacy_client.py</code> with <code>mitm</code> up. Open mitmweb on port 8081 (the URL with its token is in <code>docker compose logs mitm</code>) and find the <code>Authorization</code> header in the flow list. The explicit proxy setting stands in for the DNS trick Lena used in the full range.</span></label></li>
+  <li><label><input type="checkbox"><span>Send your verifying clients through the same proxy (<code>proxy=</code> in httpx, <code>Transport.Proxy</code> in Go) to <code>https://b1-09-edge:8443/healthz</code> and confirm they abort with an unknown-CA error while the proxy records only a failed connection.</span></label></li>
+  <li><label><input type="checkbox"><span>Install Semgrep, run the rule from this chapter over your lab folder, and show that it flags <code>legacy_client.py</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>docker compose --profile ch09 down</code>, then delete <code>certs/lab-ca.key</code> and any key log file.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> Your <code>s_client</code> summary shows <code>Protocol: TLSv1.3</code> with a suite such as <code>TLS_AES_128_GCM_SHA256</code> and <code>Verify return code: 0 (ok)</code> when the CA file is given (and a non-zero verify code without it). The negative tests pass because the requests fail with messages such as <code>certificate verify failed: unable to get local issuer certificate</code> (Python) or <code>x509: certificate signed by unknown authority</code> (Go). The legacy client prints 502, but the proxy's flow list already shows its <code>Authorization</code> header. Your verifying clients leave nothing in it except a failed connection.</p>
+
+<p><b>Stretch goals.</b> Capture a handshake with <code>SSLKEYLOGFILE</code> and Wireshark, find the encrypted Certificate message, and identify the <code>key_share</code> group in the ClientHello. Turn on mutual TLS in the Go server with a separate client CA and connect with <code>curl --cert --key</code>. Enable session tickets, reconnect, and look for the <code>pre_shared_key</code> extension in the second ClientHello.</p>
+
+<h2 id="cadr">Decision record</h2>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-09</span><span class="title">Transport security policy for NexaSphere services</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Owner</dt><dd>Diego (NexaEdge), reviewed by Priya Raman</dd>
+    <dt>Decided</dt><dd>The Thursday after the carrier-client review</dd>
+    <dt>Review by</dt><dd>The next quarterly interception drill, or when TLS 1.2 can leave the public edge</dd>
+    <dt>Supersedes</dt><dd>None. Expiry monitoring is owned by CADR-B1-10.</dd>
+    <dt>Problem</dt><dd>Services configure TLS individually. A partner client nearly shipped with certificate verification disabled, and TLS settings vary between teams.</dd>
+    <dt>Requirements</dt><dd><ul><li>Confidentiality, integrity and server authentication on every network hop, including internal ones.</li><li>Support for the existing partner and NexaGo client population at the public edge.</li><li>Changes to TLS policy made in one place.</li></ul></dd>
+    <dt>Threat model</dt><dd>Passive observers on public networks; active on-path attackers (rogue Wi-Fi, compromised resolver, malicious sidecar); later compromise of server keys; recorded traffic attacked by future quantum computers.</dd>
+    <dt>Options considered</dt><dd><ul><li>A: per-service configuration with a written guideline.</li><li>B: shared TLS configuration packages per language plus CI enforcement.</li><li>C: B plus mesh-enforced mTLS for all internal traffic.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>A depends on every reviewer catching every mistake. B centralises policy and makes unsafe settings fail the build. C adds workload identity and encrypts east-west traffic by default, at the cost of mesh operations (scheduled for Book 4's platform work).</dd>
+    <dt>Chosen architecture</dt><dd>B now, C as the next step. Public edge: TLS 1.2 minimum (ECDHE + AEAD only) and TLS 1.3 preferred, hybrid <code>X25519MLKEM768</code> offered, HSTS on browser-facing hosts, 0-RTT off, tickets off until automatic STEK rotation exists. Internal: TLS 1.3 minimum. Verification always on; private CA bundles per environment for partner staging.</dd>
+    <dt>Implementation</dt><dd><span class="tag prop">Proposed architecture</span> <code>nexa-tls</code> packages for Go, Python and Rust exposing <code>ClientConfig(env)</code> and <code>ServerConfig(env)</code>; Semgrep rules, gosec G402 and Bandit B501/B323 as blocking CI checks; certificate expiry alerts relative to each certificate's lifetime, with thresholds and the monitor defined in CADR-B1-10.</dd>
+    <dt>Validation</dt><dd>Negative tests in every client package; weekly external scan of public endpoints; dashboards for negotiated versions, groups and handshake failures; quarterly CryptoRange interception drill.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc transmission">Transmission</span> <span class="lc sharing">Sharing</span> <span class="lc migration">Migration</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>TLS does two jobs: it seals the channel and it proves who is on the other end. Disabling verification keeps the first and destroys the second.</li>
+  <li>The TLS 1.3 handshake takes one round trip because the client sends its key share in the first message; everything after ServerHello, including the certificate, is encrypted.</li>
+  <li>CertificateVerify proves possession of the certificate's key and signs the whole transcript; Finished MACs confirm both sides saw the same handshake.</li>
+  <li>The key schedule derives separate, labelled, transcript-bound secrets for each phase and direction from one ECDHE result via HKDF.</li>
+  <li>Records use AEAD with a nonce built from the IV and a sequence number, so nonces never repeat and reordering is detected.</li>
+  <li>Use library defaults, set a minimum version, give clients the right trust anchors, and write a negative test that proves an untrusted certificate is rejected.</li>
+  <li>HSTS closes the plaintext first request; start with a short max-age, inventory subdomains, and treat preload as a one-way door.</li>
+  <li>0-RTT data is replayable and not forward secret; ticket keys need real rotation; SNI still leaks without ECH.</li>
+  <li>Hybrid post-quantum key exchange is already deployed; do not write configurations that lock it out.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">1. A Go client sets <code>InsecureSkipVerify: true</code>. Which statement is accurate?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The traffic goes out unencrypted, because skipping verification also skips the key exchange.</button>
+      <button class="opt" data-opt="b">It is still encrypted, but to whoever answers, so an on-path attacker can read and edit it.</button>
+      <button class="opt" data-opt="c">Handshakes fail against any server whose certificate is signed by a CA the client lacks.</button>
+      <button class="opt" data-opt="d">Only the hostname check is skipped; the chain to a trusted root is still fully verified.</button>
+    </div>
+    <p class="explain">Encryption still happens; authentication of the peer does not. Go skips both the chain and the hostname check with this flag, so any certificate is accepted.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">2. Why can the TLS 1.3 server encrypt its Certificate message?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It encrypts the message with the public key taken from the client's own certificate.</button>
+      <button class="opt" data-opt="b">An administrator-configured pre-shared key protects every message after the ServerHello.</button>
+      <button class="opt" data-opt="c">It cannot: only application data is encrypted, and the certificate still travels in plaintext.</button>
+      <button class="opt" data-opt="d">Key shares travel in the two hellos, so handshake traffic keys exist before the Certificate.</button>
+    </div>
+    <p class="explain">Moving the key exchange into the first flight means both sides can derive handshake traffic keys immediately after ServerHello.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">3. What does the CertificateVerify message prove?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">That the server holds the private key for its certificate and signed this exact transcript.</button>
+      <button class="opt" data-opt="b">That the issuing CA has not revoked the certificate at any point since it was issued.</button>
+      <button class="opt" data-opt="c">That the client already trusts the issuing CA, which is why the handshake may continue.</button>
+      <button class="opt" data-opt="d">That the record-layer keys derived on both sides are identical before any data is sent.</button>
+    </div>
+    <p class="explain">It is a signature over the transcript hash with the leaf's private key. Revocation, trust and key agreement are separate checks.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">4. A product manager wants 0-RTT on <code>POST /checkout</code> to shave latency. Your answer?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Yes: TLS 1.3 rejects replayed application data, so early data is as safe as any other.</button>
+      <button class="opt" data-opt="b">Yes, provided HSTS is enabled, because HSTS stops an attacker from replaying a request.</button>
+      <button class="opt" data-opt="c">No: early data can be replayed, and a replayed checkout could charge a customer twice.</button>
+      <button class="opt" data-opt="d">Yes, because early data is covered by forward secrecy even before the handshake finishes.</button>
+    </div>
+    <p class="explain">0-RTT data lacks TLS's at-most-once guarantee and is not forward secret. Keep it to idempotent routes, if at all.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">5. In Go, what does setting <code>tls.Config.CipherSuites</code> do for TLS 1.3 connections?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It restricts the AEAD algorithms that TLS 1.3 may negotiate to exactly the suites listed.</button>
+      <button class="opt" data-opt="b">It selects the key exchange group, so listing a classical suite rules out any hybrid group.</button>
+      <button class="opt" data-opt="c">It disables TLS 1.3 and forces the connection down to TLS 1.2 whenever the list is set.</button>
+      <button class="opt" data-opt="d">Nothing for 1.3: it shapes TLS 1.2 and below only, because Go fixes the 1.3 suites itself.</button>
+    </div>
+    <p class="explain">Go fixes the TLS 1.3 suites itself. The field shapes TLS 1.2 negotiation only.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">6. Which header value is the safest first step when rolling out HSTS on a large domain?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a"><code>max-age=300</code> first, then raise it step by step once every subdomain is confirmed to work over HTTPS.</button>
+      <button class="opt" data-opt="b"><code>max-age=63072000; includeSubDomains; preload</code> on day one, so users are protected immediately.</button>
+      <button class="opt" data-opt="c">Send the header over plain HTTP as well, so first-time visitors receive it before any HTTPS visit.</button>
+      <button class="opt" data-opt="d"><code>max-age=0; preload</code>, which lists the host for preloading while the policy itself stays off.</button>
+    </div>
+    <p class="explain">A short max-age limits the damage of a mistake. Browsers ignore HSTS over HTTP, and preload is hard to undo.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">7. A TLS 1.3-capable client negotiates TLS 1.2 and finds <code>44 4F 57 4E 47 52 44 01</code> at the end of ServerHello.random. It should:</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Continue: the last bytes of ServerHello.random are arbitrary and mean nothing in TLS 1.2.</button>
+      <button class="opt" data-opt="b">Abort the handshake: a 1.3-capable server was pushed down to 1.2, which indicates tampering.</button>
+      <button class="opt" data-opt="c">Retry the connection at TLS 1.1, because the sentinel marks a server that wants a lower version.</button>
+      <button class="opt" data-opt="d">Ignore it unless OCSP stapling also fails, since the sentinel only matters alongside revocation data.</button>
+    </div>
+    <p class="explain">The DOWNGRD sentinel (RFC 8446 §4.1.3) tells a 1.3-capable client that its offer of TLS 1.3 was removed in transit.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">key_share</div><div class="back"><span>ClientHello/ServerHello extension carrying ephemeral (EC)DHE public keys; sending it early is what makes TLS 1.3 a 1-RTT handshake.</span></div></div>
+  <div class="flashcard"><div class="front">CertificateVerify</div><div class="back"><span>Signature over a context string and the transcript hash with the certificate's private key. Proves possession and binds the negotiation.</span></div></div>
+  <div class="flashcard"><div class="front">Finished</div><div class="back"><span>HMAC over the full handshake transcript with a key from the handshake traffic secret. Detects any tampering with earlier messages.</span></div></div>
+  <div class="flashcard"><div class="front">Forward secrecy</div><div class="back"><span>Stealing the server's long-term key later does not decrypt recorded sessions, because session keys came from ephemeral DH that was discarded.</span></div></div>
+  <div class="flashcard"><div class="front">HelloRetryRequest</div><div class="back"><span>Server's request for a key share in a different group. Costs one extra round trip.</span></div></div>
+  <div class="flashcard"><div class="front">0-RTT early data</div><div class="back"><span>Application data sent with a resuming ClientHello under a PSK-derived key. Fast, replayable, not forward secret.</span></div></div>
+  <div class="flashcard"><div class="front">HSTS</div><div class="back"><span>Response header (RFC 6797) telling browsers to use only HTTPS for a host for max-age seconds and to block click-through on certificate errors.</span></div></div>
+  <div class="flashcard"><div class="front">STEK</div><div class="back"><span>Session ticket encryption key. Must be random, rotated often and kept per environment, or it undermines resumption security.</span></div></div>
+  <div class="flashcard"><div class="front">ECH</div><div class="back"><span>Encrypted Client Hello: hides the real SNI and sensitive extensions in an HPKE-encrypted inner ClientHello, using a key published in DNS.</span></div></div>
+  <div class="flashcard"><div class="front">X25519MLKEM768</div><div class="back"><span>Hybrid TLS key exchange group combining X25519 and ML-KEM-768; secure if either component holds.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Thursday 23:52 · three weeks later">
+  <p>Black Friday started at midnight India time. The European sale would not open until 04:30, midnight in Berlin, and nobody had ever won the argument about which midnight counted, so NexaShop simply opened twice. The war room had samosas and a change freeze. Kabir's carrier client had been in production for three weeks, verification on, negative test green, and he had stopped looking at its dashboard.</p>
+  <p>At 23:52 Diego's phone buzzed. Then Marcus's. Then the big screen above the door turned an unfriendly shade of red.</p>
+  <div class="dialogue">
+    <div class="line"><span class="who diego">DA</span><div class="say"><b class="name">Diego</b>NexaEdge is failing handshakes in eu-central-1. Clients are getting <code>certificate_expired</code>. That can't be right. Renewal is automated.</div></div>
+    <div class="line"><span class="who marcus">MO</span><div class="say"><b class="name">Marcus</b>Automated by whom? Because checkout is down and I have a payments partner on the phone asking whether we've been hacked.</div></div>
+    <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>The clients are doing exactly what we taught them this month. They're refusing a certificate that's no longer valid.</div></div>
+    <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Which is the correct behaviour and the worst possible timing. Open the certificate, Kabir. Read me the dates, the issuer and the chain.</div></div>
+  </div>
+  <p>He typed the <code>openssl</code> command from memory, got a flag wrong, and typed it again. The <code>notAfter</code> line matched the clock above the door to the minute.</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>IETF RFC 9846, <i>The Transport Layer Security (TLS) Protocol Version 1.3</i>, 2026 (the rfc8446bis revision; obsoletes RFC 8446 and RFC 5246; the wire protocol is unchanged).</li>
+  <li>IETF RFC 8446, <i>The Transport Layer Security (TLS) Protocol Version 1.3</i>, August 2018. Section numbers in this chapter use RFC 8446 numbering (handshake §2 and §4, record protocol §5, key schedule §7, 0-RTT and anti-replay §8, downgrade sentinel §4.1.3, middlebox compatibility Appendix D.4).</li>
+  <li>IETF RFC 7507, <i>TLS Fallback Signaling Cipher Suite Value (SCSV)</i>, 2015.</li>
+  <li>IETF RFC 5246, <i>The TLS Protocol Version 1.2</i>, 2008; RFC 8996, <i>Deprecating TLS 1.0 and TLS 1.1</i>, March 2021; RFC 7568, <i>Deprecating SSL 3.0</i>, 2015.</li>
+  <li>IETF RFC 9325 (BCP 195), <i>Recommendations for Secure Use of TLS and DTLS</i>, November 2022.</li>
+  <li>IETF RFC 5869, <i>HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</i>, 2010.</li>
+  <li>IETF RFC 6797, <i>HTTP Strict Transport Security (HSTS)</i>, 2012; hstspreload.org submission requirements.</li>
+  <li>IETF RFC 9525, <i>Service Identity in TLS</i>, November 2023 (hostname verification; obsoletes RFC 6125).</li>
+  <li>IETF RFC 6066 (TLS extensions including SNI), RFC 7301 (ALPN), RFC 8470 (<i>Using Early Data in HTTP</i>, 425 Too Early), RFC 9001 (<i>Using TLS to Secure QUIC</i>), RFC 9460 (SVCB and HTTPS DNS records), RFC 8740 (TLS 1.3 with HTTP/2).</li>
+  <li>IETF RFC 9849, <i>TLS Encrypted Client Hello</i>, 2026; RFC 9848 (bootstrapping ECH with DNS service bindings, the <code>ech</code> SvcParam), 2026; RFC 10024 (hybrid ECDHE-MLKEM key agreement for TLS 1.3), 2026.</li>
+  <li>NIST FIPS 203, <i>Module-Lattice-Based Key-Encapsulation Mechanism Standard</i>, August 2024; NIST SP 800-52 Rev. 2, <i>Guidelines for the Selection, Configuration, and Use of TLS Implementations</i>, 2019 (still current; NIST announced in November 2026 that it will revise it to align with RFC 9846).</li>
+  <li>Mozilla, <i>Server Side TLS</i> guidelines and SSL Configuration Generator (intermediate and modern profiles).</li>
+  <li>IETF RFC 8879, <i>TLS Certificate Compression</i>, 2020.</li>
+  <li>Marlinspike, M. <i>New Tricks for Defeating SSL in Practice</i> (SSL stripping), Black Hat DC, 2009. Möller, B., Duong, T., Kotowicz, K. <i>This POODLE Bites: Exploiting the SSL 3.0 Fallback</i>, Google Security Advisory, 2014.</li>
+  <li>OpenSSL <code>s_client</code> manual; mitmproxy documentation (mitmweb, upstream certificate verification); Semgrep rule syntax; gosec rule G402; Bandit checks B501 and B323.</li>
+  <li>Library documentation: Python <code>ssl</code> module and httpx; Go <code>crypto/tls</code>; rustls, tokio-rustls and reqwest.</li>
+  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/06-tls-13-handshake-and-records.md</em></li>
+  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/04_tls.md</em></li>
+  <li>Author's course notes: <em>refs/TLS13_Deep_Technical_Guide.txt (text extract of TLS13_Deep_Technical_Guide.docx)</em></li>
+  <li>Author's course notes: <em>Learning/07-PKI-and-Certificates/05-tls-deep-dive.md</em></li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch08.html"><small>← Previous</small>Chapter 8 · Password Storage and Identity Protection</a>
+  <a href="ch10.html" class="next"><small>Next →</small>Chapter 10 · Certificates and PKI Essentials</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 7 — Digital Signatures</title>
+<meta name="description" content="Chapter 7 of Cryptography for Modern Developers: digital signatures from wax seals to Ed25519, ECDSA and RSA-PSS, with signed webhooks, documents and release artifacts at NexaSphere.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener">
+  <div class="ch-label">Chapter 7 · Part II · Primitives in Practice</div>
+  <h1>Digital Signatures</h1>
+  <p class="epigraph">"A lock tells you who can read it. A seal tells you who wrote it. Stop asking one to do the other's job." <br>— Priya Raman, on a sticky note above the refunds dashboard</p>
+  <div class="opener-meta">
+    <span>≈ 45 min read</span>
+    <span>Levels 1 → 4</span>
+    <span>Lab LAB-B1-07</span>
+    <span>CADR-B1-07</span>
+    <span>Python · Go · Rust</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="62"/>
+    <circle cx="100" cy="100" r="46" fill="none" stroke-width="4"/>
+    <path d="M60 150 L44 196 L70 180 L82 196 L88 156 Z"/>
+    <path d="M140 150 L156 196 L130 180 L118 196 L112 156 Z"/>
+    <path d="M78 104 L94 120 L124 84" fill="none" stroke-width="10"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Tuesday 08:20">
+<p class="dropcap">Kabir brought the wax. A stick of red sealing wax from the stationery shop behind Commercial Street, a box of matches, and a stubby white candle borrowed from the emergency drawer in the pantry. He laid them on the long table by the window next to a printout of CADR-B1-06, open at the line that had spoiled his Friday evening, the one admitting that Kestrel had no way to tell who had sent a manifest and promising a signature as the fix.</p>
+<p>Priya Raman arrived at 08:24 with a mug of ginger tea and lit the candle without a word. She had dripped one fat red coin of wax onto the printout and was pressing the end of a teaspoon into it when both their phones buzzed at once.</p>
+<p>08:30. The morning reconciliation job had choked on a refund with no matching return. Thirty-eight thousand four hundred rupees, paid by <code>payments-svc</code> at 03:47 to a bank account opened eleven days earlier, against an order for a pair of noise-cancelling headphones that, according to the warehouse scanners, had never left the shelf.</p>
+<p>By 09:12 Marcus Ohene had a laptop open beside the cooling wax, the tea was being ignored, and Kabir Sethi had the event on the big screen. He had pulled it straight off the <code>refunds.approved</code> topic on NexaStream.</p>
+<pre><code class="language-json">{"event_id":"rf-7c1e9a40","order_id":"NX-88231","amount_minor":3840000,
+ "currency":"INR","approved_by":"refund-desk","reason":"damaged_in_transit"}
+x-nexa-mac: 9b3f0c2d6a1e5f...e04a</code></pre>
+<p>Marcus had already run the check twice. "The MAC is valid," he said. "That's what's bothering me. It's not a tampered message. Somebody had the key and minted a brand-new one."</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>But we did this properly. The rules we wrote after the carrier webhook mess. HMAC-SHA-256, constant-time compare, key from Vault. I reviewed it myself.</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>You did. The code is fine. Now tell me how many services can read <code>REFUND_HMAC_KEY</code>.</div></div>
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>Refund-desk, which publishes. Then payments, ledger, notification, fraud scoring, analytics… and the staging replay job. Seven.</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Six services that only need to check a refund approval. And all seven can <em>write</em> one. With a MAC, checking and writing are the same power. Which one sent this?</div></div>
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>We can't tell. That's the whole problem. Every one of them could have. So lock it down. Last week you did HPKE with Tomás's carrier. Encrypt approvals to the payments public key and only payments can read them.</div></div>
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>You'd gone home last night. Lena did exactly that to Kestrel: their public key sits in our registry, so she sealed a refund notice herself and it opened perfectly on their side. Anyone with the public key can seal one. Only payments could read our approvals, and anybody could write them.</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>(tapping the wax on the printout) Which is why there is a candle on this table. Two holes, one morning, same shape. A lock is one reader and many writers. We need the opposite: one writer, many readers. That's a seal. That's a signature.</div></div>
+</div>
+
+<p>By lunchtime Lena Kowalski had found the leak, and it was mundane in the way real leaks usually are. The analytics service exposed a debug endpoint that dumped its process environment, a leftover from a profiling session months earlier. The refund MAC key sat in that environment because analytics consumed refund events for a dashboard. Somebody on the internal network found the endpoint, read the key, and wrote their own approval. The dashboard never needed the power to approve a refund. It only needed to believe one.</p>
+
+<p>The containment came before any cryptography. That afternoon Diego's team revoked the leaked <code>REFUND_HMAC_KEY</code> and issued a fresh one to refund-desk and payments-svc only, as a stop-gap, and payments began holding every refund above ₹10,000 for manual review until the real fix shipped.</p>
+
+<p>This chapter is about that distinction, and about the tool that enforces it. A <b>digital signature</b> lets exactly one party produce a proof that anyone else can check, without any of those checkers gaining the power to produce proofs themselves. By the end of the chapter NexaSphere's refund approvals are signed with Ed25519 by a key that never leaves NexaKMS, six services verify them with a public key they could print on a billboard, and the Kestrel manifests finally carry a seal that Lena cannot copy.</p>
+
+<h3 id="outcomes" class="toc">What you'll be able to do</h3>
+<ul>
+  <li>Explain, with the wax-seal picture, what a signature proves and what it does not (it never hides anything).</li>
+  <li>Decide between a MAC and a signature by counting who must <em>produce</em> proofs and who must only <em>check</em> them.</li>
+  <li>Sign and verify with Ed25519, ECDSA P-256 and RSA-PSS in Python, Go and Rust using maintained libraries.</li>
+  <li>Design a signed webhook or event format with key IDs, domain separation, timestamps and replay protection.</li>
+  <li>Sign documents and release artifacts, and say where the verifier's trust in the public key comes from.</li>
+  <li>Explain why ECDSA nonce reuse hands over the private key, and how deterministic and hedged nonces prevent it.</li>
+  <li>Review signature code the way an expert does: verifier strictness, canonicalization, key separation and algorithm pinning.</li>
+</ul>
+
+<h2 id="seal">The wax seal and the notary <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Before there were keys and certificates there was hot wax. A medieval clerk would fold a letter, drip wax across the fold, and press a signet ring into it. The ring was carved with a design only its owner possessed. Anyone who received the letter could look at the impression and compare it with one they had seen before, perhaps on an earlier letter or on a reference copy kept at the town hall. Two questions got answered at a glance: did this come from the ring's owner, and has anyone opened it since?</p>
+
+<p>Notice what the seal did <em>not</em> do. It did not hide the words. A messenger who melted the wax could read every line. The seal's job was to make that reading <em>detectable</em> and to make forgery hard. Hiding the words was a different job, done with a locked box or a cipher. Hold onto that. It is the single most common confusion about digital signatures, and we will come back to it with a picture of its own.</p>
+
+<figure class="fig art" id="fig-7-1">
+<svg viewBox="0 0 760 330" role="img" aria-labelledby="t71">
+  <title id="t71">A signet ring presses a unique seal into wax on a letter; many readers compare the impression with a public reference card.</title>
+  <rect class="i-paper" x="30" y="60" width="250" height="190" rx="10"/><rect class="i-line" x="30" y="60" width="250" height="190" rx="10"/>
+  <path class="i-line thin" d="M55 95 H255 M55 120 H240 M55 145 H250 M55 170 H200"/>
+  <text class="i-text sm" x="155" y="85" text-anchor="middle">Refund approved: NX-88231</text>
+  <circle class="i-coral" cx="230" cy="215" r="30"/><circle class="i-line" cx="230" cy="215" r="30"/>
+  <path class="i-line" d="M218 215 L227 225 L244 204"/>
+  <text class="i-text sm" x="155" y="275" text-anchor="middle">the letter (readable by anyone)</text>
+  <g transform="translate(330,40)">
+    <circle class="i-sun" cx="40" cy="50" r="34"/><circle class="i-line" cx="40" cy="50" r="34"/>
+    <circle class="i-paper" cx="40" cy="50" r="18"/><circle class="i-line" cx="40" cy="50" r="18"/>
+    <rect class="i-violet" x="22" y="84" width="36" height="34" rx="6"/><rect class="i-line" x="22" y="84" width="36" height="34" rx="6"/>
+    <path class="i-line" d="M30 50 L38 58 L52 42"/>
+    <text class="i-text sm" x="40" y="140" text-anchor="middle">signet ring</text>
+    <text class="i-text sm" x="40" y="156" text-anchor="middle">(private key)</text>
+    <path class="i-line" d="M-10 90 C -40 120, -60 150, -90 165"/>
+    <path class="i-line" d="M-90 165 l10 -2 m-10 2 l4 -9"/>
+  </g>
+  <g transform="translate(470,40)">
+    <rect class="i-sky" x="0" y="0" width="250" height="250" rx="14"/><rect class="i-line" x="0" y="0" width="250" height="250" rx="14"/>
+    <text class="i-text" x="125" y="28" text-anchor="middle">Public reference card</text>
+    <circle class="i-paper" cx="125" cy="85" r="34"/><circle class="i-line" cx="125" cy="85" r="34"/>
+    <path class="i-line" d="M111 85 L121 96 L141 72"/>
+    <text class="i-text sm" x="125" y="140" text-anchor="middle">(public key: copy it freely)</text>
+    <circle class="i-mint" cx="45" cy="200" r="20"/><circle class="i-line" cx="45" cy="200" r="20"/>
+    <circle class="i-rose" cx="100" cy="200" r="20"/><circle class="i-line" cx="100" cy="200" r="20"/>
+    <circle class="i-leaf" cx="155" cy="200" r="20"/><circle class="i-line" cx="155" cy="200" r="20"/>
+    <circle class="i-sand" cx="210" cy="200" r="20"/><circle class="i-line" cx="210" cy="200" r="20"/>
+    <text class="i-text sm" x="125" y="238" text-anchor="middle">many readers can check the seal</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 7.1</span> One ring, many readers. The owner presses the seal with a design only they hold; anybody can compare the impression with the public reference card, and nobody can make a new seal from the card.</figcaption>
+</figure>
+<p class="fig-discussion">Map the picture onto software and almost everything in this chapter falls out of it. The ring is the <b>private key</b>, kept by exactly one signer. The reference card is the <b>public key</b>, copied to every verifier. Pressing the ring is <b>signing</b>; comparing the impression is <b>verifying</b>. The four readers at the bottom are NexaSphere's payments, ledger, fraud and analytics services. Each can check a refund approval, and the card in their hands gives them no way to press a new seal. That asymmetry is what the HMAC design lacked.</p>
+
+<p>Medieval seals could be forged by a good engraver. Digital ones cannot, at least not by anyone without the private key, as long as the algorithm and the code are sound. A second everyday picture covers the bit the wax seal misses: the <b>notary</b>. When a notary stamps a contract, a stranger reading it years later can trust the stamp because they trust the notary's registry, not because they met the person who signed. Software signatures need the same thing. A verifier holding "a public key" has learned nothing unless it knows <em>whose</em> key it is. In this chapter NexaSphere solves that the simple way, by pinning keys in configuration. Chapter 10 solves it the scalable way, with certificates.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>A MAC is a family safe with one combination that everyone in the house knows. A note left inside proves that someone in the family wrote it. It cannot tell you which one. A signature is a signet ring that only Grandmother owns: the whole family can recognise her seal, and none of them can make it.</p></div>
+
+<h2 id="what-it-proves">What a signature promises (and what it never does) <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>In Chapter 1 Priya listed the security goals on a whiteboard. Signatures touch three of them and deliberately skip a fourth.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Goal</th><th>Does a signature give it?</th><th>In plain words</th></tr></thead>
+<tbody>
+<tr><td>Integrity</td><td>Yes</td><td>Change one bit of the message and verification fails.</td></tr>
+<tr><td>Authenticity (origin)</td><td>Yes, to the holder of the private key</td><td>The message was signed by whoever controls that key.</td></tr>
+<tr><td>Non-repudiation</td><td>Partly, and only with good key custody</td><td>A third party can check the signature later. Whether a <em>person</em> can deny it depends on who could reach the key.</td></tr>
+<tr><td>Confidentiality</td><td>No</td><td>The message travels in the clear unless you also encrypt it.</td></tr>
+<tr><td>Freshness</td><td>No, not by itself</td><td>An old signed message is still validly signed. Replays need timestamps or IDs.</td></tr>
+</tbody></table></div>
+
+<p>Start with <b>non-repudiation</b>, because it gets oversold. The mathematics says "the holder of this key produced this signature." It says nothing about which human pressed the button, or whether the key had been copied onto a contractor's laptop. If seven services held the refund signing key, a signature would prove exactly as little as the MAC did. Time is the other gap. If a key leaks in March, a signature that claims to be from January proves nothing, because the thief can write any date they like. Systems that must stand up in an audit or a court add a trusted timestamp (RFC 3161): an independent authority signs "this signature existed at this moment", so a verifier can tell whether it predates the compromise. The legal version of the same idea is the EU's eIDAS regulation: a <em>qualified</em> electronic signature, made with a key held in a certified device and backed by a qualified certificate, carries the legal weight of a handwritten one, precisely because custody and time are pinned down.</p>
+
+<p><b>Freshness</b> catches beginners every single time. A valid signature on yesterday's "refund approved" message is still valid today, and next year, and forever. If an attacker captures a genuine signed approval and posts it again, the signature check passes. Signatures stop forgery and tampering; they do nothing about <em>replay</em>. We will build replay protection into the event format in the engineering section. The first signed webhook I ever reviewed paid one partner's refund twice in its first month, because nothing in the format said "only once".</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A signature is a short blob of bytes, computed from a message and a private key, that anyone with the matching public key can check. If the check passes, the message is exactly what the key holder signed. That is all it promises. It does not hide the message, does not say when it was signed, and does not say which person used the key.</p></div>
+
+<h2 id="mac-vs-sig">Why the MAC was the wrong tool here <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Chapter 4 built HMAC for the carrier webhooks, and it was the right call there. Two parties, one shared secret, both trusted equally: the carrier computes the tag, NexaSphere checks it. Nobody else is involved. A MAC is fast, small and simple, and when exactly two parties share a key it gives everything needed.</p>
+
+<p>The refund stream is a different shape. One producer, six consumers, seven key holders. With a MAC every consumer holds the full secret, so every consumer is a potential forger, and the security of refund approvals is the security of the <em>weakest</em> of seven services. Analytics was the weakest. It usually is: dashboards get debug endpoints, broad network access and the least security review, because "it's only reporting".</p>
+
+<div class="layer-toggles" data-target="svg-b1c7-macsig"><button data-layer="keys">Show where the secret lives</button><button data-layer="attacks" data-off>Show forgery paths</button></div>
+<figure class="fig" id="fig-7-2">
+<svg id="svg-b1c7-macsig" viewBox="0 0 960 470" role="img" aria-labelledby="t72">
+  <title id="t72">Left: an HMAC key copied to seven services, each able to forge. Right: one private key in NexaKMS, six consumers holding only a public key.</title>
+  <defs>
+    <marker id="b1c7-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c7-arr-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    <marker id="b1c7-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+  </defs>
+  <rect class="d-zone" x="15" y="15" width="450" height="440" rx="12"/>
+  <text class="d-label" x="30" y="40">Before: HMAC-SHA-256, one shared key</text>
+  <rect class="d-box hl" x="160" y="60" width="160" height="46" rx="8" data-tip="Publishes refunds.approved events and computes the MAC"/>
+  <text class="d-text" x="240" y="88" text-anchor="middle">refund-desk</text>
+  <rect class="d-box store" x="165" y="140" width="150" height="40" rx="8" data-tip="NexaStream topic carrying approvals"/>
+  <text class="d-text" x="240" y="165" text-anchor="middle">refunds.approved</text>
+  <path class="d-flow" d="M240 106 V138" marker-end="url(#b1c7-arr)"/>
+  <g>
+    <rect class="d-box" x="30" y="250" width="120" height="40" rx="8" data-tip="Pays the refund"/><text class="d-text" x="90" y="275" text-anchor="middle">payments-svc</text>
+    <rect class="d-box" x="180" y="250" width="120" height="40" rx="8"/><text class="d-text" x="240" y="275" text-anchor="middle">ledger-svc</text>
+    <rect class="d-box" x="330" y="250" width="120" height="40" rx="8"/><text class="d-text" x="390" y="275" text-anchor="middle">notification</text>
+    <rect class="d-box" x="30" y="330" width="120" height="40" rx="8"/><text class="d-text" x="90" y="355" text-anchor="middle">fraud-scoring</text>
+    <rect class="d-box bad" x="180" y="330" width="120" height="40" rx="8" data-tip="Debug endpoint leaked its environment, including the MAC key"/><text class="d-text" x="240" y="355" text-anchor="middle">analytics-svc</text>
+    <rect class="d-box" x="330" y="330" width="120" height="40" rx="8"/><text class="d-text" x="390" y="355" text-anchor="middle">staging replay</text>
+  </g>
+  <path class="d-flow" d="M200 180 L95 248" marker-end="url(#b1c7-arr)"/>
+  <path class="d-flow" d="M240 180 V248" marker-end="url(#b1c7-arr)"/>
+  <path class="d-flow" d="M280 180 L385 248" marker-end="url(#b1c7-arr)"/>
+  <g class="layer" data-layer="keys">
+    <text class="d-key-text" x="240" y="128" text-anchor="middle" font-size="11">K</text>
+    <text class="d-key-text" x="140" y="246" font-size="11">K</text>
+    <text class="d-key-text" x="290" y="246" font-size="11">K</text>
+    <text class="d-key-text" x="440" y="246" font-size="11">K</text>
+    <text class="d-key-text" x="140" y="326" font-size="11">K</text>
+    <text class="d-key-text" x="290" y="326" font-size="11">K</text>
+    <text class="d-key-text" x="440" y="326" font-size="11">K</text>
+    <text class="d-key-text" x="240" y="440" text-anchor="middle">Same secret K in all 7 places: every verifier can sign</text>
+  </g>
+  <g class="layer" data-layer="attacks">
+    <path class="d-attack" d="M240 372 C 240 392, 452 400, 452 200 C 452 168, 340 160, 318 160" marker-end="url(#b1c7-arr-att)"/>
+    <text class="d-attack-text" x="240" y="392" text-anchor="middle">forged approval, valid MAC</text>
+  </g>
+  <rect class="d-zone" x="495" y="15" width="450" height="440" rx="12"/>
+  <text class="d-label" x="510" y="40">After: Ed25519 signature, one private key</text>
+  <rect class="d-box key" x="555" y="60" width="150" height="46" rx="8" data-tip="Private key generated inside NexaKMS; it signs on request and never exports the key"/>
+  <text class="d-text" x="630" y="88" text-anchor="middle">NexaKMS (sk)</text>
+  <rect class="d-box hl" x="745" y="60" width="160" height="46" rx="8"/>
+  <text class="d-text" x="825" y="88" text-anchor="middle">refund-desk</text>
+  <path class="d-flow dash" d="M745 83 H707" marker-end="url(#b1c7-arr)"/>
+  <text class="d-small" x="726" y="76" text-anchor="middle">sign()</text>
+  <rect class="d-box store" x="750" y="140" width="150" height="40" rx="8"/>
+  <text class="d-text" x="825" y="165" text-anchor="middle">refunds.approved</text>
+  <path class="d-flow" d="M825 106 V138" marker-end="url(#b1c7-arr)"/>
+  <g>
+    <rect class="d-box" x="510" y="250" width="120" height="40" rx="8"/><text class="d-text" x="570" y="275" text-anchor="middle">payments-svc</text>
+    <rect class="d-box" x="660" y="250" width="120" height="40" rx="8"/><text class="d-text" x="720" y="275" text-anchor="middle">ledger-svc</text>
+    <rect class="d-box" x="810" y="250" width="120" height="40" rx="8"/><text class="d-text" x="870" y="275" text-anchor="middle">notification</text>
+    <rect class="d-box" x="510" y="330" width="120" height="40" rx="8"/><text class="d-text" x="570" y="355" text-anchor="middle">fraud-scoring</text>
+    <rect class="d-box good" x="660" y="330" width="120" height="40" rx="8" data-tip="Still has a leaky debug endpoint until fixed, but now only a public key can leak"/><text class="d-text" x="720" y="355" text-anchor="middle">analytics-svc</text>
+    <rect class="d-box" x="810" y="330" width="120" height="40" rx="8"/><text class="d-text" x="870" y="355" text-anchor="middle">staging replay</text>
+  </g>
+  <path class="d-flow" d="M790 180 L575 248" marker-end="url(#b1c7-arr)"/>
+  <path class="d-flow" d="M815 180 L725 248" marker-end="url(#b1c7-arr)"/>
+  <path class="d-flow" d="M845 180 L870 248" marker-end="url(#b1c7-arr)"/>
+  <g class="layer" data-layer="keys">
+    <text class="d-key-text" x="630" y="124" text-anchor="middle">sk never leaves</text>
+    <text class="d-ok-text" x="620" y="246" font-size="11">pk</text>
+    <text class="d-ok-text" x="770" y="246" font-size="11">pk</text>
+    <text class="d-ok-text" x="920" y="246" font-size="11">pk</text>
+    <text class="d-ok-text" x="620" y="326" font-size="11">pk</text>
+    <text class="d-ok-text" x="770" y="326" font-size="11">pk</text>
+    <text class="d-ok-text" x="920" y="326" font-size="11">pk</text>
+    <text class="d-ok-text" x="720" y="440" text-anchor="middle">Verifiers hold only the public key: they can check, not sign</text>
+  </g>
+  <g class="layer" data-layer="attacks">
+    <path class="d-attack dash" d="M720 372 V390"/>
+    <text class="d-attack-text" x="720" y="405" text-anchor="middle">leaked pk: forgery impossible</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 7.2</span> Same stream, two trust shapes. Toggle the layers to see where the secret lives and where forgeries can come from. On the left, seven copies of one secret; on the right, one signing key and six harmless public keys.</figcaption>
+</figure>
+<p class="fig-discussion">Turn on the forgery layer and the left half shows the incident: a compromise anywhere in the consumer row becomes the power to approve refunds. On the right the same leak exposes a public key, which was never secret. Notice also what has <em>not</em> changed: the right-hand analytics service still has a debug endpoint dumping its environment. Lena filed that endpoint as its own finding, and Diego's team removed it the same afternoon.</p>
+
+<p>There is a simple rule here that decides more designs than any algorithm table:</p>
+
+<div class="callout author"><span class="ct">Priya's counting rule</span>
+<p>Count the parties that must <b>produce</b> proofs and the parties that must only <b>check</b> them. If both lists contain the same one or two parties, who trust each other, a MAC is fine and usually faster. If any party should be able to check without being able to produce, you need a signature. If a third party, an auditor or a court, must be able to check later, you need a signature. <span class="tag rec">Author recommendation</span></p></div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"We'll give each consumer its own HMAC key." That fixes attribution (each key is unique) but the producer must now hold every consumer's key and compute six MACs per event, and each consumer can still forge messages <em>to itself</em>. It also turns key rotation into a six-way coordinated release. A signature gives one proof for any number of verifiers.</p></div>
+
+<h2 id="not-encryption">Signing is not encrypting <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Marcus's HPKE suggestion comes from a real intuition and points exactly the wrong way, which is why Kabir, the morning after watching Lena exploit it, could answer it in one breath. Public-key encryption, from Chapter 6, is a one-way letterbox: anyone can drop a letter in using the public key, and only the holder of the private key can open the box. Signatures run the other direction: only the private key holder can make the seal, and anyone can check it.</p>
+
+<p>You will meet a popular explanation, in textbooks and in some of my own early notes, that "signing means encrypting the hash with the private key." It grew out of textbook RSA, where the raw maths happens to look symmetric. It is wrong as a mental model and dangerous as a recipe. ECDSA and Ed25519 have no encryption step at all. Real RSA signatures use a padding scheme (PSS) that is different from RSA encryption padding (OAEP). Libraries that let you "encrypt with the private key" are offering a footgun. Code built that way usually inherits the weaknesses of unpadded RSA and gets none of the guarantees of a real signature scheme.</p>
+
+<figure class="fig art" id="fig-7-3">
+<svg viewBox="0 0 760 300" role="img" aria-labelledby="t73">
+  <title id="t73">Left: a sealed postcard anyone can read but nobody can alter unnoticed. Right: a locked box only one person can open but anyone could have filled.</title>
+  <rect class="i-sand" x="10" y="10" width="360" height="280" rx="16"/>
+  <text class="i-text lg" x="190" y="42" text-anchor="middle">Signed</text>
+  <rect class="i-paper" x="60" y="70" width="260" height="150" rx="8"/><rect class="i-line" x="60" y="70" width="260" height="150" rx="8"/>
+  <path class="i-line thin" d="M80 100 H250 M80 125 H270 M80 150 H230"/>
+  <circle class="i-coral" cx="285" cy="190" r="22"/><circle class="i-line" cx="285" cy="190" r="22"/>
+  <path class="i-line" d="M275 190 L283 198 L296 182"/>
+  <circle class="i-sky" cx="90" cy="250" r="14"/><circle class="i-line" cx="90" cy="250" r="14"/><circle class="i-mint" cx="130" cy="250" r="14"/><circle class="i-line" cx="130" cy="250" r="14"/><circle class="i-rose" cx="170" cy="250" r="14"/><circle class="i-line" cx="170" cy="250" r="14"/>
+  <text class="i-text sm" x="250" y="245" text-anchor="middle">everyone can read</text>
+  <text class="i-text sm" x="250" y="262" text-anchor="middle">only one could seal</text>
+  <rect class="i-mint" x="390" y="10" width="360" height="280" rx="16"/>
+  <text class="i-text lg" x="570" y="42" text-anchor="middle">Encrypted</text>
+  <rect class="i-violet" x="470" y="80" width="200" height="130" rx="12"/><rect class="i-line" x="470" y="80" width="200" height="130" rx="12"/>
+  <rect class="i-sun" x="550" y="120" width="40" height="44" rx="6"/><rect class="i-line" x="550" y="120" width="40" height="44" rx="6"/>
+  <circle class="i-ink" cx="570" cy="136" r="5"/>
+  <path class="i-line" d="M570 141 V154"/>
+  <path class="i-line" d="M530 80 C 530 50, 610 50, 610 80"/>
+  <text class="i-text sm" x="470" y="245" text-anchor="middle">anyone could</text>
+  <text class="i-text sm" x="470" y="262" text-anchor="middle">fill the box</text>
+  <text class="i-text sm" x="670" y="245" text-anchor="middle">only one</text>
+  <text class="i-text sm" x="670" y="262" text-anchor="middle">can open it</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.3</span> Postcard with a seal, or locked box. A signature is a seal on a postcard: public, tamper-evident, from one author. Public-key encryption is a locked box: private, but it says nothing about who packed it.</figcaption>
+</figure>
+<p class="fig-discussion">Read the two halves as answers to opposite questions. "Who could have written this?" is answered by the postcard on the left: exactly one party. "Who can read this?" is answered by the box on the right: exactly one party. A refund approval needs the left-hand answer. Kestrel's manifests, full of customer addresses, need both answers. They already have the box from Chapter 6; later in this chapter they get the seal, and the Level 4 section explains why the seal goes on first.</p>
+
+<div class="dialogue">
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>So the refund events would still be readable by anyone on NexaStream?</div></div>
+  <div class="line right"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>They're readable now. Order ID, amount, reason. None of that is secret from the services consuming it, and the topic has access control. If it ever carries something sensitive, we add encryption. Today the problem isn't who reads. It's who writes.</div></div>
+</div>
+
+<h2 id="mechanics">How a signature works: three functions and a yes or no <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Every signature scheme, from 1970s RSA to the post-quantum schemes NIST standardised in 2024, is the same three functions wearing different clothes.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Function</th><th>Input</th><th>Output</th><th>Who runs it</th></tr></thead>
+<tbody>
+<tr><td><code>KeyGen()</code></td><td>Randomness from a CSPRNG (Chapter 3)</td><td>A private key <code>sk</code> and a public key <code>pk</code></td><td>The signer, once per key</td></tr>
+<tr><td><code>Sign(sk, m)</code></td><td>Private key and message bytes</td><td>Signature <code>σ</code> (a short byte string)</td><td>The signer, per message</td></tr>
+<tr><td><code>Verify(pk, m, σ)</code></td><td>Public key, message bytes, signature</td><td><code>true</code> or <code>false</code>, nothing else</td><td>Any verifier, any number of times</td></tr>
+</tbody></table></div>
+
+<p>Two things about <code>Verify</code> are easy to miss. It needs the <em>message</em> as an input: a signature is not a container that holds the message, and you cannot "decrypt" a signature to get the message back. And its only output is yes or no. If a library ever hands you something richer than a boolean or an error from a verify call, read its documentation twice.</p>
+
+<p>The security promise has a name reviewers use: <b>existential unforgeability under chosen-message attack</b>, usually shortened to EUF-CMA. Imagine an attacker who can ask the signer to sign any messages they like, thousands of them, and sees every signature. EUF-CMA says they still cannot produce a valid signature on any message the signer did not sign. That is the bar Ed25519, ECDSA and RSA-PSS are designed to clear. Textbook RSA without padding does not clear it, which is one of the reasons it should never appear in production code.</p>
+
+<h3 id="hash-then-sign" class="toc">Hash, then sign</h3>
+
+<p>Public-key operations are slow compared with hashing, and they work on fixed-size numbers. So almost every scheme first squeezes the message through a hash function from Chapter 4, then performs the expensive maths on the short digest. Ed25519 does the hashing internally with SHA-512, so you pass it the whole message. ECDSA and RSA-PSS are usually exposed as "sign this message with SHA-256", and the library hashes for you.</p>
+
+<p>This is why collision resistance matters so much for signatures. If an attacker can find two messages with the same hash, a signature on the harmless one is a signature on the harmful one too. The 2012 Flame malware did exactly that: it forged a certificate chaining to Microsoft's Terminal Server Licensing CA via an MD5 chosen-prefix collision, then used it to sign malware, and SHAttered in 2017 showed a practical SHA-1 collision with two different PDFs. Both are in Chapter 4. For signatures today, use SHA-256 or stronger, or a scheme like Ed25519 that fixes its own hash.</p>
+
+<p>Type a message into input A below and a one-character change into input B. The hash that a signature actually covers changes in about half its bits. A signature over A says nothing at all about B.</p>
+<div class="widget" data-widget="avalanche"></div>
+
+<figure class="fig" id="fig-7-4">
+<svg viewBox="0 0 960 400" role="img" aria-labelledby="t74">
+  <title id="t74">Signing pipeline on the left: message, hash, sign with private key, signature. Verification pipeline on the right: message plus signature plus public key into verify, giving valid or invalid.</title>
+  <defs>
+    <marker id="b1c7-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c7-arr2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    <marker id="b1c7-arr2o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+  </defs>
+  <rect class="d-zone" x="15" y="15" width="440" height="370" rx="12"/>
+  <text class="d-label" x="30" y="40">Signer: refund-desk + NexaKMS</text>
+  <rect class="d-box" x="40" y="70" width="170" height="50" rx="8" data-tip="The exact bytes to be signed: domain tag, timestamp, event ID, raw JSON body"/>
+  <text class="d-text" x="125" y="100" text-anchor="middle">message bytes m</text>
+  <rect class="d-box" x="40" y="170" width="170" height="50" rx="8" data-tip="ECDSA P-256 normally hashes m with SHA-256. Ed25519 has no separate pre-hash: SHA-512 runs inside signing and covers R and the public key as well as m"/>
+  <text class="d-text" x="125" y="200" text-anchor="middle">hash H(m)</text>
+  <rect class="d-box key" x="250" y="170" width="170" height="50" rx="8" data-tip="The private key stays inside the KMS; the service sends m, gets back a signature"/>
+  <text class="d-text" x="335" y="200" text-anchor="middle">private key sk</text>
+  <rect class="d-box hl" x="40" y="270" width="380" height="50" rx="8"/>
+  <text class="d-text" x="230" y="300" text-anchor="middle">Sign(sk, m) → σ (64 bytes for Ed25519)</text>
+  <path class="d-flow" d="M125 120 V168" marker-end="url(#b1c7-arr2)"/>
+  <path class="d-flow" d="M125 220 V268" marker-end="url(#b1c7-arr2)"/>
+  <path class="d-keyflow" d="M335 220 V268" marker-end="url(#b1c7-arr2k)"/>
+  <text class="d-small" x="230" y="355" text-anchor="middle">Output on the wire: m (clear) + σ + key ID</text>
+  <rect class="d-zone" x="505" y="15" width="440" height="370" rx="12"/>
+  <text class="d-label" x="520" y="40">Verifier: payments-svc (and five others)</text>
+  <rect class="d-box" x="530" y="70" width="120" height="50" rx="8"/>
+  <text class="d-text" x="590" y="100" text-anchor="middle">m (received)</text>
+  <rect class="d-box" x="665" y="70" width="120" height="50" rx="8"/>
+  <text class="d-text" x="725" y="100" text-anchor="middle">σ (received)</text>
+  <rect class="d-box key" x="800" y="70" width="125" height="50" rx="8" data-tip="Comes from pinned configuration chosen by key ID, never from the message itself"/>
+  <text class="d-text" x="862" y="100" text-anchor="middle">pinned pk</text>
+  <rect class="d-box hl" x="600" y="170" width="250" height="50" rx="8"/>
+  <text class="d-text" x="725" y="200" text-anchor="middle">Verify(pk, m, σ)</text>
+  <path class="d-flow" d="M590 120 L660 168" marker-end="url(#b1c7-arr2)"/>
+  <path class="d-flow" d="M725 120 V168" marker-end="url(#b1c7-arr2)"/>
+  <path class="d-keyflow" d="M862 120 L790 168" marker-end="url(#b1c7-arr2k)"/>
+  <rect class="d-box good" x="545" y="270" width="160" height="50" rx="8"/>
+  <text class="d-text" x="625" y="300" text-anchor="middle">valid → parse, act</text>
+  <rect class="d-box bad" x="745" y="270" width="175" height="50" rx="8" data-tip="Reject, log the key ID and reason, do not parse the body"/>
+  <text class="d-text" x="832" y="300" text-anchor="middle">invalid → drop, alert</text>
+  <path class="d-okflow" d="M690 220 L630 268" marker-end="url(#b1c7-arr2o)"/>
+  <path class="d-flow dash" d="M760 220 L825 268" marker-end="url(#b1c7-arr2)"/>
+  <text class="d-small" x="725" y="355" text-anchor="middle">Verification uses no secrets: it can run anywhere</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.4</span> Sign once, verify anywhere. The signer combines the message with its private key; each verifier combines the received message and signature with a public key it already trusts, and gets a single yes or no.</figcaption>
+</figure>
+<p class="fig-discussion">Follow the key-coloured arrows. On the left the private key feeds only into signing, and in NexaSphere's final design it never leaves NexaKMS. On the right the public key arrives from <em>pinned configuration</em>, not from the message. The whole design rests on that arrow. If the verifier took the public key from the message, an attacker would simply attach their own key and their own signature, and verification would pass. Chapter 11 shows that exact bug in a JWT library. Also notice the order on the right: verify first, parse second. Feeding unverified JSON to a parser is how signed formats grow parser exploits.</p>
+
+<h3 id="walkthrough" class="toc">One refund approval, step by step</h3>
+
+<p>Here is the life of a single approval in the new design. Click through the steps.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>1 · Keygen</button><button>2 · Publish pk</button><button>3 · Sign</button><button>4 · Ship</button><button>5 · Verify</button><button>6 · Act</button></div>
+  <div class="tab-panel"><p><b>Once, at setup.</b> Diego's platform team asks NexaKMS to create an Ed25519 key named <code>refund-approval-2026-12</code>. The key is generated inside the KMS from a CSPRNG and marked non-exportable. Nobody, including Diego, ever sees the private bytes. The KMS policy allows exactly one workload identity, <code>refund-desk</code>, to call <code>Sign</code> with it.</p></div>
+  <div class="tab-panel"><p><b>Distribute the public key.</b> The 32-byte public key is exported and committed to the <code>trust-config</code> repository as part of a small key set: <code>{"refund-approval-2026-12": "base64url…"}</code>. GitOps (changes made only as reviewed commits to a repository, which automation then applies) rolls it out to every consumer. The key set is the notary's registry from Level 1: it is how verifiers know which key belongs to the refund desk.</p></div>
+  <div class="tab-panel"><p><b>Sign.</b> When a support agent approves a refund, refund-desk builds the bytes to sign: a fixed domain tag <code>nexa-refund-v1</code>, the Unix timestamp, the event ID, and the raw JSON body, joined by newlines. It sends those bytes to NexaKMS and receives a 64-byte signature.</p></div>
+  <div class="tab-panel"><p><b>Ship.</b> The event goes onto <code>refunds.approved</code> with the body untouched and three headers: <code>nexa-key-id</code>, <code>nexa-ts</code> and <code>nexa-sig</code>. The JSON is never re-serialised after signing. The bytes that were signed are the bytes that travel.</p></div>
+  <div class="tab-panel"><p><b>Verify.</b> payments-svc looks up the key ID in its pinned key set (unknown ID: reject), checks the signed timestamp is no older than the stream's 24-hour consumer-lag limit, rebuilds the exact signed bytes from the headers and raw body, and calls <code>Verify</code>. Any failure produces the same rejection, a log line with the key ID and reason, and a copy of the event on a dead-letter topic (a side queue that holds messages that could not be processed) for a human to review. Nothing is silently dropped.</p></div>
+  <div class="tab-panel"><p><b>Act, exactly once.</b> Only now is the JSON parsed. payments-svc inserts the event ID into a table with a unique constraint and writes the payout instruction to an outbox table <em>in the same database transaction</em> (the <em>transactional outbox</em> pattern: a relay publishes outbox rows afterwards), so the record and the payout commit together or not at all. A replayed copy of a genuine approval passes the signature check and then fails the insert. The record is never deleted: it doubles as the payout's idempotency key. One refund, one payout.</p></div>
+</div>
+
+<h3 id="first-code" class="toc">Your first signature, in twelve lines</h3>
+
+<p>Kabir's first experiment, run in a Python shell with the <code>cryptography</code> package from the Python Cryptographic Authority. It is the smallest complete demonstration of the three functions.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>The key lives in process memory and is thrown away at the end. Production keys belong in a KMS or HSM, as the engineering section shows.</p></div>
+<pre><code class="language-python">from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.exceptions import InvalidSignature
+
+sk = Ed25519PrivateKey.generate()          # KeyGen: uses the OS CSPRNG
+pk = sk.public_key()
+
+msg = b"refund approved: NX-88231 amount=3840000 INR"
+sig = sk.sign(msg)                          # Sign: 64 bytes
+print(len(sig), sig.hex()[:32] + "...")
+
+pk.verify(sig, msg)                         # Verify: returns None on success
+try:
+    pk.verify(sig, msg.replace(b"3840000", b"9840000"))
+except InvalidSignature:
+    print("tampered amount rejected")</code></pre>
+
+<p>Two habits to notice. The verify call raises an exception on failure instead of returning <code>False</code>, which makes it hard to ignore the result by accident. And the message is <code>bytes</code>. Signatures work on bytes, never on "the same JSON object". That sentence comes back with teeth in Level 4.</p>
+
+<p>Kabir ran it twice and frowned. "Same message, same key, same signature both times. Isn't that bad? I thought randomness was the whole point of Chapter 3."</p>
+<p>"For Ed25519 it's a feature," Priya said. "Hold that thought until we get to ECDSA. It's the most important design decision in the whole scheme."</p>
+
+<h2 id="families">The three families you will actually meet <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>You could fill a shelf with signature schemes. In application code you will meet three, plus their post-quantum successors in Book 5. Each has a reason to exist.</p>
+
+<h3 id="ed25519" class="toc">Ed25519: the default for new designs</h3>
+
+<p><b>Ed25519</b> is EdDSA (Edwards-curve Digital Signature Algorithm) on a curve called edwards25519, specified in RFC 8032 and approved by NIST in FIPS 186-5 in February 2023. Its designers set out to remove the ways implementers hurt themselves. Public keys are 32 bytes, signatures 64 bytes, signing and verification are fast, and the reference implementations were written to run in constant time.</p>
+
+<p>Its signature feature is the one Kabir noticed: signing needs <b>no randomness</b>. Every elliptic-curve signature needs a secret one-time number internally (more on that next), and Ed25519 derives it by hashing a secret part of the private key together with the message. Same key and message, same number, same signature. Different message, unpredictable different number. There is no random number generator in the signing path that can fail on a cloned VM or a badly seeded container.</p>
+
+<p>Ed25519 is the right choice for webhook and event signing, internal service tokens, SSH keys, release artifacts, and anywhere you control both ends. Where it is less convenient: the public Web PKI, where browsers and public certificate authorities overwhelmingly use ECDSA P-256 and RSA certificates, and some older HSMs and cloud KMS offerings, where Ed25519 support arrived late or not at all. Check your platform before committing. <span class="tag est">Established practice</span></p>
+
+<h3 id="ecdsa" class="toc">ECDSA P-256: the Web PKI workhorse, with one sharp edge</h3>
+
+<p><b>ECDSA</b> on the NIST P-256 curve (also called secp256r1 or prime256v1) secures most TLS certificates you will see in Chapter 10, Apple and Android platform keys, FIDO2 security keys and passkeys (Chapter 8), and the <code>ES256</code> algorithm in JWTs (Chapter 11). It is standardised in FIPS 186-5 and offers roughly 128-bit security, the same as Ed25519.</p>
+
+<p>The sharp edge: each ECDSA signature needs a fresh secret number called the <b>nonce</b>, usually written <code>k</code>. Classic ECDSA picks <code>k</code> at random for every signature. If <code>k</code> is ever reused for two different messages under the same key, anyone holding those two signatures can compute the private key with school algebra. If <code>k</code> is merely predictable, or a few of its bits leak through timing, the key can still be recovered with more advanced mathematics. This is not theoretical. In December 2010 a group of console hackers showed that Sony had signed PlayStation 3 software with ECDSA using the same <code>k</code> every time, and recovered the signing key from two signatures. We will do the algebra ourselves in the Level 4 section, in the CryptoRange.</p>
+
+<p>Modern libraries have closed most of this gap. <b>RFC 6979</b> defines <em>deterministic</em> ECDSA, which derives <code>k</code> from the private key and message hash much like Ed25519 does. Other libraries use <em>hedged</em> nonces that mix fresh randomness with a hash of the key and message, so a broken RNG degrades to deterministic rather than to catastrophic. Go's <code>crypto/ecdsa</code> hedges; RustCrypto's <code>p256</code> uses RFC 6979; recent releases of pyca/cryptography offer RFC 6979 as an option. FIPS 186-5 now permits deterministic ECDSA too, so a FIPS-bound team can choose either style. The rule for you: never implement ECDSA signing yourself, and never pass a custom or weak random source to a signing function.</p>
+
+<h3 id="rsapss" class="toc">RSA-PSS: when RSA is what the other side speaks</h3>
+
+<p>RSA signatures are the oldest of the three and still everywhere: in certificate chains, in enterprise PKIs, in document-signing systems and in partner integrations that were designed a decade ago. If you must sign with RSA, use the <b>PSS</b> padding scheme from RFC 8017 (PKCS #1 v2.2), with SHA-256 and a salt as long as the hash. PSS is randomised and has a security proof. The older PKCS #1 v1.5 signature padding is not known to be broken when implemented carefully, but sloppy verifiers of it have been forged repeatedly, most famously in Bleichenbacher's 2006 attack on implementations that used public exponent 3. Use v1.5 only to verify legacy signatures you cannot avoid. TLS 1.3 requires PSS for RSA signatures made during the handshake itself, though v1.5 still appears inside certificate signatures.</p>
+
+<p>Key size: 2048-bit RSA gives about 112 bits of security and is still accepted by NIST for now (deprecated after 2030 in the IR 8547 draft); 3072 bits gives about 128 bits and is what I would choose for any new RSA key. RSA keys and signatures are big (384 bytes each at 3072 bits) and signing is slow, while verification is fast. And never use the same RSA key pair for encryption and for signing. A system that will decrypt arbitrary input with a key can, in some constructions, be tricked into signing with it.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Scheme</th><th>Standard</th><th>Security (approx.)</th><th>Public key</th><th>Signature</th><th>Signing randomness</th><th>Typical home</th></tr></thead>
+<tbody>
+<tr><td>Ed25519</td><td>RFC 8032, FIPS 186-5</td><td>128-bit</td><td>32 B</td><td>64 B</td><td>None (deterministic)</td><td>Webhooks, events, SSH, release signing</td></tr>
+<tr><td>ECDSA P-256 + SHA-256</td><td>FIPS 186-5, RFC 6979 (det.)</td><td>128-bit</td><td>64 B (+1 B prefix uncompressed)</td><td>64 B raw, usually 70–72 B DER</td><td>Random, hedged or deterministic <code>k</code></td><td>TLS certificates, JWT ES256, passkeys</td></tr>
+<tr><td>RSA-PSS 3072 + SHA-256</td><td>RFC 8017</td><td>128-bit</td><td>384 B</td><td>384 B</td><td>Random salt (harmless if weak)</td><td>Legacy PKI, partner interop, JWT PS256</td></tr>
+<tr><td>ML-DSA-65</td><td>FIPS 204 (Aug 2024)</td><td>Post-quantum, NIST category 3</td><td>1,952 B</td><td>3,309 B</td><td>Hedged by default</td><td>Book 5: hybrid and PQ migration</td></tr>
+</tbody></table></div>
+
+<p>The table is not the whole family. Ed448 and ECDSA P-384 give roughly 224- and 192-bit security for CNSA or other high-assurance profiles, at a modest cost in size and speed. secp256k1, the curve under Bitcoin and Ethereum, is fine for blockchains but is not FIPS-approved, so keep it out of enterprise systems.</p>
+
+<p>The last row is a preview. A large quantum computer running Shor's algorithm would break all three classical schemes, and signatures made today on firmware or long-lived documents may need to be trusted for decades. Book 5 covers ML-DSA, SLH-DSA (FIPS 205) and the migration in detail. For now, the practical lesson is design-level: put an algorithm identifier and a key ID next to every signature, so that changing algorithms later is a configuration change and not a format break. NexaSphere's refund headers do exactly that.</p>
+
+<h3 id="three-langs" class="toc">The same idea in three languages</h3>
+
+<p>ECDSA P-256 and RSA-PSS, side by side, so you can see what each library makes explicit and what it hides.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pip install cryptography
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+from cryptography.exceptions import InvalidSignature
+
+msg = b"manifest NX-88231 v3"
+
+# ECDSA P-256 with SHA-256. Output is DER-encoded (r, s).
+ec_sk = ec.generate_private_key(ec.SECP256R1())
+ec_sig = ec_sk.sign(msg, ec.ECDSA(hashes.SHA256()))
+ec_sk.public_key().verify(ec_sig, msg, ec.ECDSA(hashes.SHA256()))
+
+# RSA-PSS 3072 with SHA-256, MGF1-SHA-256, salt length = hash length.
+rsa_sk = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+pss = padding.PSS(mgf=padding.MGF1(hashes.SHA256()),
+                  salt_length=padding.PSS.DIGEST_LENGTH)
+rsa_sig = rsa_sk.sign(msg, pss, hashes.SHA256())
+try:
+    rsa_sk.public_key().verify(rsa_sig, msg, pss, hashes.SHA256())
+except InvalidSignature:
+    raise SystemExit("bad signature")</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package main
+
+import (
+	"crypto"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"log"
+)
+
+func main() {
+	msg := []byte("manifest NX-88231 v3")
+	h := sha256.Sum256(msg)
+
+	// ECDSA P-256. SignASN1 uses hedged nonces: randomness mixed with key and hash.
+	ecKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		log.Fatal(err)
+	}
+	ecSig, err := ecdsa.SignASN1(rand.Reader, ecKey, h[:])
+	if err != nil {
+		log.Fatal(err)
+	}
+	if !ecdsa.VerifyASN1(&amp;ecKey.PublicKey, h[:], ecSig) {
+		log.Fatal("ecdsa: bad signature")
+	}
+
+	// RSA-PSS 3072, salt length equal to the hash length.
+	rsaKey, err := rsa.GenerateKey(rand.Reader, 3072)
+	if err != nil {
+		log.Fatal(err)
+	}
+	opts := &amp;rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash}
+	rsaSig, err := rsa.SignPSS(rand.Reader, rsaKey, crypto.SHA256, h[:], opts)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := rsa.VerifyPSS(&amp;rsaKey.PublicKey, crypto.SHA256, h[:], rsaSig, opts); err != nil {
+		log.Fatal(err)
+	}
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml:
+// p256 = { version = "0.13", features = ["ecdsa"] }
+// rsa = { version = "0.9", features = ["sha2"] }
+// sha2 = "0.10"
+// rand = "0.8"
+use p256::ecdsa::{signature::{Signer, Verifier}, Signature, SigningKey, VerifyingKey};
+use rand::rngs::OsRng;
+use rsa::pss::BlindedSigningKey;
+use rsa::signature::{Keypair, RandomizedSigner};
+use rsa::RsaPrivateKey;
+use sha2::Sha256;
+
+fn main() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    let msg = b"manifest NX-88231 v3";
+
+    // ECDSA P-256 + SHA-256. The p256 crate derives k with RFC 6979.
+    let sk = SigningKey::random(&amp;mut OsRng);
+    let sig: Signature = sk.sign(msg);
+    let vk = VerifyingKey::from(&amp;sk);
+    vk.verify(msg, &amp;sig)?;
+
+    // RSA-PSS 3072 + SHA-256.
+    // rsa 0.9: see RUSTSEC-2023-0071; fine for learning and verification,
+    // use aws-lc-rs or ring for production RSA signing.
+    let rsa_sk = RsaPrivateKey::new(&amp;mut OsRng, 3072)?;
+    let signer = BlindedSigningKey::&lt;Sha256&gt;::new(rsa_sk);
+    let verifier = signer.verifying_key();
+    let rsa_sig = signer.sign_with_rng(&amp;mut OsRng, msg);
+    verifier.verify(msg, &amp;rsa_sig)?;
+    Ok(())
+}</code></pre>
+  </div>
+</div>
+
+<p>Look at what differs. Go makes you hash first and pass the digest, so the hash choice is visible in your code, which reviewers like. Python and Rust take the message and hash internally. An ECDSA signature is really two numbers, <code>r</code> and <code>s</code>. Python ECDSA and Go's <code>SignASN1</code> wrap them in <b>DER</b>, a strict binary encoding of ASN.1 (the notation X.509 certificates are written in) that adds type and length bytes, so the result varies in length, usually 70 to 72 bytes for P-256. JOSE and many wire formats instead expect the fixed 64-byte <code>r‖s</code> form: the two 32-byte numbers simply placed side by side. Mixing those two encodings is one of the most common interop bugs in ECDSA code, and the fix is a conversion function, never a hand-written ASN.1 parser.</p>
+
+<p>One warning about the Rust tab. The RustCrypto <code>rsa</code> crate carries an open advisory, RUSTSEC-2023-0071 (the Marvin timing attack on private-key operations), with no fixed release at the time of writing. Use it to learn and to verify; for production RSA signing in Rust, use <code>aws-lc-rs</code> or <code>ring</code>.</p>
+
+<h2 id="webhooks">Signing events and webhooks properly <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Calling <code>sign()</code> is the easy ten percent. The other ninety is deciding <em>what bytes</em> get signed, how the verifier finds the right key, and what stops a genuine message being used twice or in the wrong place. Priya put seven rules on the whiteboard on Tuesday afternoon, and they became the refund signing spec. They apply just as well to outbound webhooks to partners, signed callbacks from NexaLocker, or any message that crosses a trust boundary.</p>
+
+<ol>
+  <li><b>Sign the exact bytes you send.</b> Sign the raw body as it will appear on the wire. Never sign a parsed object and re-serialise it on the other side; two JSON libraries will disagree about whitespace, key order or number formatting, and then either valid messages fail or, worse, two different documents verify.</li>
+  <li><b>Add a domain tag.</b> Prefix the signed bytes with a fixed, versioned string such as <code>nexa-refund-v1</code>. If the same key ever signs something else by mistake, a signature from one context cannot be replayed into another. This is called <em>domain separation</em>, and it costs fifteen bytes.</li>
+  <li><b>Put the metadata inside the signature.</b> Timestamp and event ID must be covered by the signature. Anyone on the path can rewrite an unsigned header.</li>
+  <li><b>Choose the key by ID from a pinned set.</b> The message carries a key ID; the verifier maps it to a public key from its own configuration. Never accept a public key, a key URL, or an algorithm name from the message itself.</li>
+  <li><b>One key, one algorithm.</b> The key set records the algorithm next to each key. The verifier never asks the message which algorithm to use. (Chapter 11's <code>alg</code> confusion bug is what happens otherwise.)</li>
+  <li><b>Reject stale and repeated messages.</b> A signed timestamp bounds how old a message may be; a unique event-ID record stops replays. Size the window to the transport. Five minutes suits a synchronous webhook, where the sender is waiting on the other end. A durable stream must survive consumer lag, a rebalance or a replay job, so the refund window equals the consumer-lag SLO (service-level objective: the agreed worst-case delay, here 24 hours), or the producer signs an explicit expiry. Stale events go to a dead-letter topic for review, never silently into the bin.</li>
+  <li><b>Verify, then parse, then act.</b> And make every failure look the same to the sender: one error code, with the specific reason only in your own logs.</li>
+</ol>
+
+<div class="layer-toggles" data-target="svg-b1c7-arch"><button data-layer="keys">Keys and trust config</button><button data-layer="attacks" data-off>Attacks blocked</button></div>
+<figure class="fig" id="fig-7-5">
+<svg id="svg-b1c7-arch" viewBox="0 0 960 500" role="img" aria-labelledby="t75">
+  <title id="t75">Refund signing architecture: refund-desk asks NexaKMS to sign; events flow over NexaStream to payments-svc, which checks key ID, timestamp, signature and replay table before paying.</title>
+  <defs>
+    <marker id="b1c7-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c7-arr3k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    <marker id="b1c7-arr3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  </defs>
+  <rect class="d-zone" x="15" y="15" width="300" height="300" rx="12"/>
+  <text class="d-label" x="30" y="40">Support zone</text>
+  <rect class="d-box" x="40" y="60" width="250" height="44" rx="8" data-tip="Human approves a refund in the support console"/>
+  <text class="d-text" x="165" y="87" text-anchor="middle">support console (agent)</text>
+  <rect class="d-box hl" x="40" y="140" width="250" height="50" rx="8" data-tip="Builds domain tag + ts + event ID + raw body and requests a signature"/>
+  <text class="d-text" x="165" y="170" text-anchor="middle">refund-desk</text>
+  <path class="d-flow" d="M165 104 V138" marker-end="url(#b1c7-arr3)"/>
+  <rect class="d-zone" x="15" y="335" width="300" height="150" rx="12"/>
+  <text class="d-label" x="30" y="360">Key zone</text>
+  <rect class="d-box key" x="40" y="380" width="250" height="50" rx="8" data-tip="Non-exportable Ed25519 key; policy: only refund-desk identity may call Sign"/>
+  <text class="d-text" x="165" y="410" text-anchor="middle">NexaKMS: refund-approval-2026-12</text>
+  <path class="d-keyflow" d="M120 190 V378" marker-end="url(#b1c7-arr3k)"/>
+  <path class="d-keyflow" d="M210 378 V192" marker-end="url(#b1c7-arr3k)"/>
+  <text class="d-key-text" x="70" y="290">bytes</text>
+  <text class="d-key-text" x="220" y="290">σ</text>
+  <line class="d-boundary" x1="330" y1="15" x2="330" y2="485"/>
+  <rect class="d-box store" x="370" y="140" width="200" height="50" rx="8" data-tip="Kafka topic; ACLs restrict producers, but the signature is the real control"/>
+  <text class="d-text" x="470" y="170" text-anchor="middle">NexaStream topic</text>
+  <path class="d-flow" d="M290 165 H368" marker-end="url(#b1c7-arr3)"/>
+  <text class="d-small" x="470" y="215" text-anchor="middle">headers: key-id, ts, sig · body: raw JSON</text>
+  <line class="d-boundary" x1="610" y1="15" x2="610" y2="485"/>
+  <rect class="d-zone" x="625" y="15" width="320" height="470" rx="12"/>
+  <text class="d-label" x="640" y="40">payments-svc</text>
+  <rect class="d-box" x="650" y="60" width="270" height="40" rx="8" data-tip="Unknown key ID: reject"/>
+  <text class="d-text" x="785" y="85" text-anchor="middle">1 key ID in pinned set?</text>
+  <rect class="d-box" x="650" y="120" width="270" height="40" rx="8" data-tip="Older than the 24 h consumer-lag SLO, or more than 5 min in the future: dead-letter topic for review"/>
+  <text class="d-text" x="785" y="145" text-anchor="middle">2 timestamp within lag SLO?</text>
+  <rect class="d-box hl" x="650" y="180" width="270" height="40" rx="8" data-tip="Rebuild exact signed bytes, Ed25519 verify (Rust: verify_strict)"/>
+  <text class="d-text" x="785" y="205" text-anchor="middle">3 Verify(pk, bytes, σ)</text>
+  <rect class="d-box" x="650" y="240" width="270" height="40" rx="8"/>
+  <text class="d-text" x="785" y="265" text-anchor="middle">4 parse JSON, validate schema</text>
+  <rect class="d-box store" x="650" y="300" width="270" height="40" rx="8" data-tip="INSERT with unique constraint on event_id, same transaction as the payout outbox row; kept permanently; duplicate means replay"/>
+  <text class="d-text" x="785" y="325" text-anchor="middle">5 insert event_id (unique)</text>
+  <rect class="d-box good" x="650" y="360" width="270" height="40" rx="8"/>
+  <text class="d-text" x="785" y="385" text-anchor="middle">6 pay refund</text>
+  <path class="d-flow" d="M570 165 C 600 165, 610 80, 648 80" marker-end="url(#b1c7-arr3)"/>
+  <path class="d-flow" d="M785 100 V118" marker-end="url(#b1c7-arr3)"/>
+  <path class="d-flow" d="M785 160 V178" marker-end="url(#b1c7-arr3)"/>
+  <path class="d-flow" d="M785 220 V238" marker-end="url(#b1c7-arr3)"/>
+  <path class="d-flow" d="M785 280 V298" marker-end="url(#b1c7-arr3)"/>
+  <path class="d-flow" d="M785 340 V358" marker-end="url(#b1c7-arr3)"/>
+  <g class="layer" data-layer="keys">
+    <rect class="d-box key" x="650" y="420" width="270" height="44" rx="8" data-tip="GitOps-managed: key ID → (algorithm, public key, not-after)"/>
+    <text class="d-text" x="785" y="447" text-anchor="middle">trust-config: pinned key set</text>
+    <path class="d-keyflow dash" d="M930 442 C 950 300, 950 120, 922 80" marker-end="url(#b1c7-arr3k)"/>
+  </g>
+  <g class="layer" data-layer="attacks">
+    <path class="d-attack" d="M470 260 C 520 300, 560 330, 648 320" marker-end="url(#b1c7-arr3a)"/>
+    <text class="d-attack-text" x="360" y="255">replayed genuine event</text>
+    <path class="d-attack" d="M470 120 C 540 90, 580 140, 648 140" marker-end="url(#b1c7-arr3a)"/>
+    <text class="d-attack-text" x="350" y="110">week-old capture</text>
+    <path class="d-attack" d="M470 440 C 560 420, 600 220, 648 205" marker-end="url(#b1c7-arr3a)"/>
+    <text class="d-attack-text" x="345" y="460">edited amount / attacker key</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 7.5</span> The refund signing path. Toggle the layers: the key layer shows where trust comes from, the attack layer shows which check stops each attempt.</figcaption>
+</figure>
+<p class="fig-discussion">Each attack arrow lands on a different box, and that is the design working. A week-old capture dies at step 2. An edited amount, or a message signed with an attacker's own key, dies at step 3, because the verifier never takes a key from the message. A genuine approval replayed within the window passes steps 1 to 4 and dies at step 5, on a database constraint rather than on cryptography. The two red boundary lines mark trust boundaries: the signature has to survive everything between refund-desk and payments-svc, including a Kafka cluster the payments team does not run.</p>
+
+<h3 id="refund-code" class="toc">The refund signer and verifier</h3>
+
+<p>Here is the core of what Kabir and Marcus shipped, reduced to the parts that matter. The KMS call is replaced by a local key so you can run it; the shape of the code is the same.</p>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># refundsig.py  (pip install cryptography)
+import base64, re, time
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey, Ed25519PublicKey)
+from cryptography.exceptions import InvalidSignature
+
+DOMAIN = b"nexa-refund-v1\n"
+MAX_AGE = 24 * 3600        # consumer-lag SLO for refunds.approved (seconds)
+MAX_FUTURE = 300           # tolerated clock skew into the future
+EVENT_ID = re.compile(r"^[A-Za-z0-9-]{1,64}$")   # no separators allowed
+
+class Rejected(Exception):
+    """Single error type: callers return the same response for every failure."""
+
+def signed_bytes(ts: int, event_id: str, body: bytes) -&gt; bytes:
+    if not EVENT_ID.fullmatch(event_id):
+        raise Rejected("bad event id")
+    return DOMAIN + str(ts).encode() + b"\n" + event_id.encode() + b"\n" + body
+
+def sign(sk: Ed25519PrivateKey, ts: int, event_id: str, body: bytes) -&gt; str:
+    sig = sk.sign(signed_bytes(ts, event_id, body))
+    return base64.urlsafe_b64encode(sig).rstrip(b"=").decode()
+
+def verify(keys: dict[str, Ed25519PublicKey], key_id: str, ts: int,
+           event_id: str, body: bytes, sig_b64: str, now: int | None = None) -&gt; None:
+    pk = keys.get(key_id)
+    if pk is None:
+        raise Rejected("unknown key id")
+    now = int(time.time()) if now is None else now
+    if now - ts &gt; MAX_AGE or ts - now &gt; MAX_FUTURE:
+        raise Rejected("stale timestamp")
+    try:
+        sig = base64.urlsafe_b64decode(sig_b64 + "=" * (-len(sig_b64) % 4))
+        pk.verify(sig, signed_bytes(ts, event_id, body))
+    except (ValueError, InvalidSignature):
+        raise Rejected("bad signature") from None
+    # Caller: send every Rejected event to the dead-letter topic, never drop it.
+    # On success: parse body, then INSERT event_id (UNIQUE, kept forever) and the
+    # payout outbox row in one transaction.</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// Package refundsig signs and verifies refund approval events with Ed25519.
+package refundsig
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"errors"
+	"strconv"
+	"time"
+)
+
+const (
+	domain    = "nexa-refund-v1\n"
+	maxAge    = 24 * time.Hour  // consumer-lag SLO for refunds.approved
+	maxFuture = 5 * time.Minute // tolerated clock skew
+)
+
+// ErrRejected is the only error callers see; log the reason internally.
+var ErrRejected = errors.New("refundsig: rejected")
+
+func validEventID(id string) bool {
+	if len(id) == 0 || len(id) &gt; 64 {
+		return false
+	}
+	for _, c := range id {
+		if !(c == '-' || c &gt;= '0' &amp;&amp; c &lt;= '9' || c &gt;= 'a' &amp;&amp; c &lt;= 'z' || c &gt;= 'A' &amp;&amp; c &lt;= 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
+func signedBytes(ts int64, eventID string, body []byte) []byte {
+	b := make([]byte, 0, len(domain)+21+len(eventID)+len(body))
+	b = append(b, domain...)
+	b = strconv.AppendInt(b, ts, 10)
+	b = append(b, '\n')
+	b = append(b, eventID...)
+	b = append(b, '\n')
+	return append(b, body...)
+}
+
+// Sign is shown with a local key; in production the bytes go to NexaKMS.
+func Sign(priv ed25519.PrivateKey, ts int64, eventID string, body []byte) (string, error) {
+	if !validEventID(eventID) {
+		return "", ErrRejected
+	}
+	sig := ed25519.Sign(priv, signedBytes(ts, eventID, body))
+	return base64.RawURLEncoding.EncodeToString(sig), nil
+}
+
+// KeySet maps key IDs to pinned public keys loaded from trust-config.
+type KeySet map[string]ed25519.PublicKey
+
+func (ks KeySet) Verify(keyID string, ts int64, eventID string, body []byte, sigB64 string, now time.Time) error {
+	pub, ok := ks[keyID]
+	if !ok || len(pub) != ed25519.PublicKeySize || !validEventID(eventID) {
+		return ErrRejected
+	}
+	if d := now.Sub(time.Unix(ts, 0)); d &gt; maxAge || d &lt; -maxFuture {
+		return ErrRejected
+	}
+	sig, err := base64.RawURLEncoding.DecodeString(sigB64)
+	if err != nil || len(sig) != ed25519.SignatureSize {
+		return ErrRejected
+	}
+	if !ed25519.Verify(pub, signedBytes(ts, eventID, body), sig) {
+		return ErrRejected
+	}
+	return nil // caller: dead-letter on error; on success parse, then record eventID + outbox row in one tx
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: ed25519-dalek = { version = "2", features = ["rand_core"] }
+//             base64 = "0.22"   rand = "0.8"
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use std::collections::HashMap;
+
+const DOMAIN: &amp;[u8] = b"nexa-refund-v1\n";
+const MAX_AGE: i64 = 86_400;  // consumer-lag SLO for refunds.approved (seconds)
+const MAX_FUTURE: i64 = 300;  // tolerated clock skew
+
+#[derive(Debug)]
+pub struct Rejected;
+
+fn valid_event_id(id: &amp;str) -&gt; bool {
+    !id.is_empty() &amp;&amp; id.len() &lt;= 64
+        &amp;&amp; id.bytes().all(|c| c == b'-' || c.is_ascii_alphanumeric())
+}
+
+fn signed_bytes(ts: i64, event_id: &amp;str, body: &amp;[u8]) -&gt; Vec&lt;u8&gt; {
+    let mut b = Vec::with_capacity(DOMAIN.len() + 21 + event_id.len() + body.len());
+    b.extend_from_slice(DOMAIN);
+    b.extend_from_slice(ts.to_string().as_bytes());
+    b.push(b'\n');
+    b.extend_from_slice(event_id.as_bytes());
+    b.push(b'\n');
+    b.extend_from_slice(body);
+    b
+}
+
+pub fn sign(sk: &amp;SigningKey, ts: i64, event_id: &amp;str, body: &amp;[u8]) -&gt; Result&lt;String, Rejected&gt; {
+    if !valid_event_id(event_id) { return Err(Rejected); }
+    let sig: Signature = sk.sign(&amp;signed_bytes(ts, event_id, body));
+    Ok(URL_SAFE_NO_PAD.encode(sig.to_bytes()))
+}
+
+pub fn verify(keys: &amp;HashMap&lt;String, VerifyingKey&gt;, key_id: &amp;str, ts: i64,
+              event_id: &amp;str, body: &amp;[u8], sig_b64: &amp;str, now: i64) -&gt; Result&lt;(), Rejected&gt; {
+    let vk = keys.get(key_id).ok_or(Rejected)?;
+    let age = now.checked_sub(ts).ok_or(Rejected)?;
+    if !valid_event_id(event_id) || age &gt; MAX_AGE || age &lt; -MAX_FUTURE { return Err(Rejected); }
+    let raw = URL_SAFE_NO_PAD.decode(sig_b64).map_err(|_| Rejected)?;
+    let sig = Signature::from_slice(&amp;raw).map_err(|_| Rejected)?;
+    // verify_strict rejects small-order keys and non-canonical encodings.
+    vk.verify_strict(&amp;signed_bytes(ts, event_id, body), &amp;sig).map_err(|_| Rejected)
+}</code></pre>
+  </div>
+</div>
+
+<p>A few choices in that code are deliberate. The event ID is restricted to letters, digits and hyphens because the signed bytes use newlines as separators; if an event ID could contain a newline, two different (timestamp, ID, body) triples could produce the same signed bytes. Length-prefixing every field is the more general fix, and the Level 4 section explains why. Every failure maps to one error so a sender probing the endpoint learns nothing about which check tripped. The window is asymmetric: a day into the past, because a Kafka consumer can legitimately fall that far behind, and only five minutes into the future, which covers clock skew and nothing else. And the Rust version calls <code>verify_strict</code>, which rejects a few unusual key and signature encodings that plain <code>verify</code> accepts. Go's <code>crypto/ed25519</code> and pyca/cryptography have no such switch; each applies fixed rules of its own, which is acceptable here because the verifier keys are pinned and an attacker never gets to choose one.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Keep the private key in NexaKMS or an HSM and call its sign API; do not load private key bytes into application memory. Give exactly one workload identity permission to sign. Alert on any <code>Sign</code> call from another identity. Log key ID, event ID and verification result for every message; never log the body of sensitive events. Keep the event-ID record permanently: it is the payout idempotency key, and a replay a year from now must still fail. Size the freshness window to your maximum consumer lag, and route anything older to a dead-letter topic instead of dropping it. <span class="tag est">Established practice</span></p></div>
+
+<h3 id="rotation" class="toc">Key rotation without a flag day</h3>
+
+<p>Keys get rotated: on a schedule, when someone leaves who had admin access, or because a KMS region is retired. Key IDs make this painless. The sequence NexaSphere uses:</p>
+<ol>
+  <li>Create <code>refund-approval-2027-06</code> in NexaKMS. Add its public key to the pinned set <em>alongside</em> the old one. Roll out to all verifiers.</li>
+  <li>Once every verifier has the new key (check a metric, not a calendar), switch refund-desk to sign with the new key ID.</li>
+  <li>After the longest plausible message delay, plus margin, remove the old public key from the set. Schedule the old private key for deletion in the KMS.</li>
+</ol>
+<p>If a signing key is ever suspected compromised, the same machinery runs in fast-forward: remove its public key from the pinned set immediately, accept the brief outage, and re-sign anything legitimate that was in flight. Removing a key from the set is your revocation mechanism here. Chapter 10 covers revocation for certificates, where the problem is much harder because you do not control every verifier.</p>
+
+<h3 id="testing" class="toc">Testing signature code</h3>
+
+<p>Signature code that only ever sees valid signatures is untested. Chapter 14 covers this properly; the minimum Kabir's pull request had to include before Marcus would approve it:</p>
+<ul>
+  <li><b>Known-answer test.</b> RFC 8032 section 7.1 publishes Ed25519 test vectors: a fixed private key, message and expected signature. Load test vector 1, sign the empty message and compare byte for byte. That tests the library. A non-exportable KMS key cannot be loaded with a test seed, so test the KMS integration separately: have NexaKMS sign known messages and check its signatures with the local verifier.</li>
+  <li><b>Round trip.</b> Sign, verify, succeed.</li>
+  <li><b>Tamper tests.</b> Flip one bit in the body, the timestamp, the event ID and the signature in turn; every one must fail.</li>
+  <li><b>Wrong key.</b> A valid signature from a different key, presented under the real key ID, fails. An unknown key ID fails.</li>
+  <li><b>Freshness.</b> Timestamps at exactly the window edge, one second beyond it, and in the future; a rejected event must appear on the dead-letter topic.</li>
+  <li><b>Replay.</b> The same valid event delivered twice pays once.</li>
+</ul>
+<p>Project Wycheproof, maintained under the C2SP organisation on GitHub, publishes thousands of edge-case vectors for ECDSA, EdDSA and RSA signatures, including malformed encodings that should be rejected. If you ever wrap a lower-level library, run them.</p>
+
+<h2 id="documents">Signing documents and release artifacts <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>The refund fix was in production by Thursday. Priya used Friday to finish the job the candle had been lit for, and then to point at one more place where NexaSphere needed signatures and did not have them.</p>
+
+<h3 id="docs-signing" class="toc">Partner manifests and documents: sign a statement</h3>
+
+<p>Kestrel's ingest service had accepted Lena's forged refund notice because HPKE base mode, by design, says nothing about who sealed a file. The fix keeps the box and adds the seal. NexaPartner Hub now signs every manifest with its own Ed25519 key, <code>partner-manifest-2026-12</code>, held in NexaKMS, and <em>then</em> seals the manifest and its signed statement together with HPKE, exactly as Chapter 6 built it. Kestrel opens the envelope, verifies the signature against NexaSphere's public key, and only then ingests. That public key reached Kestrel the same way Kestrel's own key reached NexaSphere: a reviewed change on their side and fingerprints read aloud on a call.</p>
+
+<p>What gets signed matters as much as the signing. Not the CSV bytes alone, but a short statement about them:</p>
+<pre><code class="language-text">nexa-manifest-v1
+sha256=4f0c1b7e…9a1e
+file=manifest-B-20261009-0915.csv
+batch=B-20261009-0915
+business_date=2026-10-09
+recipient=kestrel-freight</code></pre>
+<p>Each line closes a specific hole. The first is the domain tag (rule 2). The digest ties the statement to the exact file bytes. The file name and batch ID stop a valid manifest being renamed into a different batch. The business date stops an intermediary replaying yesterday's valid manifest as today's, and Kestrel also refuses any batch ID it has already ingested. The recipient line stops Kestrel, or anyone Kestrel shares files with, forwarding a NexaSphere-signed manifest to another carrier as if it had been addressed to them. That last one has a name, surreptitious forwarding, and the Level 4 section returns to it.</p>
+
+<p>Kabir asked the obvious question in review: why not switch HPKE to Auth mode, which mixes the sender's static key into the encryption? Priya sent him back to Chapter 6's Expert corner. Auth mode convinces only the recipient, so Kestrel could never prove to an auditor or a court that NexaSphere sent a file; and if Kestrel's private key ever leaked, the thief could forge files to Kestrel that appear to come from NexaSphere (key-compromise impersonation). A signature has neither weakness. CADR-B1-07 records the choice.</p>
+
+<p>Carriers still on plain SFTP, who receive unencrypted CSVs, get the same statement as a <b>detached signature</b>: the CSV stays exactly as it is, and a small separate file carries the statement, the key ID and the signature. The carrier verifies with NexaSphere's published public key and checks the file's digest against the statement. Because the signature covers a digest of the file bytes, there is nothing to canonicalise. This is the same pre-hash pattern the Expert corner later recommends for large release files.</p>
+
+<p>Resist the temptation to sign "the document" in a structured, embedded way unless a standard forces you to. Embedded signature formats such as XML Signature have a long history of <em>signature wrapping</em> attacks, where the verifier checks a signature over one part of the document while the application reads a different part. PDF signing and XML signing are sometimes legally required, and then you use a mature library and test it hard. When you have a choice, detached signatures over opaque bytes, or a JWS envelope (Chapter 11), are far easier to get right.</p>
+
+<h3 id="release-signing" class="toc">Release artifacts: who built this binary?</h3>
+
+<p>Samir's firmware team ships NexaLocker updates as signed images, and has done since day one. The backend teams did not sign anything. Their deployment pipeline pulled container images and Go binaries by tag from an internal registry and trusted whatever came back. Lena's question was blunt: "If I can push to the registry, can I deploy to production?" The answer was yes.</p>
+
+<figure class="fig" id="fig-7-6">
+<svg viewBox="0 0 960 330" role="img" aria-labelledby="t76">
+  <title id="t76">Release signing pipeline: CI builds an artifact, computes a digest, signs it with a release key, publishes artifact and signature; the deployer verifies against a pinned key before running.</title>
+  <defs>
+    <marker id="b1c7-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c7-arr4k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    <marker id="b1c7-arr4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+  </defs>
+  <rect class="d-zone" x="15" y="20" width="420" height="200" rx="12"/>
+  <text class="d-label" x="30" y="45">Build (CI runner)</text>
+  <rect class="d-box" x="35" y="70" width="110" height="50" rx="8" data-tip="Reviewed commit on main"/>
+  <text class="d-text" x="90" y="100" text-anchor="middle">source</text>
+  <rect class="d-box" x="175" y="70" width="110" height="50" rx="8"/>
+  <text class="d-text" x="230" y="100" text-anchor="middle">build</text>
+  <rect class="d-box hl" x="315" y="70" width="105" height="50" rx="8" data-tip="Signature covers the artifact bytes (via its SHA-256 digest)"/>
+  <text class="d-text" x="367" y="100" text-anchor="middle">sign</text>
+  <rect class="d-box key" x="300" y="150" width="130" height="50" rx="8" data-tip="Release key in KMS; only the protected main-branch pipeline may use it"/>
+  <text class="d-text" x="365" y="180" text-anchor="middle">release key</text>
+  <path class="d-flow" d="M145 95 H173" marker-end="url(#b1c7-arr4)"/>
+  <path class="d-flow" d="M285 95 H313" marker-end="url(#b1c7-arr4)"/>
+  <path class="d-keyflow" d="M365 150 V122" marker-end="url(#b1c7-arr4k)"/>
+  <rect class="d-box store" x="480" y="70" width="200" height="50" rx="8" data-tip="Registry is untrusted storage once artifacts are signed"/>
+  <text class="d-text" x="580" y="100" text-anchor="middle">registry: artifact + .sig</text>
+  <path class="d-flow" d="M420 95 H478" marker-end="url(#b1c7-arr4)"/>
+  <line class="d-boundary" x1="455" y1="20" x2="455" y2="310"/>
+  <line class="d-boundary" x1="705" y1="20" x2="705" y2="310"/>
+  <rect class="d-zone" x="720" y="20" width="225" height="290" rx="12"/>
+  <text class="d-label" x="735" y="45">Deploy (cluster)</text>
+  <rect class="d-box hl" x="740" y="70" width="185" height="50" rx="8" data-tip="Admission check: verify signature with pinned release public key"/>
+  <text class="d-text" x="832" y="100" text-anchor="middle">verify before run</text>
+  <rect class="d-box good" x="740" y="160" width="185" height="44" rx="8"/>
+  <text class="d-text" x="832" y="187" text-anchor="middle">valid → deploy</text>
+  <rect class="d-box bad" x="740" y="230" width="185" height="44" rx="8"/>
+  <text class="d-text" x="832" y="257" text-anchor="middle">invalid → block, page</text>
+  <path class="d-flow" d="M680 95 H738" marker-end="url(#b1c7-arr4)"/>
+  <path class="d-flow" d="M832 120 V158" marker-end="url(#b1c7-arr4)"/>
+  <path class="d-attack" d="M520 270 C 560 250, 600 130, 600 122" marker-end="url(#b1c7-arr4a)"/>
+  <path class="d-attack dash" d="M640 122 C 660 200, 700 252, 738 252" marker-end="url(#b1c7-arr4a)"/>
+  <text class="d-attack-text" x="470" y="290">attacker push:</text>
+  <text class="d-attack-text" x="470" y="306">no valid signature</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.6</span> Sign at build, verify at deploy. Once artifacts are signed, the registry between the two trust boundaries becomes untrusted storage: an attacker who can push to it still cannot produce a signature the deployer accepts.</figcaption>
+</figure>
+<p class="fig-discussion">The picture moves trust away from the registry and onto two narrow things: the release key, which only the protected main-branch pipeline can use, and the pinned public key in the deployer. That is a good trade, because those are small, auditable and rarely change. Be honest about what it does not cover: if an attacker compromises the CI runner itself, the pipeline will happily sign their binary. Proving <em>how</em> an artifact was built, not just who signed it, is the job of provenance frameworks such as SLSA and transparency logs such as Sigstore's, which Book 4 covers in depth.</p>
+
+<p>You do not need new tooling to start. OpenSSH 8.1 and later can sign arbitrary files with an Ed25519 key, and the <code>-n</code> namespace flag is domain separation built into the command line. The namespace does not bind a name or a version, though, so the pipeline signs a small release statement rather than the tarball itself, the same pattern as the manifests:</p>
+<pre><code class="language-bash"># One-time: generate a release key (in production: KMS- or hardware-backed)
+ssh-keygen -t ed25519 -f nexa-release -C "release@nexasphere.example"
+
+# Build a statement that names the artifact, its version and its digest
+printf 'nexa-release-v1\nname=orders-svc\nversion=2.14.0\nsha256=%s\n' \
+  "$(sha256sum orders-svc-v2.14.0.tar.gz | cut -d' ' -f1)" &gt; orders-svc-v2.14.0.stmt
+
+# Sign: writes orders-svc-v2.14.0.stmt.sig
+ssh-keygen -Y sign -f nexa-release -n nexa-release-v1 orders-svc-v2.14.0.stmt
+
+# Verify: allowed_signers pins which key may sign, for which identity and namespace
+#   release@nexasphere.example namespaces="nexa-release-v1" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
+ssh-keygen -Y verify -f allowed_signers -I release@nexasphere.example \
+  -n nexa-release-v1 -s orders-svc-v2.14.0.stmt.sig &lt; orders-svc-v2.14.0.stmt
+# Then: the digest of the artifact actually pulled must equal the statement's sha256.</code></pre>
+<p>A signature made with namespace <code>nexa-release-v1</code> will not verify under any other namespace, and the <code>namespaces=</code> option stops the release key being accepted for anything else, so it cannot be tricked into producing something that looks like, say, a signed Git commit. The <code>allowed_signers</code> file is the notary's registry again, small enough to review in a pull request.</p>
+
+<p>Lena's follow-up question was nastier: "Can I push last year's signed release under today's tag?" With signatures over bytes alone, yes. A validly signed but older, vulnerable build is still validly signed, and a tag is just a movable label in the registry. So the deployer now pulls by digest, never by tag, checks that the signed statement names the service and version it expected, and refuses any version lower than the one already running. Rollback across many signers, freeze attacks and key compromise at scale are what TUF and SLSA are designed for, and Book 4 covers both.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Publishing a SHA-256 checksum file next to a download and calling it "signed". If the attacker can replace the artifact, they can replace the checksum file beside it. A hash proves integrity only when the hash itself arrives over a trusted path. A signature lets the hash, and the artifact, travel over an untrusted one.</p></div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Verifying a signature and then using a <em>different copy</em> of the file: verify <code>/tmp/a.tar.gz</code>, then extract <code>/tmp/a.tar.gz</code> after another process has swapped it. Verify the bytes you will use, in memory or from a file handle you keep open, then use those same bytes.</p></div>
+
+<h2 id="nonce-danger">Why ECDSA nonces are dangerous <span class="level l4">Level 4 · Expert</span></h2>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The demonstration below runs against a deliberately broken signing service in the <b>NexaSphere CryptoRange</b>, an isolated training lab. It uses keys generated for the lab. The point is to understand why the defence works, not to attack anyone's signatures.</p></div>
+
+<p>On Friday afternoon Lena asked for twenty minutes and a projector. "You keep telling Kabir that ECDSA nonces matter," she said to Priya. "Let me show him why." She had built a CryptoRange container called <code>legacy-label-signer</code>, a replica of an old shipping-label service that signed labels with ECDSA P-256. Its author had "optimised" signing by generating <code>k</code> once at startup and reusing it.</p>
+
+<figure class="fig" id="fig-7-7">
+<svg viewBox="0 0 960 360" role="img" aria-labelledby="t77">
+  <title id="t77">Attack path: two signatures sharing the same r value reveal k, and k reveals the private key d.</title>
+  <defs>
+    <marker id="b1c7-arr5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    <marker id="b1c7-arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+  </defs>
+  <rect class="d-zone" x="15" y="15" width="930" height="330" rx="12"/>
+  <text class="d-label" x="30" y="40">CryptoRange: legacy-label-signer (fixed k)</text>
+  <rect class="d-box" x="40" y="70" width="220" height="60" rx="8" data-tip="Public: anyone who received label 1 has this"/>
+  <text class="d-text" x="150" y="96" text-anchor="middle">label 1: (r, s₁)</text>
+  <text class="d-small" x="150" y="116" text-anchor="middle">z₁ = SHA-256(label 1)</text>
+  <rect class="d-box" x="40" y="160" width="220" height="60" rx="8" data-tip="Public: a second label from the same key"/>
+  <text class="d-text" x="150" y="186" text-anchor="middle">label 2: (r, s₂)</text>
+  <text class="d-small" x="150" y="206" text-anchor="middle">z₂ = SHA-256(label 2)</text>
+  <rect class="d-box bad" x="330" y="110" width="200" height="60" rx="8" data-tip="Same r means the same k up to sign: r is the x-coordinate of kG"/>
+  <text class="d-text" x="430" y="136" text-anchor="middle">same r ⇒ k reused (or n − k)</text>
+  <text class="d-small" x="430" y="156" text-anchor="middle">spotted by a one-line diff</text>
+  <rect class="d-box bad" x="600" y="70" width="320" height="60" rx="8"/>
+  <text class="d-text" x="760" y="96" text-anchor="middle">k = (z₁ − z₂) · (s₁ − s₂)⁻¹ mod n</text>
+  <text class="d-small" x="760" y="116" text-anchor="middle">subtract the two signing equations</text>
+  <rect class="d-box bad" x="600" y="160" width="320" height="60" rx="8"/>
+  <text class="d-text" x="760" y="186" text-anchor="middle">d = (s₁·k − z₁) · r⁻¹ mod n</text>
+  <text class="d-small" x="760" y="206" text-anchor="middle">rearrange either equation</text>
+  <rect class="d-box key" x="600" y="260" width="320" height="50" rx="8" data-tip="With d, the attacker signs anything as the label service"/>
+  <text class="d-text" x="760" y="290" text-anchor="middle">private key d recovered</text>
+  <path class="d-attack" d="M260 100 L328 130" marker-end="url(#b1c7-arr5a)"/>
+  <path class="d-attack" d="M260 190 L328 150" marker-end="url(#b1c7-arr5a)"/>
+  <path class="d-attack" d="M530 130 L598 100" marker-end="url(#b1c7-arr5a)"/>
+  <path class="d-attack" d="M760 130 V158" marker-end="url(#b1c7-arr5a)"/>
+  <path class="d-attack" d="M760 220 V258" marker-end="url(#b1c7-arr5a)"/>
+  <rect class="d-box good" x="40" y="260" width="490" height="50" rx="8" data-tip="Deterministic or hedged k makes reuse across different messages impossible"/>
+  <text class="d-text" x="285" y="290" text-anchor="middle">Defence: Ed25519, RFC 6979 or hedged k, never custom RNG</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.7</span> From two labels to the private key. A repeated <code>r</code> is visible to anyone holding two signatures; two lines of modular arithmetic then recover <code>k</code> and the key.</figcaption>
+</figure>
+<p class="fig-discussion">The frightening part of this diagram is the left-hand column: everything the attacker needs is public. Signatures are meant to be handed out, so "keep the signatures secret" is not a defence. The attack does not require breaking elliptic curves or SHA-256. It exploits a single violated assumption, that <code>k</code> is fresh and secret, and the maths does the rest. The green box is the only real fix: take nonce generation out of the hands of application code entirely.</p>
+
+<p>Lena asked the label service to sign two different labels, pulled the two signatures out of the responses, and pointed at the first half of each. The <code>r</code> values were identical. Then she ran a fifteen-line script and printed a 256-bit number. "That's the signing key," she said. "I can now print shipping labels that your warehouse scanners will accept as genuine." She signed a label reading <code>DELIVER TO: LENA'S DESK</code>, and the CryptoRange replica of the scanner accepted it.</p>
+
+<details class="math"><summary>Optional maths: the algebra Lena ran</summary>
+<p>For a P-256 key, let <code>n</code> be the order of the base point <code>G</code>, <code>d</code> the private key and <code>z</code> the message hash read as an integer. ECDSA signing picks <code>k</code>, computes the point <code>kG</code>, and sets</p>
+<p><code>r = (kG).x mod n</code> and <code>s = k⁻¹ (z + r·d) mod n</code>.</p>
+<p>If two signatures share <code>k</code>, they share <code>r</code>, and</p>
+<p><code>s₁ − s₂ = k⁻¹ (z₁ − z₂) mod n</code>, so <code>k = (z₁ − z₂) / (s₁ − s₂) mod n</code>.</p>
+<p>With <code>k</code> known, rearrange <code>s₁·k = z₁ + r·d</code> to get <code>d = (s₁·k − z₁) / r mod n</code>. Division here means multiplying by a modular inverse, which Python computes as <code>pow(x, -1, n)</code>. Appendix B explains modular inverses with a clock face.</p>
+<p>Exact reuse is the crudest failure. If <code>k</code> is not repeated but merely <em>biased</em> (say its top few bits are always zero, or a timing side channel leaks a few bits per signature), then a few hundred or thousand signatures let an attacker set up a lattice problem whose short vector reveals <code>d</code>. That is how the Minerva and TPM-FAIL research (2019–2020) recovered keys from smart cards and TPM chips through timing. Ed25519 and RFC 6979 eliminate bias from a bad RNG; constant-time implementations are still needed against timing.</p>
+</details>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>Lab-only illustration of the recovery step for CryptoRange keys. It shows why the defence matters; it is not a tool.</p></div>
+<pre><code class="language-python"># CryptoRange LAB-B1-07 stretch goal: recover a lab key from two signatures sharing k.
+# n = order of the P-256 group (FIPS 186-5 / SEC 2)
+n = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
+
+def recover(r: int, s1: int, z1: int, s2: int, z2: int) -&gt; int:
+    # if a library normalised s (low-s), retry with s2 = n - s2
+    k = ((z1 - z2) * pow(s1 - s2, -1, n)) % n
+    return ((s1 * k - z1) * pow(r, -1, n)) % n</code></pre>
+
+<p>The real-world history is long. The PlayStation 3 key (2010) fell to exactly this algebra. In 2013 a flaw in Android's <code>SecureRandom</code> led some Bitcoin wallet apps to repeat ECDSA nonces, and coins were stolen from the affected addresses. Researchers scanning public blockchains and TLS handshakes (Breitner and Heninger's 2019 "Biased Nonce Sense" is a good entry point) keep finding repeated and biased nonces from embedded devices with poor entropy, the VM-cloning problem from Chapter 3 in its most expensive form.</p>
+
+<h3 id="det-vs-hedged" class="toc">Deterministic or hedged?</h3>
+
+<p>Deterministic nonces (Ed25519, RFC 6979) remove the RNG from signing, which kills the reuse and bias problems. They have one weakness that matters for hardware: <b>fault attacks</b>. If an attacker can glitch a device, with voltage spikes or a laser, while it signs the same message twice, the two outputs differ in a controlled way and can leak the key, because the "same message, same nonce" property gives the attacker a reference. This has been demonstrated in practice against Ed25519 and deterministic ECDSA on real boards (Ambrose et al. 2017; Poddebniak et al. 2018). Hedged signing mixes fresh randomness into the deterministic derivation, so it degrades gracefully: with a good RNG, every signature is fresh; with a broken RNG, it is still as safe as deterministic. Go's ECDSA, and ML-DSA in its default mode, take this approach. For server software, either is fine. For smart cards, lockers and trackers that an attacker can hold in their hands, Samir's team prefers hedged where the library offers it, and Book 4 returns to it.</p>
+
+<h2 id="verifier-bugs">When the verifier is the bug <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>Most signature disasters are not on the signing side. They are verifiers that say yes when they should say no.</p>
+
+<h3 id="psychic" class="toc">Psychic signatures (CVE-2022-21449)</h3>
+
+<p>In April 2022 Oracle patched a bug in Java's elliptic-curve code, introduced when the ECDSA implementation was rewritten in Java for JDK 15. The verifier never checked that <code>r</code> and <code>s</code> were in the range 1 to <code>n − 1</code>. A signature of <code>r = 0, s = 0</code> sailed through the equations and was accepted as valid for <em>any</em> message under <em>any</em> public key. It was nicknamed "psychic signatures" after the blank paper in Doctor Who that shows the reader whatever they expect to see. Affected releases were JDK 15 through 17.0.2 and 18; the fixes shipped in 17.0.3 and 18.0.1. Every Java service verifying ES256 JWTs, SAML assertions or WebAuthn responses on those versions could be fooled by a blank signature.</p>
+
+<p>The lessons are boring and essential: keep runtimes and crypto libraries patched; include negative tests such as an all-zero signature in your test suite (Wycheproof has them); and when you review verification code, check that it rejects out-of-range values before it does any maths.</p>
+
+<h3 id="bleichenbacher06" class="toc">Lazy parsing: Bleichenbacher 2006 and its children</h3>
+
+<p>PKCS #1 v1.5 signature verification is supposed to compute the expected padded block and compare all of it. Some implementations instead parsed the block from the left, found the hash, and ignored anything after it. With a public exponent of 3 and a long enough modulus (his example used a 3072-bit key; later variants reached 1024-bit keys by exploiting further parsing laxity, Kühn et al. 2008), Daniel Bleichenbacher showed in 2006 that an attacker could build a number whose cube had the right prefix and garbage at the end, forging signatures with no private key at all. Variants keep reappearing: BERserk (CVE-2014-1568) hit Mozilla's NSS in 2014, and similar parsing bugs have surfaced in embedded TLS stacks since. The fix is to compare the whole encoded block, use exponent 65537, and prefer PSS for anything new.</p>
+
+<h3 id="malleability" class="toc">Malleability: a valid signature is not a unique ID</h3>
+
+<p>Given a valid ECDSA signature <code>(r, s)</code>, the pair <code>(r, n − s)</code> is also valid for the same message and key. Anyone can produce it, without the private key. That property is called <b>malleability</b>. It does not let anyone sign a new message, so it does not break EUF-CMA, but it breaks any system that uses the signature bytes as an identifier. Bitcoin's long-running "transaction malleability" problem came from transaction IDs that included signature bytes. Ed25519 as specified in RFC 8032 requires verifiers to reject signatures whose <code>S</code> value is not reduced, which removes the equivalent trick, though not every library historically enforced it.</p>
+
+<p>The engineering rule: deduplicate on <em>message</em> identity (an event ID inside the signed bytes, or a hash of the message), never on signature bytes. NexaSphere's replay table keys on <code>event_id</code> for exactly this reason. Schemes that rule malleability out entirely are said to be <em>strongly</em> unforgeable (SUF-CMA).</p>
+
+<h3 id="ed-divergence" class="toc">Ed25519 verifiers that disagree</h3>
+
+<p>RFC 8032 left some freedom in how verifiers handle a few unusual inputs: small-order public keys, non-canonical point encodings, and whether the verification equation is multiplied by the curve's cofactor of 8. Honest signers never produce these, but Chalkias and colleagues (2020) found popular libraries disagreeing about crafted signatures. In a blockchain that is a consensus split, which is why Zcash pinned exact rules in ZIP-215. Most of the cases need an attacker-chosen public key, so pinned verifier keys defuse them. Use <code>verify_strict</code> where the library offers it (ed25519-dalek), and if components in different languages must agree, run all of them against the same Wycheproof EdDSA vectors.</p>
+
+<h2 id="binding">What exactly did you sign? <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>The hardest signature bugs I have reviewed were not in cryptographic code at all. They were disagreements about meaning: the signer meant one thing, the verifier checked the bytes, and the application acted on something else.</p>
+
+<p><b>Canonicalisation and framing.</b> If you concatenate fields to build the signed bytes, an attacker may be able to shift a boundary: <code>"ab" + "c"</code> and <code>"a" + "bc"</code> produce the same string. NexaSphere's refund format avoids that by restricting the event ID alphabet so that the newline separator can never appear inside a field, and by putting the free-form body last. The more general technique is to length-prefix every field, or to sign a well-defined structure (a fixed binary layout, or a format with a single canonical encoding). Never sign "the JSON" and verify "an equivalent JSON".</p>
+
+<p><b>Signature wrapping.</b> This is the structured-document version: the verifier finds <em>a</em> signed element and checks it, and the application then reads <em>a different</em> element with the same name. SAML has suffered from this repeatedly. The defence is that the code which verifies must hand the application exactly the bytes or the node it verified, and nothing else.</p>
+
+<p><b>Key substitution.</b> ECDSA and RSA allow duplicate-signature key selection: given someone else's message and signature, an attacker can construct a <em>different</em> public key under which the same signature also verifies. Ed25519 resists this, apart from small-order keys. The property that saves you in every scheme is binding: if "who signed" matters, put the signer's identity or key ID inside the signed bytes, and pin which keys are allowed for which identity.</p>
+
+<p><b>The double-public-key API flaw.</b> In 2022 a researcher showed that dozens of Ed25519 libraries exposed a signing function that took the private seed and the public key as two separate arguments, and trusted the caller to pass the matching pair. Ed25519 signing hashes the public key into the signature. If an attacker can get the same message signed twice with the right seed but two different public keys, the two signatures share a nonce and reveal the secret scalar, the same algebra as Lena's demo. Use APIs that derive the public key from the private key internally, which pyca/cryptography and ed25519-dalek's <code>SigningKey</code> do. Go needs one note: its <code>ed25519.PrivateKey</code> is the seed followed by the public key, and older Go releases had <code>Sign</code> use that stored public half without checking it. Build Go keys with <code>ed25519.NewKeyFromSeed</code>, and never concatenate a seed with a public key supplied from somewhere else.</p>
+
+<p><b>Sign and encrypt, in which order?</b> When a message needs both, the safer pattern is to sign the plaintext (including the intended recipient's identity inside the signed bytes), then encrypt the signed bundle. If you sign plaintext without naming the recipient, a recipient can decrypt, re-encrypt to a third party, and forward a message that still looks "signed to you" (the classic surreptitious-forwarding problem, described by Don Davis in 2001). Signing ciphertext instead proves only who sent the ciphertext, not who wrote the content. HPKE's Auth mode binds the sender's key to the ciphertext, but only the recipient can check it, and it is open to key-compromise impersonation (Chapter 6). When a third party must verify origin, sign inside and seal outside, which is exactly what the Kestrel manifests now do with <code>recipient=kestrel-freight</code> inside the signed statement. MLS (RFC 9420) does this binding for you; hand-built sign-and-encrypt formats rarely do.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>Pre-hashing large files.</b> Ed25519 signing makes two passes over the message internally (verification needs only one), so streaming a 4 GB firmware image through it means buffering the whole image. The usual pattern is to hash the file with SHA-256 or SHA-512 and sign a small, domain-separated statement containing the digest, the file name and the version. That is what most release-signing tools do under the hood. RFC 8032 also defines Ed25519ph, a pre-hash variant, but interoperability is thinner; signing a structured digest statement is easier to review.</p>
+<p><b>Post-quantum signatures are already here.</b> FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA) were published in August 2024. ML-DSA-65 signatures are 3,309 bytes, about fifty times an Ed25519 signature, which matters for certificates, tokens and constrained devices. NIST IR 8547, still a draft at time of writing, proposes deprecating 112-bit-security signatures such as RSA-2048 after 2030 and disallowing all quantum-vulnerable signatures, including Ed25519, ECDSA P-256 and RSA-3072, after 2035. Firmware and long-lived documents signed today should be designed so a second, post-quantum signature can be added alongside the first. Book 5 builds that.</p></div>
+
+<h3 id="reviewers" class="toc">What reviewers look for</h3>
+
+<p>Priya's review notes on signature code, roughly in the order she reads a diff:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Look for</th><th>Red flag</th><th>What good looks like</th></tr></thead>
+<tbody>
+<tr><td>Primitive choice</td><td>MAC shared by many parties; "encrypt with private key"; textbook RSA</td><td>Ed25519 for new designs, ECDSA P-256 or RSA-PSS for interop</td></tr>
+<tr><td>Key source on verify</td><td>Public key, key URL or algorithm read from the message</td><td>Key ID mapped to a pinned (algorithm, key) entry</td></tr>
+<tr><td>Signed bytes</td><td>Re-serialised JSON; unsigned headers acted on</td><td>Raw bytes, domain tag, all metadata inside, unambiguous framing</td></tr>
+<tr><td>Freshness</td><td>No timestamp or ID; dedupe on signature bytes</td><td>Signed timestamp window plus unique event ID</td></tr>
+<tr><td>Nonce handling</td><td>Custom ECDSA <code>k</code>; custom RNG passed to sign</td><td>Library defaults: Ed25519, RFC 6979 or hedged</td></tr>
+<tr><td>Verifier strictness</td><td>Lenient parsing; no negative tests; old runtimes</td><td>Strict verify, Wycheproof vectors, patched libraries</td></tr>
+<tr><td>Key custody</td><td>Private key in env vars, repo or images</td><td>KMS/HSM sign API, one authorised identity, rotation plan</td></tr>
+<tr><td>Order of operations</td><td>Parse or act before verify; verify one copy, use another</td><td>Verify the exact bytes, then parse, then act once</td></tr>
+</tbody></table></div>
+
+<h2 id="lab">Lab LAB-B1-07: Sign the refund stream <span class="level l3">Level 3 · Engineering</span></h2>
+
+<dl class="kv">
+  <dt>Type</dt><dd>Build + Defend (stretch: Attack in CryptoRange)</dd>
+  <dt>Languages</dt><dd>Python 3.11+, Go 1.22+, Rust stable (pick one for the core, read the others)</dd>
+  <dt>Environment</dt><dd>Your lab setup from Appendix C; the <code>cryptorange-lite</code> Docker Compose file for the stretch goal</dd>
+  <dt>Time</dt><dd>90 minutes core, 45 minutes stretch</dd>
+</dl>
+
+<p><b>Goal.</b> Replace the shared-HMAC refund events with Ed25519-signed events, prove that every check in Figure 7.5 rejects what it should, and show that a leaked verifier configuration no longer lets anyone forge an approval.</p>
+
+<p><b>Setup.</b> In <code>labs/ch07/</code> you will find a tiny publisher (<code>refund_desk</code>), a consumer (<code>payments</code>), a SQLite file for the replay table and a <code>trust-config/keys.json</code> file. The starting code uses <code>REFUND_HMAC_KEY</code> on both sides.</p>
+
+<div class="checklist-meter"></div>
+<ul class="checklist" data-key="b1-ch07-lab">
+  <li><label><input type="checkbox"> Generate an Ed25519 key pair; keep the private key only in the publisher's directory and write the public key, base64url-encoded, into <code>keys.json</code> under ID <code>refund-approval-lab-1</code>.</label></li>
+  <li><label><input type="checkbox"> Implement <code>signed_bytes</code> with the domain tag <code>nexa-refund-v1</code>, timestamp, event ID and raw body, and reject event IDs outside <code>[A-Za-z0-9-]</code>.</label></li>
+  <li><label><input type="checkbox"> Publisher: sign each event and send headers <code>nexa-key-id</code>, <code>nexa-ts</code>, <code>nexa-sig</code> without re-serialising the body.</label></li>
+  <li><label><input type="checkbox"> Consumer: key-ID lookup, freshness window (24 hours past, 5 minutes future, configurable), verify (Rust: <code>verify_strict</code>), then parse, then insert <code>event_id</code> under a UNIQUE constraint in the same transaction as the "payment". Rejected events go to a <code>dead_letter</code> table.</label></li>
+  <li><label><input type="checkbox"> Add the RFC 8032 section 7.1 test vector 1 as a known-answer test.</label></li>
+  <li><label><input type="checkbox"> Add negative tests: flipped body bit, flipped timestamp, wrong key under the right ID, unknown ID, stale timestamp, replayed event.</label></li>
+  <li><label><input type="checkbox"> Delete <code>REFUND_HMAC_KEY</code> from the consumer and confirm it starts and verifies with only <code>keys.json</code>.</label></li>
+  <li><label><input type="checkbox"> Copy <code>keys.json</code> to a "leaked" folder and try to forge an approval using only what is in it. Write one sentence on why you cannot.</label></li>
+  <li><label><input type="checkbox"> Rotate: add <code>refund-approval-lab-2</code>, switch the publisher, then remove key 1 and confirm old-key events are rejected.</label></li>
+</ul>
+
+<p><b>Expected output.</b> The consumer log should show one <code>PAID event_id=…</code> line per genuine event and one <code>REJECTED reason=…</code> line per negative test, with the replayed event producing <code>REJECTED reason=duplicate</code>. The forge attempt should leave the payments table unchanged.</p>
+
+<p><b>Stretch goals.</b> (1) In CryptoRange only, start <code>legacy-label-signer</code>, collect two signatures, confirm their <code>r</code> values match, and use the recovery function from the Level 4 section to recover the lab key; then switch the service to <code>ecdsa.SignASN1</code> with the default reader and show that <code>r</code> now differs every time. (2) Write a release statement for the lab tarball (name, version, SHA-256), sign it with <code>ssh-keygen -Y sign</code> using namespace <code>nexa-release-v1</code>, and show that verification fails under any other namespace and that a statement for an older version is refused by your deploy check. (3) Port the consumer to a second language and run both against the same vectors.</p>
+
+<h2 id="cadr">Decision record <span class="level l3">Level 3 · Engineering</span></h2>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-07</span><span class="title">Default signature algorithm Ed25519 (ECDSA P-256 where an HSM or FIPS profile requires): refund approvals, internal command events and partner manifests, keys in NexaKMS</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Problem</dt><dd>Refund approvals on <code>refunds.approved</code> were authenticated with one HMAC key held by seven services (one producer, six consumers). A leak from any consumer allowed forged approvals, and the origin of a forged event could not be attributed. Separately, CADR-B1-06 left the HPKE-sealed Kestrel manifests without sender authentication: anyone holding Kestrel's public key could seal a file Kestrel would accept.</dd>
+    <dt>Requirements</dt><dd><ul><li>Only refund-desk can produce valid approvals; consumers can only verify.</li><li>Tampering, stale and replayed events are rejected; stale events are dead-lettered, not lost.</li><li>Kestrel, and an auditor after the fact, can verify that a manifest came from NexaSphere and was addressed to Kestrel for a given batch and date.</li><li>Key rotation without coordinated downtime; algorithm change possible later.</li><li>Verifiable by services in Python, Go and Rust.</li></ul></dd>
+    <dt>Threat model</dt><dd>Compromise of any consumer service or its configuration; an attacker on the internal network able to publish to NexaStream; anyone with read access to the partner registry sealing forged manifests; replay of captured genuine events or manifests; forwarding of a signed manifest to another carrier; misconfigured key distribution.</dd>
+    <dt>Options considered</dt><dd><ul><li>Keep HMAC, one key per consumer: fixes attribution, multiplies keys, still lets each consumer forge to itself.</li><li>Encrypt events to payments' public key (HPKE base mode): confidentiality, no origin authentication.</li><li>HPKE Auth mode for Kestrel manifests: rejected. Only the recipient can check origin (no non-repudiation, so no third-party verification), and a leaked Kestrel private key would allow key-compromise impersonation of NexaSphere (Chapter 6, RFC 9180).</li><li>ECDSA P-256: well supported in KMS/HSM, but nonce handling depends on implementation and signatures need encoding care. Kept as the fallback where a platform lacks Ed25519.</li><li><b>Ed25519</b>: deterministic, small, fast; canonical-S enforcement in all three libraries; Rust uses <code>verify_strict</code>; because verifier keys are pinned, divergence on attacker-chosen keys does not arise, and all three packages run the same Wycheproof EdDSA vectors.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>Ed25519 support varies across KMS and HSM products; ECDSA P-256 is the documented fallback if a platform lacks it. Signatures add 64 bytes per event. Replay protection depends on a database constraint, not on cryptography. A 24-hour freshness window admits older captures than a webhook window would; the permanent event-ID record covers that gap.</dd>
+    <dt>Chosen architecture</dt><dd>Non-exportable Ed25519 key in NexaKMS, sign permission for the refund-desk workload identity only. Signed bytes = <code>nexa-refund-v1</code> tag, timestamp, event ID, raw body. Verifiers use a GitOps-pinned key set mapping key ID to algorithm and public key. Freshness window matched to the 24-hour consumer-lag SLO, dead-letter topic for rejected events, permanent unique event-ID record written in the same transaction as the payout outbox row. Partner manifests: NexaPartner Hub signs a <code>nexa-manifest-v1</code> statement (SHA-256 of the file, file name, batch ID, business date, recipient) with a separate key, <code>partner-manifest-2026-12</code>, then HPKE-seals manifest and signed statement together (sign-then-encrypt). Plain-SFTP carriers receive the statement as a detached signature.</dd>
+    <dt>Implementation approach</dt><dd>Incident response first: on the day of the incident the leaked <code>REFUND_HMAC_KEY</code> was revoked and replaced, the new HMAC key went only to refund-desk and payments-svc, and refunds above ₹10,000 were held for manual review. Shared <code>refundsig</code> package per language (Python, Go, Rust) with identical test vectors; consumers then migrated behind a flag that accepted either the new, uncompromised HMAC key or a signature for one week, after which HMAC was removed and that key destroyed. Kestrel switched to verifying manifest signatures in staging the same week, ahead of production go-live.</dd>
+    <dt>Validation criteria</dt><dd>RFC 8032 known-answer test passes in all three packages; KMS-produced signatures verify with the local verifier; all negative tests reject; a red-team attempt by Lena to forge with full access to a consumer's configuration fails; Lena's Monday-evening forged refund notice, replayed into Kestrel's staging ingest, is rejected; alert fires on any NexaKMS <code>Sign</code> call from an unexpected identity.</dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc creation">Creation</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>A MAC proves "someone holding this shared key". Once more than two parties hold the key, or a verifier should not be able to produce proofs, use a signature.</li>
+  <li>Signatures prove integrity and origin to whoever controls the private key. They never hide anything and never prove freshness on their own.</li>
+  <li>Ed25519 is the default for new designs; ECDSA P-256 where the Web PKI or hardware demands it; RSA-PSS with 3072-bit keys for RSA interop. Never textbook RSA, and never "encrypt with the private key".</li>
+  <li>Sign exact bytes with a domain tag, timestamp and ID inside; verify against a pinned key chosen by ID; parse only after verifying.</li>
+  <li>Replays are stopped by timestamps and unique IDs, deduplicated on message identity, not on signature bytes. Size the window to the transport, and dead-letter stale messages rather than dropping them.</li>
+  <li>When a message needs secrecy and origin, sign inside (naming the recipient, batch and date) and seal outside. HPKE Auth mode is not a substitute for a signature.</li>
+  <li>A repeated or biased ECDSA nonce gives away the private key. Let the library derive nonces (Ed25519, RFC 6979, hedged) and never roll your own.</li>
+  <li>Verifiers fail too: patch runtimes, use strict verification, and test with invalid signatures, including all-zero ones.</li>
+  <li>Non-repudiation is only as good as key custody. Keep signing keys in a KMS or HSM with one authorised caller.</li>
+</ul></div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="c">
+    <p class="q">1. Six services consume an event stream and one service produces it. Why is a single shared HMAC key a weak choice?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">HMAC-SHA-256 is too slow for event streams.</button>
+      <button class="opt" data-opt="b">HMAC does not detect tampering.</button>
+      <button class="opt" data-opt="c">Every consumer holds the key, so every consumer can forge events and origin cannot be attributed.</button>
+      <button class="opt" data-opt="d">HMAC keys cannot be stored in Vault.</button>
+    </div>
+    <p class="explain">With a MAC, verifying and producing need the same secret. A signature separates the two: consumers hold only a public key.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">2. Marcus proposes encrypting refund approvals to payments-svc's public key. What does that achieve?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It proves the approval came from refund-desk.</button>
+      <button class="opt" data-opt="b">Only payments-svc can read approvals, but anyone with the public key could have written one.</button>
+      <button class="opt" data-opt="c">It prevents replay attacks.</button>
+      <button class="opt" data-opt="d">It is equivalent to signing.</button>
+    </div>
+    <p class="explain">Public-key encryption answers "who can read this?". Origin needs a signature, which answers "who could have written this?".</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">3. An attacker captures a genuine, correctly signed refund approval and publishes it again ten seconds later. Which control stops it?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Ed25519 strict verification.</button>
+      <button class="opt" data-opt="b">The timestamp freshness window.</button>
+      <button class="opt" data-opt="c">The domain tag.</button>
+      <button class="opt" data-opt="d">The unique constraint on the signed event ID.</button>
+    </div>
+    <p class="explain">The replay is a valid signature, fresh inside the window. Only deduplication on the event ID stops a second payout.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">4. Two ECDSA P-256 signatures from the same key share the same <code>r</code> value. What follows?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">The nonce <code>k</code> was reused, and the private key can be computed from the two signatures.</button>
+      <button class="opt" data-opt="b">Nothing; <code>r</code> is public and often repeats.</button>
+      <button class="opt" data-opt="c">The messages must have been identical.</button>
+      <button class="opt" data-opt="d">Only the message hashes are exposed.</button>
+    </div>
+    <p class="explain"><code>r</code> is the x-coordinate of <code>kG</code>, so equal <code>r</code> means <code>k₂ = ±k₁</code>. Try both <code>s₁ − s₂</code> and <code>s₁ + s₂</code>, recover <code>k</code>, then <code>d</code>, and check <code>d</code> against the public key.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">5. A verifier reads the public key from a field inside the message it is verifying. What is wrong?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Nothing, if the field is base64-encoded.</button>
+      <button class="opt" data-opt="b">It is slower than a key lookup.</button>
+      <button class="opt" data-opt="c">An attacker can sign with their own key and include it; verification will pass.</button>
+      <button class="opt" data-opt="d">Public keys must never be transmitted.</button>
+    </div>
+    <p class="explain">Trust in the key must come from outside the message: a pinned key set, or a certificate chain validated to a trusted root (Chapter 10).</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">6. Why should a system deduplicate on an event ID rather than on signature bytes?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Signatures are too long to index.</button>
+      <button class="opt" data-opt="b">Some schemes are malleable: a different valid signature on the same message can be produced without the key.</button>
+      <button class="opt" data-opt="c">Event IDs are encrypted.</button>
+      <button class="opt" data-opt="d">Ed25519 signatures change every time you sign.</button>
+    </div>
+    <p class="explain">For ECDSA, <code>(r, n − s)</code> is also valid. Deduplicate on message identity covered by the signature.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">7. Which statement about Ed25519 is correct?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Signing is deterministic, so it needs no randomness at signing time.</button>
+      <button class="opt" data-opt="b">It encrypts the SHA-512 hash with the private key.</button>
+      <button class="opt" data-opt="c">It is not approved by NIST.</button>
+      <button class="opt" data-opt="d">Its signatures are 32 bytes.</button>
+    </div>
+    <p class="explain">Ed25519 derives its nonce from the key and message (RFC 8032). It is approved in FIPS 186-5; signatures are 64 bytes, public keys 32.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">Digital signature</div><div class="back">Bytes computed from a message and a private key that anyone with the public key can check; proves integrity and origin, not secrecy.</div></div>
+  <div class="flashcard"><div class="front">MAC vs signature</div><div class="back">MAC: same secret to create and check. Signature: private key creates, public key checks.</div></div>
+  <div class="flashcard"><div class="front">EUF-CMA</div><div class="back">Even after seeing signatures on messages of their choice, an attacker cannot forge a signature on any new message.</div></div>
+  <div class="flashcard"><div class="front">Domain separation</div><div class="back">A fixed context tag inside the signed bytes so a signature from one use cannot be replayed into another.</div></div>
+  <div class="flashcard"><div class="front">RFC 6979</div><div class="back">Deterministic ECDSA: derives the nonce k from the private key and message hash, removing RNG failures.</div></div>
+  <div class="flashcard"><div class="front">Hedged signing</div><div class="back">Nonce derived from key, message and fresh randomness; safe with a broken RNG, resists fault attacks better than pure determinism.</div></div>
+  <div class="flashcard"><div class="front">CVE-2022-21449</div><div class="back">Java 15 to 17.0.2 and 18 accepted ECDSA signatures with r = s = 0 for any message: "psychic signatures".</div></div>
+  <div class="flashcard"><div class="front">Malleability</div><div class="back">Producing a different valid signature on the same message without the key, e.g. (r, n − s) in ECDSA.</div></div>
+  <div class="flashcard"><div class="front">Detached signature</div><div class="back">A signature stored separately from the unchanged file it covers; sign a statement holding the file's digest, name, date and recipient so it cannot be replayed onto another day or party.</div></div>
+  <div class="flashcard"><div class="front">Sign-then-encrypt</div><div class="back">Sign the plaintext with the recipient named inside, then seal the signed bundle. Stops surreptitious forwarding and keeps origin verifiable by third parties.</div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere CryptoRange lab · Monday 06:11">
+<svg class="scene-art" viewBox="0 0 220 170" role="img" aria-labelledby="t78s">
+  <title id="t78s">Lena at a desk with a laptop at dawn, a coffee mug and a one-page printout of redacted results.</title>
+  <rect class="i-sky" x="0" y="0" width="220" height="170" rx="12"/>
+  <circle class="i-sun" cx="185" cy="35" r="18"/>
+  <rect class="i-sand" x="10" y="120" width="200" height="12" rx="3"/><rect class="i-line" x="10" y="120" width="200" height="12" rx="3"/>
+  <rect class="i-ink" x="60" y="80" width="80" height="42" rx="4"/>
+  <rect class="i-mint" x="66" y="86" width="68" height="30" rx="2"/>
+  <circle class="i-rose" cx="38" cy="78" r="16"/><circle class="i-line" cx="38" cy="78" r="16"/>
+  <rect class="i-rose" x="24" y="94" width="28" height="28" rx="8"/><rect class="i-line" x="24" y="94" width="28" height="28" rx="8"/>
+  <rect class="i-coral" x="150" y="100" width="16" height="20" rx="3"/><rect class="i-line" x="150" y="100" width="16" height="20" rx="3"/>
+  <rect class="i-paper" x="170" y="70" width="38" height="50" rx="3"/><rect class="i-line" x="170" y="70" width="38" height="50" rx="3"/>
+  <path class="i-line thin" d="M175 80 l4 4 l7 -7 M175 92 l4 4 l7 -7 M175 104 l4 4 l7 -7"/>
+</svg>
+<p>The CryptoRange lab had no windows worth the name, just a strip of frosted glass that was turning from grey to pale orange. Lena had been there since before eleven on Sunday night, which was unusual, because Lena did not do mornings. The GPU rig under the bench had been screaming for seven hours and twenty minutes. At 06:09 it went quiet, and the last line on her terminal read <code>recovered: 8,113 / 12,400 (65.4%)</code>.</p>
+<p>She did not celebrate. She ran the redaction script first, the one that cut every recovered password down to its first and last characters, and checked its output twice: <code>p@…24</code>, <code>m…y!</code>, a few hundred more like them. The plaintexts would never leave the range. Then she opened the engagement ticket, SEC-2291, Grace's signature at the bottom, and reread the scope line: <em>scrubbed copy of staging <code>identity-svc</code> users table, offline analysis, CryptoRange only</em>. Everything she had done was inside it.</p>
+<p>The table had a <code>password_hash</code> column. Nobody had reversed anything. She had guessed, a few billion times a second, all night, and two guesses in three had landed. Staging used the same scheme as production.</p>
+<p>At 06:11 she attached <code>staging-users-crack-report.txt</code> to <code>#appsec-cryptorange</code>, typed three words, and went to find coffee.</p>
+<p><code>morning, sunshine. coffee?</code></p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>RFC 8032, <i>Edwards-Curve Digital Signature Algorithm (EdDSA)</i>, IETF, 2017 (test vectors in section 7.1).</li>
+  <li>NIST FIPS 186-5, <i>Digital Signature Standard (DSS)</i>, February 2023 (ECDSA, EdDSA, RSA signatures).</li>
+  <li>RFC 6979, <i>Deterministic Usage of the Digital Signature Algorithm (DSA) and Elliptic Curve Digital Signature Algorithm (ECDSA)</i>, IETF, 2013.</li>
+  <li>RFC 8017, <i>PKCS #1: RSA Cryptography Specifications Version 2.2</i>, IETF, 2016 (RSASSA-PSS).</li>
+  <li>RFC 8446, <i>The Transport Layer Security (TLS) Protocol Version 1.3</i>, IETF, 2018 (signature schemes).</li>
+  <li>NIST FIPS 180-4, <i>Secure Hash Standard</i>; NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management</i>; NIST SP 800-131A Rev. 2.</li>
+  <li>NIST FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), August 2024; NIST IR 8547 (initial public draft, November 2024).</li>
+  <li>CVE-2022-21449, Oracle Critical Patch Update, April 2022 (Java ECDSA signature verification).</li>
+  <li>fail0verflow, "Console Hacking 2010: PS3 Epic Fail", 27th Chaos Communication Congress, December 2010.</li>
+  <li>D. Bleichenbacher, RSA signature forgery with exponent 3, presented at the CRYPTO 2006 rump session.</li>
+  <li>Zcash ZIP-215, <i>Explicitly Defining and Modifying Ed25519 Validation Rules</i>.</li>
+  <li>Project Wycheproof test vectors (C2SP on GitHub); pyca/cryptography, Go <code>crypto/ed25519</code> and <code>crypto/ecdsa</code>, RustCrypto <code>ed25519-dalek</code>, <code>p256</code> and <code>rsa</code> documentation.</li>
+  <li>OpenSSH <code>ssh-keygen(1)</code> manual, sections on <code>-Y sign</code> and <code>-Y verify</code>.</li>
+  <li>RFC 3161, <i>Internet X.509 PKI Time-Stamp Protocol (TSP)</i>, IETF, 2001.</li>
+  <li>RFC 9180, <i>Hybrid Public Key Encryption</i>, 2022 (Auth mode security considerations); RFC 9420, <i>The Messaging Layer Security (MLS) Protocol</i>, 2023.</li>
+  <li>U. Kühn, A. Pyshkin, E. Tews and R.-P. Weinmann, "Variants of Bleichenbacher's Low-Exponent Attack on PKCS#1 RSA Signatures", Sicherheit 2008. BERserk, CVE-2014-1568 (Mozilla NSS).</li>
+  <li>J. Jancar et al., "Minerva: The curse of ECDSA nonces", IACR TCHES 2020; D. Moghimi et al., "TPM-FAIL: TPM meets Timing and Lattice Attacks", USENIX Security 2020.</li>
+  <li>J. Breitner and N. Heninger, "Biased Nonce Sense: Lattice Attacks against Weak ECDSA Signatures in Cryptocurrencies", Financial Cryptography 2019.</li>
+  <li>C. Ambrose et al., "Differential Attacks on Deterministic Signatures", CT-RSA 2018 (preprint 2017); D. Poddebniak et al., "Attacking Deterministic Signature Schemes using Fault Attacks", IEEE EuroS&amp;P 2018.</li>
+  <li>K. Chalkias, F. Garillot and V. Nikolaenko, "Taming the many EdDSAs", SSR 2020.</li>
+  <li>Ed25519 double-public-key signing oracle advisory (MystenLabs disclosure of affected libraries), 2022.</li>
+  <li>D. Davis, "Defective Sign &amp; Encrypt in S/MIME, PKCS#7, MOSS, PEM, PGP, and XML", USENIX Annual Technical Conference, 2001.</li>
+  <li>RUSTSEC-2023-0071, <code>rsa</code> crate: Marvin attack, non-constant-time private-key operations.</li>
+  <li>The Update Framework (TUF) specification; SLSA (Supply-chain Levels for Software Artifacts) v1.0.</li>
+  <li>Author's course notes: Learning/06-Cryptography-Engineering/05-public-key-and-signatures.md</li>
+  <li>Author's course notes: Cryptography_Engineering_Handbook/02_algorithms.md (sections 3.2 to 3.9)</li>
+  <li>Author's course notes: Cryptography_Engineering_Handbook/01_foundations.md (section 7, Digital Signatures; STRIDE table on repudiation and timestamping; replay-window notes)</li>
+  <li>Author's course notes: Cryptography_Unlocked.docx (text extract refs/Cryptography_Unlocked.txt), Chapter 11, Digital Signatures: non-repudiation, trusted timestamps, ECDSA and EdDSA sections</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch06.html"><small>Previous</small>Chapter 6 · Key Exchange and Public-Key Encryption</a>
+  <a class="next" href="ch08.html"><small>Next</small>Chapter 8 · Password Storage and Identity Protection</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+</body>
+</html>

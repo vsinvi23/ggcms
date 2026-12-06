@@ -1,0 +1,1697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 11 — Tokens and JWT</title>
+<meta name="description" content="Chapter 11 of Cryptography for Modern Developers: how signed tokens work, why JOSE and JWT go wrong, and how to build API authentication that holds up in review.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Chapter 11 · Part III · Protocols for Applications</div>
+  <h1>Tokens, JOSE/JWT and Secure API Authentication</h1>
+  <p class="epigraph"><code style="white-space:normal;overflow-wrap:anywhere">09:31:08 GET /v1/reports/settlements?partner=all 200 alg=HS256 sub=partner-0042 41ms</code><br>— access log, the CryptoRange copy of partner-reports</p>
+  <div class="opener-meta"><span>≈ 55 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-11</span><span>CADR-B1-11</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <rect x="30" y="70" width="200" height="56" rx="28"/>
+    <circle cx="70" cy="98" r="14"/>
+    <rect x="100" y="88" width="30" height="20" rx="4"/>
+    <rect x="140" y="88" width="30" height="20" rx="4"/>
+    <rect x="180" y="88" width="30" height="20" rx="4"/>
+    <path d="M120 40 L140 20 L160 40 Z"/>
+    <circle cx="130" cy="160" r="18"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Monday 09:12">
+  <p class="dropcap">Kabir had spent the whole weekend knowing. Lena's question from Friday evening kept coming back at odd moments, in the shower, in the queue at the dosa place: <em>what does your verifier do if the header says <code>none</code>?</em> He had opened the file on Saturday morning to check, then closed the laptop and gone for a long walk. The carriers' systems call that service with access tokens that NexaID issues to them, and his verifier was the thing that was supposed to check those tokens. It had checked nothing.</p>
+  <p>He had written it himself, in his second month, when Tomás needed a quick reporting API for NexaPartner Hub and the shared identity library "was being refactored". The verifier lived in partner-integration-svc, and both the carrier refund endpoints and the new partner-reports API called it. The file was called <code>nexa_jwt.py</code>. It was ninety-one lines long, and he had written a docstring for every function.</p>
+  <p>She had said Tuesday. It was Monday, 09:12, and he had barely put his bag and a full flask of tea on the desk when her message arrived. No greeting, no emoji. The first token was two chunks of base64-looking text joined by a dot, then a second dot with nothing after it: a JWT with its third, signature, chunk missing. Its header decoded to <code>{"alg":"none","typ":"JWT"}</code>, its payload granted itself refund rights, and in the CryptoRange copy of partner-integration-svc his verifier had read the word "none" in a token written by a stranger and done exactly what it said.</p>
+  <p>The second token had three chunks, with a long one at the end, and the words <em>same verifier, different door. Try this against partner-reports in the CryptoRange, then come find me.</em> The header said <code>HS256</code>. He pasted it into the CryptoRange copy of the service. <code>GET /v1/reports/settlements?partner=all</code>. The reply came back in forty milliseconds: every partner's settlement report for the last quarter, the kind of data that only the finance team were meant to see.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>Got there? Good. The first one was the polite one. This one carries a signature, a perfectly valid one, and I made it without any private key at all.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>That's not possible. RS256 needs the private key. It's locked in NexaKMS.</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>It is. I didn't need it. I used the public key. You publish it, remember? Priya's booked Kaveri for ten. I hope that flask is full.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Bring the file. We'll take it apart line by line, and then you'll write the one we ship. Nobody is in trouble. This is the most common bug in API authentication.</div></div>
+</div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Explain, with the festival-wristband picture, what a bearer token is, why it works, and why stealing one is as good as owning it.</li>
+  <li>Read a JWT by hand, name its three parts, and tell a signed token (JWS) from an encrypted one (JWE) at a glance.</li>
+  <li>Choose between opaque tokens and self-contained JWTs for a given API, and defend the choice in a design review.</li>
+  <li>Reproduce <code>alg:none</code> and RS256-to-HS256 algorithm confusion in a lab, explain the root cause in one sentence, and prevent both.</li>
+  <li>Write a production verifier in Python, Go and Rust that pins algorithms, checks issuer, audience, expiry and token type, and fetches keys only from a trusted JWKS.</li>
+  <li>Rotate signing keys through a JWKS without logging everyone out, and plan revocation for tokens that cannot be recalled.</li>
+  <li>Review a pull request that touches token handling against RFC 8725, the JWT Best Current Practices.</li>
+</ul>
+
+<h2 id="wristband">The festival wristband <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya did not open the file. She opened a drawer and pulled out a faded fabric wristband with a small holographic sticker on the clasp. It was from a music festival in Goa, three years old, and she kept it, she said, for exactly this conversation.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>At the festival gate you show your ID and your ticket once. Staff check both, then clamp a wristband on you. For the next three days nobody asks for your ID again. The security guard at the main stage, the bartender, the person at the backstage door all look at your wrist and decide. The wristband is printed with your access level (general, VIP, crew), the dates it is valid for, and a hologram the organisers ordered from a supplier nobody else can buy from.</p>
+<p>That wristband is a <b>token</b>. The gate is the <b>identity provider</b>. The guards at every stage are the <b>APIs</b>.</p>
+</div>
+
+<p>The wristband idea is brilliant, which is why the whole web uses it. Checking an ID card is slow and needs the guest list. Looking at a wristband is fast and needs nothing but a trained eye. In software terms: logging in with a password or a passkey happens once, at NexaID. After that, every call from the NexaGo app to <code>orders-svc</code> carries a small piece of data saying "this is customer 81723, she may read her own orders, until 10:40". The service checks that piece of data and gets on with its job without phoning the identity service every time.</p>
+
+<p>Now look at the wristband with an attacker's eyes, because Lena always does.</p>
+
+<ul>
+  <li><b>Anyone wearing it gets in.</b> Guards check the band, not the face. Cut it off someone's wrist and slip it on, and you are VIP. A token that works for whoever holds it is called a <b>bearer token</b>, and stealing one is as good as owning it until it expires.</li>
+  <li><b>The hologram is the only thing that stops forgery.</b> Anyone can buy blank fabric and a marker. What they cannot buy is the hologram. In a token, the hologram is a <b>digital signature</b> (Chapter 7) or a <b>MAC</b> (Chapter 4).</li>
+  <li><b>Guards must actually look at the hologram.</b> A guard who waves through any band that says "VIP" in big letters has turned the hologram into decoration.</li>
+  <li><b>The dates matter.</b> A band from last year's festival has a perfectly real hologram. It is still not valid this year.</li>
+  <li><b>Bands are per festival.</b> A real band from the jazz festival across town should not get you into this one, even though it has a real hologram from a real organiser.</li>
+</ul>
+
+<p>Kabir's verifier had done the software version of the second, third, fourth and fifth mistakes at once. It read the instructions printed on the band, and one of the instructions was "do not check the hologram".</p>
+
+<figure class="fig art" id="fig-11-1">
+  <svg viewBox="0 0 760 330" role="img" aria-labelledby="t111"><title id="t111">A festival wristband with labelled parts: access level, valid dates, festival name and holographic seal, shown at the gate and at a stage guard</title>
+    <rect x="0" y="0" width="760" height="330" class="i-paper"/>
+    <!-- gate booth -->
+    <rect x="30" y="80" width="150" height="170" rx="12" class="i-sky"/>
+    <rect x="30" y="80" width="150" height="170" rx="12" class="i-line"/>
+    <rect x="45" y="60" width="120" height="36" rx="8" class="i-sun"/>
+    <rect x="45" y="60" width="120" height="36" rx="8" class="i-line"/>
+    <text x="105" y="84" text-anchor="middle" class="i-text">THE GATE</text>
+    <text x="105" y="130" text-anchor="middle" class="i-text sm">checks ID once</text>
+    <text x="105" y="148" text-anchor="middle" class="i-text sm">(NexaID login)</text>
+    <circle cx="105" cy="195" r="24" class="i-sand"/>
+    <circle cx="105" cy="195" r="24" class="i-line"/>
+    <circle cx="97" cy="190" r="3" class="i-ink"/><circle cx="113" cy="190" r="3" class="i-ink"/>
+    <path d="M95 204 Q105 212 115 204" class="i-line"/>
+    <!-- arrow to band -->
+    <path d="M190 165 L240 165" class="i-line"/><path d="M232 158 L242 165 L232 172" class="i-line"/>
+    <!-- wristband -->
+    <rect x="250" y="120" width="300" height="90" rx="45" class="i-coral"/>
+    <rect x="250" y="120" width="300" height="90" rx="45" class="i-line"/>
+    <rect x="285" y="138" width="80" height="54" rx="8" class="i-paper"/>
+    <rect x="285" y="138" width="80" height="54" rx="8" class="i-line thin"/>
+    <text x="325" y="160" text-anchor="middle" class="i-text sm">VIP</text>
+    <text x="325" y="178" text-anchor="middle" class="i-text sm">level</text>
+    <rect x="375" y="138" width="80" height="54" rx="8" class="i-paper"/>
+    <rect x="375" y="138" width="80" height="54" rx="8" class="i-line thin"/>
+    <text x="415" y="160" text-anchor="middle" class="i-text sm">Fri–Sun</text>
+    <text x="415" y="178" text-anchor="middle" class="i-text sm">valid dates</text>
+    <circle cx="500" cy="165" r="28" class="i-violet"/>
+    <circle cx="500" cy="165" r="28" class="i-line"/>
+    <path d="M486 158 L500 146 L514 158 L508 178 L492 178 Z" class="i-mint"/>
+    <path d="M486 158 L500 146 L514 158 L508 178 L492 178 Z" class="i-line thin"/>
+    <text x="400" y="108" text-anchor="middle" class="i-text">the token</text>
+    <text x="500" y="232" text-anchor="middle" class="i-text sm">hologram = signature</text>
+    <text x="325" y="232" text-anchor="middle" class="i-text sm">claims</text>
+    <text x="400" y="262" text-anchor="middle" class="i-text sm">printed festival name = issuer + audience</text>
+    <!-- guard -->
+    <path d="M560 165 L610 165" class="i-line"/><path d="M602 158 L612 165 L602 172" class="i-line"/>
+    <rect x="620" y="90" width="120" height="160" rx="12" class="i-leaf"/>
+    <rect x="620" y="90" width="120" height="160" rx="12" class="i-line"/>
+    <text x="680" y="118" text-anchor="middle" class="i-text">STAGE</text>
+    <text x="680" y="136" text-anchor="middle" class="i-text sm">guard checks:</text>
+    <text x="680" y="158" text-anchor="middle" class="i-text sm">hologram real?</text>
+    <text x="680" y="176" text-anchor="middle" class="i-text sm">right festival?</text>
+    <text x="680" y="194" text-anchor="middle" class="i-text sm">today in dates?</text>
+    <text x="680" y="212" text-anchor="middle" class="i-text sm">level allows it?</text>
+    <text x="680" y="236" text-anchor="middle" class="i-text sm">(orders-svc)</text>
+    <!-- scissors hint -->
+    <path d="M300 280 L330 300 M300 300 L330 280" class="i-line"/>
+    <circle cx="296" cy="278" r="5" class="i-line thin"/><circle cx="296" cy="302" r="5" class="i-line thin"/>
+    <text x="345" y="296" class="i-text sm">cut it off a wrist and it still works: a bearer token</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.1</span> The wristband is a token. The gate checks identity once; every guard after that checks only the band, its hologram, its dates and its festival.</figcaption>
+</figure>
+<p class="fig-discussion">Left to right, the picture is the whole architecture of token-based API authentication. The slow, careful check (password, passkey, MFA) happens once at the gate. The band carries <em>claims</em>: facts the gate is willing to vouch for. The hologram makes the claims trustworthy, and only because the guard verifies it with knowledge the forger lacks. Notice the scissors at the bottom. Nothing on the band ties it to the wrist, which is why lifetimes are short and why later in this chapter we meet tokens that are bound to a key the client holds.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A <b>token</b> is a small piece of data that proves "someone trusted already checked this caller". An <b>access token</b> is a token an API accepts as permission to do something. A <b>bearer token</b> grants access to whoever presents it, like cash. The whole security of the scheme rests on two things: forgers cannot make a valid one, and verifiers actually check.</p>
+</div>
+
+<h2 id="two-kinds">Cloakroom tickets and passports: two kinds of token <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Kabir, still smarting, asked the obvious question. "Why do we even put data in the token? Couldn't the token just be a random number?"</p>
+
+<p>"It can," said Priya, "and very often it should be." She drew two things on the whiteboard: a cloakroom ticket and a passport.</p>
+
+<p>A <b>cloakroom ticket</b> says "No. 417" and nothing else. It means nothing on its own. To find out what it stands for, the attendant walks to the rack and looks up hook 417. If you report your ticket stolen, the attendant simply puts a note on hook 417 and the ticket is dead within seconds. In software this is an <b>opaque token</b>: a long random string (Chapter 3 told you how to make one properly, with at least 128 bits from a CSPRNG) that the API looks up in a database or asks the identity provider about. The OAuth standard way of asking is called <b>token introspection</b>, defined in RFC 7662.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p><b>OAuth 2.0</b> is the standard for handing out access tokens. The <b>authorization server</b> (NexaID) issues them, the <b>client</b> (the NexaGo app, a partner's system) carries them, and the <b>resource server</b> (orders-svc, partner-reports) accepts them. A <b>refresh token</b> is a longer-lived credential the client trades for a fresh access token without asking the user to log in again. <b>OpenID Connect</b> adds login on top: its <b>ID token</b> tells the client who the user is.</p>
+</div>
+
+<p>A <b>passport</b> carries your name, photo, nationality and expiry date, plus security features that let any border officer in the world check it without phoning your government. That is a <b>self-contained token</b>, and the most common format for one is the <b>JSON Web Token</b>, or JWT (people say "jot"). The API reads the claims straight out of the token and checks the signature with the issuer's public key. No database lookup, no network call. That is a big win when a single page load fans out to twelve microservices.</p>
+
+<p>The catch is the same as with real passports. If a passport is stolen, border officers keep accepting it until it expires or until someone distributes a list of stolen passport numbers. Self-contained tokens are hard to revoke. And anything printed in the passport can be read by whoever holds it, including the person who stole it.</p>
+
+<figure class="fig art" id="fig-11-2">
+  <svg viewBox="0 0 760 300" role="img" aria-labelledby="t112"><title id="t112">An opaque cloakroom ticket that must be looked up at a rack, compared with a self-contained passport that carries its own data and seal</title>
+    <rect x="0" y="0" width="760" height="300" class="i-paper"/>
+    <!-- ticket -->
+    <rect x="40" y="70" width="140" height="80" rx="10" class="i-sun"/>
+    <rect x="40" y="70" width="140" height="80" rx="10" class="i-line"/>
+    <circle cx="40" cy="110" r="10" class="i-paper"/><circle cx="180" cy="110" r="10" class="i-paper"/>
+    <text x="110" y="105" text-anchor="middle" class="i-text lg">No. 417</text>
+    <text x="110" y="128" text-anchor="middle" class="i-text sm">means nothing alone</text>
+    <path d="M190 110 L250 110" class="i-line"/><path d="M242 103 L252 110 L242 117" class="i-line"/>
+    <!-- rack -->
+    <rect x="260" y="50" width="120" height="140" rx="8" class="i-sand"/>
+    <rect x="260" y="50" width="120" height="140" rx="8" class="i-line"/>
+    <path d="M275 80 L365 80 M275 115 L365 115 M275 150 L365 150" class="i-line thin"/>
+    <circle cx="300" cy="92" r="7" class="i-sky"/><circle cx="335" cy="127" r="7" class="i-rose"/><circle cx="320" cy="162" r="7" class="i-mint"/>
+    <text x="320" y="212" text-anchor="middle" class="i-text sm">the rack = token store</text>
+    <text x="320" y="230" text-anchor="middle" class="i-text sm">(introspection, RFC 7662)</text>
+    <text x="210" y="265" text-anchor="middle" class="i-text">Opaque token: look it up, kill it instantly</text>
+    <!-- divider -->
+    <path d="M405 40 L405 270" class="i-line thin"/>
+    <!-- passport -->
+    <rect x="450" y="45" width="160" height="200" rx="12" class="i-violet"/>
+    <rect x="450" y="45" width="160" height="200" rx="12" class="i-line"/>
+    <rect x="465" y="65" width="130" height="140" rx="6" class="i-paper"/>
+    <rect x="465" y="65" width="130" height="140" rx="6" class="i-line thin"/>
+    <circle cx="495" cy="95" r="16" class="i-sand"/><circle cx="495" cy="95" r="16" class="i-line thin"/>
+    <path d="M520 85 L585 85 M520 100 L575 100 M480 128 L585 128 M480 145 L560 145 M480 162 L580 162" class="i-line thin"/>
+    <circle cx="565" cy="185" r="14" class="i-coral"/><circle cx="565" cy="185" r="14" class="i-line thin"/>
+    <text x="530" y="230" text-anchor="middle" class="i-text sm">seal = signature</text>
+    <!-- officer -->
+    <rect x="640" y="95" width="100" height="110" rx="10" class="i-leaf"/>
+    <rect x="640" y="95" width="100" height="110" rx="10" class="i-line"/>
+    <text x="690" y="135" text-anchor="middle" class="i-text sm">any officer</text>
+    <text x="690" y="153" text-anchor="middle" class="i-text sm">checks alone</text>
+    <text x="690" y="171" text-anchor="middle" class="i-text sm">(public key)</text>
+    <text x="590" y="268" text-anchor="middle" class="i-text">Self-contained token (JWT)</text>
+    <text x="590" y="286" text-anchor="middle" class="i-text sm">fast, readable, hard to recall</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.2</span> Opaque versus self-contained tokens. A cloakroom ticket needs the rack; a passport carries its own proof and its own data.</figcaption>
+</figure>
+<p class="fig-discussion">Neither half wins outright. On the left, every check costs a lookup, but revocation is instant and the ticket leaks nothing if someone photographs it. On the right, checks are local and cheap, but every officer must be trained to inspect the seal, the data is visible to anyone holding the document, and recall is slow. A lot of mature systems use both: opaque tokens on the public internet, converted at the edge into short-lived self-contained tokens for internal traffic. We will build exactly that at NexaSphere.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"JWT means encrypted." Almost every JWT you will meet is <em>signed</em>, not encrypted. The middle section is base64url-encoded JSON, which is an encoding anyone can reverse in one line of code. Treat the payload of a normal JWT as a postcard: tamper-evident, never private. Payloads like that have turned up carrying national ID numbers and home addresses, put there by developers who assumed the gibberish was ciphertext.</p>
+</div>
+
+<h2 id="jose">The JOSE family, one member at a time <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>By ten past ten the tea had arrived and Priya had written five acronyms down the left edge of the whiteboard. "These are cousins," she said. "People say 'JWT' for all of them, and that sloppiness is where half the bugs start."</p>
+
+<p>The family is called <b>JOSE</b>, short for JSON Object Signing and Encryption, and it was standardised by the IETF in 2015 as a set of five RFCs. Learn the five names once and you can read any token library's documentation.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>RFC</th><th>What it is</th><th>Wristband equivalent</th></tr></thead>
+  <tbody>
+    <tr><td><b>JWS</b> JSON Web Signature</td><td>RFC 7515</td><td>A container that attaches a signature or MAC to some content. Integrity and authenticity, no secrecy.</td><td>The hologram on the band</td></tr>
+    <tr><td><b>JWE</b> JSON Web Encryption</td><td>RFC 7516</td><td>A container that encrypts content with authenticated encryption. Secrecy plus integrity.</td><td>A band inside a sealed envelope only the guard can open</td></tr>
+    <tr><td><b>JWK</b> JSON Web Key</td><td>RFC 7517</td><td>A JSON format for a key; a <b>JWKS</b> (key set) is a list of them.</td><td>The hologram supplier's catalogue that guards study</td></tr>
+    <tr><td><b>JWA</b> JSON Web Algorithms</td><td>RFC 7518</td><td>The registry of algorithm names: <code>HS256</code>, <code>RS256</code>, <code>ES256</code>, <code>A256GCM</code> and friends.</td><td>The list of hologram types in use</td></tr>
+    <tr><td><b>JWT</b> JSON Web Token</td><td>RFC 7519</td><td>A set of claims (JSON) carried inside a JWS or a JWE, with registered claim names like <code>iss</code>, <code>aud</code>, <code>exp</code>.</td><td>The printed text on the band</td></tr>
+  </tbody>
+</table></div>
+
+<p>Two later documents matter just as much in practice. <b>RFC 8725</b> (2020), "JSON Web Token Best Current Practices", is the IETF's list of lessons learned from five years of JWT vulnerabilities; it is the most useful dozen pages you can read about tokens. <b>RFC 9068</b> (2021) is the profile for OAuth 2.0 access tokens in JWT format, which pins down which claims an access token must carry and gives it a type label of its own. Ed25519 signatures in JOSE (the <code>EdDSA</code> algorithm name and the <code>OKP</code> key type) come from <b>RFC 8037</b>; a 2025 update, RFC 9864, gives Ed25519 a clearer name of its own, which we will meet in a moment.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>A JWT is a JSON object full of claims. You almost never send it bare. You wrap it in a JWS (to sign it) or, less often, a JWE (to encrypt it). When people say "a JWT" they nearly always mean "a JWS whose payload is a JWT claims set".</p>
+</div>
+
+<h2 id="anatomy">Anatomy of a signed token <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya wrote a real NexaID access token across the whiteboard, shortened so it fit, and coloured each part with a different marker.</p>
+
+<pre><code class="language-plaintext">eyJhbGciOiJSUzI1NiIsImtpZCI6Im5leGFpZC0yMDI2LTExIiwidHlwIjoiYXQrand0In0
+.eyJpc3MiOiJodHRwczovL2lkLm5leGFzcGhlcmUuZXhhbXBsZSIsInN1YiI6InBhcnRuZXItMDA0MiIsImF1ZCI6InJlcG9ydHMtYXBpIiwiZXhwIjoxNzk2NjE5MDAwfQ
+.Kx3v9Q...342 characters of signature...kA</code></pre>
+
+<p>This is the <b>compact serialization</b>: three base64url strings joined by dots. <b>Base64url</b> is ordinary base64 with <code>-</code> and <code>_</code> instead of <code>+</code> and <code>/</code>, and with the trailing <code>=</code> padding dropped, so the token is safe in URLs and HTTP headers. Decode the first two parts and you get plain JSON:</p>
+
+<pre><code class="language-plaintext">part 1, the JOSE header:
+{"alg":"RS256","kid":"nexaid-2026-11","typ":"at+jwt"}
+
+part 2, the payload (the JWT claims set):
+{"iss":"https://id.nexasphere.example","sub":"partner-0042",
+ "aud":"reports-api","exp":1796619000}</code></pre>
+
+<p>Priya shortened the audience to <code>reports-api</code> to fit the board; the real value is <code>https://api.nexasphere.example/partner-reports</code>. Priya also dropped <code>iat</code>, <code>jti</code>, <code>client_id</code> and <code>scope</code> to fit the board, so the verifier we build later would reject this exact payload. The <code>exp</code> value 1796619000 is a Unix timestamp set ten minutes after NexaID minted the token, NexaID's usual lifetime; <code>date -u -d @1796619000</code> prints it.</p>
+
+<p>The third part is the signature. Here is the single most important mechanical fact in this chapter: <b>the signature is computed over the exact bytes of the first two parts as they appear in the token, dots included</b>. The signer builds a string called the <em>JWS signing input</em>:</p>
+
+<pre><code class="language-plaintext">ASCII( base64url(header) || "." || base64url(payload) )</code></pre>
+
+<p>and signs that with the private key. The verifier takes the first two segments exactly as received, joins them with a dot, and checks the signature over those bytes. It never re-encodes the JSON, because two JSON encoders can produce different bytes for the same object (key order, spaces, escaped slashes), and a signature only ever covers bytes.</p>
+
+<figure class="fig" id="fig-11-3">
+  <svg viewBox="0 0 960 400" role="img" aria-labelledby="t113"><title id="t113">Structure of a JWS compact token: header, payload and signature segments, the signing input, and what a verifier does with each part</title>
+    <defs><marker id="c11-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="c11-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    <marker id="c11-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker></defs>
+    <text x="480" y="28" text-anchor="middle" class="d-label">One JWS in compact serialization: three segments, two dots</text>
+    <rect x="40" y="50" width="250" height="56" rx="8" class="d-box hl" data-tip="base64url of the JOSE header. Tells the verifier which key id was used and what type of token this is. It is attacker-controlled input until verified."/>
+    <rect x="40" y="50" width="250" height="56" rx="8" class="i-sky" opacity="0.35"/>
+    <text x="165" y="74" text-anchor="middle" class="d-text">HEADER</text>
+    <text x="165" y="94" text-anchor="middle" class="d-small">eyJhbGciOiJSUzI1NiIs...</text>
+    <text x="305" y="84" text-anchor="middle" class="d-label">.</text>
+    <rect x="320" y="50" width="330" height="56" rx="8" class="d-box" data-tip="base64url of the claims set. Readable by anyone who holds the token. Never put secrets here."/>
+    <rect x="320" y="50" width="330" height="56" rx="8" class="i-sun" opacity="0.35"/>
+    <text x="485" y="74" text-anchor="middle" class="d-text">PAYLOAD (claims)</text>
+    <text x="485" y="94" text-anchor="middle" class="d-small">eyJpc3MiOiJodHRwczovL2lk...</text>
+    <text x="665" y="84" text-anchor="middle" class="d-label">.</text>
+    <rect x="680" y="50" width="240" height="56" rx="8" class="d-box key" data-tip="Signature over the ASCII bytes header.payload. For RS256 with a 2048-bit key it is 256 bytes, which is 342 base64url characters; Ed25519 would be 64 bytes."/>
+    <text x="800" y="74" text-anchor="middle" class="d-text">SIGNATURE</text>
+    <text x="800" y="94" text-anchor="middle" class="d-small">256 bytes for RSA-2048</text>
+    <!-- decoded boxes -->
+    <rect x="40" y="150" width="250" height="96" rx="8" class="d-box"/>
+    <text x="165" y="172" text-anchor="middle" class="d-small">"alg": "RS256"</text>
+    <text x="165" y="192" text-anchor="middle" class="d-small">"kid": "nexaid-2026-11"</text>
+    <text x="165" y="212" text-anchor="middle" class="d-small">"typ": "at+jwt"</text>
+    <text x="165" y="234" text-anchor="middle" class="d-attack-text">a hint, never an order</text>
+    <rect x="320" y="150" width="330" height="96" rx="8" class="d-box"/>
+    <text x="485" y="172" text-anchor="middle" class="d-small">"iss": "https://id.nexasphere.example"</text>
+    <text x="485" y="192" text-anchor="middle" class="d-small">"sub": "partner-0042"   "aud": "reports-api" (short)</text>
+    <text x="485" y="212" text-anchor="middle" class="d-small">"exp": 1796619000   "iat"  "jti"  "scope"</text>
+    <text x="485" y="234" text-anchor="middle" class="d-small">checked only after the signature passes</text>
+    <path d="M165 106 L165 148" class="d-flow" marker-end="url(#c11-arr)"/>
+    <path d="M485 106 L485 148" class="d-flow" marker-end="url(#c11-arr)"/>
+    <text x="185" y="132" class="d-small">decode</text>
+    <text x="505" y="132" class="d-small">decode</text>
+    <!-- signing input -->
+    <rect x="40" y="290" width="610" height="50" rx="8" class="d-zone"/>
+    <text x="345" y="312" text-anchor="middle" class="d-text">JWS signing input = the exact bytes "HEADER.PAYLOAD" as received</text>
+    <text x="345" y="330" text-anchor="middle" class="d-small">never re-serialise the JSON before verifying</text>
+    <path d="M165 246 L165 288" class="d-flow dash" marker-end="url(#c11-arr)"/>
+    <path d="M485 246 L485 288" class="d-flow dash" marker-end="url(#c11-arr)"/>
+    <!-- verify -->
+    <rect x="700" y="270" width="220" height="90" rx="10" class="d-box good" data-tip="Verify(public key chosen by the verifier, signing input, signature). The algorithm comes from the verifier's configuration for this key, not from the header."/>
+    <text x="810" y="296" text-anchor="middle" class="d-text">Verify(</text>
+    <text x="810" y="316" text-anchor="middle" class="d-small">pinned alg + trusted key,</text>
+    <text x="810" y="334" text-anchor="middle" class="d-small">signing input, signature)</text>
+    <path d="M650 315 L698 315" class="d-okflow" marker-end="url(#c11-arr-ok)"/>
+    <path d="M800 106 L800 268" class="d-keyflow" marker-end="url(#c11-arr-key)"/>
+    <text x="815" y="190" class="d-key-text">signature</text>
+    <text x="480" y="386" text-anchor="middle" class="d-small">Base64url: URL-safe alphabet (- and _), no '=' padding. Anyone can decode it.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.3</span> Anatomy of a JWS. The header and payload are merely encoded; the signature covers their exact bytes; the verifier supplies the algorithm and key.</figcaption>
+</figure>
+<p class="fig-discussion">Each box has a hover note, and two of the facts in them are worth having without a mouse: an RS256 signature from a 2048-bit key is 256 bytes, which is 342 base64url characters, and the payload box is readable by anyone who holds the token. The header box carries a warning for a reason: it arrives from the network, written by whoever made the token, and it sits <em>inside</em> the thing being verified. A verifier that reads <code>alg</code> from the header to decide <em>how</em> to verify has let the suspect choose the lie-detector. The green box on the right gets its algorithm from configuration, keyed by a <code>kid</code> that must already be on an allowlist. Notice also the dashed lines: the verifier joins the raw segments, it does not decode and re-encode them.</p>
+
+<h3 id="claims" class="toc">The claims that matter</h3>
+
+<p>RFC 7519 registers seven claim names. They are short because tokens travel in every request header. Each one answers a question the stage guard must ask.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Claim</th><th>Meaning</th><th>Question the verifier asks</th><th>What happens if you skip it</th></tr></thead>
+  <tbody>
+    <tr><td><code>iss</code></td><td>Issuer: who minted the token</td><td>Is this from the identity provider I trust, exactly that string?</td><td>Tokens from a test IdP, a partner's IdP or an attacker's IdP get in</td></tr>
+    <tr><td><code>aud</code></td><td>Audience: who the token is for</td><td>Am I one of the intended recipients?</td><td>A token minted for the low-risk catalogue API works on the payouts API</td></tr>
+    <tr><td><code>exp</code></td><td>Expiry time (seconds since 1970, UTC)</td><td>Is now before <code>exp</code>, allowing small clock skew?</td><td>A token stolen in March still works in December</td></tr>
+    <tr><td><code>nbf</code></td><td>Not before</td><td>Is now after <code>nbf</code>?</td><td>Rarely critical; matters for pre-issued tokens</td></tr>
+    <tr><td><code>iat</code></td><td>Issued at</td><td>Is the token younger than my maximum age? Was it issued after this user's "log out everywhere"?</td><td>No independent age limit; logout-all cannot work</td></tr>
+    <tr><td><code>sub</code></td><td>Subject: who the token is about</td><td>Which principal do I authorise?</td><td>Nothing to authorise against</td></tr>
+    <tr><td><code>jti</code></td><td>JWT ID, unique per token</td><td>Have I seen this one before (for one-time tokens)? Is it on a deny list?</td><td>No replay detection, no targeted revocation</td></tr>
+  </tbody>
+</table></div>
+
+<p>Applications add their own private claims: <code>scope</code>, <code>client_id</code>, <code>tenant</code>, <code>roles</code>. RFC 9068 makes <code>iss</code>, <code>exp</code>, <code>aud</code>, <code>sub</code>, <code>client_id</code>, <code>iat</code> and <code>jti</code> mandatory for OAuth access tokens in JWT form. Issuers MUST label them with the header <code>"typ":"at+jwt"</code>, and resource servers MUST reject access tokens with any other <code>typ</code>. Media-type names are case-insensitive, so compare after lower-casing (<code>application/at+jwt</code> is the same thing written out in full). That label matters. It stops an <em>ID token</em> (a JWT that tells a login client who the user is, defined by OpenID Connect) from being replayed as an access token at an API, the cross-token confusion RFC 8725 section 3.11 was written to prevent.</p>
+
+<div class="callout note"><span class="ct">Time is part of the protocol</span>
+<p><code>exp</code>, <code>nbf</code> and <code>iat</code> are NumericDate values: whole or fractional seconds since 1970-01-01T00:00:00Z. Verifiers should allow a small leeway for clock skew, typically 30 to 60 seconds, and no more. A five-minute leeway on a ten-minute token has quietly made it a fifteen-minute token. Servers that verify tokens must run NTP; Diego's team alerts when a Kubernetes node drifts more than a second.</p>
+</div>
+
+<h3 id="algorithms" class="toc">Signature and MAC algorithms you will meet</h3>
+
+<p>The <code>alg</code> value names the algorithm used to produce the third segment. Chapters 4 and 7 built every one of these; here is how JOSE names them. (<a href="appendix-a.html">Appendix A</a> has the general selection tables.)</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th><code>alg</code></th><th>Primitive</th><th>Key</th><th>Verdict for new NexaSphere APIs</th></tr></thead>
+  <tbody>
+    <tr><td><code>HS256</code></td><td>HMAC-SHA-256 (RFC 2104)</td><td>One shared secret, at least 256 random bits</td><td>Only when the issuer and verifier are the same service. Anyone who can verify can also forge.</td></tr>
+    <tr><td><code>RS256</code></td><td>RSASSA-PKCS1-v1_5 with SHA-256 (RFC 8017)</td><td>RSA 2048+ bit key pair</td><td>What NexaID signs with today. Acceptable; it is the most widely supported value</td></tr>
+    <tr><td><code>PS256</code></td><td>RSASSA-PSS with SHA-256</td><td>RSA 2048+ bit key pair</td><td>Preferred over RS256 when you must use RSA</td></tr>
+    <tr><td><code>ES256</code></td><td>ECDSA on P-256 with SHA-256 (FIPS 186-5)</td><td>P-256 key pair</td><td>Good default where FIPS-validated modules are required. FIPS 186-5 also approves Ed25519, though validated-module support still varies</td></tr>
+    <tr><td><code>Ed25519</code> (older name <code>EdDSA</code>)</td><td>Ed25519 (RFC 8032; JOSE use in RFC 8037, renamed in RFC 9864)</td><td>Ed25519 key pair</td><td><span class="tag rec">Author recommendation</span> Default for new internal issuers: <code>alg</code> <code>"Ed25519"</code> where both issuer and verifier libraries support it, otherwise <code>"EdDSA"</code> with the key's <code>crv</code> pinned to <code>Ed25519</code></td></tr>
+    <tr><td><code>none</code></td><td>No protection at all (an "unsecured JWT")</td><td>None</td><td>Reject. Always. Everywhere.</td></tr>
+  </tbody>
+</table></div>
+
+<p>The <code>none</code> value exists in RFC 7519 for situations where the token travels inside something that is already protected. In practice no API ever needs to accept one. RFC 7518 §3.6 says implementations must not accept <code>none</code> by default, only when the caller explicitly asks, and RFC 8725 §3.1 goes further: libraries MUST let the caller specify the exact set of algorithms it accepts and MUST NOT use any other, and the BCP expects every application to use that control.</p>
+
+<div class="callout warn"><span class="ct">At time of writing</span>
+<p>RFC 9864 (October 2025), "Fully-Specified Algorithms for JOSE and COSE", registers <code>Ed25519</code> as its own <code>alg</code> value and deprecates the polymorphic <code>EdDSA</code> name, because "EdDSA" did not say which curve. Libraries are catching up. Accept whichever exact name your issuer emits, and only that one; if it is still <code>EdDSA</code>, also require <code>crv</code> to be <code>Ed25519</code> on the key.</p>
+</div>
+
+<h3 id="jwks" class="toc">JWK and JWKS: publishing the hologram catalogue</h3>
+
+<p>Asymmetric signatures solve the distribution problem neatly: NexaID keeps the private key, and every API can hold the public key without being able to forge anything. The public keys are published as a JSON Web Key Set at a well-known HTTPS URL. NexaID's looks like this:</p>
+
+<pre><code class="language-json">GET https://id.nexasphere.example/.well-known/jwks.json
+
+{
+  "keys": [
+    { "kty": "RSA", "use": "sig", "alg": "RS256",
+      "kid": "nexaid-2026-11",
+      "n": "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4...", "e": "AQAB" }
+  ]
+}</code></pre>
+
+<p>A week before each rotation a second entry, the next quarter's <code>nexaid-2027-02</code>, appears here before it signs anything (Figure 11.8 shows why).</p>
+
+<p>The new internal service-token issuer from CADR-B1-11 is a different issuer, so it gets its own <code>iss</code> (<code>https://svc-tokens.nexasphere.example</code>) and its own key set, never a slot in NexaID's. Nothing signs with it yet; this is how its set will look when it ships:</p>
+
+<pre><code class="language-json">GET https://svc-tokens.nexasphere.example/.well-known/jwks.json
+
+{
+  "keys": [
+    { "kty": "OKP", "crv": "Ed25519", "use": "sig", "alg": "Ed25519",
+      "kid": "svc-tokens-2027-01",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo" }
+  ]
+}</code></pre>
+
+<p><code>kty</code> is the key type: RSA keys say <code>RSA</code> and carry the modulus <code>n</code> and exponent <code>e</code> (<code>AQAB</code> is 65537); EC keys say <code>EC</code> with <code>crv</code>, <code>x</code>, <code>y</code>; Ed25519 keys use the octet-key-pair type <code>OKP</code>. Keeping each issuer's keys in its own set means a verifier configured for NexaID can never be talked into accepting a service token, or the other way round. <code>kid</code> is the key ID that tokens name in their header. <code>alg</code> on the key is the verifier's best friend: it says "this key is only ever used with this algorithm", which is exactly the binding that defeats algorithm confusion.</p>
+
+<p>The OpenID Connect discovery document at <code>/.well-known/openid-configuration</code> lists the issuer string and the <code>jwks_uri</code>, so a verifier needs only one configured value, the issuer URL, and can learn the rest over TLS from the issuer itself. The <code>x</code> value in the service-token key is the public key from the example in RFC 8037, and the start of the RSA modulus is borrowed from the examples in RFC 7517, which makes both handy for testing a parser.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Serving private key material in a JWKS. A JWK for a private key has extra members (<code>d</code> for EC and OKP keys; <code>d</code>, <code>p</code>, <code>q</code>, <code>dp</code>, <code>dq</code>, <code>qi</code> for RSA; <code>k</code> for symmetric keys). Libraries make it easy to dump "the key" to JSON, and some dump everything. Add a test that fetches your JWKS and fails if any of those member names appear. And check what your library's "to JSON" flag actually means before trusting it: in Nimbus JOSE+JWT, <code>toJSONObject(true)</code> means "public keys only", which is the opposite of what the name suggests to many readers. The unambiguous call there is <code>toPublicJWKSet()</code>.</p>
+</div>
+
+<h3 id="jwe" class="toc">JWE: when the payload must stay secret</h3>
+
+<p>JWE is the sealed-envelope cousin. Its compact form has <em>five</em> segments, which is the quickest way to tell one apart from a JWS in a log file.</p>
+
+<figure class="fig" id="fig-11-4">
+  <svg viewBox="0 0 960 300" role="img" aria-labelledby="t114"><title id="t114">The five segments of a JWE compact token and how the content encryption key protects the payload</title>
+    <defs><marker id="c11-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <text x="480" y="26" text-anchor="middle" class="d-label">JWE compact serialization: five segments, four dots</text>
+    <rect x="20" y="48" width="160" height="58" rx="8" class="d-box hl" data-tip="Protected header: alg (how the CEK is delivered) and enc (how the content is encrypted). Used as AAD, so it cannot be swapped."/>
+    <text x="100" y="72" text-anchor="middle" class="d-text">Header</text><text x="100" y="92" text-anchor="middle" class="d-small">alg + enc</text>
+    <rect x="200" y="48" width="170" height="58" rx="8" class="d-box key" data-tip="The random content encryption key, wrapped for the recipient (for example ECDH-ES+A256KW or RSA-OAEP-256). Empty when alg is dir."/>
+    <text x="285" y="72" text-anchor="middle" class="d-text">Encrypted key</text><text x="285" y="92" text-anchor="middle" class="d-small">CEK wrapped</text>
+    <rect x="390" y="48" width="150" height="58" rx="8" class="d-box" data-tip="Initialization vector / nonce for the content encryption. 96 bits for AES-GCM. Must never repeat under the same CEK."/>
+    <text x="465" y="72" text-anchor="middle" class="d-text">IV</text><text x="465" y="92" text-anchor="middle" class="d-small">96-bit nonce</text>
+    <rect x="560" y="48" width="200" height="58" rx="8" class="d-box store" data-tip="The payload encrypted with the CEK, e.g. A256GCM. Nobody without the CEK can read it."/>
+    <text x="660" y="72" text-anchor="middle" class="d-text">Ciphertext</text><text x="660" y="92" text-anchor="middle" class="d-small">claims, encrypted</text>
+    <rect x="780" y="48" width="160" height="58" rx="8" class="d-box good" data-tip="The AEAD authentication tag. Decryption must fail if it does not verify."/>
+    <text x="860" y="72" text-anchor="middle" class="d-text">Tag</text><text x="860" y="92" text-anchor="middle" class="d-small">AEAD integrity</text>
+    <rect x="200" y="170" width="170" height="54" rx="8" class="d-box key"/>
+    <text x="285" y="194" text-anchor="middle" class="d-text">random CEK</text><text x="285" y="212" text-anchor="middle" class="d-small">fresh per token</text>
+    <path d="M285 168 L285 108" class="d-keyflow" marker-end="url(#c11-arr2)"/>
+    <text x="300" y="145" class="d-key-text">wrap for recipient</text>
+    <path d="M370 197 L640 197 L640 108" class="d-keyflow" marker-end="url(#c11-arr2)"/>
+    <text x="500" y="190" text-anchor="middle" class="d-key-text">encrypt payload (AEAD)</text>
+    <rect x="20" y="240" width="920" height="44" rx="8" class="d-zone"/>
+    <text x="480" y="260" text-anchor="middle" class="d-text">Same hybrid pattern as Chapter 6: public-key step delivers a fresh symmetric key, AEAD (Chapter 5) protects the data.</text>
+    <text x="480" y="277" text-anchor="middle" class="d-small">Prefer alg ECDH-ES+A256KW or RSA-OAEP-256 with enc A256GCM; never RSA1_5.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.4</span> JWE in five segments. A fresh content encryption key encrypts the claims with AEAD; the key itself is wrapped for the recipient.</figcaption>
+</figure>
+<p class="fig-discussion">If Figure 11.4 looks familiar, it should. It is Chapter 6's hybrid encryption wearing a JSON costume. The header's <code>alg</code> says how the content encryption key reaches the recipient (<code>dir</code> means "we already share it", <code>A256KW</code> means AES key wrap with a shared key-encryption key, <code>ECDH-ES+A256KW</code> means an ephemeral Diffie-Hellman agreement, <code>RSA-OAEP-256</code> means RSA-OAEP). The header's <code>enc</code> says which AEAD encrypts the payload. The protected header is fed in as associated data, so an attacker cannot swap <code>enc</code> without breaking the tag.</p>
+
+<p>When would NexaSphere use JWE? Rarely, and that is fine. The classic case is a token that carries data the <em>client</em> must not read but the <em>API</em> needs, for example a partner reference that reveals commercial terms. If you need a token to be both signed by the issuer and secret, the usual construction is a <b>nested JWT</b>: sign first (JWS), then encrypt the whole JWS inside a JWE with <code>"cty":"JWT"</code>. But before reaching for JWE, ask whether the data needs to be in the token at all. An opaque reference that the API resolves server-side leaks nothing and needs no new key to manage.</p>
+
+<h3 id="inspector" class="toc">Try it: decode a token without trusting it</h3>
+
+<p>The little inspector below decodes the header and payload of any compact token you paste in. It runs entirely in your browser, sends nothing anywhere, and, like any decoder, verifies nothing. It does flag the red lights a reviewer looks for. The box is pre-filled with the copy of Lena's first <code>alg:none</code> token that she later aimed at partner-reports; press Decode to see what Kabir should have seen.</p>
+
+<div class="callout note" data-widget="jwt-inspector">
+  <span class="ct">JWT inspector (decode only, no verification)</span>
+  <p><label for="jwt-in">Compact token:</label></p>
+  <p><textarea id="jwt-in" rows="4" style="width:100%;font-family:var(--font-mono,monospace);font-size:.8rem">eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJwYXJ0bmVyLTAwNDIiLCJzY29wZSI6InJlcG9ydHM6YWRtaW4iLCJleHAiOjE4OTM0NTYwMDB9.</textarea></p>
+  <p><button class="icon-btn" type="button" id="jwt-go">Decode</button></p>
+  <pre id="jwt-out">Press Decode.</pre>
+</div>
+
+<div class="callout danger"><span class="ct">Never paste production tokens into websites</span>
+<p>Online JWT debuggers are convenient and some are excellent, but a live access token is a live credential. Pasting one into a third-party page hands it to whoever runs that page and to every analytics script it loads. Decode locally: the inspector above, <code>python -c</code>, or <code>jq</code> with a base64 step.</p>
+</div>
+
+<h2 id="kabirs-verifier">Taking apart Kabir's verifier <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Kabir put <code>nexa_jwt.py</code> on the big screen. Marcus Ohene had wandered in with a coffee, sensing entertainment, and Tomás Reyes joined on video from the partner team's floor because partner-reports was, technically, his API. Here is the heart of the file, trimmed only for space.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>This is the vulnerable verifier, reproduced so you can recognise its shape in real code reviews. Run it only inside the CryptoRange lab.</p>
+</div>
+
+<pre><code class="language-python"># partner_reports/nexa_jwt.py  (VULNERABLE: do not copy)
+import base64, hashlib, hmac, json
+
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import padding
+
+KEY = open("keys/nexaid-signing.pub.pem", "rb").read()   # NexaID's RSA public key
+
+
+def b64url_decode(s: str) -&gt; bytes:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+def verify(token: str) -&gt; dict:
+    h64, p64, s64 = token.split(".")
+    header = json.loads(b64url_decode(h64))
+    claims = json.loads(b64url_decode(p64))
+    signing_input = f"{h64}.{p64}".encode()
+    sig = b64url_decode(s64)
+
+    alg = header.get("alg")
+    if alg == "none":                       # "only used by the local test harness"
+        return claims
+    if alg == "HS256":                      # "legacy partner tool, remove after migration"
+        good = hmac.new(KEY, signing_input, hashlib.sha256).digest()
+        if not hmac.compare_digest(good, sig):
+            raise ValueError("bad signature")
+        return claims
+    if alg == "RS256":
+        public_key = serialization.load_pem_public_key(KEY)
+        public_key.verify(sig, signing_input, padding.PKCS1v15(), hashes.SHA256())
+        return claims
+    raise ValueError("unsupported alg")</code></pre>
+
+<p>Read it slowly, the way Priya made everyone read it. It is not stupid code. It uses <code>hmac.compare_digest</code> for a constant-time comparison, which Chapter 4 drilled into Kabir. It uses pyca/cryptography correctly for RSA. It splits, decodes and joins the segments in exactly the right way. And it is completely broken, in three separate places, none of which involves any weakness in HMAC, RSA or SHA-256.</p>
+
+<div class="tabs stepper">
+  <div class="tab-buttons"><button>1 · The polite token</button><button>2 · The public key as a secret</button><button>3 · The quiet gaps</button><button>4 · One root cause</button></div>
+  <div class="tab-panel">
+    <p><b>Lena's first token</b>, the <code>alg:none</code> one, had the header <code>{"alg":"none","typ":"JWT"}</code>, a payload granting itself refund rights, and an empty signature. Her copy for partner-reports claimed <code>"scope":"reports:admin"</code> instead. The token ends with a dot, because the third segment is an empty string.</p>
+    <p>The <code>if alg == "none": return claims</code> branch had been added for a test harness that ran on Kabir's laptop. It shipped. Nobody noticed because every real token said <code>RS256</code>, and every test used real tokens. The branch was dead code right up until somebody who was not a friendly test harness sent a token.</p>
+    <p>This exact flaw was found in several popular JWT libraries in 2015, when security researcher Tim McLean published "Critical vulnerabilities in JSON Web Token libraries". Libraries fixed it. Hand-written verifiers keep reinventing it, because the specification really does list <code>none</code> as a valid algorithm, and a developer reading RFC 7519 can reasonably conclude it should be supported.</p>
+  </div>
+  <div class="tab-panel">
+    <p><b>Lena's second token</b> was nastier. Header <code>{"alg":"HS256","kid":"nexaid-2026-11"}</code>, the same admin payload, and a signature that verified. She made it like this, inside CryptoRange:</p>
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>An attack snippet. Run it only against the CryptoRange replica.</p>
+</div>
+<pre><code class="language-python"># CryptoRange only: forging an HS256 token with a published RSA public key
+public_pem = fetch_from_jwks_and_convert_to_pem()          # public, by design
+signing_input = b64url(header_json) + "." + b64url(payload_json)
+signature = hmac.new(public_pem, signing_input.encode(), hashlib.sha256).digest()
+token = signing_input + "." + b64url(signature)
+# The HMAC key must be byte-identical to the PEM file the server loaded:
+# same line endings, same trailing newline. One stray byte and it fails.</code></pre>
+    <p>Kabir's <code>HS256</code> branch computed HMAC with <code>KEY</code> as the secret. <code>KEY</code> held the PEM bytes of NexaID's <em>public</em> key, because after the migration from the old shared-secret partner tool the variable had been repointed and the HS256 branch never removed. Lena could fetch those bytes, because public keys are published. Reproducing the server's PEM file exactly (SPKI or PKCS#1 form, line wrapping, trailing newline) took her a few tries, but once she had it she computed the same HMAC the server computed. The signature was perfect.</p>
+    <p>This is <b>algorithm confusion</b> (also called key confusion, or the RS256/HS256 attack): the verifier lets the token choose between an asymmetric algorithm, where the key it holds is public, and a symmetric one, where the key it holds must be secret, and then feeds the same key to both.</p>
+  </div>
+  <div class="tab-panel">
+    <p>Even without the two branches, Lena listed three more holes on the whiteboard, one per marker colour.</p>
+    <ul>
+      <li><b>No expiry check.</b> The verifier never looked at <code>exp</code>. A token leaked in a log file last year would still work.</li>
+      <li><b>No issuer or audience check.</b> NexaID mints tokens for a dozen APIs. Any of them, including the low-risk catalogue token every NexaGo user has, would be accepted by partner-reports, which is the API that exposes settlement data.</li>
+      <li><b>No type check.</b> An OpenID Connect ID token from the partner portal login, which is also signed by NexaID with the same key, also passed.</li>
+    </ul>
+    <p>"So even if I'd deleted the two bad branches," Kabir said slowly, "the catalogue token on my own phone would have opened the settlement reports."</p>
+    <p>"Yes," said Lena, cheerfully. "That one I was saving for the report."</p>
+  </div>
+  <div class="tab-panel">
+    <p>Priya wrote one sentence across the top of the board and underlined it twice.</p>
+    <p class="center"><b>The verifier decides what it accepts. The token never does.</b></p>
+    <p>Every flaw on the board is that sentence broken in a different way. The token chose the algorithm (<code>none</code>, <code>HS256</code>). The token's existence was taken as proof it was meant for this API (no <code>aud</code>), from this issuer (no <code>iss</code>), of this kind (no <code>typ</code>), and still fresh (no <code>exp</code>). A correct verifier starts from its own configuration (one issuer, one audience, one or two algorithms bound to specific keys, a token type) and asks the token to prove it fits. Anything that does not fit is rejected, with no fallback, no "legacy branch", no debug mode.</p>
+  </div>
+</div>
+
+<figure class="fig art" id="fig-11-5">
+  <svg viewBox="0 0 760 340" role="img" aria-labelledby="t115"><title id="t115">Algorithm confusion: a public key that should only check signatures is fed to an HMAC box as its secret</title>
+    <rect x="0" y="0" width="760" height="340" class="i-paper"/>
+    <!-- left: intended -->
+    <text x="190" y="34" text-anchor="middle" class="i-text">What RS256 means</text>
+    <rect x="60" y="60" width="260" height="120" rx="14" class="i-sky"/>
+    <rect x="60" y="60" width="260" height="120" rx="14" class="i-line"/>
+    <rect x="80" y="80" width="100" height="80" rx="8" class="i-violet"/>
+    <rect x="80" y="80" width="100" height="80" rx="8" class="i-line"/>
+    <text x="130" y="116" text-anchor="middle" class="i-text sm">private key</text>
+    <text x="130" y="134" text-anchor="middle" class="i-text sm">signs</text>
+    <circle cx="255" cy="120" r="46" class="i-mint"/>
+    <circle cx="255" cy="120" r="46" class="i-line"/>
+    <text x="255" y="108" text-anchor="middle" class="i-text sm">public key</text>
+    <text x="255" y="124" text-anchor="middle" class="i-text sm">only</text>
+    <text x="255" y="140" text-anchor="middle" class="i-text sm">checks</text>
+    <text x="190" y="206" text-anchor="middle" class="i-text sm">Everyone may hold the public key.</text>
+    <text x="190" y="224" text-anchor="middle" class="i-text sm">Holding it never lets you sign.</text>
+    <!-- right: confusion -->
+    <text x="560" y="34" text-anchor="middle" class="i-text">What the confused verifier did</text>
+    <rect x="430" y="60" width="260" height="120" rx="14" class="i-rose"/>
+    <rect x="430" y="60" width="260" height="120" rx="14" class="i-line"/>
+    <rect x="455" y="85" width="120" height="70" rx="10" class="i-sand"/>
+    <rect x="455" y="85" width="120" height="70" rx="10" class="i-line"/>
+    <text x="515" y="114" text-anchor="middle" class="i-text sm">HMAC box</text>
+    <text x="515" y="132" text-anchor="middle" class="i-text sm">needs a SECRET</text>
+    <circle cx="640" cy="120" r="46" class="i-mint"/>
+    <circle cx="640" cy="120" r="46" class="i-line"/>
+    <text x="640" y="108" text-anchor="middle" class="i-text sm">public</text>
+    <text x="640" y="124" text-anchor="middle" class="i-text sm">key used</text>
+    <text x="640" y="140" text-anchor="middle" class="i-text sm">as secret</text>
+    <path d="M594 120 L578 120" class="i-line"/><path d="M586 113 L576 120 L586 127" class="i-line"/>
+    <text x="560" y="206" text-anchor="middle" class="i-text sm">alg: HS256 in the header told it</text>
+    <text x="560" y="224" text-anchor="middle" class="i-text sm">to switch boxes. The key is public.</text>
+    <!-- attacker -->
+    <circle cx="440" cy="282" r="22" class="i-ink"/>
+    <rect x="410" y="300" width="60" height="30" rx="8" class="i-ink"/>
+    <circle cx="432" cy="278" r="3" class="i-paper"/><circle cx="448" cy="278" r="3" class="i-paper"/>
+    <text x="480" y="290" class="i-text sm">Lena copies the public key from the JWKS</text>
+    <text x="480" y="308" class="i-text sm">and computes the same HMAC as the server</text>
+    <!-- divider and fix -->
+    <path d="M380 50 L380 240" class="i-line thin"/>
+    <rect x="30" y="262" width="350" height="56" rx="12" class="i-leaf"/>
+    <rect x="30" y="262" width="350" height="56" rx="12" class="i-line"/>
+    <text x="205" y="286" text-anchor="middle" class="i-text sm">Fix: each key is bound to one algorithm,</text>
+    <text x="205" y="304" text-anchor="middle" class="i-text sm">chosen by the verifier, not the header.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.5</span> Algorithm confusion in one picture. The public key was only ever meant to check signatures; the confused verifier used it as the secret of a MAC.</figcaption>
+</figure>
+<p class="fig-discussion">The left box is the deal asymmetric cryptography offers: the key you publish cannot sign. The right box shows how that deal collapses without any mathematical break. HMAC has no notion of "public" and "private"; it has one key, and whoever holds it can both create and check tags. The moment a verifier lets a header move a public key from the left box to the right one, everyone who downloaded the JWKS becomes a signer. The green bar is the whole fix.</p>
+
+<h3 id="root-cause" class="toc">Root cause and threat card</h3>
+
+<p>One sentence covers all of it: the verifier let the token describe how the token should be checked. Priya had the team write it up as a threat card, the three-line form Chapter 2's register asks for, and pinned it next to the code.</p>
+
+<div class="callout note"><span class="ct">Threat card · partner-reports verifier</span>
+<p><b>Threat:</b> spoofing and elevation of privilege. A caller presents a token that is forged, borrowed from another API or of the wrong kind, and the service believes it.<br>
+<b>Who:</b> A2 Link Swapper, who holds a valid low-privilege token and edits what it sends (Lena plays A2 in the lab); anyone who can read the JWKS, which is everyone.<br>
+<b>Where:</b> TB1, internet to edge, and TB2, edge to cluster, because services must not assume the gateway already checked. The requirement that came out of it: the verifier, not the token, fixes algorithm, key source, issuer, audience and type (CADR-B1-11).</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who marcus">MO</div><div class="say"><b class="name">Marcus</b>Blunt question. Why did we have a hand-rolled verifier at all? We use a JWT library in orders-svc.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>The shared auth library was mid-refactor and pinned to an old Python version. I thought parsing three base64 strings was the easy part.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Parsing is the easy part, and that's the trap. It's ten lines. Deciding what to <i>reject</i> is the other eighty, and nobody writes tests for those. A maintained library has at least been attacked by a thousand Lenas already.</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>Nine hundred and ninety-nine. I'm still working on the last one.</div></div>
+</div>
+
+<h2 id="architecture">Where tokens live at NexaSphere <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Before writing the fix, Priya made the team draw the real token flows, because a verifier can only be correct relative to a picture of who issues what for whom. Use the buttons above Figure 11.6 to switch layers on and off.</p>
+
+<div class="layer-toggles" data-target="svg-c11-arch"><button data-layer="keys">Keys &amp; JWKS</button><button data-layer="boundaries">Trust boundaries</button><button data-layer="attacks" data-off>Attack paths</button></div>
+<figure class="fig" id="fig-11-6">
+  <svg id="svg-c11-arch" viewBox="0 0 960 520" role="img" aria-labelledby="t116"><title id="t116">NexaSphere token architecture: clients, NexaID, NexaEdge, internal services, JWKS distribution and the attack paths found in the CryptoRange</title>
+    <defs>
+      <marker id="c11a-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="c11a-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+      <marker id="c11a-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <!-- zones -->
+    <rect x="20" y="40" width="190" height="440" rx="12" class="d-zone"/>
+    <text x="115" y="62" text-anchor="middle" class="d-label">Internet clients</text>
+    <rect x="240" y="40" width="250" height="440" rx="12" class="d-zone"/>
+    <text x="365" y="62" text-anchor="middle" class="d-label">Edge &amp; identity</text>
+    <rect x="520" y="40" width="420" height="440" rx="12" class="d-zone"/>
+    <text x="730" y="62" text-anchor="middle" class="d-label">Kubernetes (eu-central-1)</text>
+    <!-- clients -->
+    <rect x="45" y="90" width="140" height="54" rx="8" class="d-box" data-tip="NexaGo mobile app: public OAuth client using authorization code + PKCE. Holds short-lived access tokens."/>
+    <text x="115" y="114" text-anchor="middle" class="d-text">NexaGo app</text><text x="115" y="132" text-anchor="middle" class="d-small">PKCE public client</text>
+    <rect x="45" y="200" width="140" height="54" rx="8" class="d-box" data-tip="NexaShop browser sessions use an opaque __Host- session cookie, not a JWT in localStorage."/>
+    <text x="115" y="224" text-anchor="middle" class="d-text">NexaShop web</text><text x="115" y="242" text-anchor="middle" class="d-small">opaque session cookie</text>
+    <rect x="45" y="310" width="140" height="54" rx="8" class="d-box" data-tip="Partner back-end systems: confidential clients using client credentials with private_key_jwt or mTLS."/>
+    <text x="115" y="334" text-anchor="middle" class="d-text">Partner systems</text><text x="115" y="352" text-anchor="middle" class="d-small">client credentials</text>
+    <!-- identity -->
+    <rect x="270" y="90" width="190" height="64" rx="8" class="d-box hl" data-tip="NexaID: OpenID Provider and OAuth authorization server. Mints access tokens (typ at+jwt) and ID tokens. Signing keys live in NexaKMS."/>
+    <text x="365" y="116" text-anchor="middle" class="d-text">NexaID</text><text x="365" y="136" text-anchor="middle" class="d-small">issuer: id.nexasphere.example</text>
+    <rect x="270" y="250" width="190" height="64" rx="8" class="d-box hl" data-tip="NexaEdge gateway: TLS termination, validates or introspects tokens, rate limits, forwards an internal token to services."/>
+    <text x="365" y="276" text-anchor="middle" class="d-text">NexaEdge</text><text x="365" y="296" text-anchor="middle" class="d-small">gateway validation</text>
+    <!-- services -->
+    <rect x="560" y="90" width="160" height="54" rx="8" class="d-box" data-tip="orders-svc: audience https://api.nexasphere.example/orders"/>
+    <text x="640" y="114" text-anchor="middle" class="d-text">orders-svc</text><text x="640" y="132" text-anchor="middle" class="d-small">aud: …/orders</text>
+    <rect x="560" y="200" width="160" height="54" rx="8" class="d-box" data-tip="catalog-svc: low-risk, audience …/catalog"/>
+    <text x="640" y="224" text-anchor="middle" class="d-text">catalog-svc</text><text x="640" y="242" text-anchor="middle" class="d-small">aud: …/catalog</text>
+    <rect x="560" y="310" width="160" height="54" rx="8" class="d-box bad" data-tip="partner-reports (in partner-integration-svc): settlement data. The hand-rolled verifier lived here."/>
+    <text x="640" y="334" text-anchor="middle" class="d-text">partner-reports</text><text x="640" y="352" text-anchor="middle" class="d-small">aud: …/partner-reports</text>
+    <rect x="760" y="200" width="160" height="54" rx="8" class="d-box store" data-tip="payments-svc and ledger-svc, reached only via token exchange with a narrow audience."/>
+    <text x="840" y="224" text-anchor="middle" class="d-text">payments-svc</text><text x="840" y="242" text-anchor="middle" class="d-small">token exchange only</text>
+    <!-- flows -->
+    <path d="M185 117 L268 117" class="d-flow" marker-end="url(#c11a-arr)"/>
+    <text x="226" y="108" text-anchor="middle" class="d-small">login</text>
+    <path d="M185 227 L300 250" class="d-flow" marker-end="url(#c11a-arr)"/>
+    <path d="M185 337 L300 312" class="d-flow" marker-end="url(#c11a-arr)"/>
+    <path d="M115 144 L115 180 L250 270 L268 274" class="d-flow dash" marker-end="url(#c11a-arr)"/>
+    <text x="124" y="168" class="d-small">Bearer AT</text>
+    <path d="M460 270 L558 120" class="d-flow" marker-end="url(#c11a-arr)"/>
+    <path d="M460 282 L558 227" class="d-flow" marker-end="url(#c11a-arr)"/>
+    <path d="M460 294 L558 334" class="d-flow" marker-end="url(#c11a-arr)"/>
+    <path d="M720 117 L790 117 L830 198" class="d-flow dash" marker-end="url(#c11a-arr)"/>
+    <text x="800" y="108" class="d-small">RFC 8693</text>
+    <!-- keys layer -->
+    <g class="layer" data-layer="keys">
+      <rect x="270" y="400" width="190" height="54" rx="8" class="d-box key" data-tip="NexaKMS holds the RSA private signing keys (and, from 2027, Ed25519 ones). NexaID asks it to sign; the key never leaves."/>
+      <text x="365" y="424" text-anchor="middle" class="d-text">NexaKMS</text><text x="365" y="442" text-anchor="middle" class="d-small">private signing keys</text>
+      <path d="M300 398 L255 362 L255 178 L292 156" class="d-keyflow" marker-end="url(#c11a-key)"/>
+      <text x="262" y="340" class="d-key-text">sign()</text>
+      <rect x="760" y="400" width="160" height="54" rx="8" class="d-box key" data-tip="Each service caches NexaID's JWKS (public keys only) for at most five minutes and refreshes on unknown kid, rate-limited."/>
+      <text x="840" y="424" text-anchor="middle" class="d-text">JWKS cache</text><text x="840" y="442" text-anchor="middle" class="d-small">public keys, 5 min</text>
+      <path d="M460 112 L520 112 L520 427 L758 427" class="d-keyflow" marker-end="url(#c11a-key)"/>
+      <text x="640" y="418" text-anchor="middle" class="d-key-text">/.well-known/jwks.json over TLS</text>
+      <path d="M760 410 L722 352" class="d-keyflow" marker-end="url(#c11a-key)"/>
+      <path d="M790 400 L700 256" class="d-keyflow" marker-end="url(#c11a-key)"/>
+    </g>
+    <!-- boundaries layer -->
+    <g class="layer" data-layer="boundaries">
+      <path d="M226 30 L226 490" class="d-boundary"/>
+      <text x="232" y="486" class="d-attack-text">TB1 internet</text>
+      <path d="M505 30 L505 490" class="d-boundary"/>
+      <text x="398" y="486" class="d-attack-text">TB2 cluster</text>
+    </g>
+    <!-- attacks layer -->
+    <g class="layer" data-layer="attacks">
+      <path d="M115 380 L115 470 L540 470 L600 366" class="d-attack" marker-end="url(#c11a-att)"/>
+      <text x="123" y="412" class="d-attack-text">A1: alg:none /</text><text x="123" y="426" class="d-attack-text">HS256 forgery</text>
+      <path d="M185 100 C 230 40, 300 30, 400 30 L 748 30 L 748 318 L 724 334" class="d-attack" fill="none" marker-end="url(#c11a-att)"/>
+      <text x="440" y="22" class="d-attack-text">A2: catalogue token replayed (no aud check)</text>
+      <path d="M185 352 C 300 385, 450 385, 556 352" class="d-attack" fill="none" marker-end="url(#c11a-att)"/>
+      <text x="310" y="345" class="d-attack-text">A3: ID token as access token</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.6</span> Token flows at NexaSphere. NexaID mints, NexaKMS signs, NexaEdge and every service verify against a cached JWKS; the attack layer shows the three paths Lena used against partner-reports.</figcaption>
+</figure>
+<p class="fig-discussion">Turn on the attack layer and look at where the arrows land: all three end at partner-reports, the one service that verified tokens itself, by hand, without an audience. A1 needs no stolen data at all. A2 needs only a token any NexaGo user already has on their phone. A3 needs a partner-portal login. Now turn on the keys layer. The private key never leaves NexaKMS, and services learn public keys only from NexaID's JWKS over TLS, never from anything inside a token. Finally, notice what the internet clients receive: the browser holds no JWT at all, only an opaque session cookie. That is a deliberate decision we will defend in a minute.</p>
+
+<div class="callout author"><span class="ct">From the author</span>
+<p>The most memorable verifier I ever reviewed guarded its <code>none</code> branch with <code>if os.environ.get("ENV") != "prod"</code>. It had been tested thoroughly, and in production it was wide open, because the deploy script set <code>ENVIRONMENT</code> and nobody had ever set <code>ENV</code>. The author was not careless. They tested the happy path thoroughly and the rejection path not at all, which is the same sin Kabir's file committed, only with better manners.</p>
+</div>
+
+<h2 id="build-it-right">Building a verifier you can defend <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Priya's rules for the new verifier fitted on one sticky note, which Kabir photographed and later framed.</p>
+
+<ol>
+  <li>Use a maintained library. Write configuration, not parsing.</li>
+  <li>Configure exactly one issuer, one audience, and the algorithms you accept; bind each key to one algorithm.</li>
+  <li>Keys come only from the issuer's JWKS, fetched over TLS from a configured URL. Ignore <code>jku</code>, <code>x5u</code>, <code>jwk</code> and <code>x5c</code> in token headers.</li>
+  <li>Require <code>exp</code>, <code>iat</code>, <code>iss</code>, <code>aud</code>, <code>sub</code>, and check <code>typ</code>.</li>
+  <li>Fail closed. Every error path returns 401 and logs a reason code, never the token.</li>
+  <li>Every rule above has a test that proves a bad token is rejected.</li>
+</ol>
+
+<figure class="fig" id="fig-11-7">
+  <svg viewBox="0 0 960 330" role="img" aria-labelledby="t117"><title id="t117">Token verification pipeline: parse, select key by kid from allowlisted JWKS, verify signature with pinned algorithm, validate claims, check type, then authorize</title>
+    <defs><marker id="c11p-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    <marker id="c11p-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+    <text x="480" y="26" text-anchor="middle" class="d-label">Order matters: nothing in the payload is trusted before step 3 passes</text>
+    <rect x="20" y="60" width="140" height="80" rx="10" class="d-box" data-tip="Exactly three segments, size limit (e.g. 8 KB), valid base64url, JSON objects. Reject anything else."/>
+    <text x="90" y="92" text-anchor="middle" class="d-text">1 Parse</text><text x="90" y="112" text-anchor="middle" class="d-small">3 segments, ≤ 8 KB</text>
+    <rect x="180" y="60" width="150" height="80" rx="10" class="d-box key" data-tip="Look up kid in the cached JWKS from the configured issuer. Unknown kid: one rate-limited refresh, then reject."/>
+    <text x="255" y="92" text-anchor="middle" class="d-text">2 Select key</text><text x="255" y="112" text-anchor="middle" class="d-small">kid in trusted JWKS</text>
+    <rect x="350" y="60" width="160" height="80" rx="10" class="d-box hl" data-tip="Header alg must equal the algorithm bound to the selected key and be on the allowlist. Then verify over the raw signing input."/>
+    <text x="430" y="92" text-anchor="middle" class="d-text">3 Verify signature</text><text x="430" y="112" text-anchor="middle" class="d-small">alg pinned per key</text>
+    <rect x="530" y="60" width="150" height="80" rx="10" class="d-box" data-tip="iss equals configured issuer; aud contains this API; exp in future, nbf/iat in past, with at most 30-60 s leeway."/>
+    <text x="605" y="92" text-anchor="middle" class="d-text">4 Claims</text><text x="605" y="112" text-anchor="middle" class="d-small">iss aud exp nbf iat</text>
+    <rect x="700" y="60" width="110" height="80" rx="10" class="d-box" data-tip="typ must be at+jwt for access tokens, so ID tokens and other JWTs from the same issuer are rejected."/>
+    <text x="755" y="92" text-anchor="middle" class="d-text">5 Type</text><text x="755" y="112" text-anchor="middle" class="d-small">typ = at+jwt</text>
+    <rect x="830" y="60" width="110" height="80" rx="10" class="d-box good" data-tip="Only now: map sub and scope to permissions and check object-level access (this partner, this report)."/>
+    <text x="885" y="92" text-anchor="middle" class="d-text">6 Authorize</text><text x="885" y="112" text-anchor="middle" class="d-small">scope + object</text>
+    <path d="M160 100 L178 100" class="d-okflow" marker-end="url(#c11p-arr)"/>
+    <path d="M330 100 L348 100" class="d-okflow" marker-end="url(#c11p-arr)"/>
+    <path d="M510 100 L528 100" class="d-okflow" marker-end="url(#c11p-arr)"/>
+    <path d="M680 100 L698 100" class="d-okflow" marker-end="url(#c11p-arr)"/>
+    <path d="M810 100 L828 100" class="d-okflow" marker-end="url(#c11p-arr)"/>
+    <!-- reject rail -->
+    <rect x="20" y="230" width="920" height="54" rx="10" class="d-box bad" data-tip="One generic 401 to the caller; a specific reason code (ALG_NOT_ALLOWED, UNKNOWN_KID, AUD_MISMATCH, EXPIRED...) to logs and metrics. Never log the token itself."/>
+    <text x="480" y="254" text-anchor="middle" class="d-text">Reject: 401 + WWW-Authenticate, reason code to logs, never the token</text>
+    <text x="480" y="272" text-anchor="middle" class="d-small">no fallback algorithm, no debug bypass, no "try the next key with another alg"</text>
+    <path d="M90 140 L90 228" class="d-attack" marker-end="url(#c11p-att)"/>
+    <path d="M255 140 L255 228" class="d-attack" marker-end="url(#c11p-att)"/>
+    <path d="M430 140 L430 228" class="d-attack" marker-end="url(#c11p-att)"/>
+    <path d="M605 140 L605 228" class="d-attack" marker-end="url(#c11p-att)"/>
+    <path d="M755 140 L755 228" class="d-attack" marker-end="url(#c11p-att)"/>
+    <text x="440" y="190" class="d-attack-text">HS256 on RS256 key</text>
+    <text x="615" y="170" class="d-attack-text">catalogue token</text>
+    <text x="765" y="200" class="d-attack-text">ID token</text>
+    <text x="100" y="190" class="d-attack-text">junk</text>
+    <text x="265" y="170" class="d-attack-text">kid ../../etc</text>
+    <text x="265" y="190" class="d-attack-text">alg:none (no kid)</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.7</span> The verification pipeline. Each stage has a single rejection rail; each of Lena's tokens falls off at a different stage.</figcaption>
+</figure>
+<p class="fig-discussion">Trace each of Lena's tokens through the pipeline. The <code>alg:none</code> token carries no <code>kid</code> at all, so it dies at stage 2 in the Python verifier, or on the algorithm allowlist in Go before the key function even runs. The HS256 forgery names <code>kid</code> nexaid-2026-11 and dies at stage 3, because that key is bound to RS256 and nothing else. The catalogue token has a perfect signature and dies at stage 4 on <code>aud</code>. The ID token has a perfect signature, the right issuer and possibly even the right audience, and dies at stage 5. Only after all five does the code ask what the caller is allowed to do, and that last step still needs an object-level check: partner 0042 may read partner 0042's reports, and partner 0043's are none of its business.</p>
+
+<h3 id="verify-code" class="toc">The verifier in Python, Go and Rust</h3>
+
+<p>The three versions below do the same job with the most widely used maintained library in each language: <b>PyJWT</b> 2.x (with its <code>crypto</code> extra, which pulls in pyca/cryptography), <b>golang-jwt/jwt</b> v5, and the <b>jsonwebtoken</b> crate. Each one pins RS256, the algorithm NexaID signs with today, requires the registered claims (including <code>iat</code>), checks audience and issuer, and rejects anything that is not an access token.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>These are the shapes NexaSphere shipped in its shared auth package, minus metrics and logging. Pin library versions, subscribe to their security advisories, and keep the configuration (issuer, audience, algorithms) in one place per service.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># nexa_auth/verify.py  (PyJWT &gt;= 2.14.0, pip install "pyjwt[crypto]&gt;=2.14.0")
+import os
+
+import jwt
+from jwt import PyJWKClient
+
+ISSUER = "https://id.nexasphere.example"
+AUDIENCE = "https://api.nexasphere.example/partner-reports"
+ALLOWED_ALGS = ["RS256"]                      # the verifier decides, never the token
+ACCESS_TOKEN_TYPES = {"at+jwt", "application/at+jwt"}
+
+# Keys come only from the issuer's JWKS, cached for five minutes. The URL is configuration
+# (the lab overrides it); it is never read from a token. 2.14 follows no redirects and
+# waits 30 s between refreshes triggered by unknown kids.
+JWKS_URL = os.environ.get("JWKS_URL", f"{ISSUER}/.well-known/jwks.json")
+_jwks = PyJWKClient(JWKS_URL, cache_jwk_set=True,
+                    lifespan=int(os.environ.get("JWKS_TTL", "300")), timeout=5)
+
+
+class TokenRejected(Exception):
+    """Raised for every invalid token. Map to HTTP 401; log str(exc) as the reason."""
+
+
+# Library exceptions mapped to the reason codes on Diego's dashboard.
+_REASONS = (
+    (jwt.PyJWKClientConnectionError, "JWKS_UNAVAILABLE"),  # subclass: must come first
+    (jwt.PyJWKClientError, "UNKNOWN_KID"),
+    (jwt.InvalidAlgorithmError, "ALG_NOT_ALLOWED"),
+    (jwt.InvalidSignatureError, "BAD_SIGNATURE"),
+    (jwt.InvalidAudienceError, "AUD_MISMATCH"),
+    (jwt.InvalidIssuerError, "ISS_MISMATCH"),
+    (jwt.ExpiredSignatureError, "EXPIRED"),
+    (jwt.MissingRequiredClaimError, "MISSING_CLAIM"),
+)
+
+
+def _reason(exc: Exception) -&gt; str:
+    for exc_type, code in _REASONS:
+        if isinstance(exc, exc_type):
+            return code
+    return "INVALID_TOKEN"
+
+
+def verify_access_token(token: str) -&gt; dict:
+    if len(token) &gt; 8192:
+        raise TokenRejected("TOO_LARGE")
+    try:
+        signing_key = _jwks.get_signing_key_from_jwt(token)   # kid must be in the JWKS
+        decoded = jwt.decode_complete(
+            token,
+            key=signing_key,                  # a PyJWK: the key's own alg must match too
+            algorithms=ALLOWED_ALGS,
+            audience=AUDIENCE,
+            issuer=ISSUER,
+            leeway=30,
+            options={"require": ["exp", "iat", "iss", "aud", "sub"]},
+        )
+    except jwt.PyJWTError as exc:
+        raise TokenRejected(_reason(exc)) from exc
+
+    typ = str(decoded["header"].get("typ", "")).lower()   # media types are case-insensitive
+    if typ not in ACCESS_TOKEN_TYPES:
+        raise TokenRejected("WRONG_TYP")
+    return decoded["payload"]</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// nexaauth/verify.go  (github.com/golang-jwt/jwt/v5)
+package nexaauth
+
+import (
+	"crypto/rsa"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+const (
+	issuer   = "https://id.nexasphere.example"
+	audience = "https://api.nexasphere.example/partner-reports"
+)
+
+// KeySet is backed by a background JWKS refresher (public keys only). The policy lives
+// there: configured URL only, no redirects, one refresh per 30 s on an unknown kid, and
+// the last good set kept for a bounded time while the issuer is unreachable.
+type KeySet interface {
+	RSAKey(kid string) (*rsa.PublicKey, bool)
+}
+
+type Claims struct {
+	Scope    string `json:"scope"`
+	ClientID string `json:"client_id"`
+	jwt.RegisteredClaims
+}
+
+var ErrRejected = errors.New("token rejected")
+
+func VerifyAccessToken(raw string, keys KeySet) (*Claims, error) {
+	if len(raw) &gt; 8192 {
+		return nil, fmt.Errorf("%w: too large", ErrRejected)
+	}
+	claims := &amp;Claims{}
+	tok, err := jwt.ParseWithClaims(raw, claims,
+		func(t *jwt.Token) (any, error) {
+			kid, ok := t.Header["kid"].(string)
+			if !ok || kid == "" || len(kid) &gt; 64 {
+				return nil, errors.New("missing or malformed kid")
+			}
+			key, found := keys.RSAKey(kid) // allowlist lookup, no file paths, no URLs
+			if !found {
+				return nil, errors.New("unknown kid")
+			}
+			return key, nil
+		},
+		jwt.WithValidMethods([]string{"RS256"}), // alg pinned
+		jwt.WithIssuer(issuer),
+		jwt.WithAudience(audience),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+		jwt.WithLeeway(30*time.Second),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRejected, err)
+	}
+	typ, _ := tok.Header["typ"].(string)
+	if t := strings.ToLower(typ); t != "at+jwt" &amp;&amp; t != "application/at+jwt" {
+		return nil, fmt.Errorf("%w: wrong typ", ErrRejected)
+	}
+	if claims.Subject == "" {
+		return nil, fmt.Errorf("%w: missing sub", ErrRejected)
+	}
+	if claims.IssuedAt == nil { // WithIssuedAt only checks iat if present
+		return nil, fmt.Errorf("%w: missing iat", ErrRejected)
+	}
+	return claims, nil
+}</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// src/verify.rs  (jsonwebtoken 10 or later; 12.0 at the time of writing; serde with "derive")
+// Cargo.toml: jsonwebtoken = { version = "12", features = ["aws_lc_rs"] }  # or "rust_crypto"
+use std::collections::HashMap;
+
+use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
+use serde::Deserialize;
+
+#[derive(Debug, Deserialize)]
+pub struct Claims {
+    pub sub: String,
+    pub iss: String,
+    pub exp: u64,
+    pub iat: u64,
+    pub client_id: Option&lt;String&gt;,
+    pub scope: Option&lt;String&gt;,
+}
+
+pub struct Verifier {
+    keys: HashMap&lt;String, DecodingKey&gt;, // kid -&gt; RSA key (DecodingKey::from_rsa_components), from the JWKS
+    validation: Validation,
+}
+
+impl Verifier {
+    pub fn new(keys: HashMap&lt;String, DecodingKey&gt;) -&gt; Self {
+        let mut v = Validation::new(Algorithm::RS256); // the only algorithm accepted
+        v.set_issuer(&amp;["https://id.nexasphere.example"]);
+        v.set_audience(&amp;["https://api.nexasphere.example/partner-reports"]);
+        v.set_required_spec_claims(&amp;["exp", "iat", "iss", "aud", "sub"]);
+        v.validate_nbf = true;
+        v.leeway = 30;
+        Self { keys, validation: v }
+    }
+
+    pub fn verify(&amp;self, token: &amp;str) -&gt; Result&lt;Claims, String&gt; {
+        if token.len() &gt; 8192 {
+            return Err("too large".into());
+        }
+        let header = decode_header(token).map_err(|e| e.to_string())?;
+        let typ = header.typ.as_deref().unwrap_or("").to_ascii_lowercase();
+        if typ != "at+jwt" &amp;&amp; typ != "application/at+jwt" {
+            return Err("wrong typ".into());
+        }
+        let kid = header.kid.ok_or("missing kid")?;
+        let key = self.keys.get(&amp;kid).ok_or("unknown kid")?;
+        let data = decode::&lt;Claims&gt;(token, key, &amp;self.validation)
+            .map_err(|e| e.to_string())?;
+        Ok(data.claims)
+    }
+}</code></pre>
+  </div>
+</div>
+
+<p>A few details deserve a second look, because they are where reviewers catch real bugs.</p>
+
+<ul>
+  <li><b>Python passes the <code>PyJWK</code> object, not the raw key.</b> Since 2.13 PyJWT then also binds the token's <code>alg</code> to the algorithm recorded on the JWK, a second lock behind the <code>algorithms</code> allowlist, which stays the control you rely on. The <code>require</code> option matters too: without it, PyJWT validates <code>exp</code> only <em>if present</em>, and a token with no expiry sails through. Pin <code>2.14.0</code> or later: before that release, <code>PyJWKClient</code> refetched the JWKS on every unknown <code>kid</code>, even with a valid cache (CVE-2026-101917); 2.14 adds a 30-second cooldown, which matches our policy, and stops following redirects. A failed refresh no longer wipes the cached set (2.13 and later), but the client has no idea how stale is too stale, so alert on <code>JWKS_UNAVAILABLE</code> and put your own upper bound in front if you need one. The small <code>_REASONS</code> table turns library exceptions into the reason codes the lab's log lines show.</li>
+  <li><b>Go's <code>WithValidMethods</code> is the line that kills algorithm confusion.</b> The key function returns an <code>*rsa.PublicKey</code>; golang-jwt refuses to use that type with an HMAC method anyway (HMAC wants <code>[]byte</code>), but explicit pinning means you are not relying on a type check you did not write. <code>WithExpirationRequired</code> exists because, by default, a missing <code>exp</code> is not an error. <code>WithIssuedAt</code> has the same blind spot for <code>iat</code>, which is why the function checks <code>claims.IssuedAt</code> by hand.</li>
+  <li><b>Rust's <code>Validation::new(Algorithm::RS256)</code> sets the allowlist to exactly one algorithm</b>, and <code>decode</code> refuses a token whose header names anything else before it touches a key. The crate validates <code>exp</code> by default but not <code>nbf</code>, hence the explicit line. Listing <code>"iat"</code> in <code>set_required_spec_claims</code> does nothing: the presence check covers only <code>exp</code>, <code>nbf</code>, <code>aud</code>, <code>iss</code> and <code>sub</code>, in version 9 and in every release since. What actually enforces <code>iat</code> is the non-optional <code>iat: u64</code> field, because deserialisation fails when it is missing. Since version 10 you must choose a crypto backend feature (<code>aws_lc_rs</code> or <code>rust_crypto</code>); the validation calls used here are unchanged through 12.</li>
+  <li><b>Go and Rust return error values, not reason codes.</b> Map them in one function so the dashboard sees a single vocabulary: <code>errors.Is(err, jwt.ErrTokenExpired)</code> and its siblings in Go, <code>ErrorKind::ExpiredSignature</code>, <code>InvalidAudience</code>, <code>InvalidAlgorithm</code> in Rust.</li>
+  <li><b>All three read the header before verifying</b>, to find the <code>kid</code> and check <code>typ</code>. That is fine as long as header values are only used to <em>reject</em> or to <em>look up in an allowlist</em>, never to choose what to trust.</li>
+</ul>
+
+<h3 id="minting" class="toc">Minting tokens on the issuer side</h3>
+
+<p>NexaID itself is an off-the-shelf identity product configured by Priya's team, so most NexaSphere developers never mint access tokens. But internal tools do mint short-lived service tokens, and Kabir needed to mint test tokens for his negative tests. The issuer's half is short.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>A test and lab helper that signs with a key held in process memory. Production signing keys stay in NexaKMS.</p>
+</div>
+
+<pre><code class="language-python"># tests/mint.py  (signing key here is a TEST key; production keys stay in NexaKMS)
+import time
+import uuid
+
+import jwt
+from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+
+ISSUER = "https://id.nexasphere.example"
+
+
+def mint_access_token(private_key: RSAPrivateKey, kid: str, *, sub: str,
+                      client_id: str, audience: str | list[str], scope: str,
+                      lifetime_s: int = 600, typ: str = "at+jwt") -&gt; str:
+    now = int(time.time())
+    claims = {
+        "iss": ISSUER, "sub": sub, "aud": audience, "client_id": client_id,
+        "iat": now, "nbf": now, "exp": now + lifetime_s,
+        "jti": str(uuid.uuid4()), "scope": scope,
+    }
+    return jwt.encode(claims, private_key, algorithm="RS256",
+                      headers={"kid": kid, "typ": typ})</code></pre>
+
+<p>Ten minutes is NexaSphere's access-token lifetime for customer and partner APIs. Short enough that a leaked token is a small problem; long enough that NexaGo is not refreshing every few seconds. The <code>jti</code> uses UUIDv4, which, as Chapter 3 warned, is a fine unique identifier and a poor secret. Here it only needs to be unique.</p>
+
+<h3 id="negative-tests" class="toc">The tests that would have caught it</h3>
+
+<p>Kabir's original verifier had eleven tests. Every one of them sent a valid token and checked that it was accepted. The rewrite has the opposite emphasis. Priya calls these "the tests that say no", and she set two rules for them. Each test asserts <em>which</em> reason code came back, because a test that only expects "some rejection" passes for the wrong reason as happily as for the right one. And every fixture is real: a genuine RSA key, a genuine JWKS endpoint on localhost, nothing mocked inside the verifier.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p>Put these two files in the shared auth library so every service runs the same ones. The fixtures start a throwaway JWKS server and point the verifier's module-level client at it, which is the only monkeypatch in the suite.</p>
+</div>
+
+<pre><code class="language-python"># tests/conftest.py  (pytest)
+import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt import PyJWKClient
+from jwt.algorithms import RSAAlgorithm
+
+import nexa_auth.verify as verify
+
+KID = "nexaid-test-1"
+
+
+@pytest.fixture(scope="session")
+def private_key():
+    return rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+@pytest.fixture(scope="session")
+def public_key_pem(private_key):
+    return private_key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo)
+
+
+@pytest.fixture
+def kid():
+    return KID
+
+
+@pytest.fixture(autouse=True)
+def jwks_hits(private_key, monkeypatch):
+    """Serve the test JWKS on localhost, count the fetches, point the verifier at it."""
+    jwk = json.loads(RSAAlgorithm.to_jwk(private_key.public_key()))
+    body = json.dumps({"keys": [{**jwk, "kid": KID, "use": "sig", "alg": "RS256"}]}).encode()
+    hits = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/jwks.json"
+    monkeypatch.setattr(verify, "_jwks",
+                        PyJWKClient(url, cache_jwk_set=True, lifespan=300, timeout=5))
+    yield hits
+    server.shutdown()
+
+
+@pytest.fixture
+def valid_claims():
+    now = int(time.time())
+    return {"iss": verify.ISSUER, "sub": "partner-0042", "aud": verify.AUDIENCE,
+            "client_id": "partner-portal", "iat": now, "exp": now + 600,
+            "scope": "reports:read"}
+
+
+@pytest.fixture
+def mint(private_key, valid_claims):
+    def _mint(*, typ="at+jwt", kid=KID, drop=(), **override):
+        claims = {**valid_claims, **override}
+        for name in drop:
+            claims.pop(name)
+        return jwt.encode(claims, private_key, algorithm="RS256",
+                          headers={"kid": kid, "typ": typ})
+    return _mint</code></pre>
+
+<pre><code class="language-python"># tests/test_verify_rejects.py
+import base64, hashlib, hmac, json, time
+
+import pytest
+from nexa_auth.verify import TokenRejected, verify_access_token
+
+
+def b64(data: bytes) -&gt; str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def b64j(obj) -&gt; str:
+    return b64(json.dumps(obj, separators=(",", ":")).encode())
+
+
+def reason(token: str) -&gt; str:
+    with pytest.raises(TokenRejected) as err:
+        verify_access_token(token)
+    return err.value.args[0]
+
+
+def test_accepts_the_good_token(mint):          # the control: the "no" tests mean something
+    assert verify_access_token(mint())["sub"] == "partner-0042"
+
+
+@pytest.mark.parametrize("has_kid, expected", [(False, "UNKNOWN_KID"), (True, "ALG_NOT_ALLOWED")])
+def test_rejects_alg_none(valid_claims, kid, has_kid, expected):
+    header = {"alg": "none", "typ": "at+jwt", **({"kid": kid} if has_kid else {})}
+    assert reason(f"{b64j(header)}.{b64j(valid_claims)}.") == expected
+
+
+def test_rejects_hs256_signed_with_public_key(valid_claims, public_key_pem, kid):
+    head, body = b64j({"alg": "HS256", "kid": kid, "typ": "at+jwt"}), b64j(valid_claims)
+    sig = hmac.new(public_key_pem, f"{head}.{body}".encode(), hashlib.sha256).digest()
+    assert reason(f"{head}.{body}.{b64(sig)}") == "ALG_NOT_ALLOWED"
+
+
+@pytest.mark.parametrize("override, expected", [
+    ({"aud": "https://api.nexasphere.example/catalog"}, "AUD_MISMATCH"),
+    ({"iss": "https://id-staging.nexasphere.example"}, "ISS_MISMATCH"),
+    ({"exp": int(time.time()) - 120}, "EXPIRED"),   # beyond the 30 s leeway
+])
+def test_rejects_bad_claims(mint, override, expected):
+    assert reason(mint(**override)) == expected
+
+
+@pytest.mark.parametrize("name", ["exp", "iat", "sub", "aud", "iss"])
+def test_rejects_missing_required_claim(mint, name):
+    assert reason(mint(drop=[name])) == "MISSING_CLAIM"
+
+
+def test_rejects_id_token_type(mint):
+    assert reason(mint(typ="JWT")) == "WRONG_TYP"
+
+
+def test_rejects_unknown_kid(mint):
+    assert reason(mint(kid="../../../dev/null")) == "UNKNOWN_KID"
+
+
+def test_junk_kids_do_not_become_jwks_fetches(mint, jwks_hits):
+    for i in range(500):
+        assert reason(mint(kid=f"junk-{i}")) == "UNKNOWN_KID"
+    assert len(jwks_hits) &lt;= 2        # one initial load, at most one cooled-down refresh</code></pre>
+
+<p>Two details earn their keep. The <code>alg:none</code> test runs twice on purpose. Lena's token had no <code>kid</code>, so it dies at key selection, and a test with only that variant would stay green with every algorithm check removed; the variant that carries a <code>kid</code> is the only one that reaches them. (Even then, deleting <code>algorithms=</code> alone turns nothing red on PyJWT 2.13 and later, because the key's own <code>alg</code> is a second lock. Keep both.) The junk-<code>kid</code> test is the one that notices a verifier turning every bad token into an outbound request. Run it once against PyJWT 2.13.0 and it fails with hundreds of fetches instead of one. Run the suite in CI against every language binding. When Diego later swapped the Go JWKS refresher for a new one, the Go port of the junk-<code>kid</code> test caught a regression that would have made the gateway fetch the JWKS on every request.</p>
+
+<h2 id="rotation">Rotating keys without logging everyone out <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Signing keys must rotate: on a schedule, because keys leak in ways you never hear about, and immediately on suspected compromise. NexaID rotates every ninety days. The trick is that a token signed yesterday with the old key must still verify today, so <b>"stop signing with a key" and "stop trusting a key" are two different moments</b>.</p>
+
+<figure class="fig" id="fig-11-8">
+  <svg viewBox="0 0 960 300" role="img" aria-labelledby="t118"><title id="t118">JWKS key rotation timeline showing for each key a pre-publication period, an active signing period and a verify-only overlap period</title>
+    <text x="480" y="24" text-anchor="middle" class="d-label">Each key: published early, signs for a while, then verifies only until its last token expires</text>
+    <path d="M140 250 L930 250" class="d-flow"/>
+    <text x="140" y="270" text-anchor="middle" class="d-small">Aug 1</text>
+    <text x="400" y="270" text-anchor="middle" class="d-small">Nov 1</text>
+    <text x="660" y="270" text-anchor="middle" class="d-small">Feb 1</text>
+    <text x="920" y="270" text-anchor="middle" class="d-small">May 1</text>
+    <!-- key 2026-08 -->
+    <text x="20" y="78" class="d-text">kid 2026-08</text>
+    <rect x="140" y="60" width="260" height="30" rx="6" class="d-box hl" data-tip="Active signing key from Aug 1 to Nov 1."/>
+    <text x="270" y="80" text-anchor="middle" class="d-small">signs + verifies</text>
+    <rect x="400" y="60" width="40" height="30" rx="6" class="d-box" data-tip="Verify-only overlap: at least max access-token lifetime + leeway (about 10.5 min). NexaSphere uses 24 hours as a generous margin for cache lag and clock drift."/>
+    <text x="420" y="110" text-anchor="middle" class="d-small">verify only</text>
+    <!-- key 2026-11 -->
+    <text x="20" y="148" class="d-text">kid 2026-11</text>
+    <rect x="360" y="130" width="40" height="30" rx="6" class="d-box key" data-tip="Pre-published in the JWKS a week before first use, so every cache already knows it when the first token arrives."/>
+    <rect x="400" y="130" width="260" height="30" rx="6" class="d-box hl" data-tip="Active signing key from Nov 1 to Feb 1."/>
+    <text x="530" y="150" text-anchor="middle" class="d-small">signs + verifies</text>
+    <rect x="660" y="130" width="40" height="30" rx="6" class="d-box"/>
+    <text x="370" y="180" text-anchor="middle" class="d-key-text">published early</text>
+    <!-- key 2027-02 -->
+    <text x="20" y="218" class="d-text">kid 2027-02</text>
+    <rect x="620" y="200" width="40" height="30" rx="6" class="d-box key"/>
+    <rect x="660" y="200" width="260" height="30" rx="6" class="d-box hl"/>
+    <text x="790" y="220" text-anchor="middle" class="d-small">signs + verifies</text>
+    <!-- markers -->
+    <path d="M400 40 L400 250" class="d-flow dash"/>
+    <path d="M660 40 L660 250" class="d-flow dash"/>
+    <text x="400" y="290" text-anchor="middle" class="d-ok-text">switch signer</text>
+    <text x="660" y="290" text-anchor="middle" class="d-ok-text">switch signer</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 11.8</span> A JWKS rotation timeline. New keys are published before they sign; old keys stay published after they stop signing, for at least the longest token lifetime. (Not to scale: the short boxes stand for seven days and 24 hours.)</figcaption>
+</figure>
+<p class="fig-discussion"><em>Publish</em> comes first, a week before use, so every service's JWKS cache already contains the new key when the first token signed with it arrives; skip this and you get a burst of "unknown kid" failures as caches catch up. <em>Switch signer</em> is the instant the issuer starts using the new key. <em>Retire</em> comes last: the old public key stays in the JWKS until every token it could have signed has expired, which is the switch time plus the maximum token lifetime plus leeway. Remove it early and you log out every user with a token in flight. In an emergency (a suspected leak of the private key) you collapse the overlap to zero on purpose, accept the mass logout, and that is the right call. Chapter 14's review checklist asks whether that emergency rotation has ever been rehearsed. For a signing key, a suspected leak adds three steps to the rotation itself: shorten the access-token lifetime for a while, revoke refresh tokens, and force users to log in again.</p>
+
+<p>Diego ran the first rotation drill in staging on a Wednesday afternoon, watching his dashboard rather than the clock. The first attempt skipped the pre-publication step. For about half a minute the gateway returned 401 for every token signed with the new key: the services had just refreshed their cached set, so the unknown-<code>kid</code> cooldown refused to fetch it again. Nothing was broken. The order of the steps was.</p>
+
+<p>On the verifier side, four behaviours keep rotation boring:</p>
+<ul>
+  <li>Cache the JWKS with a bounded lifetime (NexaSphere uses five minutes) and respect HTTP cache headers.</li>
+  <li>On an unknown <code>kid</code>, refresh the JWKS once, then reject; rate-limit those refreshes (one per thirty seconds per service is plenty) so a flood of junk tokens cannot turn every API into a JWKS-fetching cannon aimed at NexaID.</li>
+  <li>If the JWKS fetch fails, keep using the last good copy for a bounded time (an hour is plenty) and alert. Do not fail open, and do not fall back to "any key". PyJWT keeps its cached set after a failed refresh but does not bound its age, so that limit is yours to write.</li>
+  <li>Treat the fetch itself as an outbound call to untrusted-by-default infrastructure: configured URL only, TLS verified, no redirects (PyJWT 2.14 stops following them), a short timeout, a cap on response size, and a resolver that cannot be steered at internal addresses. A verifier that fetches whatever a token points at is an SSRF tool with a signature check attached.</li>
+</ul>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Treating <code>kid</code> as a filename, a database key or a URL. Real vulnerabilities and bug-bounty reports have come from verifiers that did <code>open(f"keys/{kid}.pem")</code> (path traversal: <code>kid</code> = <code>../../../dev/null</code> gives an empty key, and an empty HMAC key is easy to sign with), or <code>SELECT key FROM keys WHERE kid = '{kid}'</code> (SQL injection that returns an attacker-chosen key). A <code>kid</code> should first pass a strict structural check (for example, at most 64 characters from <code>[A-Za-z0-9._-]</code>) and then only ever be used as a lookup in an in-memory map built from the trusted JWKS.</p>
+</div>
+
+<h2 id="choosing">Opaque or JWT, cookie or header: choosing the design <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>With the verifier fixed, Tomás asked the bigger question. "Should partner-reports even be getting JWTs? Partners call us maybe twice an hour."</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Question</th><th>Lean towards opaque tokens</th><th>Lean towards JWT access tokens</th></tr></thead>
+  <tbody>
+    <tr><td>Who presents the token?</td><td>Browsers, third-party clients on the open internet</td><td>Internal services, mobile apps talking to your own APIs</td></tr>
+    <tr><td>How many services check each request?</td><td>One or two</td><td>Many, in a fan-out</td></tr>
+    <tr><td>How fast must revocation be?</td><td>Seconds (logout, fraud lock)</td><td>Minutes are acceptable</td></tr>
+    <tr><td>Is anything in the claims sensitive?</td><td>Yes, or you are not sure</td><td>No: identifiers and scopes only</td></tr>
+    <tr><td>Can verifiers reach the issuer cheaply?</td><td>Yes</td><td>Not always (other regions, offline edge)</td></tr>
+  </tbody>
+</table></div>
+
+<p>NexaSphere's answer, recorded in CADR-B1-11 below, mixes the two, and many large platforms land in the same place.</p>
+
+<ul>
+  <li><span class="tag est">Established practice</span> <b>Browsers get no tokens at all.</b> NexaShop keeps an opaque session ID in a cookie named with the <code>__Host-</code> prefix (which forces <code>Secure</code>, <code>Path=/</code> and no <code>Domain</code>), marked <code>HttpOnly</code> and <code>SameSite=Lax</code>. JavaScript cannot read it, so a cross-site scripting bug cannot steal it. The session store maps it to the user. This is boring, decades-old technology, and for browser sessions it beats a JWT in <code>localStorage</code>, where any injected script can read it and send it anywhere. Cookies are sent automatically, so the price of this design is CSRF protection: <code>SameSite=Lax</code> plus an anti-CSRF token or a required custom header on every state-changing request, and <code>Origin</code> checks on sensitive POSTs. <code>HttpOnly</code> stops a script from stealing the session; it does not stop a script from using it, so XSS still matters.</li>
+  <li><b>NexaGo and partners get short-lived JWT access tokens</b> (ten minutes) plus refresh tokens. NexaGo gets them through the authorization-code flow with <b>PKCE</b> (RFC 7636, <code>S256</code> only): the app sends a hash of a one-time secret with its login request and the secret itself when it collects the tokens, so an intercepted code is useless to anyone else. Refresh tokens are opaque, stored server-side at NexaID, and rotated on every use.</li>
+  <li><b>NexaEdge validates the token once</b> and forwards the request to services. Services still verify the token themselves, with their own audience, because "the gateway checked it" stops being true the day someone finds a path around the gateway. For calls that go deeper (orders-svc calling payments-svc), services use OAuth token exchange (RFC 8693) to get a new token with a narrow audience, instead of passing the customer's token along.</li>
+</ul>
+
+<p>Some teams take the edge idea further and give external clients only opaque tokens, which the gateway introspects and swaps for a short-lived internal JWT. Vendors call this the phantom-token or split-token pattern. It keeps claims off the internet entirely and makes revocation instant at the edge, at the cost of one introspection call per request (usually cached for a few seconds).</p>
+
+<h3 id="revocation" class="toc">Revocation for tokens that cannot be recalled</h3>
+
+<p>A JWT is valid until it expires; there is no built-in recall. You have four practical levers, usually combined:</p>
+
+<ol>
+  <li><b>Short lifetimes.</b> Ten minutes caps the damage of any leak. This is the main lever and the cheapest.</li>
+  <li><b>Refresh-token rotation with reuse detection.</b> Each refresh returns a new refresh token and invalidates the old one. If an old one ever comes back, someone copied it: NexaID revokes the whole family and forces a fresh login. Revoking at the refresh layer means no new access tokens appear, and the old ones age out within minutes.</li>
+  <li><b>A deny list of <code>jti</code> values</b> or a per-user "not before" timestamp (reject tokens whose <code>iat</code> is older than the user's last "log out everywhere"). Both need a fast shared store, which reintroduces some of the state JWTs were meant to avoid; reserve them for high-value APIs.</li>
+  <li><b>Introspection</b> (RFC 7662) for the few endpoints where seconds matter, such as payout approval.</li>
+</ol>
+
+<h3 id="sender-constrained" class="toc">Making stolen tokens useless</h3>
+
+<p>Remember the scissors in Figure 11.1. Short lifetimes shrink the window, but within it a stolen bearer token works for anyone. <b>Sender-constrained tokens</b> close the gap by binding the token to a key the legitimate client holds. With <b>DPoP</b> (RFC 9449), the client signs a small proof JWT for every request, covering the HTTP method, the URL, a timestamp and a unique ID, and the access token carries a thumbprint of the client's public key in a <code>cnf</code> claim. The API must check each proof properly: a non-empty <code>jti</code> it has not seen before, a fresh <code>iat</code>, and an <code>ath</code> claim that matches the hash of the access token it arrived with. With <b>mutual-TLS-bound tokens</b> (RFC 8705), the binding is to the client's TLS certificate. NexaSphere's partner APIs already use mTLS for the biggest carriers; NexaGo will adopt DPoP next year. Book 4 builds both in detail.</p>
+
+<h3 id="paseto" class="toc">A word on PASETO and other alternatives</h3>
+
+<p>JOSE's flexibility is the source of most of its bugs: a format that lets the sender name the algorithm invites verifiers to listen. <b>PASETO</b> (Platform-Agnostic Security Tokens) removes the choice. A PASETO token starts with a version and purpose, such as <code>v4.public.</code> (Ed25519 signatures) or <code>v4.local.</code> (symmetric authenticated encryption built on XChaCha20 and BLAKE2b), and the version fixes every algorithm. There is no <code>alg</code> header to lie with. It is a well-designed format with libraries in most languages. <span class="tag exp">Experimental</span> It is not an IETF standard (its Internet-Draft expired), OAuth and OpenID Connect tooling expects JWTs, and your identity provider almost certainly emits JWTs. <span class="tag rec">Author recommendation</span> For tokens that stay inside one system you control, PASETO is a reasonable choice. For anything that touches OAuth, use JWTs and configure the verifier as strictly as PASETO would have forced you to.</p>
+
+<h2 id="expert">Expert corner: the long tail of JOSE failures <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>On Thursday, Priya ran what she called "the hard hour" for anyone who wanted it. Lena, Diego, Marcus and Kabir came; Aiko Tanaka dialled in from the mobile team because NexaGo's token handling was next on the list. The two classic attacks were done. This hour was about everything else that has gone wrong with tokens in the real world, and what a reviewer looks for.</p>
+
+<h3 id="rfc8725" class="toc">RFC 8725, section by section</h3>
+
+<p>RFC 8725 is short and every section maps to a bug class. If you review token code, keep this table open.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>RFC 8725 §</th><th>Rule</th><th>The bug it prevents</th><th>Where it lives in our code</th></tr></thead>
+  <tbody>
+    <tr><td>3.1</td><td>Perform algorithm verification</td><td><code>alg:none</code>, RS/HS confusion</td><td>Allowlist, alg bound to key</td></tr>
+    <tr><td>3.2</td><td>Use appropriate algorithms</td><td>Weak or risky choices such as RSA1_5 for JWE</td><td>Ed25519 / ES256 for JWS; ECDH-ES or RSA-OAEP for JWE</td></tr>
+    <tr><td>3.3</td><td>Validate all cryptographic operations</td><td>Nested JWTs where only the outer layer is checked</td><td>Verify every layer</td></tr>
+    <tr><td>3.4</td><td>Validate cryptographic inputs</td><td>Invalid-curve attacks on ECDH-ES</td><td>Library must check points are on the curve</td></tr>
+    <tr><td>3.5</td><td>Ensure keys have sufficient entropy</td><td>HS256 with a human-chosen secret, cracked offline</td><td>256-bit random HMAC keys from a CSPRNG</td></tr>
+    <tr><td>3.6</td><td>Avoid compression of encryption inputs</td><td>Length leaks through compressed JWE (<code>zip</code>)</td><td>Never set <code>zip</code></td></tr>
+    <tr><td>3.7</td><td>Use UTF-8</td><td>Encoding confusion between parsers</td><td>Library default</td></tr>
+    <tr><td>3.8</td><td>Validate issuer and subject</td><td>Tokens from the wrong issuer; key from one issuer used for another</td><td><code>iss</code> pinned; JWKS per issuer</td></tr>
+    <tr><td>3.9</td><td>Use and validate audience</td><td>Token for API A replayed at API B</td><td><code>aud</code> per API</td></tr>
+    <tr><td>3.10</td><td>Do not trust received claims</td><td><code>kid</code> injection, <code>jku</code>/<code>x5u</code> fetching attacker keys</td><td>Header values only as allowlist lookups</td></tr>
+    <tr><td>3.11</td><td>Use explicit typing</td><td>ID token used as access token, and similar cross-JWT confusion</td><td><code>typ</code> = <code>at+jwt</code></td></tr>
+    <tr><td>3.12</td><td>Mutually exclusive validation rules for different kinds of JWTs</td><td>One verifier accepting several token kinds</td><td>Separate verifiers, separate audiences, separate keys where possible</td></tr>
+  </tbody>
+</table></div>
+
+<p><span class="tag est">Established practice</span> At time of writing, the revision of RFC 8725 (the draft called "8725bis") has cleared IESG review and waits in the RFC Editor queue. It will obsolete RFC 8725 and add lessons from attacks published since 2020. The rules above stay; when the new number is assigned, review against that one.</p>
+
+<h3 id="incidents" class="toc">A short history of token bugs</h3>
+
+<div class="timeline">
+  <div class="tl-item"><h4>2015 · The original disclosure <span class="tag hist">Historical</span></h4><p>Tim McLean's write-up showed multiple libraries accepting <code>alg:none</code> and allowing RS256-to-HS256 confusion. The Node.js <code>jsonwebtoken</code> package's confusion bug is tracked as CVE-2015-9235. Libraries responded by requiring callers to pass the expected algorithms.</p></div>
+  <div class="tl-item"><h4>2017 · Invalid curves in JWE <span class="tag hist">Historical</span></h4><p>Researchers showed that several JOSE libraries did not check that the ephemeral public key in an <code>ECDH-ES</code> JWE header lay on the expected curve. By sending points from weak curves with small subgroups, an attacker could learn the recipient's private key modulo many small primes, one query batch at a time, and combine the pieces with the Chinese Remainder Theorem. RFC 8725 §3.4 exists because of this.</p></div>
+  <div class="tl-item"><h4>2022 · Psychic signatures <span class="tag hist">Historical</span></h4><p>CVE-2022-21449: Java 15 to 18's ECDSA verification accepted a signature with <code>r = s = 0</code> for any message and any key. Every ES256 JWT verifier using the JDK's built-in SunEC ECDSA implementation on an affected JVM would accept a forged token made of zeros. Nothing in the JWT library was wrong; the primitive underneath it was. Chapter 14's Wycheproof test vectors catch exactly this class of bug.</p></div>
+  <div class="tl-item"><h4>2022 · Key confusion returns <span class="tag hist">Historical</span></h4><p>CVE-2022-29217 in PyJWT (fixed in 2.4.0): callers who passed every supported algorithm to <code>decode</code> could be tricked into HMAC verification with a public key in certain formats. The lesson: passing a long list of algorithms is the same bug as letting the token choose.</p></div>
+  <div class="tl-item"><h4>2022 · Two serializations, one token <span class="tag hist">Historical</span></h4><p>CVE-2022-39227 in the separate <code>python-jwt</code> package: mixing the compact and JSON serializations got claims read from one and the signature checked from the other. Accept only compact serialization unless you need the JSON form.</p></div>
+  <div class="tl-item"><h4>2026 · The JWKS cannon <span class="tag hist">Historical</span></h4><p>CVE-2026-101917 (GHSA-2gx3-rcp4-g85q) in PyJWT up to 2.13.0: <code>PyJWKClient</code> forced a fresh JWKS download for every unknown <code>kid</code>, even while its cache was valid, so a stream of junk tokens became a stream of requests to the identity provider. The parent advisory, CVE-2026-48524 (GHSA-fhv5-28vv-h8m8), covered both halves: 2.13.0 fixed only the cache wipe, and 2.14.0 (September 2026) completed the fix with a 30-second cooldown. Nothing was forged; the bug was about availability, and it lived in exactly the refresh logic that rotation depends on.</p></div>
+</div>
+
+<p>Aiko, dialled in from the mobile team, asked the question the timeline had been building to: where does NexaGo keep its refresh token? "Keychain on iOS, Keystore-backed storage on Android, never a preferences file," Priya said, "and that is a Book 4 conversation. The rule for today is that whatever holds the token is the real security boundary, not the format."</p>
+
+<h3 id="hmac-secrets" class="toc">HS256 and the offline-cracking problem</h3>
+
+<p>An HS256 token is a free sample for an attacker: they hold the message (header and payload) and its HMAC tag, so they can test candidate secrets offline at GPU speed, with no rate limit and no log entry. Common password-cracking tools have dedicated modes for JWTs. Secrets like <code>secret</code>, <code>changeme</code> or the company name fall in seconds. A secret of 32 bytes from a CSPRNG (Chapter 3) will not fall at all. If you must use HS256, generate the key with <code>secrets.token_bytes(32)</code> or equivalent, store it in Vault, and never let anyone type it.</p>
+
+<details class="math"><summary>Optional math extension: why a 256-bit HMAC key is out of reach, and a human secret is not</summary>
+<p>Brute-forcing a uniformly random <i>k</i>-bit key takes on average 2<sup><i>k</i>−1</sup> HMAC evaluations. For <i>k</i> = 256 that is about 5.8 × 10<sup>76</sup>. Even a rig doing 10<sup>12</sup> HMAC-SHA-256 operations per second, running since the Big Bang (roughly 4.3 × 10<sup>17</sup> seconds), would have tried about 4.3 × 10<sup>29</sup> keys, a fraction around 10<sup>−47</sup> of the space.</p>
+<p>A human-chosen secret has far less entropy than its length suggests, because people pick words, names and patterns. Suppose a secret like <code>Nexa@2026!</code> carries 40 bits of effective entropy (a generous assumption for something a person typed). That is about 10<sup>12</sup> candidates, roughly one second at the rate above. The algorithm is identical in both cases; only the key's entropy differs. This is RFC 8725 §3.5 in one paragraph.</p>
+</details>
+
+<h3 id="header-traps" class="toc">Header parameters that fetch or carry keys</h3>
+
+<p>RFC 7515 defines several header parameters that point at keys: <code>jku</code> (a URL for a JWKS), <code>x5u</code> (a URL for an X.509 chain), <code>jwk</code> (an embedded public key) and <code>x5c</code> (an embedded certificate chain). Each has a legitimate use in some protocols. In an access-token verifier, each one is an invitation to let the token supply the key that verifies it, which is like letting a forger bring their own hologram scanner. A verifier that fetches <code>jku</code> also becomes a server-side request forgery tool. Ignore all four unless a specific protocol requires one, and then validate strictly: DPoP proofs, for instance, legitimately carry a <code>jwk</code>, and the verifier's job is to check that its thumbprint equals the <code>cnf.jkt</code> in an access token from the trusted issuer.</p>
+
+<p>Two smaller header rules belong in the same review. RFC 7515 section 4.1.11 defines <code>crit</code>, a list of extensions the verifier must understand; if a token lists one the library does not know, the token is rejected, not ignored. And accept the compact serialization only: the JSON serializations of JWS can carry several signatures and an unprotected header, which is how CVE-2022-39227 (below) mixed up what was signed and what was read.</p>
+
+<h3 id="jwe-traps" class="toc">JWE-specific traps</h3>
+
+<ul>
+  <li><b><code>RSA1_5</code> key transport</b> is RSAES-PKCS1-v1_5, the scheme behind Bleichenbacher's 1998 padding-oracle attack (Book 2, Chapter 7). Use <code>RSA-OAEP-256</code> or <code>ECDH-ES+A256KW</code>.</li>
+  <li><b>Decrypt is not verify the issuer.</b> Anyone with the recipient's public key can create a valid JWE for it. On its own, a JWE says nothing about who sent it. If you need both, use a nested signed-then-encrypted JWT and verify the inner signature.</li>
+  <li><b>Compression</b> (<code>"zip":"DEF"</code>) leaks information through ciphertext length when attacker-influenced data is mixed with secrets, the same family of problems as the CRIME and BREACH attacks on TLS and HTTP compression.</li>
+  <li><b>Algorithm allowlists apply to JWE too</b>, for both <code>alg</code> and <code>enc</code>. A decryptor that accepts <code>dir</code> plus any <code>enc</code> the header names has the same disease as Kabir's verifier.</li>
+</ul>
+
+<h3 id="cross-jwt" class="toc">Cross-JWT confusion</h3>
+
+<p>An identity provider signs many kinds of JWT with the same key: access tokens, ID tokens, logout tokens, client assertions, sometimes signed requests. If two kinds share a key and a verifier checks only signature, issuer and expiry, a token of one kind can be substituted for another. The defences stack: an explicit <code>typ</code> per kind (RFC 8725 §3.11), different audiences, different required claims per kind, and, where the provider allows it, separate keys per token kind. Kabir's verifier fell to the simplest version of this attack. The subtle versions involve two of your own services trusting each other's tokens because "they come from the same NexaID". The same discipline applies on the client side: an app that receives an ID token checks its signature, <code>iss</code>, <code>exp</code>, that <code>aud</code> equals its own <code>client_id</code>, and that <code>nonce</code> matches the value it sent with the login request.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>What reviewers look for</b> in a pull request that touches token handling, in roughly the order Priya scans a diff:</p>
+<ol>
+  <li>Is there any code path that decodes claims without verifying? Search for <code>verify_signature: False</code>, <code>UnsafeClaimsWithoutVerification</code>, <code>ParseUnverified</code>, <code>insecure_disable_signature_validation</code>, <code>get_unverified_claims</code>.</li>
+  <li>Where does the algorithm list come from? It must be a constant or configuration, never derived from the token, never "all supported".</li>
+  <li>Where do keys come from? Only a configured JWKS URL or a static key; no <code>jku</code>, <code>x5u</code>, <code>jwk</code>, <code>x5c</code>; <code>kid</code> used only as a map lookup.</li>
+  <li>Are <code>iss</code>, <code>aud</code>, <code>exp</code> required, or merely checked if present? Is leeway at most 60 seconds?</li>
+  <li>Is <code>typ</code> checked, and are different token kinds verified by different code?</li>
+  <li>Is there an object-level authorization check after authentication?</li>
+  <li>Are there negative tests for <code>alg:none</code>, HS-with-public-key, wrong <code>aud</code>, expired, unknown <code>kid</code>?</li>
+  <li>Are tokens kept out of logs, URLs, analytics and error messages?</li>
+  <li>Does the code accept the JSON serializations, or a <code>crit</code> header it does not understand? Does the JWKS fetch follow redirects or cap the response?</li>
+  <li>For browsers: is a JWT stored in <code>localStorage</code> when an <code>HttpOnly</code> cookie would do?</li>
+</ol>
+</div>
+
+<h2 id="lab">Lab LAB-B1-11: break the verifier, then build the one you ship</h2>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The forging steps below run only against services you start yourself on your own machine, bound to <code>127.0.0.1</code>. Never send crafted tokens to a system you do not own or have written permission to test.</p>
+</div>
+
+<p><b>Goal.</b> Reproduce the three flaws in Kabir's verifier, replace it with a library-based verifier, and prove with negative tests that every flaw is closed. Then rotate the signing key without a single 401 for a valid token.</p>
+
+<p><b>Setup.</b> The companion lab repository is forthcoming (<a href="appendix-c.html">Appendix C</a> describes the range it will ship), so this lab is self-contained: the vulnerable verifier and the fixed one from this chapter, plus three small files below. Make a scratch directory <code>b1-ch11/</code>, create a virtual environment with Python 3.12, and run <code>pip install "pyjwt[crypto]&gt;=2.14.0" pytest</code>. Save <code>nexa_jwt.py</code> as shown, <code>nexa_auth/verify.py</code> from your step 6, and <code>mint.py</code> from "Minting tokens" (copy it from <code>tests/</code>). Port 8111 follows Appendix C: it is the vulnerable partner-reports (the range calls it <code>b1-11-reports</code>; run that or the single-file version below, never both). The toy issuer takes 8112 and your fixed service 8113. Start each process in its own terminal.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>The toy issuer generates its keys at start-up, has no login and answers anyone on loopback. It exists so you can break and rebuild a verifier, nothing more.</p>
+</div>
+
+<pre><code class="language-python"># b1-ch11/nexaid_mini.py  (python nexaid_mini.py: JWKS, tokens and a rotation drill on 8112)
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt.algorithms import RSAAlgorithm
+
+from mint import mint_access_token
+
+REPORTS = "https://api.nexasphere.example/partner-reports"
+CATALOG = "https://api.nexasphere.example/catalog"
+
+keys = {}                                  # kid -&gt; {"key": RSA private key, "published": bool}
+signer = {"kid": "nexaid-lab-1"}
+
+
+def add_key(kid: str, published: bool) -&gt; None:
+    keys[kid] = {"key": rsa.generate_private_key(public_exponent=65537, key_size=2048),
+                 "published": published}
+
+
+def jwks() -&gt; dict:
+    out = []
+    for kid, entry in keys.items():
+        if entry["published"]:
+            jwk = json.loads(RSAAlgorithm.to_jwk(entry["key"].public_key()))
+            out.append({**jwk, "kid": kid, "use": "sig", "alg": "RS256"})
+    return {"keys": out}
+
+
+def token(kind: str) -&gt; str:
+    kid = signer["kid"]
+    key = keys[kid]["key"]
+    who = dict(sub="partner-0042", client_id="partner-portal")
+    if kind == "catalog":                  # a perfectly good token for the wrong API
+        return mint_access_token(key, kid, audience=CATALOG, scope="catalog:read", **who)
+    if kind == "id":                       # an ID token: wrong typ, aud list includes reports
+        return mint_access_token(key, kid, audience=[REPORTS, "partner-portal"],
+                                 scope="openid", typ="JWT", **who)
+    return mint_access_token(key, kid, audience=REPORTS, scope="reports:read", **who)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, obj, code=200):
+        body = json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        url = urlparse(self.path)
+        if url.path == "/.well-known/jwks.json":
+            self.reply(jwks())
+        elif url.path == "/token":
+            self.reply({"access_token": token(parse_qs(url.query).get("kind", ["reports"])[0])})
+        else:
+            self.reply({"error": "not found"}, 404)
+
+    def do_POST(self):                     # the rotation drill, one moment per call
+        step = urlparse(self.path).path
+        if step == "/rotate/publish":
+            add_key("nexaid-lab-2", published=True)
+        elif step == "/rotate/switch":
+            signer["kid"] = "nexaid-lab-2"
+        elif step == "/rotate/retire":
+            keys.pop("nexaid-lab-1", None)
+        else:
+            return self.reply({"error": "not found"}, 404)
+        self.reply({"published": [k for k, e in keys.items() if e["published"]],
+                    "signing": signer["kid"]})
+
+    def log_message(self, *args):
+        pass
+
+
+add_key("nexaid-lab-1", published=True)
+Path("keys").mkdir(exist_ok=True)           # the vulnerable verifier loads this file
+Path("keys/nexaid-signing.pub.pem").write_bytes(
+    keys["nexaid-lab-1"]["key"].public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+HTTPServer(("127.0.0.1", 8112), Handler).serve_forever()</code></pre>
+
+<pre><code class="language-python"># b1-ch11/reports.py  (python reports.py vuln 8111   or   python reports.py fixed 8113)
+import json
+import logging
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+mode, port = sys.argv[1], int(sys.argv[2])
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)-5s %(message)s",
+                    datefmt="%H:%M:%S")
+log = logging.getLogger("auth")
+
+if mode == "vuln":
+    from nexa_jwt import verify as check            # Kabir's file, unchanged
+else:
+    from nexa_auth.verify import verify_access_token as check
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        token = self.headers.get("Authorization", "").removeprefix("Bearer ")
+        try:
+            claims = check(token)
+        except Exception as exc:                    # the vulnerable one raises assorted errors
+            code = exc.args[0] if mode == "fixed" and exc.args else "REJECTED"
+            log.warning("auth reject reason=%s route=%s", code, self.path)
+            self.send_response(401)
+            self.end_headers()
+            return
+        body = json.dumps({"caller": claims.get("sub"), "rows": 42}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+HTTPServer(("127.0.0.1", port), Handler).serve_forever()</code></pre>
+
+<pre><code class="language-python"># b1-ch11/load.py  (steady valid traffic against 8113 while you rotate; Ctrl-C prints the tally)
+import collections
+import json
+import time
+import urllib.error
+import urllib.request
+
+seen = collections.Counter()
+try:
+    while True:
+        tok = json.load(urllib.request.urlopen("http://127.0.0.1:8112/token"))["access_token"]
+        req = urllib.request.Request("http://127.0.0.1:8113/v1/reports/settlements",
+                                     headers={"Authorization": f"Bearer {tok}"})
+        try:
+            seen[urllib.request.urlopen(req).status] += 1
+        except urllib.error.HTTPError as err:
+            seen[err.code] += 1
+        time.sleep(0.2)
+except KeyboardInterrupt:
+    print(dict(seen))</code></pre>
+
+<p>Start order: <code>python nexaid_mini.py</code>, then <code>python reports.py vuln 8111</code>. For the fixed service, once it exists, set <code>JWKS_URL=http://127.0.0.1:8112/.well-known/jwks.json</code> and <code>JWKS_TTL=20</code> (a short cache so the rotation drill takes seconds, not minutes), put the directory on <code>PYTHONPATH</code>, and run <code>python reports.py fixed 8113</code>.</p>
+
+<div class="checklist-meter"></div>
+<ul class="checklist" data-key="b1-ch11-lab">
+  <li><label><input type="checkbox"><span>Fetch a catalogue token with <code>curl "http://127.0.0.1:8112/token?kind=catalog"</code> and decode it locally (the inspector above, or <code>python -c</code>). Note the <code>aud</code>, <code>typ</code> and <code>exp</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Send the catalogue token to <code>http://127.0.0.1:8111/v1/reports/settlements?partner=all</code> as <code>Authorization: Bearer ...</code>. Confirm <code>200</code> (missing audience check).</span></label></li>
+  <li><label><input type="checkbox"><span>Build an <code>alg:none</code> token with an admin scope, send it, and confirm the vulnerable service accepts it.</span></label></li>
+  <li><label><input type="checkbox"><span>Use <code>keys/nexaid-signing.pub.pem</code> as an HMAC key to forge an HS256 token (put the JWKS <code>kid</code>, <code>nexaid-lab-1</code>, in its header), and confirm acceptance. If it is rejected, compare your key bytes with the file byte for byte (line endings, trailing newline); that is where most attempts fail. Write one sentence on why it worked.</span></label></li>
+  <li><label><input type="checkbox"><span>Fetch <code>?kind=id</code> and confirm the vulnerable service accepts the ID token as an access token.</span></label></li>
+  <li><label><input type="checkbox"><span>Write <code>nexa_auth/verify.py</code> from the Python tab (or the Go or Rust shape behind a small HTTP wrapper) and start <code>reports.py fixed 8113</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Add <code>conftest.py</code> and <code>test_verify_rejects.py</code>, make them pass, then break the verifier on purpose, one control at a time: delete <code>issuer=ISSUER,</code> and watch the <code>ISS_MISMATCH</code> case go red, then restore it and delete the <code>typ</code> check and watch <code>test_rejects_id_token_type</code> go red. Deleting <code>algorithms=</code> turns nothing red on a current PyJWT, because the JWK's own <code>alg</code> backs it up; say why in a sentence. Optional: install PyJWT 2.13.0 and watch the junk-<code>kid</code> test fail.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>python load.py</code> against 8113. Rotate: <code>curl -X POST 127.0.0.1:8112/rotate/publish</code>, wait longer than <code>JWKS_TTL</code>, then <code>/rotate/switch</code>. Keep a token minted before the switch, call <code>/rotate/retire</code>, wait out the TTL, and confirm the old token now fails with <code>UNKNOWN_KID</code> while new ones pass. Stop <code>load.py</code> and check the tally shows no 401.</span></label></li>
+  <li><label><input type="checkbox"><span>Restart <code>nexaid_mini.py</code> and the fixed service, then repeat the rotation without the publish-and-wait step: call <code>/rotate/publish</code> and <code>/rotate/switch</code> back to back, and watch the burst of 401s until the cache expires. That is what pre-publication buys.</span></label></li>
+  <li><label><input type="checkbox"><span>Add a CI check that fetches the JWKS and fails if it ever serves <code>d</code>, <code>p</code>, <code>q</code>, <code>dp</code>, <code>dq</code>, <code>qi</code> or <code>k</code>.</span></label></li>
+</ul>
+
+<p><b>Expected output.</b> The vulnerable service returns <code>200</code> for all four crafted or misused tokens. The fixed service returns <code>401</code> for each, and its log shows one reason code per case:</p>
+<pre><code class="language-plaintext">10:41:07 WARNING auth reject reason=ALG_NOT_ALLOWED route=/v1/reports/settlements?partner=all
+10:41:09 WARNING auth reject reason=AUD_MISMATCH route=/v1/reports/settlements?partner=all
+10:41:11 WARNING auth reject reason=WRONG_TYP route=/v1/reports/settlements?partner=all
+10:41:13 WARNING auth reject reason=UNKNOWN_KID route=/v1/reports/settlements?partner=all</code></pre>
+<p>The last line is the <code>alg:none</code> token with no <code>kid</code>, which never reaches the algorithm check. The rotation run ends with a tally such as <code>{200: 412}</code>, and the new <code>kid</code> shows up in the JWKS before the first token signed with it.</p>
+
+<p><b>Stretch goals.</b> (1) Implement the verifier in a second language and run the same negative suite against it through HTTP, so the tests are language-neutral. (2) Add a <code>jti</code> deny list backed by Redis and measure the latency it adds. (3) Switch the internal service-token issuer to Ed25519, using <code>alg</code> <code>"Ed25519"</code> if your libraries support RFC 9864, otherwise <code>"EdDSA"</code>; confirm your allowlist accepts it only for keys from that issuer's own JWKS whose JWK names the same <code>alg</code> and has <code>"crv":"Ed25519"</code>.</p>
+
+<h2 id="cadr">Architecture decision</h2>
+
+<div class="cadr" id="cadr-b1-11">
+  <div class="cadr-head"><span class="id">CADR-B1-11</span><span class="title">API token format and verification for NexaSphere services</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Status</dt><dd>Accepted · owner Priya Raman · decided on the Friday the new verifier went live · review by the first quarterly rotation drill · supersedes: none (replaces per-service ad-hoc settings)</dd>
+    <dt>Problem</dt><dd>partner-reports used a hand-written verifier that honoured <code>alg:none</code>, allowed RS256-to-HS256 confusion, and skipped issuer, audience, expiry and type checks. Other services verify tokens with inconsistent settings. There is no written decision on where JWTs, opaque tokens and cookies are used.</dd>
+    <dt>Requirements</dt><dd><ul><li>The verifier, not the token, fixes algorithm, key source, issuer, audience and token type.</li><li>A leaked access token is useful for at most ten minutes; refresh-token theft is detectable.</li><li>Browser sessions are not readable by page scripts.</li><li>Signing keys rotate every 90 days with no user-visible impact, and on compromise within one hour.</li><li>Payout-changing operations can be blocked within seconds of revocation.</li></ul></dd>
+    <dt>Threat model</dt><dd>Attackers can read public keys, hold valid low-privilege tokens of their own, obtain ID tokens through normal login, craft arbitrary tokens and replay stolen ones. They cannot read private keys inside NexaKMS. Insider risk: a team adds a permissive verifier under deadline.</dd>
+    <dt>Options considered</dt><dd><ul><li><b>A.</b> Patch partner-reports only.</li><li><b>B.</b> Shared verification library per language with one configuration schema, used by NexaEdge and all services.</li><li><b>C.</b> Opaque tokens and introspection everywhere.</li><li><b>D.</b> Switch to PASETO for internal tokens.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>A fixes this service and leaves the next hand-rolled verifier free to be written. C removes local verification bugs but adds latency and makes NexaID an availability dependency for every request. D removes algorithm agility but breaks compatibility with NexaID and OAuth tooling. B costs maintenance across three languages but gives one tested contract.</dd>
+    <dt>Chosen architecture</dt><dd><b>B</b>, with these rules. Browsers: opaque <code>__Host-</code> session cookies, <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite=Lax</code>, with anti-CSRF tokens or a required custom header on state-changing requests. NexaGo and partners: RS256 JWT access tokens per RFC 9068 (<code>typ</code> <code>at+jwt</code>), ten-minute lifetime, opaque rotating refresh tokens with reuse detection. Verifiers pin algorithms per issuer and per key, read keys only from the issuer's JWKS, require <code>iss</code>, <code>aud</code>, <code>exp</code>, <code>iat</code>, <code>sub</code>, allow 30 s leeway. Service-to-service calls use token exchange (RFC 8693) with narrow audiences. Payout operations also introspect. A new internal service-token issuer, with its own <code>iss</code> and its own JWKS, signs from 2027 with Ed25519 signatures, using <code>alg</code> <code>"Ed25519"</code> (RFC 9864) where both issuer and verifier libraries support it, otherwise <code>"EdDSA"</code> with the key's <code>crv</code> pinned to <code>Ed25519</code>; it is verified by its own allowlist entry. <span class="tag prop">Proposed architecture</span> <span class="tag rec">Author recommendation</span></dd>
+    <dt>Implementation approach</dt><dd><code>nexa-auth</code> packages: PyJWT 2.14.0 or later with <code>PyJWKClient</code>; golang-jwt/jwt v5 with <code>WithValidMethods</code>, <code>WithIssuer</code>, <code>WithAudience</code>, <code>WithExpirationRequired</code> and an explicit <code>iat</code> presence check; Rust <code>jsonwebtoken</code> with a single-algorithm <code>Validation</code>. JWKS fetched only from the configured URL (no redirects, size cap), cached five minutes, refresh on unknown <code>kid</code> at most once per 30 s, last good set kept for at most one hour with an alert on <code>JWKS_UNAVAILABLE</code>. Rotation: pre-publish seven days, overlap 24 hours after the signer switch.</dd>
+    <dt>Validation criteria</dt><dd><ul><li>Shared negative suite passes identically in all three languages and in NexaEdge, and each test asserts the reason code, not just a rejection.</li><li>A junk-<code>kid</code> flood of 500 tokens causes at most two JWKS fetches.</li><li>CI check: JWKS never contains private members.</li><li>Rejection dashboard by reason code; alert on <code>ALG_NOT_ALLOWED</code> outside test tenants; a metric of accepted <code>alg</code> values per service.</li><li>Quarterly rotation drill completes with zero valid-token rejections.</li><li>LAB-B1-11 retest against partner-reports passes.</li></ul></dd>
+    <dt>Lifecycle stages</dt><dd><span class="lc creation">Creation</span><span class="lc transmission">Transmission</span><span class="lc processing">Processing</span><span class="lc sharing">Sharing</span></dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>A bearer token is a wristband: whoever holds it gets in, so keep lifetimes short and bind tokens to keys where the risk justifies it.</li>
+  <li>Most JWTs are only signed. Anyone holding one can read the payload. Put identifiers and scopes in it, never personal data or secrets.</li>
+  <li>The verifier chooses the algorithm and the key. A header can only help it look something up on an allowlist it already has.</li>
+  <li><code>alg:none</code> and RS256-to-HS256 confusion need no cryptanalysis at all; they are configuration bugs, and pinning closes both.</li>
+  <li>A valid signature only starts verification: <code>iss</code>, <code>aud</code>, <code>exp</code> and <code>typ</code> must be required and checked, then authorization still happens per object.</li>
+  <li>Rotate keys in three moments: publish early, switch the signer, retire after the longest token lifetime.</li>
+  <li>For browsers, an opaque <code>HttpOnly</code> cookie usually beats a JWT in <code>localStorage</code>, provided you pay for it with CSRF protection.</li>
+  <li>Write the tests that say no. A verifier with only happy-path tests is unverified.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">A JWT's middle segment decodes to <code>{"sub":"81723","birthdate":"1994-03-11"}</code>. What protects the birthdate from a person who intercepts the token?</p>
+    <div class="opts"><button class="opt" data-opt="a">The RS256 signature, which scrambles the payload so that only NexaID can read it back</button><button class="opt" data-opt="b">Nothing in the token itself: a signed JWT can be read by anyone who holds a copy</button><button class="opt" data-opt="c">Base64url encoding, because decoding it needs the issuer's public key</button><button class="opt" data-opt="d">The <code>typ</code> header, which marks the token as private to the service that issued it</button></div>
+    <p class="explain">A JWS gives integrity and authenticity and nothing else. Base64url is an encoding. Only TLS in transit protects it, and only until the token lands in a log, a browser or a support ticket.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">Why does the RS256-to-HS256 attack work against a confused verifier?</p>
+    <div class="opts"><button class="opt" data-opt="a">HMAC-SHA-256 has a known weakness that lets anyone compute valid tags without the key</button><button class="opt" data-opt="b">RSA-2048 keys can be factored cheaply once the public half has been published</button><button class="opt" data-opt="c">The attacker lifts the private key out of the JWKS document that NexaID serves</button><button class="opt" data-opt="d">The verifier obeys the header and uses the published RSA public key as an HMAC secret</button></div>
+    <p class="explain">HMAC has one key that both creates and checks tags. If that key is the public key, everyone can create tags. The fix is to bind each key to one algorithm in the verifier's configuration.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">orders-svc verifies signature, <code>iss</code> and <code>exp</code>, but not <code>aud</code>. What is the most likely real-world consequence?</p>
+    <div class="opts"><button class="opt" data-opt="a">A token minted for a different API from the same issuer is accepted here</button><button class="opt" data-opt="b">Expired tokens keep working until the next scheduled JWKS refresh happens</button><button class="opt" data-opt="c">Unsigned tokens with <code>alg</code> set to <code>none</code> are accepted whenever they carry a <code>kid</code></button><button class="opt" data-opt="d">Clock skew between pods starts causing intermittent outages under heavy load</button></div>
+    <p class="explain">Audience says who the token is for. Without it, every API trusted by the same issuer becomes interchangeable, and the weakest one's tokens open the strongest one.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">NexaID switches its signer from key K1 to K2 at 12:00. Access tokens live ten minutes, leeway is 30 seconds. When is the earliest safe moment to remove K1 from the JWKS?</p>
+    <div class="opts"><button class="opt" data-opt="a">12:00, as soon as signing stops, because nothing new will be signed with K1</button><button class="opt" data-opt="b">Never: retired public keys must stay published so audits can re-verify old tokens</button><button class="opt" data-opt="c">About 12:10:30, plus whatever cache and safety margin you choose</button><button class="opt" data-opt="d">11:50, ten minutes before the switch, so that caches have dropped it by 12:00</button></div>
+    <p class="explain">A token signed at 11:59:59 with K1 is valid until about 12:10, plus leeway. Removing K1 before then rejects valid tokens. NexaSphere uses a 24-hour overlap to stay comfortably clear, unless the key is compromised.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">A token header contains <code>"jku":"https://keys.example.net/jwks.json"</code>. What should an access-token verifier do?</p>
+    <div class="opts"><button class="opt" data-opt="a">Fetch the JWKS from that URL and verify with it, as the issuer evidently intended</button><button class="opt" data-opt="b">Ignore it and take keys only from the JWKS of the configured issuer</button><button class="opt" data-opt="c">Fetch it, but only after checking that the URL uses HTTPS and the host resolves</button><button class="opt" data-opt="d">Reject every future token from that client, since its key source is untrusted</button></div>
+    <p class="explain">Letting the token name where its verification key lives lets an attacker supply their own key, and turns the verifier into a request-forgery tool. RFC 8725 §3.10: do not trust received claims.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">For NexaShop's browser sessions, which design does this chapter recommend?</p>
+    <div class="opts"><button class="opt" data-opt="a">An opaque session ID in a <code>__Host-</code>, <code>HttpOnly</code>, <code>Secure</code>, <code>SameSite</code> cookie</button><button class="opt" data-opt="b">A JWT kept in <code>localStorage</code> and sent as a bearer header on every single API call</button><button class="opt" data-opt="c">A JWE placed in a query parameter on every request, so that only the server can decrypt it</button><button class="opt" data-opt="d">A PASETO token in <code>sessionStorage</code>, because per-tab scope keeps other scripts out of it</button></div>
+    <p class="explain">Scripts cannot read an <code>HttpOnly</code> cookie, so a cross-site scripting bug cannot exfiltrate the session, and the server-side store makes logout instant. Because the browser attaches the cookie automatically, the design needs CSRF defences too: <code>SameSite</code>, plus an anti-CSRF token or custom header on state-changing requests.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">A test sends an <code>alg:none</code> token whose header has no <code>kid</code>, the verifier rejects it, and the test passes. Why is that test weaker than it looks?</p>
+    <div class="opts"><button class="opt" data-opt="a">Unsigned tokens are only dangerous when the payload also carries an admin scope claim</button><button class="opt" data-opt="b">A test that expects an exception can never fail, whatever the verifier does</button><button class="opt" data-opt="c">It may die at key selection and so would pass even with the allowlist deleted</button><button class="opt" data-opt="d">The library never reads the header, so the token's <code>alg</code> is ignored by every such test</button></div>
+    <p class="explain">Rejection for the wrong reason proves nothing about the control you meant to test. Add a <code>kid</code> that exists, and assert the reason code, so the failure can only come from the algorithm check.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">JWS</div><div class="back"><span>JSON Web Signature (RFC 7515): content plus a signature or MAC. Integrity and authenticity, no secrecy.</span></div></div>
+  <div class="flashcard"><div class="front">JWE</div><div class="back"><span>JSON Web Encryption (RFC 7516): content encrypted with AEAD under a fresh key that is wrapped for the recipient. Five segments in compact form.</span></div></div>
+  <div class="flashcard"><div class="front">JWKS</div><div class="back"><span>A JSON Web Key Set: the issuer's public keys at a well-known HTTPS URL. Verifiers select by <code>kid</code>.</span></div></div>
+  <div class="flashcard"><div class="front"><code>aud</code></div><div class="back"><span>Audience: the API(s) a token is meant for. Must be required and must contain the verifying API's identifier.</span></div></div>
+  <div class="flashcard"><div class="front"><code>typ: at+jwt</code></div><div class="back"><span>RFC 9068's explicit type for JWT access tokens. Stops ID tokens and other JWTs from the same issuer being used at APIs.</span></div></div>
+  <div class="flashcard"><div class="front">Algorithm confusion</div><div class="back"><span>Letting the token choose between asymmetric and symmetric algorithms so a public key ends up used as an HMAC secret. Prevented by binding each key to one algorithm.</span></div></div>
+  <div class="flashcard"><div class="front">Opaque token</div><div class="back"><span>A random reference with no meaning on its own. Looked up server-side or via introspection (RFC 7662). Instantly revocable, leaks nothing.</span></div></div>
+  <div class="flashcard"><div class="front">Sender-constrained token</div><div class="back"><span>A token bound to a client-held key (DPoP, RFC 9449) or TLS certificate (RFC 8705), so a stolen copy is useless alone.</span></div></div>
+  <div class="flashcard"><div class="front">RFC 8725</div><div class="back"><span>JSON Web Token Best Current Practices (2020): algorithm verification, key entropy, audience, explicit typing, and not trusting received claims.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday 16:48">
+  <p>The new verifier went live on Friday afternoon. Lena re-ran all four tokens against production partner-reports, with Tomás's written permission pinned in the channel, and got four 401s and four tidy reason codes on Diego's dashboard. Kabir deleted <code>nexa_jwt.py</code> himself. It felt better than he expected.</p>
+  <p>He was clearing his review queue when a support ticket landed in the partner channel by mistake. A support agent, trying to help a NexaGo customer whose locker code would not work, had pasted the customer's whole ID token into the ticket "in case engineering needs it". Kabir winced, revoked the session from the admin console, and, out of habit now, decoded the payload locally to see what had leaked.</p>
+  <p><code>"birthdate": "1994-03-11"</code>. The ID token carried the customer's full date of birth. Two years ago the NexaGo app had started requesting the <code>profile</code> scope, which covers <code>birthdate</code>, and NexaID had been configured to copy profile claims straight into the ID token instead of leaving them at the UserInfo endpoint. Nobody had trimmed either setting since.</p>
+  <p>He walked over to Priya's desk with the ticket on his laptop. She read it, then opened the support console in another tab and searched for the same customer. The console showed the full date of birth too, in plain text, to every one of the two hundred agents who could log in.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>The token's the small leak, isn't it. We can stop asking for that claim today. But the console shows this to everyone.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>The same date sits in the database, the backups and the analytics export. TLS covers the wire, disk encryption covers a stolen drive. Neither covers our own support console.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>So encrypt the field. With what key, held where?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Those are the right two questions. Write them down before you answer them.</div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Friday 17:52">
+  <p>He wrote the ticket before he left, in the plainest words he could find, and sent Nadia a message so it would be waiting for her on Monday.</p>
+<pre><code class="language-plaintext">#data-platform  17:52  Kabir Sethi
+Nadia: the NexaGo ID token and the support console both show a customer's
+full date of birth. Token claim: I'm removing it today (SEC-2231).
+Console and the identity-svc column: need field-level encryption.
+Two questions I can't answer yet: whose key, and who may decrypt?
+Can we sit down Monday?
+
+#data-platform  17:58  Nadia
+Monday 09:20, I'll dial in. Who owns the DOB column? I think it's us. Check.</code></pre>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>M. Jones, J. Bradley, N. Sakimura. RFC 7515, JSON Web Signature (JWS). IETF, 2015.</li>
+  <li>M. Jones, J. Hildebrand. RFC 7516, JSON Web Encryption (JWE). IETF, 2015.</li>
+  <li>M. Jones. RFC 7517, JSON Web Key (JWK); RFC 7518, JSON Web Algorithms (JWA). IETF, 2015.</li>
+  <li>M. Jones, J. Bradley, N. Sakimura. RFC 7519, JSON Web Token (JWT). IETF, 2015.</li>
+  <li>I. Liusvaara. RFC 8037, CFRG Elliptic Curve Diffie-Hellman (ECDH) and Signatures in JOSE. IETF, 2017.</li>
+  <li>Y. Sheffer, D. Hardt, M. Jones. RFC 8725, JSON Web Token Best Current Practices. IETF, 2020.</li>
+  <li>V. Bertocci. RFC 9068, JSON Web Token (JWT) Profile for OAuth 2.0 Access Tokens. IETF, 2021.</li>
+  <li>J. Richer (ed.). RFC 7662, OAuth 2.0 Token Introspection. IETF, 2015. T. Lodderstedt et al. RFC 7009, OAuth 2.0 Token Revocation. IETF, 2013.</li>
+  <li>RFC 8693, OAuth 2.0 Token Exchange (2020); RFC 8705, OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens (2020); RFC 9449, OAuth 2.0 Demonstrating Proof of Possession (DPoP) (2023).</li>
+  <li>T. Lodderstedt et al. RFC 9700, Best Current Practice for OAuth 2.0 Security. IETF, January 2025.</li>
+  <li>M. Jones, O. Steele. RFC 9864, Fully-Specified Algorithms for JSON Object Signing and Encryption (JOSE) and CBOR Object Signing and Encryption (COSE). IETF, October 2025.</li>
+  <li>OpenID Connect Core 1.0 (including §5.4, scope values and the claims they request) and OpenID Connect Discovery 1.0. OpenID Foundation.</li>
+  <li>RFC 2104 (HMAC), RFC 8017 (PKCS #1 v2.2), RFC 8032 (EdDSA), FIPS 186-5 (Digital Signature Standard).</li>
+  <li>T. McLean. "Critical vulnerabilities in JSON Web Token libraries." 2015. CVE-2015-9235 (Node.js jsonwebtoken), CVE-2022-21449 (Java ECDSA), CVE-2022-29217 (PyJWT), CVE-2022-39227 (python-jwt).</li>
+  <li>PyJWT security advisories and changelog: GHSA-jq35-7prp-9v3f (header <code>alg</code> bound to the JWK, 2.13.0); CVE-2026-48524 / GHSA-fhv5-28vv-h8m8 and CVE-2026-101917 / GHSA-2gx3-rcp4-g85q (<code>PyJWKClient</code> unbounded JWKS refresh, fixed in 2.14.0).</li>
+  <li>OWASP Application Security Verification Standard 5.0 (2025), token and session requirements; OWASP JSON Web Token Cheat Sheet; OWASP Session Management Cheat Sheet.</li>
+  <li>PASETO specification and reference implementations (paseto.io); library documentation for PyJWT, golang-jwt/jwt v5 and the jsonwebtoken crate.</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch10.html"><small>← Previous</small>Chapter 10 · Certificates and PKI Essentials</a>
+  <a class="next" href="ch12.html"><small>Next →</small>Chapter 12 · Application-Layer and Field-Level Encryption</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+<script>
+/* JWT inspector: decodes locally, never verifies, never sends anything. */
+(function () {
+  var box = document.querySelector('[data-widget="jwt-inspector"]');
+  if (!box) return;
+  var input = box.querySelector("#jwt-in"), out = box.querySelector("#jwt-out"), go = box.querySelector("#jwt-go");
+  function b64urlToText(s) {
+    s = s.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  go.addEventListener("click", function () {
+    var t = (input.value || "").trim(), parts = t.split("."), lines = [];
+    try {
+      if (parts.length === 5) { lines.push("Five segments: this is a JWE. Header only:"); lines.push(JSON.stringify(JSON.parse(b64urlToText(parts[0])), null, 2)); out.textContent = lines.join("\n"); return; }
+      if (parts.length !== 3) { out.textContent = "Not a compact JWS (expected 3 segments, got " + parts.length + ")."; return; }
+      var h = JSON.parse(b64urlToText(parts[0])), p = JSON.parse(b64urlToText(parts[1]));
+      lines.push("HEADER  " + JSON.stringify(h, null, 2));
+      lines.push("PAYLOAD " + JSON.stringify(p, null, 2));
+      lines.push("", "Reviewer flags (decoding is not verification):");
+      var alg = String(h.alg || "");
+      if (alg.toLowerCase() === "none") lines.push("  [RED]  alg is none: an unsecured token. Reject.");
+      if (parts[2] === "") lines.push("  [RED]  empty signature segment.");
+      if (/^HS/.test(alg)) lines.push("  [WARN] symmetric alg: every verifier can also forge.");
+      ["jku", "x5u", "jwk", "x5c"].forEach(function (k) { if (k in h) lines.push("  [WARN] header carries '" + k + "': never let a token supply its own key."); });
+      if (!h.kid) lines.push("  [WARN] no kid: key selection will be ambiguous.");
+      var typ = String(h.typ || "").toLowerCase();
+      if (typ !== "at+jwt" && typ !== "application/at+jwt") lines.push("  [INFO] typ is not at+jwt: not an RFC 9068 access token.");
+      ["iss", "aud", "exp", "sub"].forEach(function (k) { if (!(k in p)) lines.push("  [WARN] missing claim '" + k + "'."); });
+      if (typeof p.exp === "number" && p.exp * 1000 < Date.now()) lines.push("  [INFO] expired at " + new Date(p.exp * 1000).toISOString());
+      ["birthdate", "email", "phone_number", "address", "password", "ssn"].forEach(function (k) { if (k in p) lines.push("  [WARN] personal or secret data in a readable payload: '" + k + "'."); });
+      out.textContent = lines.join("\n");
+    } catch (e) { out.textContent = "Could not decode: " + e.message; }
+  });
+})();
+</script>
+</body>
+</html>

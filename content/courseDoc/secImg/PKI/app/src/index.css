@@ -1,0 +1,115 @@
+@import 'tailwindcss';
+
+:root {
+  --text: #6b6375;
+  --text-h: #08060d;
+  --bg: #fff;
+  --surface: #faf9f6;
+  --border: #e5e4e7;
+  --code-bg: #f4f3ec;
+  --accent: #aa3bff;
+  --accent-bg: rgba(170, 59, 255, 0.1);
+  --accent-border: rgba(170, 59, 255, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+
+  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:root.dark {
+  --text: #9ca3af;
+  --text-h: #f3f4f6;
+  --bg: #16171d;
+  --surface: #1b1c23;
+  --border: #2e303a;
+  --code-bg: #1f2028;
+  --accent: #c084fc;
+  --accent-bg: rgba(192, 132, 252, 0.15);
+  --accent-border: rgba(192, 132, 252, 0.5);
+  --shadow:
+    rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  font-family: var(--sans);
+}
+
+#root {
+  min-height: 100svh;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+}
+
+.prose-crypto {
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.prose-crypto h1,
+.prose-crypto h2,
+.prose-crypto h3,
+.prose-crypto h4 {
+  color: var(--text-h);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.prose-crypto h1 {
+  font-size: 1.8rem;
+  margin: 0 0 1rem;
+}
+.prose-crypto h2 {
+  font-size: 1.4rem;
+  margin: 2rem 0 1rem;
+}
+.prose-crypto h3 {
+  font-size: 1.15rem;
+  margin: 1.5rem 0 0.75rem;
+}
+.prose-crypto h4 {
+  font-size: 1rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+.prose-crypto p,
+.prose-crypto ul,
+.prose-crypto ol {
+  margin: 0.75rem 0;
+}
+
+.prose-crypto ul,
+.prose-crypto ol {
+  padding-left: 1.5rem;
+}
+
+.prose-crypto li {
+  margin: 0.25rem 0;
+}
+
+.prose-crypto hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}
+
+.prose-crypto strong {
+  color: var(--text-h);
+}

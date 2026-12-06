@@ -1,0 +1,1490 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 6 — Key Exchange</title>
+<meta name="description" content="Chapter 6 of Cryptography for Modern Developers: Diffie-Hellman, X25519, HKDF, HPKE (RFC 9180), RSA-OAEP and hybrid encryption, told through NexaSphere's first carrier integration.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="../book1.html">1 · Modern Developers</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener leaf">
+  <div class="ch-label">Chapter 6 · Part II · Primitives in Practice</div>
+  <h1>Key Exchange and Public-Key Encryption</h1>
+  <p class="epigraph"><code>Kestrel Freight / NexaSphere framework agreement, clause 7.2</code><br>"Personal data in manifests shall be protected by encryption such that only the Receiving Party can read it, including while it is held in the Receiving Party's staging area."</p>
+  <div class="opener-meta"><span>≈ 65 min read</span><span>Levels 1 → 4</span><span>LAB-B1-06</span><span>CADR-B1-06</span><span>Python · Go · Rust</span></div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <circle cx="70" cy="120" r="38"/><circle cx="190" cy="120" r="38"/>
+    <path d="M70 82 Q130 20 190 82" fill="none" stroke-width="6"/>
+    <rect x="112" y="150" width="36" height="30" rx="6"/>
+    <path d="M118 150 v-12 a12 12 0 0 1 24 0 v12" fill="none" stroke-width="5"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="Kaveri room, NexaSphere HQ, Bengaluru · Week 7, Monday 10:05">
+  <p class="dropcap">The order-link tokens had been live for four days without a single complaint, which at NexaSphere counted as a parade. Kabir had printed the AES-GCM pull request from Chapter 5 and pinned it above his desk, slightly crooked, next to a sticky note that read <i>nonce = fresh, every time</i>. Priya's calendar invite for Monday had a one-line description, <i>Kestrel manifests. Bring paint.</i>, and he had taken it literally: three small pots from the design team's cupboard, yellow, red and blue, now sat on the Kaveri room table beside a stack of paper cups.</p>
+  <p>Tomás Reyes arrived with a laptop, a paper cup of filter coffee and a visitor lanyard he had forgotten to take off after a contract meeting that started at eight. The carrier was Kestrel Freight, the Rotterdam company whose delivery-fee webhooks used to reach NexaSphere through a partner relay (the four-twenty scare from Chapter 4). Kestrel had just opened night lanes between Pune, Hyderabad and Chennai, and NexaSphere had signed its first direct contract with them.</p>
+  <p>"Two corrections from Friday," Tomás said, dropping into the spare chair. "I had the arrow backwards. The contract starts with NexaPartner Hub pushing manifests <i>to</i> Kestrel every fifteen minutes: names, delivery addresses, phone numbers, customs contents, cash-on-delivery amounts. And go-live slipped to a week from today, because their receiver is not ready. Their security lead in Rotterdam wants the files sealed, not just TLS to the gateway, because they sit in an SFTP drop and then in a batch system for a day. Fine. Except we have never exchanged a single key with these people. What goes in the AES-GCM call?"</p>
+</div>
+
+<div class="dialogue">
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>We email them a key? Or I could put it in a password-protected zip and phone them the password.</div></div>
+  <div class="line right"><div class="who tomas">TR</div><div class="say"><b class="name">Tomás</b>Their security lead will laugh at me. Politely, but she will laugh. And next year we sign eleven more carriers.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>(arriving with tea, eyeing the paint) You do not need to send a secret at all. You need to grow one, in public, on both sides at once. Good, Kabir brought the pots. I was serious.</div></div>
+</div>
+
+<p>This chapter is about a problem that, as far as the open literature knew, stumped every cryptographer before 1976: how do two parties who have never met agree on a key while an eavesdropper hears every word? Chapter 5 gave us excellent locks (AEAD) but quietly assumed both sides already held the same key. In the real world that assumption breaks the moment you talk to anyone new: a carrier, a bank, a phone that was unboxed ten minutes ago, a browser visiting your site for the first time.</p>
+
+<h3 id="outcomes" class="toc">What you'll be able to do</h3>
+<ul>
+  <li>Explain Diffie-Hellman key agreement with a paint-mixing picture, then with real numbers, then with X25519.</li>
+  <li>Say exactly why a raw shared secret is not a key, and use HKDF to turn it into one with proper context binding.</li>
+  <li>Encrypt a file to someone's public key the right way, with hybrid encryption and HPKE (RFC 9180), in Python, Go and Rust.</li>
+  <li>Use RSA-OAEP correctly for key wrapping and explain why "just encrypt the file with RSA" is a design bug, not a shortcut.</li>
+  <li>Spot an unauthenticated key exchange and describe the man-in-the-middle that breaks it.</li>
+  <li>Reason about forward secrecy and what each design protects after a private key leaks.</li>
+  <li>Review a pull request for the classic public-key mistakes: textbook RSA, PKCS#1 v1.5 encryption, raw DH output used as a key, missing peer-key checks.</li>
+</ul>
+
+<div class="callout note"><span class="ct">Threat card</span>
+<ul>
+  <li><b>Who:</b> A5 Middlebox (swaps public keys in flight, which is Marcus's repainted cup); A6 Patient Archivist (copies the SFTP drop for a year, steals a key later); A4 Trusted Insider at the carrier, with access to staging storage.</li>
+  <li><b>Where:</b> TB3, to and from partners, and TB5, because files rest for a day at Kestrel and archives outlive today's keys.</li>
+  <li><b>Must hold:</b> only the intended carrier can read a manifest, and a changed byte is detected (CADR-B1-06 at the end of the chapter). Who sealed it is Chapter 7's job.</li>
+</ul></div>
+
+<h2 id="stranger-problem">The stranger problem <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Every symmetric cipher you met in Chapter 5 has the same shape: one key, held by both ends. That is wonderful once you have it. Getting it there is the hard part, and people have tried everything. Couriers with locked briefcases. Code books printed in advance and distributed by hand. Diplomatic bags. For most of history the answer to "how do we share a key?" was "meet first, or trust someone who can travel".</p>
+
+<p>Software makes this worse, not better. NexaSphere has millions of NexaGo installs, thousands of suppliers in NexaPartner Hub, and a fleet of NexaLocker units bolted to walls in apartment lobbies. If every pair of parties needed a key agreed in advance, a network of <i>n</i> parties would need about <i>n</i>²/2 secrets, each delivered safely. For 1,000 partners that is roughly half a million keys. Nobody has a courier budget for that.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p><b>Key exchange</b> (also called <b>key agreement</b> or <b>key establishment</b>) is any method that leaves two parties holding the same secret key without that key ever being sent across the wire. <b>Public-key cryptography</b> is the family of techniques that makes this possible, using key pairs: a <b>private key</b> you never share and a <b>public key</b> you can hand to anyone.</p>
+</div>
+
+<p>Priya picked up the three pots Kabir had brought and the stack of paper cups. She wrote <code>PUBLIC</code> on the yellow one and set it in the middle of the table, where Tomás, Kabir and an intrigued Marcus could all see it.</p>
+
+<div class="analogy"><span class="bt">Analogy · mixing paint</span>
+<p>Kabir and Tomás agree, out loud, on a common starting colour: yellow. Everyone in the room hears it, including Marcus, who has volunteered to be the eavesdropper. Kabir secretly picks red and tells no one. Tomás secretly picks blue. Each stirs a spoon of their secret colour into a cup of yellow. Kabir's cup becomes orange, Tomás's becomes green. They swap cups, openly, right under Marcus's nose.</p>
+<p>Now Kabir adds his secret red to Tomás's green. Tomás adds his secret blue to Kabir's orange. Both cups end up the same muddy brown: yellow + red + blue. Marcus saw yellow, orange and green go past. To get brown he would need to <i>un-mix</i> orange back into yellow and red, and paint does not un-mix.</p>
+</div>
+
+<figure class="fig art" id="fig-6-1">
+  <svg viewBox="0 0 900 430" role="img" aria-labelledby="t61"><title id="t61">Paint-mixing illustration of Diffie-Hellman key agreement</title>
+    <rect x="0" y="0" width="900" height="430" class="i-paper"/>
+    <!-- public pot -->
+    <rect x="395" y="30" width="110" height="70" rx="12" class="i-sun"/><rect x="395" y="30" width="110" height="70" rx="12" class="i-line"/>
+    <text x="450" y="72" text-anchor="middle" class="i-text">public: yellow</text>
+    <text x="450" y="122" text-anchor="middle" class="i-text sm">everyone hears this, Marcus too</text>
+    <!-- Kabir -->
+    <circle cx="110" cy="95" r="34" class="i-leaf"/><circle cx="110" cy="95" r="34" class="i-line"/>
+    <text x="110" y="100" text-anchor="middle" class="i-text">Kabir</text>
+    <rect x="60" y="150" width="100" height="56" rx="10" class="i-coral"/><rect x="60" y="150" width="100" height="56" rx="10" class="i-line"/>
+    <text x="110" y="183" text-anchor="middle" class="i-text sm">secret: red</text>
+    <!-- Tomas -->
+    <circle cx="790" cy="95" r="34" class="i-sand"/><circle cx="790" cy="95" r="34" class="i-line"/>
+    <text x="790" y="100" text-anchor="middle" class="i-text">Tomás</text>
+    <rect x="740" y="150" width="100" height="56" rx="10" class="i-sky"/><rect x="740" y="150" width="100" height="56" rx="10" class="i-line"/>
+    <text x="790" y="183" text-anchor="middle" class="i-text sm">secret: blue</text>
+    <!-- mixed cups -->
+    <path d="M215 160 h90 l-12 70 h-66 z" class="i-sun"/><path d="M222 168 h76 l-10 56 h-56 z" class="i-coral" opacity="0.55"/><path d="M215 160 h90 l-12 70 h-66 z" class="i-line"/>
+    <text x="260" y="198" text-anchor="middle" class="i-text sm">orange</text>
+    <text x="260" y="252" text-anchor="middle" class="i-text sm">yellow + red</text>
+    <path d="M595 160 h90 l-12 70 h-66 z" class="i-mint"/><path d="M595 160 h90 l-12 70 h-66 z" class="i-line"/>
+    <text x="640" y="198" text-anchor="middle" class="i-text sm">green</text>
+    <text x="640" y="252" text-anchor="middle" class="i-text sm">yellow + blue</text>
+    <!-- swap arrows -->
+    <path d="M310 185 C 420 140, 480 140, 590 185" class="i-line"/>
+    <path d="M590 215 C 480 260, 420 260, 310 215" class="i-line"/>
+    <path d="M580 177 l12 8 l-13 5" class="i-line"/><path d="M320 223 l-12 -8 l13 -5" class="i-line"/>
+    <text x="450" y="135" text-anchor="middle" class="i-text sm">swapped in public</text>
+    <!-- Marcus -->
+    <circle cx="450" cy="230" r="28" class="i-violet"/><circle cx="450" cy="230" r="28" class="i-line"/>
+    <text x="450" y="235" text-anchor="middle" class="i-text sm">Marcus</text>
+    <text x="450" y="280" text-anchor="middle" class="i-text sm">sees yellow, orange, green</text>
+    <text x="450" y="296" text-anchor="middle" class="i-text sm">cannot un-mix orange</text>
+    <!-- final -->
+    <path d="M200 320 h120 l-15 80 h-90 z" class="i-sand"/><path d="M200 320 h120 l-15 80 h-90 z" class="i-line"/>
+    <circle cx="260" cy="350" r="18" class="i-coral"/><circle cx="260" cy="350" r="18" class="i-line thin"/>
+    <text x="260" y="420" text-anchor="middle" class="i-text sm">green + Kabir's red = brown</text>
+    <path d="M580 320 h120 l-15 80 h-90 z" class="i-sand"/><path d="M580 320 h120 l-15 80 h-90 z" class="i-line"/>
+    <circle cx="640" cy="350" r="18" class="i-sky"/><circle cx="640" cy="350" r="18" class="i-line thin"/>
+    <text x="640" y="420" text-anchor="middle" class="i-text sm">orange + Tomás's blue = brown</text>
+    <text x="450" y="370" text-anchor="middle" class="i-text lg">same brown, never sent</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.1</span> Growing a secret in public. Each side mixes a private colour into a shared public one, swaps the mixtures, and adds its private colour again. Both end with the same result, and the eavesdropper only ever saw the intermediate mixtures.</figcaption>
+</figure>
+<p class="fig-discussion">Three colours cross the table: yellow, orange, green. The final brown never moves. That is the whole trick of Diffie-Hellman, and it rests on one asymmetry: mixing is easy, un-mixing is hard. In the real algorithm "mixing" is a mathematical operation that is cheap to compute forwards and, as far as anyone knows, infeasible to reverse at the sizes we use. Notice also what the picture does <i>not</i> show: how Kabir knows the green cup actually came from Tomás. Hold that thought. It is the most important caveat in this chapter.</p>
+
+<p>Marcus, never one to let a demonstration go unchallenged, picked up the green cup and squinted at it. "So I cannot get the brown. Fine. What if, when Tomás hands Kabir his green cup, I swap it for my own cup of purple-ish green, and do the same thing the other way? Then I have a brown with Kabir and a different brown with Tomás, and I sit in the middle repainting everything."</p>
+
+<p>Priya pointed her pen at him. "That is exactly right, and that is why this demo is incomplete. Paint mixing gives you a shared secret with <i>whoever handed you the cup</i>. It does not tell you who that was."</p>
+
+<h3 id="padlocks" class="toc">Open padlocks: the other half of public-key cryptography</h3>
+
+<p>Diffie-Hellman is one kind of public-key cryptography. The other kind people meet first is public-key <i>encryption</i>, and it has its own picture.</p>
+
+<div class="analogy"><span class="bt">Analogy · the open padlock</span>
+<p>Kestrel Freight buys a crate of identical brass padlocks that all open with one key, which stays in their head office safe. They post open padlocks to anyone who asks. You put your manifest in a box, snap one of their padlocks shut, and ship it. Once it is shut, even you cannot open it again. Only the key in Kestrel's safe can. The open padlock is the <b>public key</b>. The key in the safe is the <b>private key</b>.</p>
+</div>
+
+<figure class="fig art" id="fig-6-2">
+  <svg viewBox="0 0 900 360" role="img" aria-labelledby="t62"><title id="t62">Open padlocks handed out freely, one private key in a safe</title>
+    <rect x="0" y="0" width="900" height="360" class="i-paper"/>
+    <!-- safe -->
+    <rect x="40" y="90" width="190" height="190" rx="14" class="i-sand"/><rect x="40" y="90" width="190" height="190" rx="14" class="i-line"/>
+    <circle cx="135" cy="185" r="38" class="i-paper"/><circle cx="135" cy="185" r="38" class="i-line"/>
+    <path d="M135 160 v18 M135 192 v18 M110 185 h18 M142 185 h18" class="i-line"/>
+    <text x="135" y="305" text-anchor="middle" class="i-text">Kestrel's safe</text>
+    <text x="135" y="323" text-anchor="middle" class="i-text sm">private key never leaves</text>
+    <!-- key inside -->
+    <circle cx="80" cy="120" r="10" class="i-sun"/><circle cx="80" cy="120" r="10" class="i-line thin"/><rect x="88" y="117" width="28" height="6" class="i-sun"/>
+    <!-- open padlocks -->
+    <g>
+      <rect x="320" y="60" width="54" height="44" rx="8" class="i-sun"/><rect x="320" y="60" width="54" height="44" rx="8" class="i-line"/>
+      <path d="M332 60 v-16 a15 15 0 0 1 30 0 v-4" class="i-line"/>
+      <rect x="420" y="60" width="54" height="44" rx="8" class="i-sun"/><rect x="420" y="60" width="54" height="44" rx="8" class="i-line"/>
+      <path d="M432 60 v-16 a15 15 0 0 1 30 0 v-4" class="i-line"/>
+      <rect x="520" y="60" width="54" height="44" rx="8" class="i-sun"/><rect x="520" y="60" width="54" height="44" rx="8" class="i-line"/>
+      <path d="M532 60 v-16 a15 15 0 0 1 30 0 v-4" class="i-line"/>
+      <text x="447" y="130" text-anchor="middle" class="i-text sm">open padlocks = public key, posted to anyone</text>
+    </g>
+    <!-- box being locked -->
+    <rect x="340" y="190" width="160" height="110" rx="10" class="i-coral"/><rect x="340" y="190" width="160" height="110" rx="10" class="i-line"/>
+    <text x="420" y="250" text-anchor="middle" class="i-text">manifest</text>
+    <rect x="395" y="168" width="50" height="40" rx="8" class="i-sun"/><rect x="395" y="168" width="50" height="40" rx="8" class="i-line"/>
+    <path d="M407 168 v-14 a13 13 0 0 1 26 0 v14" class="i-line"/>
+    <text x="420" y="325" text-anchor="middle" class="i-text sm">NexaPartner Hub snaps it shut</text>
+    <!-- truck -->
+    <rect x="600" y="200" width="170" height="80" rx="10" class="i-sky"/><rect x="600" y="200" width="170" height="80" rx="10" class="i-line"/>
+    <rect x="770" y="225" width="70" height="55" rx="8" class="i-mint"/><rect x="770" y="225" width="70" height="55" rx="8" class="i-line"/>
+    <circle cx="640" cy="290" r="16" class="i-ink"/><circle cx="800" cy="290" r="16" class="i-ink"/>
+    <text x="685" y="245" text-anchor="middle" class="i-text">to Kestrel</text>
+    <path d="M505 245 h85" class="i-line"/><path d="M580 238 l12 7 l-12 7" class="i-line"/>
+    <text x="700" y="335" text-anchor="middle" class="i-text sm">even the sender cannot reopen the box</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.2</span> Public-key encryption as open padlocks. Anyone can close one; only the holder of the private key can open it. The padlocks can be photocopied and handed out freely, which is the whole point.</figcaption>
+</figure>
+<p class="fig-discussion">Two details in this picture matter later. First, the padlocks are given to <i>anyone</i>. That means Kestrel learns nothing about who locked a box: a forger can buy the same padlock. Public-key encryption gives confidentiality, not sender authentication. Second, a padlock is small and a box can be any size. In real systems the expensive public-key operation only ever locks a small thing (a random symmetric key), and the fast AEAD from Chapter 5 locks the big thing. We will spend a third of this chapter on that one idea.</p>
+
+<div class="callout note"><span class="ct">A little history</span>
+<p><span class="tag hist">Historical</span> Whitfield Diffie and Martin Hellman published "New Directions in Cryptography" in 1976, building on Ralph Merkle's work on public key distribution. In 1977 Rivest, Shamir and Adleman devised RSA (described that year in an MIT technical memo and Martin Gardner's <i>Scientific American</i> column, and published in <i>Communications of the ACM</i> in 1978), the first practical public-key encryption and signature scheme. Researchers at GCHQ (James Ellis, Clifford Cocks and Malcolm Williamson) had found equivalent ideas a few years earlier, but their work stayed classified until 1997. Elliptic-curve cryptography was proposed independently by Neal Koblitz and Victor Miller in 1985, and Daniel Bernstein's Curve25519, the ancestor of X25519, appeared in 2006.</p>
+</div>
+
+<p>Kabir was scribbling. "So there are two tools. Diffie-Hellman: both sides grow a shared secret. Public-key encryption: I lock something with your public padlock. Which one do we use for Kestrel?"</p>
+
+<p>"Both, as it happens," Priya said. "Modern public-key encryption is mostly Diffie-Hellman wearing a coat. But first let us see the paint as numbers. Paint is a lovely lie and I want you to know where it lies."</p>
+
+<h2 id="dh-numbers">Diffie-Hellman with real numbers <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya wiped the whiteboard and drew a clock face with 23 hours on it. Clock arithmetic, or <b>modular arithmetic</b>, is ordinary arithmetic where numbers wrap around: on a 23-hour clock, 25 o'clock is 2 o'clock. We write that as 25 mod 23 = 2. (<a href="appendix-b.html">Appendix B</a> walks through this at a gentler pace, with Kabir and Priya at a café.)</p>
+
+<p>The paint becomes numbers like this. Everyone agrees on two public values: a prime <i>p</i> (the size of the clock) and a <b>generator</b> <i>g</i> (the "yellow"). Here, <i>p</i> = 23 and <i>g</i> = 5.</p>
+
+<ol>
+  <li>Kabir picks a secret number <i>a</i> = 6. He computes <i>A</i> = <i>g</i><sup><i>a</i></sup> mod <i>p</i> = 5<sup>6</sup> mod 23 = 15625 mod 23 = <b>8</b>. He sends 8. That is his orange cup.</li>
+  <li>Tomás picks a secret <i>b</i> = 15 and computes <i>B</i> = 5<sup>15</sup> mod 23 = <b>19</b>. He sends 19. Green cup.</li>
+  <li>Kabir computes <i>B</i><sup><i>a</i></sup> mod <i>p</i> = 19<sup>6</sup> mod 23 = <b>2</b>.</li>
+  <li>Tomás computes <i>A</i><sup><i>b</i></sup> mod <i>p</i> = 8<sup>15</sup> mod 23 = <b>2</b>.</li>
+</ol>
+
+<p>Both get 2, because (<i>g</i><sup><i>b</i></sup>)<sup><i>a</i></sup> and (<i>g</i><sup><i>a</i></sup>)<sup><i>b</i></sup> are both <i>g</i><sup><i>ab</i></sup>. Exponents multiply, and multiplication does not care about order. Marcus, listening, knows 23, 5, 8 and 19. To get the secret he needs <i>a</i> from "5 to the what equals 8 on a 23-hour clock?" That question is the <b>discrete logarithm problem</b>. With 23 hours you can solve it by trying every number on your fingers. With a prime of 2,048 bits, the best known classical algorithms would take longer than anyone's lifetime on any hardware that exists.</p>
+
+<p>Try it yourself. Move the sliders and watch both sides land on the same number, while the eavesdropper's view stays limited to the public row.</p>
+
+<div class="widget card" id="dh-toy" aria-live="polite">
+  <p class="small"><b>Toy Diffie-Hellman.</b> Teaching sizes only. Real deployments use X25519 or 2048-bit-plus groups.</p>
+  <label class="small"><b>Clock size p</b>
+    <select class="dh-p" style="font:500 .9rem var(--font-mono);padding:.3rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)">
+      <option value="23:5">p = 23, g = 5</option>
+      <option value="2147483647:7">p = 2147483647 (2^31 &minus; 1), g = 7</option>
+    </select></label>
+  <label class="small" style="display:block;margin-top:.5rem"><b>Kabir's secret a</b>: <output class="dh-oa">6</output><input type="range" class="dh-a" min="2" max="22" value="6" style="width:100%"></label>
+  <label class="small" style="display:block"><b>Tomás's secret b</b>: <output class="dh-ob">15</output><input type="range" class="dh-b" min="2" max="22" value="15" style="width:100%"></label>
+  <pre class="dh-out" style="white-space:pre-wrap"></pre>
+</div>
+
+<p>Kabir dragged the sliders back and forth for a full minute. "Every single time. Both sides match."</p>
+<p>"Now try to work backwards from the public row," Priya said. "With the small clock you will manage it by brute force. Switch to the big one and try again. Then remember the big one is still a toy: a 31-bit prime falls to a laptop in well under a second with a smarter algorithm. Real finite-field groups are roughly 70 to 100 times longer, in bits."</p>
+
+<h3 id="curves" class="toc">From clocks to curves</h3>
+
+<p>Finite-field Diffie-Hellman (the clock version) works, but it needs big numbers: 2,048 bits or more for roughly 112-bit security, 3,072 bits for 128-bit. Every handshake moves and multiplies those numbers. In 1985 Koblitz and Miller noticed that the same "easy forwards, hard backwards" trick works on the points of an <b>elliptic curve</b>, and that the best known attacks on a well-chosen curve are much weaker relative to key size. A 256-bit curve key gives about 128-bit security.</p>
+
+<p>What does it mean to add two points? Not adding coordinates. On a curve such as <i>y</i>² = <i>x</i>³ + 2<i>x</i> + 3 you draw a straight line through the two points, find the third place the line meets the curve, and reflect that point across the <i>x</i>-axis. The result is the sum. To add a point to itself you use the tangent line. Done on a clock of prime size the picture dissolves into scattered dots, but the same formulas work, and they keep the one rule that matters: the order in which you add things does not change the answer.</p>
+
+<p>A toy you can check by hand: the curve above on a 97-hour clock, with <i>G</i> = (3, 6). Is it on the curve? 3³ + 2·3 + 3 = 36, and 6² = 36. Adding <i>G</i> to itself gives 2<i>G</i> = (80, 10), and one more addition gives 3<i>G</i> = (80, 87). Anyone can climb that ladder forwards. Given only (80, 87), finding that the multiplier was 3 means walking the ladder from the bottom. On a toy curve that is nothing; on Curve25519 the ladder has about 2<sup>252</sup> rungs. <a href="appendix-b.html">Appendix B</a> draws the chord and tangent step by step.</p>
+
+<p>On a curve, the "mixing" is called <b>scalar multiplication</b>: take a public base point <i>G</i> and add it to itself <i>a</i> times, written <i>a</i>·<i>G</i>. There are shortcuts that make this fast even when <i>a</i> is a 255-bit number (double-and-add, the same idea as fast exponentiation). Going backwards, from <i>a</i>·<i>G</i> to <i>a</i>, is the <b>elliptic-curve discrete logarithm problem</b>. Everything else carries over: Kabir publishes <i>a</i>·<i>G</i>, Tomás publishes <i>b</i>·<i>G</i>, both compute <i>ab</i>·<i>G</i>. This is <b>ECDH</b>.</p>
+
+<p><b>X25519</b>, specified in RFC 7748, is ECDH over Curve25519 with a deliberately narrow interface. Private keys are 32 random bytes. Public keys are 32 bytes. The function takes your private key and the peer's public key and returns 32 bytes of shared secret. Bernstein designed it so that the natural way to implement it is also the safe way:</p>
+<ul>
+  <li>It runs in constant time.</li>
+  <li>Almost every 32-byte string is a usable public key, so there is no point-validation step to forget. The exception is a handful of low-order points that force an all-zero output, which careful code rejects (see the Expert corner).</li>
+  <li>The private scalar is "clamped", a few bits forced to fixed values, so that small-subgroup tricks cannot leak key bits.</li>
+</ul>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Key agreement</th><th>Public value size</th><th>Approx. security</th><th>Where you meet it</th></tr></thead>
+  <tbody>
+    <tr><td>Finite-field DH, ffdhe2048 (RFC 7919)</td><td>256 bytes</td><td>~112-bit</td><td>TLS 1.2/1.3 (rarely chosen), some VPNs</td></tr>
+    <tr><td>Finite-field DH, ffdhe3072</td><td>384 bytes</td><td>~128-bit</td><td>Conservative legacy configs</td></tr>
+    <tr><td>ECDH P-256</td><td>65 bytes (uncompressed)</td><td>~128-bit</td><td>TLS 1.3 (mandatory-to-implement), FIPS environments, cloud KMS ECDH</td></tr>
+    <tr><td>X25519 (RFC 7748)</td><td>32 bytes</td><td>~128-bit</td><td>TLS 1.3, SSH, WireGuard, Signal, HPKE</td></tr>
+    <tr><td>X448 (RFC 7748)</td><td>56 bytes</td><td>~224-bit</td><td>Higher-margin profiles</td></tr>
+  </tbody>
+</table></div>
+
+<p><span class="tag est">Established practice</span> For new designs between services you control, X25519 is the default choice. Where FIPS 140-3 validated modules or a compliance profile demand NIST curves, ECDH over P-256 is the equivalent, and it is also what you need when the private key must sit inside a cloud KMS, because their ECDH operations cover NIST curves only (more in "Where the private key lives"). Both are safe when used through a mainstream library. The P-256 variant changes one line in each language: Go's <code>ecdh.P256()</code> instead of <code>ecdh.X25519()</code>, pyca's <code>ec.generate_private_key(ec.SECP256R1())</code> with <code>exchange(ec.ECDH(), peer)</code>, and in HPKE the KEM ID <code>0x0010</code>.</p>
+
+<h3 id="mitm" class="toc">The man in the middle</h3>
+
+<p>Lena Kowalski had wandered over at the word "eavesdropper", the way some people wander over at the word "cake". She pulled a chair round and opened her laptop to a terminal already connected to the NexaSphere CryptoRange, the isolated lab where the team breaks replicas of its own services.</p>
+
+<div class="dialogue">
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>Marcus already said it with paint, so let me say it with packets. I have a replica of a partner channel in the range that does plain X25519, no authentication. Watch the two public keys.</div></div>
+  <div class="line right"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>But you cannot compute the shared secret. We just proved that.</div></div>
+  <div class="line"><div class="who lena">LK</div><div class="say"><b class="name">Lena</b>I do not need <i>your</i> shared secret. I need two of my own. I answer the Hub with my key and answer Kestrel with my key. The Hub thinks it is talking to Kestrel, Kestrel thinks it is talking to the Hub, and every manifest passes through my hands in plaintext. Decrypt, read, re-encrypt, forward. Nobody gets an error.</div></div>
+</div>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>Lena's demonstration runs against containerized replicas inside the NexaSphere CryptoRange, with traffic that never leaves the lab network. Intercepting traffic on networks you are not authorized to test is illegal in most jurisdictions. The lab in this chapter reproduces the attack only between processes on your own machine.</p>
+</div>
+
+<div class="layer-toggles" data-target="svg-b1-ch6-dh" data-exclusive="attack fix"><button data-layer="keys">Show keys</button><button data-layer="attack" data-off>Show the attacker</button><button data-layer="fix" data-off>Show the fix</button></div>
+<figure class="fig" id="fig-6-3">
+  <svg id="svg-b1-ch6-dh" viewBox="0 0 960 520" role="img" aria-labelledby="t63"><title id="t63">X25519 key agreement sequence, with optional man-in-the-middle and authentication layers</title>
+    <defs>
+      <marker id="b1c6-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="b1c6-arr-atk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+      <marker id="b1c6-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect x="60" y="20" width="200" height="50" rx="8" class="d-box hl" data-tip="NexaPartner Hub, partner-integration-svc"/>
+    <text x="160" y="50" text-anchor="middle" class="d-text">NexaPartner Hub</text>
+    <rect x="700" y="20" width="200" height="50" rx="8" class="d-box hl" data-tip="Kestrel Freight manifest gateway"/>
+    <text x="800" y="50" text-anchor="middle" class="d-text">Kestrel Freight</text>
+    <path d="M160 70 V500" class="d-flow dash"/><path d="M800 70 V500" class="d-flow dash"/>
+    <rect x="430" y="80" width="100" height="420" class="d-zone"/>
+    <text x="480" y="100" text-anchor="middle" class="d-label">open network</text>
+    <!-- base exchange -->
+    <g class="layer" data-layer="keys">
+      <rect x="40" y="115" width="240" height="40" rx="6" class="d-box key" data-tip="32 random bytes from the OS CSPRNG, clamped per RFC 7748"/>
+      <text x="160" y="140" text-anchor="middle" class="d-key-text">a ← random; A = a·G</text>
+      <rect x="680" y="115" width="240" height="40" rx="6" class="d-box key" data-tip="Fresh per session when ephemeral"/>
+      <text x="800" y="140" text-anchor="middle" class="d-key-text">b ← random; B = b·G</text>
+    </g>
+    <path d="M160 190 H795" class="d-flow" marker-end="url(#b1c6-arr)"/>
+    <text x="480" y="182" text-anchor="middle" class="d-text">A (32 bytes)</text>
+    <path d="M800 240 H165" class="d-flow" marker-end="url(#b1c6-arr)"/>
+    <text x="480" y="232" text-anchor="middle" class="d-text">B (32 bytes)</text>
+    <g class="layer" data-layer="keys">
+      <rect x="40" y="275" width="240" height="40" rx="6" class="d-box key"/>
+      <text x="160" y="300" text-anchor="middle" class="d-key-text">S = X25519(a, B)</text>
+      <rect x="680" y="275" width="240" height="40" rx="6" class="d-box key"/>
+      <text x="800" y="300" text-anchor="middle" class="d-key-text">S = X25519(b, A)</text>
+      <rect x="40" y="330" width="240" height="40" rx="6" class="d-box key" data-tip="Never use S directly; derive keys with HKDF and context"/>
+      <text x="160" y="355" text-anchor="middle" class="d-key-text">k = HKDF(S, A‖B, label)</text>
+      <rect x="680" y="330" width="240" height="40" rx="6" class="d-box key"/>
+      <text x="800" y="355" text-anchor="middle" class="d-key-text">k = HKDF(S, A‖B, label)</text>
+    </g>
+    <!-- attacker -->
+    <g class="layer" data-layer="attack">
+      <rect x="405" y="250" width="150" height="70" rx="8" class="d-box bad" data-tip="Active attacker on the path: substitutes both public keys"/>
+      <text x="480" y="278" text-anchor="middle" class="d-attack-text">Mallory</text>
+      <text x="480" y="298" text-anchor="middle" class="d-small">keys m1, m2</text>
+      <path d="M400 400 H165" class="d-attack" marker-end="url(#b1c6-arr-atk)"/>
+      <text x="282" y="392" text-anchor="middle" class="d-attack-text">M1 instead of B</text>
+      <path d="M560 400 H795" class="d-attack" marker-end="url(#b1c6-arr-atk)"/>
+      <text x="677" y="392" text-anchor="middle" class="d-attack-text">M2 instead of A</text>
+      <text x="480" y="440" text-anchor="middle" class="d-attack-text">Hub shares S1 with Mallory · Kestrel shares S2 with Mallory</text>
+      <text x="480" y="460" text-anchor="middle" class="d-attack-text">both "succeed"; every manifest is readable in the middle</text>
+    </g>
+    <!-- fix -->
+    <g class="layer" data-layer="fix">
+      <path d="M800 485 H165" class="d-okflow" marker-end="url(#b1c6-arr-ok)"/>
+      <text x="480" y="478" text-anchor="middle" class="d-ok-text">B is pinned out of band or signed by Kestrel's trusted key (Ch 7, Ch 10)</text>
+      <text x="480" y="505" text-anchor="middle" class="d-ok-text">a substituted M1 fails the check and the Hub aborts</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.3</span> X25519 key agreement between NexaPartner Hub and Kestrel Freight. Toggle "Show the attacker" to see why an unauthenticated exchange gives no protection against an active attacker, and "Show the fix" for the authentication step that closes the hole.</figcaption>
+</figure>
+<p class="fig-discussion">With only the keys layer on, the diagram is the textbook exchange and it is genuinely secure against someone who only <i>listens</i>. Turn on the attacker and nothing in the protocol changes from the endpoints' point of view: they still receive 32 bytes, still compute a secret, still derive a key, still decrypt successfully. Diffie-Hellman proves you share a key with the holder of the other private value. It cannot tell you who that is. Every real protocol therefore binds the exchange to an identity: TLS 1.3 has the server sign the handshake transcript with its certificate key (Chapter 9), SSH checks the host key against <code>known_hosts</code>, Signal users compare safety numbers. For Kestrel we will use a public key that is distributed and verified out of band, and in Chapter 7 we sign it.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>"We use ECDH, so we are protected against man-in-the-middle." No. Anonymous Diffie-Hellman protects against <i>passive</i> eavesdroppers only. The best-engineered "secure channel" library I ever reviewed generated a fresh ephemeral key per connection, derived keys with HKDF, rotated everything nightly, and then read the peer's public key out of the first packet it received. It was one proxy away from plaintext. If you cannot answer "how does each side know the other's public key is genuine?" in one sentence, the exchange is not authenticated.</p>
+</div>
+
+<h3 id="kdf" class="toc">A shared secret is not a key</h3>
+
+<p>Back at the whiteboard, Kabir wanted to wire X25519 straight into the AES-GCM helper from Chapter 5. "The secret is 32 bytes. AES-256 wants 32 bytes. Done?"</p>
+
+<p>Priya shook her head. "Plenty of 1990s protocols said 'done' at that point. The answer is no, for three separate reasons."</p>
+
+<ul>
+  <li><b>It is not uniformly random.</b> The X25519 output is the x-coordinate of a curve point. It is hard to predict, but its bits are not independent coin flips: not every 32-byte string is a possible output, and the top bit, for example, is never set. A finite-field DH secret has similar structure. Symmetric ciphers are analysed assuming uniformly random keys.</li>
+  <li><b>You usually need more than one key.</b> A channel needs a key for each direction, sometimes a separate MAC key, a key-confirmation value, a resumption secret. Using one value for all of them invites cross-protocol trouble.</li>
+  <li><b>It is not bound to context.</b> The same secret, fed raw into two different protocols or versions, produces the same key in both. You want the key to depend on <i>who</i>, <i>what</i>, and <i>which version</i>.</li>
+</ul>
+
+<p>The fix is a <b>key derivation function</b>. You met HKDF in Chapter 4 as HMAC put to work. Here is where it earns its keep. HKDF (RFC 5869) has two steps. <b>Extract</b> takes the lumpy shared secret and an optional salt and squeezes them into one uniformly random pseudorandom key, using HMAC. <b>Expand</b> takes that pseudorandom key and an <code>info</code> string and stretches it into as many output bytes as you ask for, with different <code>info</code> strings giving independent keys.</p>
+
+<figure class="fig" id="fig-6-4">
+  <svg viewBox="0 0 960 330" role="img" aria-labelledby="t64"><title id="t64">From X25519 shared secret to session keys with HKDF extract and expand</title>
+    <defs><marker id="b1c6-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c6-arr2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <rect x="20" y="40" width="170" height="56" rx="8" class="d-box key" data-tip="32 bytes, structured, never a key on its own"/>
+    <text x="105" y="65" text-anchor="middle" class="d-key-text">X25519 output S</text>
+    <text x="105" y="83" text-anchor="middle" class="d-small">32 bytes, lumpy</text>
+    <rect x="20" y="150" width="170" height="56" rx="8" class="d-box" data-tip="Optional; random or fixed per protocol. Strengthens extraction"/>
+    <text x="105" y="175" text-anchor="middle" class="d-text">salt</text>
+    <text x="105" y="193" text-anchor="middle" class="d-small">optional</text>
+    <rect x="270" y="90" width="170" height="70" rx="10" class="d-box hl" data-tip="PRK = HMAC-SHA256(salt, S)"/>
+    <text x="355" y="120" text-anchor="middle" class="d-text">HKDF-Extract</text>
+    <text x="355" y="140" text-anchor="middle" class="d-small">HMAC(salt, S)</text>
+    <path d="M190 68 L268 112" class="d-keyflow" marker-end="url(#b1c6-arr2k)"/>
+    <path d="M190 178 L268 140" class="d-flow" marker-end="url(#b1c6-arr2)"/>
+    <rect x="490" y="95" width="120" height="60" rx="8" class="d-box key" data-tip="Uniformly random pseudorandom key"/>
+    <text x="550" y="130" text-anchor="middle" class="d-key-text">PRK</text>
+    <path d="M440 125 H488" class="d-keyflow" marker-end="url(#b1c6-arr2k)"/>
+    <rect x="465" y="215" width="300" height="60" rx="8" class="d-box" data-tip="Binds the key to protocol, version, direction and both public keys"/>
+    <text x="615" y="240" text-anchor="middle" class="d-text">info = label ‖ A ‖ B</text>
+    <text x="615" y="258" text-anchor="middle" class="d-small">"nexasphere/partner-channel/v1/hub-to-kestrel"</text>
+    <rect x="660" y="90" width="130" height="70" rx="10" class="d-box hl"/>
+    <text x="725" y="120" text-anchor="middle" class="d-text">HKDF-Expand</text>
+    <text x="725" y="140" text-anchor="middle" class="d-small">per info</text>
+    <path d="M610 125 H658" class="d-keyflow" marker-end="url(#b1c6-arr2k)"/>
+    <path d="M700 215 L715 162" class="d-flow" marker-end="url(#b1c6-arr2)"/>
+    <rect x="830" y="40" width="115" height="44" rx="8" class="d-box good"/>
+    <text x="887" y="67" text-anchor="middle" class="d-ok-text">k hub→kestrel</text>
+    <rect x="830" y="100" width="115" height="44" rx="8" class="d-box good"/>
+    <text x="887" y="127" text-anchor="middle" class="d-ok-text">k kestrel→hub</text>
+    <rect x="830" y="160" width="115" height="44" rx="8" class="d-box good"/>
+    <text x="887" y="187" text-anchor="middle" class="d-ok-text">confirm tag</text>
+    <path d="M790 115 L828 64" class="d-okflow"/><path d="M790 125 H828" class="d-okflow"/><path d="M790 135 L828 180" class="d-okflow"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.4</span> Turning a Diffie-Hellman output into usable keys. Extract makes it uniform; Expand, with distinct info labels, produces independent keys bound to the protocol, version and both public keys.</figcaption>
+</figure>
+<p class="fig-discussion">The <code>info</code> box is where most of the engineering lives. Putting both public keys in it means a key derived in one exchange can never collide with a key from another exchange, even if an attacker somehow forces the same shared secret. Putting a version label in it means that when NexaSphere ships v2 of the partner protocol, a v1 key cannot be replayed into v2. Putting the direction in it gives the two directions independent keys, so a message sent Hub-to-Kestrel cannot be reflected back to the Hub as if it came from Kestrel. TLS 1.3's key schedule (Chapter 9) is this same picture drawn many times over with a hash of the full handshake transcript.</p>
+
+<h3 id="forward-secrecy" class="toc">Ephemeral keys and forward secrecy</h3>
+
+<p>One more property comes almost for free with Diffie-Hellman, and it is the reason TLS 1.3 threw out a whole family of older key exchanges. If both sides generate fresh key pairs for every session and delete the private halves afterwards (an <b>ephemeral</b> exchange, the "E" in ECDHE), then recordings of old sessions stay sealed even if a long-term key is stolen later. This is <b>forward secrecy</b>.</p>
+
+<p>Compare that with the older TLS "static RSA" key exchange: the client picked a random secret and encrypted it to the server's long-term RSA public key. Simple, but anyone who recorded traffic for years and then obtained that one private key, through a breach, a subpoena or a careless backup, could decrypt every recorded session at once.</p>
+
+<figure class="fig" id="fig-6-5">
+  <svg viewBox="0 0 960 360" role="img" aria-labelledby="t65"><title id="t65">Timeline comparing static key transport and ephemeral Diffie-Hellman after key theft</title>
+    <defs><marker id="b1c6-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+    <text x="20" y="40" class="d-label">Static key transport (e.g. TLS 1.2 RSA key exchange)</text>
+    <path d="M40 90 H900" class="d-flow"/>
+    <rect x="70" y="65" width="110" height="50" rx="8" class="d-box bad" data-tip="Session key encrypted to the server's long-term RSA key"/><text x="125" y="95" text-anchor="middle" class="d-text">Jan session</text>
+    <rect x="230" y="65" width="110" height="50" rx="8" class="d-box bad"/><text x="285" y="95" text-anchor="middle" class="d-text">Apr session</text>
+    <rect x="390" y="65" width="110" height="50" rx="8" class="d-box bad"/><text x="445" y="95" text-anchor="middle" class="d-text">Sep session</text>
+    <rect x="640" y="60" width="160" height="60" rx="8" class="d-box bad" data-tip="One stolen long-term key unlocks every recording"/><text x="720" y="86" text-anchor="middle" class="d-attack-text">Long-term key</text><text x="720" y="104" text-anchor="middle" class="d-attack-text">stolen (Dec)</text>
+    <path d="M640 120 C 500 175, 300 175, 140 120" class="d-attack" marker-end="url(#b1c6-arr3)"/>
+    <text x="400" y="185" text-anchor="middle" class="d-attack-text">every recorded session decrypts</text>
+    <text x="20" y="235" class="d-label">Ephemeral Diffie-Hellman (ECDHE, TLS 1.3)</text>
+    <path d="M40 285 H900" class="d-flow"/>
+    <rect x="70" y="260" width="110" height="50" rx="8" class="d-box good" data-tip="Ephemeral keys deleted after the handshake"/><text x="125" y="290" text-anchor="middle" class="d-ok-text">Jan session</text>
+    <rect x="230" y="260" width="110" height="50" rx="8" class="d-box good"/><text x="285" y="290" text-anchor="middle" class="d-ok-text">Apr session</text>
+    <rect x="390" y="260" width="110" height="50" rx="8" class="d-box good"/><text x="445" y="290" text-anchor="middle" class="d-ok-text">Sep session</text>
+    <rect x="640" y="255" width="160" height="60" rx="8" class="d-box bad" data-tip="The long-term key only signs; it never encrypted any session key"/><text x="720" y="281" text-anchor="middle" class="d-attack-text">Signing key</text><text x="720" y="299" text-anchor="middle" class="d-attack-text">stolen (Dec)</text>
+    <text x="400" y="340" text-anchor="middle" class="d-ok-text">past recordings stay sealed; attacker can only impersonate going forward</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.5</span> Forward secrecy on a timeline. With static key transport a single key theft decrypts the archive. With ephemeral Diffie-Hellman the long-term key only authenticates, so the archive survives and the damage is limited to future impersonation until the key is revoked.</figcaption>
+</figure>
+<p class="fig-discussion">The bottom row is not "safe after theft". An attacker with the signing key can impersonate the server from December onward, and that is serious. What forward secrecy buys is that the past does not get worse. Keep this picture in mind: a file encrypted to a long-term public key, which is exactly what Tomás asked for, sits closer to the top row than the bottom one. The Expert corner deals with that.</p>
+
+<h2 id="rsa">RSA, and why "encrypt the file with RSA" is wrong <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>After lunch Kabir came back with a confession. Over his dosa he had searched "encrypt file with public key python", and the top answer on a forum showed RSA. He had already written a draft, and to his credit he pasted it into the team channel before anyone asked.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p><b>Listing 6.1 · Educational.</b> Code of this shape turns up in export tools, usually under a comment that says "secure". Every line of it is a lesson. Do not copy it.</p>
+</div>
+
+<pre><code class="language-python"># manifest_crypto_v0.py  -- Kabir's first draft (DO NOT SHIP)
+from cryptography.hazmat.primitives.asymmetric import padding
+
+CHUNK = 200  # "RSA can only do small blocks, so chunk it"
+
+def encrypt_manifest(kestrel_pub, data: bytes) -&gt; bytes:
+    out = b""
+    for i in range(0, len(data), CHUNK):
+        out += kestrel_pub.encrypt(data[i:i + CHUNK], padding.PKCS1v15())
+    return out
+</code></pre>
+
+<p>Priya read it on her phone and walked over with her tea. "It runs, right?"</p>
+<p>"It runs," Kabir said. "Slowly. A 4 MB manifest takes a while."</p>
+<p>"It runs, and it is wrong in four different ways. Let me show you how RSA actually works, and you will find all four yourself."</p>
+
+<h3 id="rsa-how" class="toc">How RSA works, in one page</h3>
+
+<p>RSA's hard problem is factoring. Multiply two large random primes <i>p</i> and <i>q</i> and you get a modulus <i>n</i>. Multiplying is instant; recovering <i>p</i> and <i>q</i> from a 2,048-bit <i>n</i> is, as far as anyone publicly knows, out of reach for classical computers. From <i>p</i> and <i>q</i> you compute a public exponent <i>e</i> (almost always 65537) and a private exponent <i>d</i>, chosen so that raising to <i>e</i> and then to <i>d</i>, modulo <i>n</i>, gets you back where you started.</p>
+
+<ul>
+  <li>Public key: (<i>n</i>, <i>e</i>). Private key: <i>d</i> (plus <i>p</i>, <i>q</i> and some helper values that make decryption about four times faster).</li>
+  <li>"Textbook" encryption: <i>c</i> = <i>m</i><sup><i>e</i></sup> mod <i>n</i>. Decryption: <i>m</i> = <i>c</i><sup><i>d</i></sup> mod <i>n</i>.</li>
+</ul>
+
+<p>Textbook RSA is a <i>trapdoor permutation</i> (a scrambling anyone can compute and only the holder of a secret can undo), not an encryption scheme, and using it raw is broken in several ways at once. It is <b>deterministic</b>: the same message always gives the same ciphertext, so an attacker can encrypt guesses ("APPROVED", "REJECTED") with your public key and compare. It is <b>malleable</b>: multiply a ciphertext by 2<sup><i>e</i></sup> mod <i>n</i> and the plaintext doubles, no key needed. And small messages with small <i>e</i> may not even wrap around the modulus, so a cube root reveals them.</p>
+
+<p>The repair is <b>padding</b>: a randomized encoding applied to the message before the RSA operation, checked and removed after. Which padding you choose decides everything.</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Scheme (RFC 8017)</th><th>Purpose</th><th>Verdict</th></tr></thead>
+  <tbody>
+    <tr><td>Textbook RSA (no padding)</td><td>none</td><td>Never. Deterministic and malleable.</td></tr>
+    <tr><td>RSAES-PKCS1-v1_5</td><td>Encryption</td><td>Avoid for anything new. Padding-oracle family: Bleichenbacher 1998, ROBOT 2017, Marvin 2023.</td></tr>
+    <tr><td><b>RSAES-OAEP</b></td><td>Encryption / key transport</td><td><span class="tag est">Established practice</span> The only RSA encryption padding to choose today. Use SHA-256 with MGF1-SHA-256.</td></tr>
+    <tr><td>RSASSA-PKCS1-v1_5</td><td>Signatures</td><td>Still everywhere in certificates; acceptable where required. Not for new designs.</td></tr>
+    <tr><td><b>RSASSA-PSS</b></td><td>Signatures</td><td>Preferred RSA signature scheme. Chapter 7.</td></tr>
+  </tbody>
+</table></div>
+
+<p><b>OAEP</b> (Optimal Asymmetric Encryption Padding) mixes the message with a fresh random seed through two hash-based mask functions before the RSA operation. Encrypting the same message twice gives two unrelated ciphertexts, and any tampering produces a decoding failure rather than a related plaintext. The price is space. With a modulus of <i>k</i> bytes and a hash of <i>h</i> bytes, OAEP can carry at most <i>k</i> − 2<i>h</i> − 2 bytes:</p>
+
+<ul>
+  <li>RSA-2048 with SHA-256: 256 − 64 − 2 = <b>190 bytes</b>.</li>
+  <li>RSA-3072 with SHA-256: 384 − 64 − 2 = <b>318 bytes</b>.</li>
+  <li>RSA-4096 with SHA-256: 512 − 64 − 2 = <b>446 bytes</b>.</li>
+</ul>
+
+<figure class="fig" id="fig-6-6">
+  <svg viewBox="0 0 960 360" role="img" aria-labelledby="t66"><title id="t66">Why chunked RSA encryption of a large file is the wrong design</title>
+    <text x="20" y="34" class="d-label">What fits in one RSA-3072 OAEP operation</text>
+    <rect x="20" y="50" width="920" height="40" rx="6" class="d-box"/>
+    <rect x="20" y="50" width="22" height="40" rx="4" class="d-box key" data-tip="318 bytes: room for a 32-byte AES key nine times over, nowhere near a manifest"/>
+    <text x="55" y="76" class="d-small">318 bytes max  ·  not to scale: against a 4 MB manifest the 318-byte slot would be less than a tenth of a pixel wide</text>
+    <text x="20" y="130" class="d-label">Kabir's v0: chunk the file, one RSA call per 200 bytes</text>
+    <g data-tip="About 21,000 RSA operations for a 4 MB file, each independent">
+      <rect x="20" y="145" width="60" height="40" rx="4" class="d-box bad"/><rect x="85" y="145" width="60" height="40" rx="4" class="d-box bad"/>
+      <rect x="150" y="145" width="60" height="40" rx="4" class="d-box bad"/><rect x="215" y="145" width="60" height="40" rx="4" class="d-box bad"/>
+      <rect x="280" y="145" width="60" height="40" rx="4" class="d-box bad"/><text x="380" y="170" class="d-attack-text">… ×21,000</text>
+    </g>
+    <text x="500" y="152" class="d-attack-text">✗ chunks can be dropped, reordered, duplicated</text>
+    <text x="500" y="172" class="d-attack-text">✗ PKCS#1 v1.5: padding-oracle class</text>
+    <text x="500" y="192" class="d-attack-text">✗ orders of magnitude slower · ciphertext grows ~2×</text>
+    <text x="20" y="245" class="d-label">Hybrid: one public-key operation, one AEAD pass</text>
+    <rect x="20" y="260" width="120" height="50" rx="6" class="d-box key" data-tip="KEM output: 32 bytes for X25519, or an RSA-OAEP-wrapped key"/>
+    <text x="80" y="290" text-anchor="middle" class="d-key-text">enc / wrapped key</text>
+    <rect x="145" y="260" width="795" height="50" rx="6" class="d-box good" data-tip="AES-GCM or ChaCha20-Poly1305: integrity over the whole file, fast"/>
+    <text x="540" y="290" text-anchor="middle" class="d-ok-text">AEAD ciphertext of the whole manifest + 16-byte tag</text>
+    <text x="480" y="340" text-anchor="middle" class="d-ok-text">✓ whole-file integrity · ✓ fast · ✓ a few dozen bytes of overhead</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.6</span> The size argument against "encrypt the file with RSA". Chunking turns one design decision into tens of thousands of unauthenticated, independent ciphertexts. Hybrid encryption uses one small public-key operation and one AEAD pass over everything.</figcaption>
+</figure>
+<p class="fig-discussion">Kabir's chunked design is, structurally, ECB mode built out of RSA: each block is sealed on its own, with nothing tying it to its neighbours. An attacker on the SFTP drop can delete the chunk containing a cash-on-delivery amount, swap two customers' address chunks, or replay last week's chunk, and every individual chunk still decrypts. Chapter 1's block-swapping bug, in a new costume. The hybrid row fixes this by construction, because a single AEAD tag covers the entire file.</p>
+
+<p>Kabir counted on his fingers. "So the four problems: PKCS#1 v1.5 padding. No integrity across chunks. Insanely slow. And…" He paused. "The ciphertext grows?"</p>
+<p>"Each 200-byte chunk becomes a 384-byte ciphertext with a 3,072-bit key. Your 4 MB manifest becomes nearly 8 MB. That one is merely embarrassing. The integrity one is the one that gets you paged."</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>Public-key operations are slow and only carry a few hundred bytes. Symmetric AEAD is fast and handles gigabytes. So you never encrypt data with public-key cryptography. You use public-key cryptography to deliver a fresh random symmetric key, and that key encrypts the data. This combination is <b>hybrid encryption</b>, and it is how TLS, PGP, S/MIME, JWE, age, and every cloud KMS envelope scheme work.</p>
+</div>
+
+<h2 id="hybrid">Hybrid encryption and HPKE <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>There are two classic ways to deliver that fresh symmetric key with public-key tools, and they map neatly onto the two analogies from the start of the chapter.</p>
+
+<p><b>Key transport</b> (the padlock): generate a random 32-byte data key, encrypt it with RSA-OAEP to the recipient's public key, encrypt the data with AES-GCM under the data key, and send both. The recipient unwraps the data key with their private key and decrypts.</p>
+
+<p><b>Key agreement</b> (the paint): generate a fresh <i>ephemeral</i> X25519 key pair just for this message, do Diffie-Hellman with the recipient's long-term X25519 public key, run the result through HKDF to get the data key, encrypt the data, and send your ephemeral public key alongside the ciphertext. The recipient does the same Diffie-Hellman from their side and arrives at the same data key. Cryptographers call the ephemeral half of this a <b>key encapsulation mechanism</b>, or <b>KEM</b>: a function <code>Encap(pk)</code> that returns a shared secret plus an "encapsulation" to send, and a matching <code>Decap(sk, enc)</code> that recovers the secret. NIST SP 800-227 (2025) uses the same three-function vocabulary, KeyGen, Encaps and Decaps, for every KEM, classical or post-quantum.</p>
+
+<p>Building this yourself means making a dozen small choices (which KDF, what info string, which AEAD, how to encode the output, what goes in the associated data), and each wrong choice is a potential vulnerability. The IETF did the work once, carefully, with formal analysis, and published it in February 2022 as <b>HPKE</b>, Hybrid Public Key Encryption, RFC 9180.</p>
+
+<figure class="fig" id="fig-6-7">
+  <svg viewBox="0 0 960 430" role="img" aria-labelledby="t67"><title id="t67">HPKE base mode: KEM, KDF and AEAD composition</title>
+    <defs><marker id="b1c6-arr4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c6-arr4k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker></defs>
+    <rect x="10" y="20" width="440" height="390" class="d-zone"/><text x="230" y="42" text-anchor="middle" class="d-label">Sender: NexaPartner Hub</text>
+    <rect x="510" y="20" width="440" height="390" class="d-zone"/><text x="730" y="42" text-anchor="middle" class="d-label">Recipient: Kestrel Freight</text>
+    <rect x="30" y="65" width="170" height="44" rx="8" class="d-box key" data-tip="Kestrel's long-term X25519 public key, verified out of band"/><text x="115" y="92" text-anchor="middle" class="d-key-text">pkR (Kestrel)</text>
+    <rect x="30" y="135" width="170" height="60" rx="10" class="d-box hl" data-tip="DHKEM(X25519, HKDF-SHA256): fresh ephemeral key pair inside"/><text x="115" y="160" text-anchor="middle" class="d-text">KEM.Encap(pkR)</text><text x="115" y="180" text-anchor="middle" class="d-small">ephemeral X25519</text>
+    <path d="M115 109 V133" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <rect x="240" y="135" width="190" height="60" rx="10" class="d-box hl" data-tip="HKDF key schedule; info binds application context"/><text x="335" y="160" text-anchor="middle" class="d-text">KeySchedule</text><text x="335" y="180" text-anchor="middle" class="d-small">HKDF(shared, info)</text>
+    <path d="M200 165 H238" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <rect x="250" y="65" width="170" height="44" rx="8" class="d-box" data-tip="Application context, e.g. protocol name and version"/><text x="335" y="92" text-anchor="middle" class="d-text">info</text>
+    <path d="M335 109 V133" class="d-flow" marker-end="url(#b1c6-arr4)"/>
+    <rect x="240" y="225" width="190" height="60" rx="10" class="d-box hl" data-tip="AES-128-GCM, AES-256-GCM or ChaCha20-Poly1305; nonces derived from a counter"/><text x="335" y="250" text-anchor="middle" class="d-text">AEAD.Seal</text><text x="335" y="270" text-anchor="middle" class="d-small">key, base nonce, seq</text>
+    <path d="M335 195 V223" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <rect x="30" y="225" width="170" height="60" rx="8" class="d-box" data-tip="The manifest plaintext and its associated data (shipment id, schema version)"/><text x="115" y="250" text-anchor="middle" class="d-text">manifest + aad</text><text x="115" y="270" text-anchor="middle" class="d-small">aad = shipment-id</text>
+    <path d="M200 255 H238" class="d-flow" marker-end="url(#b1c6-arr4)"/>
+    <rect x="30" y="320" width="120" height="50" rx="6" class="d-box key"/><text x="90" y="350" text-anchor="middle" class="d-key-text">enc (32 B)</text>
+    <rect x="160" y="320" width="270" height="50" rx="6" class="d-box good"/><text x="295" y="350" text-anchor="middle" class="d-ok-text">ciphertext ‖ tag</text>
+    <path d="M30 180 H18 V345 H28" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <path d="M335 285 V318" class="d-okflow"/>
+    <path d="M430 345 H528" class="d-flow" marker-end="url(#b1c6-arr4)"/>
+    <text x="480" y="335" text-anchor="middle" class="d-small">SFTP</text>
+    <rect x="530" y="65" width="170" height="44" rx="8" class="d-box key" data-tip="Held by Kestrel. In a cloud KMS only if the suite is P-256 (see Where the private key lives)"/><text x="615" y="92" text-anchor="middle" class="d-key-text">skR (private)</text>
+    <rect x="530" y="135" width="170" height="60" rx="10" class="d-box hl"/><text x="615" y="160" text-anchor="middle" class="d-text">KEM.Decap</text><text x="615" y="180" text-anchor="middle" class="d-small">(skR, enc)</text>
+    <path d="M615 109 V133" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <rect x="740" y="135" width="190" height="60" rx="10" class="d-box hl"/><text x="835" y="160" text-anchor="middle" class="d-text">KeySchedule</text><text x="835" y="180" text-anchor="middle" class="d-small">same info</text>
+    <path d="M700 165 H738" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <rect x="740" y="225" width="190" height="60" rx="10" class="d-box hl"/><text x="835" y="250" text-anchor="middle" class="d-text">AEAD.Open</text><text x="835" y="270" text-anchor="middle" class="d-small">fails closed on tamper</text>
+    <path d="M835 195 V223" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/>
+    <rect x="740" y="320" width="190" height="50" rx="8" class="d-box good"/><text x="835" y="350" text-anchor="middle" class="d-ok-text">manifest</text>
+    <path d="M835 285 V318" class="d-okflow"/>
+    <path d="M528 345 H560 V197" class="d-keyflow" marker-end="url(#b1c6-arr4k)"/><text x="566" y="300" class="d-small">enc</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.7</span> HPKE base mode as used for Kestrel manifests. Encap creates an ephemeral X25519 key pair and a shared secret; the key schedule turns it into an AEAD key and base nonce bound to <code>info</code>; the AEAD seals the manifest. Only <code>enc</code> and the ciphertext travel.</figcaption>
+</figure>
+<p class="fig-discussion">Trace the dashed key arrows and you will see Chapter 6 so far, assembled: an ephemeral Diffie-Hellman (paint), an HKDF key schedule (Figure 6.4) and the AEAD from Chapter 5. HPKE adds what hand-rolled versions usually miss: DHKEM binds <code>enc</code> and the recipient's public key into the KEM shared secret. The key schedule then mixes in <code>info</code> and the suite identifiers, so a ciphertext cannot be reinterpreted under a different suite. And nonces come from a counter in the context, so you cannot reuse one by accident. The <code>enc</code> value is just the 32-byte ephemeral public key for X25519.</p>
+
+<p>An HPKE <b>ciphersuite</b> names three algorithms, each with a registered identifier. For NexaSphere's partner channel the interesting rows are these:</p>
+
+<div class="table-wrap"><table>
+  <thead><tr><th>Component</th><th>Choice</th><th>RFC 9180 ID</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>KEM</td><td>DHKEM(X25519, HKDF-SHA256)</td><td>0x0020</td><td>32-byte enc; the common default</td></tr>
+    <tr><td>KEM (FIPS profile)</td><td>DHKEM(P-256, HKDF-SHA256)</td><td>0x0010</td><td>65-byte enc. Pair it with AES-GCM in a FIPS-bound deployment: ChaCha20-Poly1305 is not an approved algorithm (more in Book 3)</td></tr>
+    <tr><td>KDF</td><td>HKDF-SHA256</td><td>0x0001</td><td></td></tr>
+    <tr><td>AEAD</td><td>AES-128-GCM</td><td>0x0001</td><td>Fast with AES hardware</td></tr>
+    <tr><td>AEAD</td><td>AES-256-GCM</td><td>0x0002</td><td>Where policy wants 256-bit keys</td></tr>
+    <tr><td>AEAD</td><td>ChaCha20-Poly1305</td><td>0x0003</td><td>Fast everywhere in software</td></tr>
+  </tbody>
+</table></div>
+
+<p>HPKE is not an academic curiosity. It sits underneath TLS Encrypted Client Hello, Messaging Layer Security (RFC 9420) and Oblivious HTTP (RFC 9458). When you encrypt to a public key in 2026, HPKE is the construction to reach for first.</p>
+
+<div class="dialogue">
+  <div class="line"><div class="who tomas">TR</div><div class="say"><b class="name">Tomás</b>Kestrel's security lead mentioned "RSA-OAEP with a wrapped AES key". Their batch system is a Java monolith from 2014. Can they even do HPKE?</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>Maybe. Bouncy Castle has an HPKE implementation in its lightweight API, so it may be within reach even on that monolith. But ask which version they run. If they cannot, OAEP key transport with AES-GCM is a perfectly respectable fallback, as long as nobody touches PKCS#1 v1.5 and we version the format so we can move later. We will write both paths and a decision record.</div></div>
+</div>
+
+<h2 id="building">Building the Kestrel channel <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>On Tuesday morning the team met in the small room with the good whiteboard, the one with a permanent ghost of someone's Kafka diagram in the corner. Tomás had news: Kestrel's security lead was delighted to hear the word HPKE, and their new ingestion service, a Go rewrite, could use it. The 2014 Java monolith would stay on RSA-OAEP for one more quarter. So NexaSphere needed both paths, a clean way to tell them apart, and a way to get Kestrel's public key into the Hub without trusting an email.</p>
+
+<div class="layer-toggles" data-target="svg-b1-ch6-arch"><button data-layer="trust">Trust boundaries</button><button data-layer="keys">Keys</button><button data-layer="attack" data-off>What an attacker sees</button></div>
+<figure class="fig" id="fig-6-8">
+  <svg id="svg-b1-ch6-arch" viewBox="0 0 960 480" role="img" aria-labelledby="t68"><title id="t68">NexaSphere to Kestrel manifest delivery architecture with key placement</title>
+    <defs><marker id="b1c6-arr5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+    <marker id="b1c6-arr5k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+    <marker id="b1c6-arr5a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker></defs>
+    <rect x="15" y="20" width="400" height="430" class="d-zone"/><text x="215" y="42" text-anchor="middle" class="d-label">NexaSphere · AWS ap-south-1</text>
+    <rect x="545" y="20" width="400" height="430" class="d-zone"/><text x="745" y="42" text-anchor="middle" class="d-label">Kestrel Freight</text>
+    <rect x="40" y="70" width="170" height="50" rx="8" class="d-box" data-tip="Source of shipments; publishes events on NexaStream"/><text x="125" y="100" text-anchor="middle" class="d-text">orders-svc</text>
+    <rect x="40" y="170" width="200" height="60" rx="8" class="d-box hl" data-tip="Builds manifest, seals with HPKE or OAEP envelope per partner profile"/><text x="140" y="196" text-anchor="middle" class="d-text">partner-integration-svc</text><text x="140" y="214" text-anchor="middle" class="d-small">seal(manifest, profile)</text>
+    <path d="M125 120 V168" class="d-flow" marker-end="url(#b1c6-arr5)"/><text x="132" y="148" class="d-small">NexaStream</text>
+    <rect x="40" y="290" width="200" height="60" rx="8" class="d-box store" data-tip="Partner profile: algorithm, key id, public key, fingerprint, approver"/><text x="140" y="316" text-anchor="middle" class="d-text">partner key registry</text><text x="140" y="334" text-anchor="middle" class="d-small">PostgreSQL, reviewed PRs</text>
+    <rect x="590" y="170" width="160" height="60" rx="8" class="d-box" data-tip="Drop zone; files sit here up to 24 h"/><text x="670" y="205" text-anchor="middle" class="d-text">SFTP drop</text>
+    <rect x="590" y="290" width="160" height="60" rx="8" class="d-box hl"/><text x="670" y="316" text-anchor="middle" class="d-text">ingest (Go)</text><text x="670" y="334" text-anchor="middle" class="d-small">HPKE open</text>
+    <rect x="775" y="290" width="150" height="60" rx="8" class="d-box"/><text x="850" y="316" text-anchor="middle" class="d-text">batch (Java)</text><text x="850" y="334" text-anchor="middle" class="d-small">OAEP unwrap</text>
+    <path d="M240 200 H588" class="d-flow" marker-end="url(#b1c6-arr5)"/><text x="365" y="218" text-anchor="middle" class="d-small">enc ‖ ciphertext</text><text x="512" y="218" text-anchor="middle" class="d-small">over SFTP</text>
+    <path d="M670 230 V288" class="d-flow" marker-end="url(#b1c6-arr5)"/>
+    <path d="M750 200 C 830 200, 850 240, 850 288" class="d-flow dash" marker-end="url(#b1c6-arr5)"/>
+    <g class="layer" data-layer="trust">
+      <path d="M480 60 V440" class="d-boundary"/><text x="480" y="464" text-anchor="middle" class="d-small">organisation boundary</text>
+      <path d="M560 255 H940" class="d-boundary"/><text x="760" y="270" class="d-small">file at rest for a day</text>
+    </g>
+    <g class="layer" data-layer="keys">
+      <rect x="590" y="385" width="335" height="46" rx="8" class="d-box key" data-tip="Kestrel's private keys. In a cloud KMS only for P-256 and RSA; NexaSphere never holds them"/><text x="757" y="413" text-anchor="middle" class="d-key-text">Kestrel key store: skR, RSA-3072 private</text>
+      <path d="M670 385 V352" class="d-keyflow" marker-end="url(#b1c6-arr5k)"/><path d="M850 385 V352" class="d-keyflow" marker-end="url(#b1c6-arr5k)"/>
+      <rect x="215" y="380" width="190" height="56" rx="8" class="d-box key" data-tip="Fingerprint read aloud on a recorded call and confirmed in a signed letter"/><text x="310" y="403" text-anchor="middle" class="d-key-text">pkR + fingerprint</text><text x="310" y="421" text-anchor="middle" class="d-small">verified out of band</text>
+      <path d="M215 400 C 205 385, 195 365, 190 352" class="d-keyflow" marker-end="url(#b1c6-arr5k)"/>
+      <path d="M140 290 V232" class="d-keyflow" marker-end="url(#b1c6-arr5k)"/>
+    </g>
+    <g class="layer" data-layer="attack">
+      <rect x="380" y="100" width="190" height="56" rx="8" class="d-box bad" data-tip="Can read, copy, delete, reorder files in the drop"/><text x="475" y="124" text-anchor="middle" class="d-attack-text">attacker on SFTP drop</text><text x="475" y="142" text-anchor="middle" class="d-small">sees only enc ‖ ct</text>
+      <path d="M475 156 V178" class="d-attack" marker-end="url(#b1c6-arr5a)"/>
+      <text x="300" y="268" text-anchor="middle" class="d-attack-text">key-substitution attempt: blocked by fingerprint check</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.8</span> Where the keys live for the Kestrel integration. NexaSphere only ever holds Kestrel's public keys, verified out of band and stored with an approver; Kestrel's private keys stay with Kestrel. Toggle the attacker layer to see what someone who compromises the SFTP drop actually gets.</figcaption>
+</figure>
+<p class="fig-discussion">The pleasant surprise in this picture is how little NexaSphere has to protect. There is no shared secret to store, rotate or leak on NexaSphere's side: a stolen copy of the partner registry gives an attacker public keys, which are public. What NexaSphere <i>must</i> protect is the integrity of that registry. If an attacker can replace Kestrel's public key with their own, every future manifest is sealed to the attacker. That is the man-in-the-middle from Figure 6.3, moved from the network into a database row, which is why changes to the registry go through reviewed pull requests and the fingerprint is confirmed on a call.</p>
+
+<h3 id="code-x25519" class="toc">Step 1: X25519 plus HKDF, by hand, once</h3>
+
+<p>Before using HPKE, Priya made Kabir write the raw building block. "You will never ship this, but you will read code like it for the rest of your career, and you should know what HPKE is doing for you." The function below derives a direction-specific key from an X25519 exchange, binding both public keys and a versioned label into HKDF.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>Correct building blocks, deliberately incomplete protocol: there is no authentication of the peer's public key here. It shows what a KEM and key schedule do internally. For real channels use TLS 1.3 or HPKE.</p>
+</div>
+
+<p class="small"><b>Listing 6.2 · Educational.</b> X25519 and HKDF by hand, no peer authentication.</p>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pip install cryptography   (pyca/cryptography 42+)
+import hmac
+
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.x25519 import (
+    X25519PrivateKey, X25519PublicKey,
+)
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+LABEL = b"nexasphere/partner-channel/v1/hub-to-kestrel"
+
+def raw(pub: X25519PublicKey) -&gt; bytes:
+    return pub.public_bytes(Encoding.Raw, PublicFormat.Raw)
+
+def derive_key(my_priv: X25519PrivateKey, initiator_pub: bytes,
+               responder_pub: bytes, peer_pub: bytes) -&gt; bytes:
+    shared = my_priv.exchange(X25519PublicKey.from_public_bytes(peer_pub))
+    if hmac.compare_digest(shared, bytes(32)):   # constant time: RFC 7748 s6.1 / RFC 8446 s7.4.2
+        raise ValueError("all-zero X25519 output: reject peer key")
+    return HKDF(
+        algorithm=hashes.SHA256(), length=32, salt=None,
+        info=LABEL + initiator_pub + responder_pub,   # fixed order, both sides
+    ).derive(shared)
+
+hub, kestrel = X25519PrivateKey.generate(), X25519PrivateKey.generate()
+A, B = raw(hub.public_key()), raw(kestrel.public_key())
+assert derive_key(hub, A, B, B) == derive_key(kestrel, A, B, A)
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// Go 1.24+: crypto/ecdh (1.20+) and crypto/hkdf (1.24+) are in the standard library.
+package main
+
+import (
+	"bytes"
+	"crypto/ecdh"
+	"crypto/hkdf"
+	"crypto/rand"
+	"crypto/sha256"
+	"fmt"
+)
+
+const label = "nexasphere/partner-channel/v1/hub-to-kestrel"
+
+func deriveKey(my *ecdh.PrivateKey, initiatorPub, responderPub, peerPub []byte) ([]byte, error) {
+	peer, err := ecdh.X25519().NewPublicKey(peerPub)
+	if err != nil {
+		return nil, err
+	}
+	shared, err := my.ECDH(peer) // returns an error for an all-zero result
+	if err != nil {
+		return nil, err
+	}
+	info := label + string(initiatorPub) + string(responderPub)
+	return hkdf.Key(sha256.New, shared, nil, info, 32)
+}
+
+func main() {
+	hub, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	kestrel, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	a, b := hub.PublicKey().Bytes(), kestrel.PublicKey().Bytes()
+
+	k1, err1 := deriveKey(hub, a, b, b)
+	k2, err2 := deriveKey(kestrel, a, b, a)
+	fmt.Println(err1 == nil &amp;&amp; err2 == nil &amp;&amp; bytes.Equal(k1, k2)) // true
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: x25519-dalek = "2", hkdf = "0.12", sha2 = "0.10",
+//             rand_core = { version = "0.6", features = ["getrandom"] }
+use hkdf::Hkdf;
+use rand_core::OsRng;
+use sha2::Sha256;
+use x25519_dalek::{EphemeralSecret, PublicKey};
+
+const LABEL: &amp;[u8] = b"nexasphere/partner-channel/v1/hub-to-kestrel";
+
+fn derive_key(
+    my: EphemeralSecret, initiator: &amp;PublicKey, responder: &amp;PublicKey, peer: &amp;PublicKey,
+) -&gt; Result&lt;[u8; 32], &amp;'static str&gt; {
+    let shared = my.diffie_hellman(peer);            // consumes the ephemeral secret
+    if !shared.was_contributory() {
+        return Err("non-contributory X25519 output: reject peer key");
+    }
+    let mut info = LABEL.to_vec();
+    info.extend_from_slice(initiator.as_bytes());
+    info.extend_from_slice(responder.as_bytes());
+    let mut okm = [0u8; 32];
+    Hkdf::&lt;Sha256&gt;::new(None, shared.as_bytes())
+        .expand(&amp;info, &amp;mut okm)
+        .map_err(|_| "hkdf length")?;
+    Ok(okm)
+}
+
+fn main() -&gt; Result&lt;(), &amp;'static str&gt; {
+    let hub = EphemeralSecret::random_from_rng(OsRng);
+    let kestrel = EphemeralSecret::random_from_rng(OsRng);
+    let (a, b) = (PublicKey::from(&amp;hub), PublicKey::from(&amp;kestrel));
+    assert_eq!(derive_key(hub, &amp;a, &amp;b, &amp;b)?, derive_key(kestrel, &amp;a, &amp;b, &amp;a)?);
+    Ok(())
+}
+</code></pre>
+  </div>
+</div>
+
+<p>Three small things in that code. The <code>info</code> string uses a <i>fixed</i> order (initiator first) on both sides; if each side put "my key" first, the two keys would differ and you would spend an afternoon debugging. Each implementation rejects an all-zero or non-contributory result, which is what you get if a peer sends one of a handful of low-order points; RFC 7748 allows this check and TLS 1.3 requires it. Go's <code>ECDH</code> already returns an error here, and pyca/cryptography with its OpenSSL backend already raises <code>ValueError</code>, so the explicit Python check is defence in depth, not a gap in the library. And the Rust version uses <code>EphemeralSecret</code>, which the type system will not let you use twice, a small taste of misuse resistance we will praise properly in Chapter 13.</p>
+
+<h3 id="code-hpke" class="toc">Step 2: sealing manifests with HPKE</h3>
+
+<p>Now the production path. Kestrel generates a key pair and sends NexaSphere the public half. The private half stays with Kestrel, and where exactly it lives turns out to matter (next section). In the default profile the key is X25519. NexaSphere seals each manifest in HPKE base mode with suite (DHKEM-X25519-HKDF-SHA256, HKDF-SHA256, ChaCha20-Poly1305). The <code>info</code> parameter names the protocol and version. The associated data carries the shipment batch ID and schema version, so a sealed file cannot be renamed into a different batch without failing authentication.</p>
+
+<p class="small"><b>Listing 6.3 · Production-shaped.</b> The sealing side runs in <code>partner-integration-svc</code>; the key generation lines are lab stand-ins for Kestrel.</p>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python"># pip install pyhpke   (RFC 9180 implementation built on pyca/cryptography;
+# check its README for the API of the version you pin)
+import os
+from pyhpke import AEADId, CipherSuite, KDFId, KEMId
+
+SUITE = CipherSuite.new(
+    KEMId.DHKEM_X25519_HKDF_SHA256, KDFId.HKDF_SHA256, AEADId.CHACHA20_POLY1305
+)
+INFO = b"nexasphere/manifest/v1"
+
+def seal_manifest(pk_r, manifest: bytes, batch_id: str) -&gt; tuple[bytes, bytes]:
+    aad = f"batch={batch_id};schema=3".encode()
+    enc, ctx = SUITE.create_sender_context(pk_r, info=INFO)
+    return enc, ctx.seal(manifest, aad=aad)
+
+def open_manifest(sk_r, enc: bytes, ct: bytes, batch_id: str) -&gt; bytes:
+    aad = f"batch={batch_id};schema=3".encode()
+    ctx = SUITE.create_recipient_context(enc, sk_r, info=INFO)
+    return ctx.open(ct, aad=aad)          # raises on any tampering
+
+# Kestrel side, once. Lab only: the key sits in memory. For production custody see the next section.
+kp = SUITE.kem.derive_key_pair(os.urandom(32))
+enc, ct = seal_manifest(kp.public_key, b"SHP-2026-118204,...", "B-004471")
+assert open_manifest(kp.private_key, enc, ct, "B-004471").startswith(b"SHP")
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">// go get github.com/cloudflare/circl   (hpke package, RFC 9180)
+package manifest
+
+import (
+	"crypto/rand"
+	"fmt"
+
+	"github.com/cloudflare/circl/hpke"
+)
+
+var (
+	info  = []byte("nexasphere/manifest/v1")
+	kemID = hpke.KEM_X25519_HKDF_SHA256
+	suite = hpke.NewSuite(kemID, hpke.KDF_HKDF_SHA256, hpke.AEAD_ChaCha20Poly1305)
+)
+
+func aadFor(batchID string) []byte { return []byte("batch=" + batchID + ";schema=3") }
+
+// Seal encrypts one manifest to Kestrel's raw 32-byte X25519 public key.
+func Seal(pkRaw, manifest []byte, batchID string) (enc, ct []byte, err error) {
+	pkR, err := kemID.Scheme().UnmarshalBinaryPublicKey(pkRaw)
+	if err != nil {
+		return nil, nil, fmt.Errorf("partner key: %w", err)
+	}
+	sender, err := suite.NewSender(pkR, info)
+	if err != nil {
+		return nil, nil, err
+	}
+	enc, sealer, err := sender.Setup(rand.Reader)
+	if err != nil {
+		return nil, nil, err
+	}
+	ct, err = sealer.Seal(manifest, aadFor(batchID))
+	return enc, ct, err
+}
+
+// Open is what Kestrel's Go ingest service runs.
+func Open(skRaw, enc, ct []byte, batchID string) ([]byte, error) {
+	skR, err := kemID.Scheme().UnmarshalBinaryPrivateKey(skRaw)
+	if err != nil {
+		return nil, err
+	}
+	receiver, err := suite.NewReceiver(skR, info)
+	if err != nil {
+		return nil, err
+	}
+	opener, err := receiver.Setup(enc)
+	if err != nil {
+		return nil, err
+	}
+	return opener.Open(ct, aadFor(batchID))
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: hpke = "0.12", rand = "0.8"   (rozbb/rust-hpke, RFC 9180; later hpke releases moved to a newer rand_core, so keep the pair together)
+use hpke::{
+    aead::ChaCha20Poly1305, kdf::HkdfSha256, kem::X25519HkdfSha256,
+    Deserializable, Kem as KemTrait, OpModeR, OpModeS, Serializable,
+};
+use rand::{rngs::StdRng, SeedableRng};
+
+type Kem = X25519HkdfSha256;
+type Aead = ChaCha20Poly1305;
+type Kdf = HkdfSha256;
+
+const INFO: &amp;[u8] = b"nexasphere/manifest/v1";
+
+fn main() -&gt; Result&lt;(), hpke::HpkeError&gt; {
+    let mut rng = StdRng::from_entropy();
+    let (sk_r, pk_r) = Kem::gen_keypair(&amp;mut rng);   // Kestrel, once. Lab only: an in-memory key.
+
+    let aad = b"batch=B-004471;schema=3";
+    let manifest = b"SHP-2026-118204,...";
+    let (enc, ct) = hpke::single_shot_seal::&lt;Aead, Kdf, Kem, _&gt;(
+        &amp;OpModeS::Base, &amp;pk_r, INFO, manifest, aad, &amp;mut rng,
+    )?;
+
+    // On the wire: enc.to_bytes() (32 bytes) followed by ct.
+    let enc_wire = enc.to_bytes();
+    let enc_rx = &lt;Kem as KemTrait&gt;::EncappedKey::from_bytes(&amp;enc_wire)?;
+    let pt = hpke::single_shot_open::&lt;Aead, Kdf, Kem&gt;(
+        &amp;OpModeR::Base, &amp;sk_r, &amp;enc_rx, INFO, &amp;ct, aad,
+    )?;
+    assert_eq!(&amp;pt[..], &amp;manifest[..]);
+    Ok(())
+}
+</code></pre>
+  </div>
+</div>
+
+<p>Kabir noticed something. "There is no nonce anywhere. After Chapter 5 I feel naked without one."</p>
+<p>"That is the point," Priya said. "HPKE derives the AEAD key and a base nonce fresh from each encapsulation, and if you send several messages in one context it XORs in a sequence number. The library owns the nonce, so you cannot reuse it. The best nonce is the one you never touch."</p>
+
+<div class="callout note"><span class="ct">Library status at time of writing</span>
+<p>HPKE support is still settling across ecosystems. Cloudflare's CIRCL has long shipped a Go HPKE package, and Go 1.26 (February 2026) adds <code>crypto/hpke</code> to the standard library; prefer the standard library once your toolchain has it. In Rust, the <code>hpke</code> crate implements RFC 9180 with RustCrypto primitives. In Python, <code>pyhpke</code> wraps pyca/cryptography. Pin versions, run the RFC 9180 test vectors in CI (Chapter 14), and keep the suite identifiers in your file header so you can migrate.</p>
+</div>
+
+<h3 id="kms-custody" class="toc">Where the private key lives</h3>
+
+<p>Kestrel's security lead then asked whether the private key could live in their cloud KMS, so that nobody at Kestrel ever holds it as a file. That key is Kestrel's to manage, not NexaSphere's, but the answer decides which suite goes in the partner profile, so Tomás wanted it settled. It has three parts.</p>
+
+<ul>
+  <li><b>X25519 keys cannot be held in a cloud KMS.</b> AWS KMS offers an ECDH operation (<code>DeriveSharedSecret</code>) for the NIST curves P-256, P-384 and P-521 only; its Curve25519 key type is for Ed25519 signing, not key agreement. Other providers differ, so check yours, but do not assume X25519 works.</li>
+  <li><b>So the KMS profile uses DHKEM(P-256, HKDF-SHA256)</b>, KEM ID <code>0x0010</code>, where <code>enc</code> is a 65-byte uncompressed point and the public key is the same size. On the sealing side only the suite constant and the key parser change: <code>KEMId.DHKEM_P256_HKDF_SHA256</code> in pyhpke, <code>hpke.KEM_P256_HKDF_SHA256</code> in CIRCL, <code>kem::DhP256HkdfSha256</code> in rust-hpke.</li>
+  <li><b>Stock libraries still want the private key in-process.</b> To keep it in the KMS, the KMS must perform the single ECDH inside <code>Decap</code>, and your code runs the rest of the DHKEM and the HPKE key schedule around the shared secret it gets back. That is a KEM adapter. <span class="tag exp">Experimental</span> Few libraries offer one, and writing it by hand is exactly the kind of protocol code this chapter tells you not to write.</li>
+</ul>
+
+<p>Without an adapter the realistic options are weaker than "the key never leaves the KMS": the library holds the key in a hardened process, or the key is wrapped under the KMS and unwrapped into memory at start-up. Both can be defended, as long as the CADR claims only what was built. NexaSphere's registry therefore records, per partner, the KEM in use and a written statement of how the carrier holds its private key.</p>
+
+<h3 id="code-oaep" class="toc">Step 3: the RSA-OAEP fallback for the Java batch system</h3>
+
+<p>For Kestrel's older batch system the envelope is classic key transport: a random 256-bit data key, wrapped with RSA-OAEP (SHA-256, MGF1-SHA-256) under Kestrel's RSA-3072 public key, and AES-256-GCM over the manifest. The OAEP label is set to the protocol name, so a wrapped key from another system using the same RSA key will not unwrap here. The code refuses keys under 3,072 bits.</p>
+
+<p class="small"><b>Listing 6.4 · Production-shaped</b> (the Rust decrypt path is not shown, see the advisory note in the Rust tab).</p>
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel">
+<pre><code class="language-python">import os
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+LABEL = b"nexasphere/manifest/v1-oaep"
+OAEP = padding.OAEP(mgf=padding.MGF1(hashes.SHA256()),
+                    algorithm=hashes.SHA256(), label=LABEL)
+
+def seal_oaep(pub: rsa.RSAPublicKey, manifest: bytes, aad: bytes) -&gt; bytes:
+    if pub.key_size &lt; 3072:
+        raise ValueError("partner RSA key below 3072 bits")
+    dek = AESGCM.generate_key(bit_length=256)
+    nonce = os.urandom(12)
+    wrapped = pub.encrypt(dek, OAEP)                 # 384 bytes for RSA-3072
+    return wrapped + nonce + AESGCM(dek).encrypt(nonce, manifest, aad)
+
+class OpenError(Exception):
+    """One error for every failure, so callers cannot become a padding oracle."""
+
+def open_oaep(priv: rsa.RSAPrivateKey, blob: bytes, aad: bytes) -&gt; bytes:
+    k = priv.key_size // 8
+    wrapped, nonce, ct = blob[:k], blob[k:k + 12], blob[k + 12:]
+    try:
+        dek = priv.decrypt(wrapped, OAEP)            # ValueError on OAEP failure
+        return AESGCM(dek).decrypt(nonce, ct, aad)   # InvalidTag on GCM failure
+    except Exception:
+        raise OpenError("manifest could not be opened") from None
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-go">package manifest
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/sha256"
+	"errors"
+)
+
+var oaepLabel = []byte("nexasphere/manifest/v1-oaep")
+
+func SealOAEP(pub *rsa.PublicKey, manifest, aad []byte) ([]byte, error) {
+	if pub.Size() &lt; 384 {
+		return nil, errors.New("partner RSA key below 3072 bits")
+	}
+	dek := make([]byte, 32)
+	if _, err := rand.Read(dek); err != nil {
+		return nil, err
+	}
+	// Go's EncryptOAEP uses the same hash for OAEP and MGF1: SHA-256 here.
+	wrapped, err := rsa.EncryptOAEP(sha256.New(), rand.Reader, pub, dek, oaepLabel)
+	if err != nil {
+		return nil, err
+	}
+	block, err := aes.NewCipher(dek)
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return nil, err
+	}
+	out := append(wrapped, nonce...)
+	return gcm.Seal(out, nonce, manifest, aad), nil
+}
+</code></pre>
+  </div>
+  <div class="tab-panel">
+<pre><code class="language-rust">// Cargo.toml: rsa = "0.9", sha2 = "0.10", aes-gcm = "0.10"
+// NOTE: the pure-Rust `rsa` crate carries advisory RUSTSEC-2023-0071 (Marvin timing
+// side channel on private-key operations). Fine for the public-key side shown here;
+// for decryption in production prefer aws-lc-rs or a KMS/HSM.
+use aes_gcm::{
+    aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+    Aes256Gcm,
+};
+use rsa::{traits::PublicKeyParts, Oaep, RsaPublicKey};
+use sha2::Sha256;
+
+const LABEL: &amp;str = "nexasphere/manifest/v1-oaep";
+
+pub fn seal_oaep(pk: &amp;RsaPublicKey, manifest: &amp;[u8], aad: &amp;[u8])
+    -&gt; Result&lt;Vec&lt;u8&gt;, Box&lt;dyn std::error::Error&gt;&gt; {
+    if pk.size() &lt; 384 {
+        return Err("partner RSA key below 3072 bits".into());
+    }
+    let dek = Aes256Gcm::generate_key(&amp;mut OsRng);
+    let wrapped = pk.encrypt(&amp;mut OsRng, Oaep::new_with_label::&lt;Sha256, _&gt;(LABEL), dek.as_slice())?;
+    let nonce = Aes256Gcm::generate_nonce(&amp;mut OsRng);
+    let ct = Aes256Gcm::new(&amp;dek)
+        .encrypt(&amp;nonce, Payload { msg: manifest, aad })
+        .map_err(|_| "aead seal failed")?;
+    let mut out = wrapped;
+    out.extend_from_slice(nonce.as_slice());
+    out.extend_from_slice(&amp;ct);
+    Ok(out)
+}
+</code></pre>
+  </div>
+</div>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>OAEP parameters must match exactly on both sides: the OAEP hash, the MGF1 hash and the label. Java's <code>"RSA/ECB/OAEPWithSHA-256AndMGF1Padding"</code> transformation string, used without an explicit <code>OAEPParameterSpec</code>, has historically defaulted to SHA-1 for MGF1 in the SunJCE provider, while Go and pyca use SHA-256 for both when told to. The result is a decryption failure that looks like a corrupted file. Always pass an explicit parameter spec in Java. (And yes, the "ECB" in that string is a JCA naming quirk meaning "single block"; it is not ECB mode.)</p>
+</div>
+
+<p><b>Listing 6.5 · Production-shaped.</b> This is the unwrap Kestrel's batch team needs, with every OAEP parameter spelled out so it matches the Go and Python sealers above byte for byte:</p>
+
+<pre><code class="language-java">// Kestrel batch system (Java 8+), method fragment: unwrap the data key from format 0x02
+import javax.crypto.Cipher;
+import javax.crypto.spec.OAEPParameterSpec;
+import javax.crypto.spec.PSource;
+import java.nio.charset.StandardCharsets;
+import java.security.PrivateKey;
+import java.security.spec.MGF1ParameterSpec;
+
+static byte[] unwrapDek(PrivateKey kestrelRsa, byte[] wrapped) throws Exception {
+    OAEPParameterSpec spec = new OAEPParameterSpec(
+        "SHA-256", "MGF1", MGF1ParameterSpec.SHA256,          // MGF1-SHA-256, not the SHA-1 default
+        new PSource.PSpecified("nexasphere/manifest/v1-oaep".getBytes(StandardCharsets.UTF_8)));
+    Cipher c = Cipher.getInstance("RSA/ECB/OAEPPadding");   // "ECB" = single block, see above
+    c.init(Cipher.DECRYPT_MODE, kestrelRsa, spec);
+    return c.doFinal(wrapped);                              // 32-byte AES-256-GCM key
+}
+</code></pre>
+
+<h3 id="format" class="toc">Step 4: a versioned envelope format</h3>
+
+<p>Marcus had been quiet, which usually meant he was reading the code harder than anyone. "Two formats, one SFTP folder. How does Kestrel's side know which one it is holding? Please do not tell me 'by the file extension'."</p>
+
+<p>The answer was a small fixed header, included in the AEAD's associated data so it cannot be edited without detection:</p>
+
+<pre><code class="language-text">offset  size  field
+0       4     magic      "NXM1"
+4       1     format     0x01 = HPKE base, 0x02 = RSA-OAEP + AES-256-GCM
+5       2     kem_id     0x0020 (DHKEM X25519) | 0x0010 (DHKEM P-256) | 0x0000 for OAEP
+7       2     kdf_id     0x0001 (HKDF-SHA256)    | 0x0000
+9       2     aead_id    0x0003 (ChaCha20-Poly1305) | 0x0002 (AES-256-GCM)
+11      16    key_id     SHA-256(DER SubjectPublicKeyInfo of partner public key)[0:16]
+27      ...   body       enc ‖ ct   or   wrapped_dek ‖ nonce ‖ ct
+AAD = header[0:27] ‖ "batch=" ‖ batch_id ‖ ";schema=3"
+</code></pre>
+
+<p>The <code>key_id</code> hashes the DER-encoded SubjectPublicKeyInfo (RFC 5280) of the partner public key, so every language computes the same 16 bytes for RSA, X25519 and P-256 keys. For an X25519 key that encoding is the fixed prefix <code>302a300506032b656e032100</code> followed by the 32 raw bytes, which a Rust program without an SPKI helper can build by hand. The length of <code>enc</code> is not in the header because <code>kem_id</code> implies it: 32 bytes for X25519, 65 for P-256.</p>
+
+<p>The <code>key_id</code> lets Kestrel rotate keys without guessing which private key to try. Putting the header in the AAD means an attacker cannot flip <code>format</code> to steer the recipient into the OAEP path with an HPKE body, or change <code>key_id</code> to trigger confusing errors. In code, this means the 27 header bytes are now prepended to the <code>aad</code> passed to seal and open in Steps 2 and 3, in front of the batch and schema string used there. Chapter 13 and Book 5 grow this little header into a full cryptoagility story, but even here it pays for itself the first time you rotate.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p><span class="tag rec">Author recommendation</span> For encrypting to a public key: HPKE base mode with DHKEM(X25519) or DHKEM(P-256), HKDF-SHA256 and an AEAD, through a maintained library. Put a version and algorithm identifiers in a header and authenticate it. Use RSA-OAEP-SHA-256 with RSA-3072 only where a counterparty cannot do HPKE, and never PKCS#1 v1.5 encryption. Decide where the recipient private key lives before you pick the KEM: X25519 where it sits in a hardened process or an HSM with Curve25519 support, DHKEM(P-256) where it must stay in a cloud KMS. Book 3 covers KMS operation. Verify partner public keys out of band and record who approved them. Treat a registry change as a security event.</p>
+</div>
+
+<h3 id="tests" class="toc">Step 5: tests that prove the right things</h3>
+
+<p>Priya's rule for crypto tests is that round-trip tests prove almost nothing, because a function that returns its input unchanged passes them. Kabir's test file for the manifest sealer ended up with these cases, each one written to fail if a specific mistake crept in:</p>
+
+<ul>
+  <li><b>Round trip</b> with real keys, both formats.</li>
+  <li><b>Ciphertext is not plaintext</b>, and sealing the same manifest twice gives different output (catches a missing ephemeral key or fixed nonce).</li>
+  <li><b>Tamper anywhere fails</b>: flip one bit in the header, in <code>enc</code>, in the ciphertext body, in the tag. Each must raise, never return garbage.</li>
+  <li><b>Wrong context fails</b>: open with a different batch ID, a different <code>info</code>, a different schema number.</li>
+  <li><b>Wrong key fails</b>: a second Kestrel key pair cannot open the file.</li>
+  <li><b>Weak key refused</b>: an RSA-2048 partner key is rejected at seal time with a clear error.</li>
+  <li><b>Known-answer tests</b>: the HPKE library reproduces an RFC 9180 Appendix A test vector for the chosen suite, and one fixed public key has its <code>key_id</code> pinned in the test file so two languages cannot drift apart.</li>
+</ul>
+
+<p>That last one deserves emphasis. Test vectors from the standard are how you prove you are speaking HPKE and not a dialect that only talks to itself. If your Go sender and Kestrel's Java receiver both pass the same RFC vectors, interoperability problems shrink to configuration.</p>
+
+<h2 id="expert">Expert corner: what the simple story leaves out <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>On Thursday Lena booked an hour titled "ways your nice design is still wrong" and brought pastries, which everyone agreed was the correct way to deliver bad news. What follows is roughly her list, tidied up, with Priya's interjections.</p>
+
+<h3 id="hpke-modes" class="toc">HPKE modes and what "base" does not promise</h3>
+
+<p>RFC 9180 defines four modes. <b>Base</b> encrypts to the recipient's public key and nothing more. <b>PSK</b> also mixes in a pre-shared key, so only someone holding that key could have produced the ciphertext. <b>Auth</b> mixes in a Diffie-Hellman with the <i>sender's</i> static private key, so the recipient learns the message came from a holder of that key. <b>AuthPSK</b> combines both. The Kestrel design uses base mode, and that has a consequence Lena wanted everyone to say out loud: <b>anyone who has Kestrel's public key can produce a manifest that Kestrel will decrypt successfully.</b> Successful decryption proves the file was not modified after sealing. It does not prove NexaSphere sealed it.</p>
+
+<p>Auth mode looks like the fix, and in some designs it is. It has two properties worth knowing before you choose it. It does not give <b>non-repudiation</b>: the recipient could have computed the same shared secret, so Kestrel cannot prove to a third party that NexaSphere sent a file. And it is vulnerable to <b>key-compromise impersonation</b>: if Kestrel's private key leaks, an attacker can forge messages <i>to</i> Kestrel that appear to come from NexaSphere. RFC 9180 discusses both. When you need a third party to be able to check origin, or you want origin to survive a recipient compromise, you want a digital signature. That is Chapter 7.</p>
+
+<h3 id="hpke-fs" class="toc">Forward secrecy and replay with a static recipient key</h3>
+
+<p>Look back at Figure 6.5. HPKE uses a fresh ephemeral key on the <i>sender</i> side, but Kestrel's key is long-term. Anyone who records the SFTP drop for a year and then steals Kestrel's private key can decrypt every manifest from that year. This is inherent to "encrypt a file to someone's public key": there is no interactive round trip in which the recipient could contribute an ephemeral share. The mitigations are operational. Where custody allows it, keep the private key in a KMS or HSM so that "steal the key" becomes "abuse the KMS, with audit logs" (the P-256 profile is what makes that possible in a cloud KMS). Rotate the recipient key on a schedule (the <code>key_id</code> header makes that painless) and destroy old private keys once their retention window passes. And keep files short-lived at rest.</p>
+
+<p>HPKE also has no built-in replay protection. An attacker who copies last Tuesday's sealed manifest back into the drop will see it decrypt perfectly. The batch ID in the AAD helps only if the recipient refuses batch IDs it has already processed. Kestrel's ingest service keeps a seven-day table of processed batch IDs; that is application logic, not cryptography, and it has to be written by someone.</p>
+
+<h3 id="invalid-curve" class="toc">Invalid-curve and small-subgroup attacks</h3>
+
+<p>With NIST curves such as P-256, a public key is a point (<i>x</i>, <i>y</i>), and a malicious peer can send a point that is <i>not on the curve</i>. Naive implementations happily compute with it, and the result can leak bits of the victim's private key, one cleverly chosen point at a time, especially when that private key is static and reused. This is the <b>invalid-curve attack</b>, and it has hit real TLS and JWE implementations. The defence is to validate every received point: on the curve, not the point at infinity, in the right subgroup. Mainstream libraries (Go's <code>crypto/ecdh</code>, pyca, ring, aws-lc-rs) do this inside the parsing function, which is another reason never to hand-roll point decoding.</p>
+
+<p>X25519 sidesteps most of this by design. It works only with the <i>u</i>-coordinate, so "not on the curve" lands on the curve's twist, which was chosen to be secure too. Clamping clears the low three bits of the scalar, so small-subgroup components contribute nothing. What remains is the handful of low-order inputs that force an all-zero output, which is why the code above checks for it.</p>
+
+<h3 id="rsa-oracles" class="toc">RSA decryption oracles: a 25-year-old bug class that keeps coming back</h3>
+
+<p>In 1998 Daniel Bleichenbacher showed that if a server tells you, by any means, whether a PKCS#1 v1.5 ciphertext decrypted to correctly formatted padding, you can decrypt any ciphertext with enough adaptive queries (it was nicknamed the "million message attack"). Different error messages, different timing, a different TLS alert: any of these is an oracle. TLS 1.2 stacks were patched with careful countermeasures, and then in 2017 the ROBOT researchers found the same bug live in products from many major vendors. In 2023 Hubert Kario's Marvin attack showed that timing differences in many implementations, including popular libraries, were still enough to rebuild the oracle. The newest library defence is <i>implicit rejection</i>: on bad padding, OpenSSL 3.2 and later (and several other libraries) return a pseudo-random "plaintext" derived from the private key and the ciphertext, so the caller carries on with garbage and fails in the same way as for any other wrong key. It narrows the oracle. It does not make PKCS#1 v1.5 encryption a good choice, so do not use it at all.</p>
+
+<p>OAEP is not immune in principle. James Manger showed in 2001 that an implementation which leaks <i>which</i> OAEP check failed (for instance, the leading zero byte versus the hash comparison) gives a fast oracle too. Good libraries do every OAEP check in constant time and return a single error. Your application must keep that promise: return one generic error, log details only server-side, and do not let decryption failure take a measurably different path. Better still, do not expose RSA decryption to untrusted input at all; this is a large part of why TLS 1.3 removed RSA key transport entirely.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>Why separate keys for encryption and signing?</b> Raw RSA decryption and RSA signing are the same mathematical operation, <i>c</i><sup><i>d</i></sup> mod <i>n</i>. With correct padding the two uses are separated in practice, but reusing one key pair for both means a decryption oracle bug can become a signature-forgery bug, and a key compromised for one purpose is compromised for the other. Key-usage extensions in certificates exist precisely to enforce this separation (Chapter 10). The same advice applies to X25519 and Ed25519: they share a curve family, but use separately generated keys.</p>
+</div>
+
+<h3 id="parameters" class="toc">Parameters, policy and the quantum asterisk</h3>
+
+<ul>
+  <li><b>RSA modulus.</b> NIST SP 800-57 Part 1 Rev. 5 rates RSA-2048 at 112-bit security and RSA-3072 at 128-bit. SP 800-131A Rev. 2 allows 2048-bit keys today. The final NIST IR 8547 (published 27 October 2026) puts dates on every quantum-vulnerable public-key algorithm: deprecated after 2030, disallowed after 2035. As published, that covers RSA, finite-field DH and elliptic-curve DH at every key size, which is broader than the 112-bit tier the 2024 draft singled out. Read the final text for the exact table before quoting a date to an auditor. For new keys with any expected lifetime, 3072 bits is the sensible floor. RSA-4096 buys only a little more strength (about 140-bit by common estimates) for noticeably slower private-key operations.</li>
+  <li><b>Finite-field DH.</b> If you must use it, use the named RFC 7919 groups (ffdhe2048 and up) rather than custom or 1024-bit groups. Logjam (2015) showed that widely shared 512-bit export groups could be precomputed against, and raised serious concern about shared 1024-bit groups.</li>
+  <li><b>The quantum asterisk.</b> Shor's algorithm, on a large fault-tolerant quantum computer, would break RSA, finite-field DH and elliptic-curve DH at every practical key size. Nobody has such a machine today, but sealed manifests sitting in an archive are exactly the "harvest now, decrypt later" target. Hybrid key exchange, X25519 combined with ML-KEM-768 (FIPS 203) as the <code>X25519MLKEM768</code> group, has been deployed in major browsers and TLS stacks since 2024 and is now specified in RFC 10024. For HPKE the equivalent is <span class="tag prop">Proposed</span>: hybrid and ML-KEM KEMs are IETF drafts at time of writing. Go 1.26's <code>crypto/hpke</code> already ships hybrid ML-KEM KEMs, so you can experiment, but treat their identifiers as provisional until the RFC appears. Book 5 covers the migration; here, the lesson is the versioned header, which lets you add a post-quantum KEM without a flag day.</li>
+</ul>
+
+<details class="math"><summary>Optional maths: why RSA decrypts and why ECDH agrees</summary>
+<p><b>RSA.</b> Choose primes <i>p</i>, <i>q</i>; let <i>n</i> = <i>pq</i> and λ(<i>n</i>) = lcm(<i>p</i> − 1, <i>q</i> − 1). Pick <i>e</i> coprime to λ(<i>n</i>) (65537) and <i>d</i> = <i>e</i><sup>−1</sup> mod λ(<i>n</i>). Then <i>ed</i> = 1 + <i>k</i>λ(<i>n</i>) for some integer <i>k</i>, and by Carmichael's theorem <i>m</i><sup>λ(<i>n</i>)</sup> ≡ 1 (mod <i>n</i>) for <i>m</i> coprime to <i>n</i>, so (<i>m</i><sup><i>e</i></sup>)<sup><i>d</i></sup> = <i>m</i> · (<i>m</i><sup>λ(<i>n</i>)</sup>)<sup><i>k</i></sup> ≡ <i>m</i> (mod <i>n</i>); the Chinese Remainder Theorem extends this to every <i>m</i>. Knowing <i>p</i> and <i>q</i> gives λ(<i>n</i>) and therefore <i>d</i>; that is why factoring breaks RSA. Malleability is visible directly: (<i>m</i><sub>1</sub><sup><i>e</i></sup>)(<i>m</i><sub>2</sub><sup><i>e</i></sup>) = (<i>m</i><sub>1</sub><i>m</i><sub>2</sub>)<sup><i>e</i></sup>.</p>
+<p><b>ECDH.</b> Points on an elliptic curve over a finite field form a group under the chord-and-tangent addition law. Scalar multiplication is repeated addition, and it is associative and commutative in the scalars: <i>a</i>(<i>b</i>G) = (<i>ab</i>)G = <i>b</i>(<i>a</i>G). An eavesdropper sees <i>a</i>G and <i>b</i>G; computing <i>ab</i>G from them is the computational Diffie-Hellman problem, believed hard on well-chosen curves where the best generic attack (Pollard's rho) costs about √(group order) steps: roughly 2<sup>126</sup> for Curve25519, whose prime-order subgroup has about 2<sup>252</sup> elements. Appendix B draws the addition law.</p>
+</details>
+
+<h3 id="review" class="toc">What reviewers look for</h3>
+
+<p>Lena ended with the list she runs through when a pull request mentions RSA, ECDH or "public key". It went on a sticky note next to Kabir's nonce reminder.</p>
+
+<ul>
+  <li><code>PKCS1v15()</code>, <code>rsa.EncryptPKCS1v15</code>, <code>RSA/ECB/PKCS1Padding</code> used for encryption: block it.</li>
+  <li>Any RSA operation on data larger than a key, or in a loop over chunks: hybrid encryption is missing.</li>
+  <li>Textbook RSA (<code>pow(m, e, n)</code> in application code): block it, kindly.</li>
+  <li>A DH or ECDH output passed straight to a cipher, a MAC or a comparison: missing KDF.</li>
+  <li>HKDF called with an empty or constant <code>info</code> where context exists: ask for protocol name, version, direction and the public keys.</li>
+  <li>A received public key used without asking "how do we know it is theirs?": unauthenticated exchange.</li>
+  <li>Hand-written point parsing, custom curves or custom DH groups: replace with the library's parser and named groups.</li>
+  <li>Different error messages or HTTP status codes for different decryption failures: oracle risk.</li>
+  <li>One key pair used for both encryption and signatures: split them.</li>
+  <li>No algorithm or version identifier in the stored ciphertext format: future migration pain.</li>
+</ul>
+
+<h2 id="lab">Lab: seal a manifest, then break an unauthenticated exchange</h2>
+
+<p><b>LAB-B1-06 · Build + Attack (local) · Python, Go, Rust.</b> You will build the HPKE manifest sealer and its RSA-OAEP fallback, interoperate across two languages, then reproduce Lena's man-in-the-middle against an unauthenticated X25519 exchange between two local processes, and fix it with key pinning.</p>
+
+<p><b>Setup.</b> Use the practice environment from <a href="appendix-c.html">Appendix C</a>. The companion lab repository is forthcoming; everything here runs from the snippets in this chapter and the single script below. You need a Python 3.12 venv with <code>cryptography</code> and <code>pyhpke</code>, Go 1.24+ with <code>github.com/cloudflare/circl</code>, and Rust stable with <code>hpke</code>, <code>x25519-dalek</code>, <code>rsa</code>, <code>aes-gcm</code>. The attack steps bind to <code>127.0.0.1</code> only, so they need no range; if you prefer isolation, run them in the CryptoRange-lite container.</p>
+
+<div class="callout danger"><span class="ct">Authorized lab use only</span>
+<p>The interception step proxies traffic between two programs you started on your own machine. Do not run interception against systems or networks you do not own or have written permission to test.</p>
+</div>
+
+<ul class="checklist" data-key="b1-ch06-lab">
+  <li><label><input type="checkbox"><span>Generate a "Kestrel" X25519 key pair; print the public key and its <code>key_id</code> (SHA-256 of the DER SubjectPublicKeyInfo, first 16 bytes as hex).</span></label></li>
+  <li><label><input type="checkbox"><span>Implement <code>seal_manifest</code> / <code>open_manifest</code> with HPKE base mode, the <code>NXM1</code> header, and the header in the AAD.</span></label></li>
+  <li><label><input type="checkbox"><span>Seal in Python, open in Go (or Rust). Then the reverse. Both must work with no code changes.</span></label></li>
+  <li><label><input type="checkbox"><span>Verify your HPKE library against one RFC 9180 Appendix A test vector for your suite.</span></label></li>
+  <li><label><input type="checkbox"><span>Write the seven tests from Step 5 (four of them negative); confirm each negative test fails for the right reason.</span></label></li>
+  <li><label><input type="checkbox"><span>Implement the RSA-OAEP fallback (format 0x02) and confirm a 2048-bit key is refused.</span></label></li>
+  <li><label><input type="checkbox"><span>Attack: save the script below as <code>mitm_lab.py</code>. In three terminals run <code>kestrel</code>, then <code>mitm</code>, then <code>hub --via-mitm</code>. Both ends "succeed" while the proxy prints the plaintext.</span></label></li>
+  <li><label><input type="checkbox"><span>Fix: copy the <code>key_id</code> that <code>kestrel</code> printed and rerun the Hub with <code>--pin</code>. Through the proxy it must abort with a clear error; direct to Kestrel it must still work.</span></label></li>
+  <li><label><input type="checkbox"><span>Replay: copy a sealed file and resubmit it; add a processed-batch-ID check (a set of seen IDs is enough) so the second copy is rejected.</span></label></li>
+</ul>
+
+<p><b>Listing 6.6 · Educational, lab only.</b> The whole man-in-the-middle lab in one file. Terminal 1: <code>python mitm_lab.py kestrel</code> (prints its <code>key_id</code>). Terminal 2: <code>python mitm_lab.py mitm</code>. Terminal 3: <code>python mitm_lab.py hub --via-mitm</code>, then again with <code>--pin &lt;key_id&gt;</code>.</p>
+
+<pre><code class="language-python"># mitm_lab.py: raw X25519 between a "Hub" and "Kestrel", with an optional man in the middle.
+# Educational lab code. Binds to 127.0.0.1 only. Needs: pip install cryptography
+import hashlib, os, socket, struct, sys, threading
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
+from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+KESTREL, MITM = ("127.0.0.1", 9601), ("127.0.0.1", 9602)
+SPKI_X25519 = bytes.fromhex("302a300506032b656e032100")   # DER prefix; the 32 raw bytes follow
+
+def raw(pub): return pub.public_bytes(Encoding.Raw, PublicFormat.Raw)
+def key_id(pub32): return hashlib.sha256(SPKI_X25519 + pub32).digest()[:16].hex()
+def send(s, b): s.sendall(struct.pack("&gt;H", len(b)) + b)
+def recv(s):
+    n = struct.unpack("&gt;H", s.recv(2))[0]
+    buf = b""
+    while len(buf) &lt; n: buf += s.recv(n - len(buf))
+    return buf
+def derive(priv, mine, peer, initiator_first):
+    shared = priv.exchange(X25519PublicKey.from_public_bytes(peer))
+    info = b"lab/v1" + (mine + peer if initiator_first else peer + mine)
+    return HKDF(hashes.SHA256(), 32, None, info).derive(shared)
+
+def kestrel():
+    priv = X25519PrivateKey.generate(); pub = raw(priv.public_key())
+    print("kestrel key_id", key_id(pub), flush=True)
+    srv = socket.create_server(KESTREL); srv.listen(1)
+    while True:
+        c, _ = srv.accept()
+        try:
+            peer = recv(c); send(c, pub)
+            k = derive(priv, pub, peer, initiator_first=False)   # peer (the initiator) goes first
+            blob = recv(c)
+            print("kestrel opened:", ChaCha20Poly1305(k).decrypt(blob[:12], blob[12:], b"lab").decode(), flush=True)
+        except (struct.error, OSError):
+            print("kestrel: handshake aborted by peer", flush=True)
+
+def hub(pin=None):
+    priv = X25519PrivateKey.generate(); pub = raw(priv.public_key())
+    target = MITM if "--via-mitm" in sys.argv else KESTREL
+    s = socket.create_connection(target)
+    send(s, pub); peer = recv(s)
+    if pin and key_id(peer) != pin:
+        sys.exit(f"error: peer key {key_id(peer)} does not match pinned {pin}; aborting")
+    k = derive(priv, pub, peer, initiator_first=True)
+    nonce = os.urandom(12)
+    send(s, nonce + ChaCha20Poly1305(k).encrypt(nonce, b"REFUND APPROVED: NX-90417-IN", b"lab"))
+    print("hub sent manifest (it believes it is talking to Kestrel)")
+
+def mitm():
+    a, b = X25519PrivateKey.generate(), X25519PrivateKey.generate()   # one key per side
+    A, B = raw(a.public_key()), raw(b.public_key())
+    srv = socket.create_server(MITM); srv.listen(1)
+    while True:
+        h, _ = srv.accept(); k = socket.create_connection(KESTREL)
+        try:
+            hub_pub = recv(h); send(h, A)                  # answer the Hub with our key
+            send(k, B); kes_pub = recv(k)                  # answer Kestrel with our key
+            k_hub = derive(a, A, hub_pub, initiator_first=False)
+            k_kes = derive(b, B, kes_pub, initiator_first=True)
+            blob = recv(h)
+            plain = ChaCha20Poly1305(k_hub).decrypt(blob[:12], blob[12:], b"lab")
+            print("mitm read:", plain.decode(), flush=True)
+            nonce = os.urandom(12)                         # re-encrypt and forward
+            send(k, nonce + ChaCha20Poly1305(k_kes).encrypt(nonce, plain, b"lab"))
+        except (struct.error, OSError):
+            print("mitm: Hub aborted", flush=True)
+        finally:
+            h.close(); k.close()
+
+if __name__ == "__main__":
+    mode = sys.argv[1]
+    if mode == "kestrel": kestrel()
+    elif mode == "mitm": mitm()
+    elif mode == "hub":
+        pin = sys.argv[sys.argv.index("--pin") + 1] if "--pin" in sys.argv else None
+        hub(pin)
+</code></pre>
+
+<p><b>Expected output</b> (abridged). The first three commands are small wrappers you write around the Step 2 and Step 4 code, so their names and exact numbers will differ; the shape should match.</p>
+<pre><code class="language-text">$ python seal.py --to kestrel.pub --batch B-004471 manifest.csv
+kestrel key_id 9f3c1a7e5b2d4c60a18e7f0b3d9c2e41  suite 0x0020/0x0001/0x0003
+wrote manifest.csv.nxm (header 27 B, enc 32 B, ct 4,193,061 B)
+$ go run ./cmd/open --key kestrel.sk --batch B-004471 manifest.csv.nxm
+ok: 4,193,045 bytes, sha256 matches source
+$ go run ./cmd/open --key kestrel.sk --batch B-004472 manifest.csv.nxm
+error: manifest authentication failed
+$ python mitm_lab.py hub --via-mitm --pin 9f3c1a7e5b2d4c60a18e7f0b3d9c2e41
+error: peer key 6e53101f6f382e10d417bbd74b4d7e01 does not match pinned 9f3c1a7e5b2d4c60a18e7f0b3d9c2e41; aborting
+</code></pre>
+
+<p><b>Stretch goals.</b> Switch the suite to DHKEM(P-256) and AES-128-GCM and measure sealing speed for a 50 MB file in each language. Implement HPKE auth mode and write a paragraph on what it adds and what it does not (non-repudiation, KCI). Try the KMS-shaped variant: a P-256 recipient key, with the ECDH step done by a mock "KMS" function you write, and list which parts of the HPKE schedule you had to reimplement. Run the Kestrel-side Java unwrap from Step 3, with its explicit <code>OAEPParameterSpec</code>, against files from your Go sealer and prove interop.</p>
+
+<div class="cadr">
+  <div class="cadr-head"><span class="id">CADR-B1-06</span><span class="title">Confidentiality for partner manifests at rest and in transit</span><span class="status">Accepted</span></div>
+  <dl>
+    <dt>Owner and dates</dt><dd>Owner: Priya Raman (security architecture), implemented by Kabir Sethi with Tomás Reyes (partner integration). Decided: week 8. Review by: month 6, or when a hybrid ML-KEM HPKE KEM is published as an RFC. Supersedes: none.</dd>
+    <dt>Problem</dt><dd>NexaPartner Hub must deliver shipment manifests containing personal data to carriers (first: Kestrel Freight) through an SFTP drop where files rest up to 24 hours. No shared secret exists, and more carriers will follow.</dd>
+    <dt>Requirements</dt><dd><ul><li>Only the intended carrier can read a manifest, including on its own staging storage.</li><li>Any modification, truncation or relabelling of a file is detected.</li><li>No long-term secret stored on NexaSphere's side; carrier private keys stay with the carrier, and the registry records how each carrier holds its key.</li><li>Support for carriers with legacy stacks; algorithm migration without a flag day.</li></ul></dd>
+    <dt>Threat model</dt><dd>Attacker with read/write access to the SFTP drop or the network path; attacker able to tamper with the partner key registry; insider at a carrier with access to staging storage but not the KMS; future key theft against archived files; future quantum adversary (harvest now, decrypt later).</dd>
+    <dt>Options considered</dt><dd><ul><li>Rely on SFTP/TLS transport only: rejected, files sit in plaintext at rest.</li><li>Pre-shared AES keys per carrier: rejected, distribution and rotation do not scale, NexaSphere holds secrets.</li><li>Chunked RSA encryption: rejected, slow, no whole-file integrity, PKCS#1 v1.5 exposure.</li><li>RSA-OAEP key transport + AES-256-GCM: accepted as fallback.</li><li>HPKE (RFC 9180) base mode: accepted as default.</li></ul></dd>
+    <dt>Security trade-offs</dt><dd>Base mode gives no sender authentication: anyone with the carrier's public key can produce a valid file (addressed in CADR-B1-07: the Hub signs a statement over each manifest with its own Ed25519 key and seals the manifest and signed statement together with HPKE; see Chapter 7, "Partner manifests and documents: sign a statement"). No forward secrecy against later theft of the carrier's static key; mitigated by scheduled rotation, short retention and, where the carrier can use it, KMS custody. KMS custody needs the P-256 suite (cloud KMS ECDH does not cover X25519) plus a KEM adapter, so for X25519 carriers the claim is process-level protection only. No built-in replay protection; recipient tracks processed batch IDs. No post-quantum protection: DHKEM(X25519) and RSA fall to a future cryptographically relevant quantum computer; harvest-now-decrypt-later risk accepted for manifests, whose personal data is deleted by both parties within 90 days; the authenticated suite IDs in the <code>NXM1</code> header allow adding a hybrid ML-KEM HPKE KEM without a flag day (Book 5).</dd>
+    <dt>Chosen architecture</dt><dd>Format 0x01: HPKE base, DHKEM(X25519, HKDF-SHA256) by default or DHKEM(P-256, HKDF-SHA256) for carriers that keep the key in a cloud KMS, HKDF-SHA256, ChaCha20-Poly1305, info <code>nexasphere/manifest/v1</code>. Format 0x02: RSA-3072 OAEP-SHA-256/MGF1-SHA-256 with label, AES-256-GCM. Common <code>NXM1</code> header with suite IDs and key ID (SHA-256 of the DER SubjectPublicKeyInfo, truncated to 16 bytes), authenticated as AAD together with batch ID and schema version.</dd>
+    <dt>Implementation approach</dt><dd>Sealing in <code>partner-integration-svc</code> via maintained HPKE and RSA libraries; partner public keys in a registry table changed only via reviewed PRs, with fingerprint confirmed on a recorded call; per-partner profile selects the format; refuse RSA keys under 3072 bits.</dd>
+    <dt>Validation criteria</dt><dd>RFC 9180 test vectors and a pinned <code>key_id</code> known answer pass in CI; cross-language interop test (Go ↔ Python ↔ Java) passes; negative tests for tamper, wrong context, wrong key and weak key pass; Lena's CryptoRange MITM and key-substitution scenarios fail closed.</dd>
+    <dt>Status &amp; lifecycle</dt><dd>Accepted · <span class="tag est">Established practice</span> for HPKE and OAEP; <span class="tag prop">Proposed</span> for hybrid post-quantum HPKE · <span class="lc transmission">Transmission</span> <span class="lc sharing">Sharing</span> <span class="lc storage">Storage</span> <span class="lc migration">Migration</span> · review when hybrid post-quantum HPKE KEMs are standardized.</dd>
+  </dl>
+</div>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Diffie-Hellman lets two parties grow the same secret in public; what crosses the wire is useless to a passive listener.</li>
+  <li>Unauthenticated key exchange gives you a secret shared with <i>someone</i>. Every real protocol binds the exchange to an identity: certificates, pinned keys, signatures.</li>
+  <li>Never use a raw DH output as a key. Run it through HKDF with an <code>info</code> string naming the protocol, version, direction and both public keys.</li>
+  <li>Public-key operations carry a few hundred bytes. Encrypt data with AEAD under a fresh key and use public-key crypto only to deliver that key.</li>
+  <li>For encrypting to a public key today, use HPKE (RFC 9180) through a maintained library. Use RSA-OAEP with SHA-256 and 3072-bit keys only for legacy interop; never PKCS#1 v1.5 encryption or textbook RSA.</li>
+  <li>Ephemeral exchanges give forward secrecy; encrypting a file to a static recipient key cannot, so protect and rotate that key. A cloud KMS can hold it only as a NIST-curve key (use DHKEM P-256); X25519 keys cannot live there.</li>
+  <li>Successful decryption with base-mode HPKE proves the file is intact, not who sent it.</li>
+  <li>Put algorithm identifiers and a key ID in an authenticated header, so rotation and algorithm migration need no flag day.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="b">
+    <p class="q">Marcus records every byte of a correct, unauthenticated X25519 exchange between the Hub and Kestrel but never modifies anything. What can he learn about the shared secret?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Everything: both public keys crossed the network in the clear, so the secret follows.</button>
+      <button class="opt" data-opt="b">Nothing useful without solving the elliptic-curve discrete logarithm problem.</button>
+      <button class="opt" data-opt="c">Half of it, since each side's contribution is visible in its public key.</button>
+      <button class="opt" data-opt="d">All of it, once he knows the base point G, which is published anyway.</button>
+    </div>
+    <p class="explain">Passive eavesdropping is exactly what Diffie-Hellman defeats. G is public by design. The danger is an <i>active</i> attacker who substitutes keys, which is a separate problem solved by authentication.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">Why should a 32-byte X25519 output not be used directly as an AES-256 key?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">It is too short: AES-256 wants a key longer than the 32 bytes that X25519 returns.</button>
+      <button class="opt" data-opt="b">AES rejects any key that was produced by an elliptic-curve operation, whatever its length.</button>
+      <button class="opt" data-opt="c">The value changes each time the same two parties repeat the exchange.</button>
+      <button class="opt" data-opt="d">It is structured, not uniform, and unbound to context; HKDF fixes both.</button>
+    </div>
+    <p class="explain">The output is a structured curve coordinate, and AES-256 takes exactly 32 bytes, so length is not the issue. HKDF-Extract makes the value uniform; HKDF-Expand with a meaningful <code>info</code> binds it to the protocol, version, direction and public keys, and can derive several independent keys.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">A pull request encrypts a 2 MB PDF by splitting it into 190-byte pieces and calling RSA-OAEP on each. What is the most serious problem?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Pieces stand alone, so they can be dropped, reordered or replayed without detection.</button>
+      <button class="opt" data-opt="b">OAEP has been deprecated by NIST, so every chunk would need a different padding scheme.</button>
+      <button class="opt" data-opt="c">190 bytes is the wrong chunk size for RSA-2048 with SHA-256 and OAEP.</button>
+      <button class="opt" data-opt="d">The ciphertext will be slightly larger than the PDF, which wastes storage.</button>
+    </div>
+    <p class="explain">OAEP is fine and 190 bytes is the correct maximum for RSA-2048 with SHA-256. The design flaw is the missing whole-message integrity, exactly like ECB; being far slower and about twice the size are secondary. Use HPKE, or an OAEP-wrapped key plus AEAD.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">Kestrel decrypts a base-mode HPKE manifest successfully. What does that prove?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">NexaSphere sent it, since only the Hub has the key needed to produce a ciphertext for Kestrel.</button>
+      <button class="opt" data-opt="b">NexaSphere can never later deny having sent the file to Kestrel.</button>
+      <button class="opt" data-opt="c">Only that the bytes are intact and were sealed to Kestrel's key, not by whom.</button>
+      <button class="opt" data-opt="d">This exact file has not been delivered to Kestrel at any earlier time.</button>
+    </div>
+    <p class="explain">Anyone with Kestrel's public key can seal a valid file. Replay protection is application logic. Sender authentication needs auth mode or, for third-party verifiability, a signature (Chapter 7).</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">Which change most limits what a later theft of Kestrel's static HPKE private key exposes?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Switching the AEAD from ChaCha20-Poly1305 to AES-256-GCM across every sender.</button>
+      <button class="opt" data-opt="b">Replacing the X25519 recipient key with an RSA-4096 key of the same lifetime.</button>
+      <button class="opt" data-opt="c">Adding the batch ID and schema number to the AAD of every sealed manifest.</button>
+      <button class="opt" data-opt="d">Rotating the recipient key on a schedule and destroying retired private keys.</button>
+    </div>
+    <p class="explain">Non-interactive encryption to a static key cannot be fully forward secret. Shortening the life of each private key limits how much archived data one theft exposes. KMS custody limits who can use the key, not how much archive a stolen key opens.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">Your service returns HTTP 400 "bad padding" for some RSA decryption failures and HTTP 422 "bad data" for others. Why does Lena care?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">Different failures can form a padding oracle that decrypts by adaptive queries.</button>
+      <button class="opt" data-opt="b">Status codes for crypto failures should always be 500, whatever the underlying cause is.</button>
+      <button class="opt" data-opt="c">The two codes together reveal which RSA modulus size the service uses.</button>
+      <button class="opt" data-opt="d">Two different codes break interoperability with HPKE-based partners.</button>
+    </div>
+    <p class="explain">Any observable difference, including messages, codes and timing, can be an oracle (Bleichenbacher for PKCS#1 v1.5, Manger for OAEP). Return one generic error and keep details in server-side logs.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">Kestrel's policy says the recipient private key must never leave AWS KMS. Which HPKE KEM fits?</p>
+    <div class="opts">
+      <button class="opt" data-opt="a">DHKEM(X25519, HKDF-SHA256), because it is the default suite in RFC 9180.</button>
+      <button class="opt" data-opt="b">RSA with PKCS#1 v1.5 padding, because a KMS only handles RSA decryption.</button>
+      <button class="opt" data-opt="c">DHKEM(P-256, HKDF-SHA256): KMS ECDH covers NIST curves, not Curve25519.</button>
+      <button class="opt" data-opt="d">Any KEM at all, since the KMS performs the whole HPKE operation inside.</button>
+    </div>
+    <p class="explain">Cloud KMS ECDH supports NIST curves, so P-256 (ID 0x0010) is the fit. The KMS performs only the DH; the rest of Decap and the key schedule run in your code, which needs a KEM adapter. PKCS#1 v1.5 is never the answer.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front">Key agreement</div><div class="back"><span>Both parties contribute to and compute the same secret (Diffie-Hellman, ECDH, X25519); the secret itself never crosses the wire.</span></div></div>
+  <div class="flashcard"><div class="front">Key transport</div><div class="back"><span>One party picks a random key and encrypts it to the other's public key (RSA-OAEP).</span></div></div>
+  <div class="flashcard"><div class="front">KEM</div><div class="back"><span>Key encapsulation mechanism: Encap(pk) → (shared secret, enc); Decap(sk, enc) → shared secret. DHKEM and ML-KEM are examples.</span></div></div>
+  <div class="flashcard"><div class="front">HPKE</div><div class="back"><span>RFC 9180: KEM + HKDF key schedule + AEAD, with modes base, psk, auth, auth_psk. Used by ECH, MLS and Oblivious HTTP.</span></div></div>
+  <div class="flashcard"><div class="front">Forward secrecy</div><div class="back"><span>Past sessions stay confidential after a long-term key is stolen, because session keys came from ephemeral exchanges that were deleted.</span></div></div>
+  <div class="flashcard"><div class="front">OAEP capacity</div><div class="back"><span>k − 2h − 2 bytes: 190 B for RSA-2048/SHA-256, 318 B for RSA-3072/SHA-256. Enough for a key, never for a file.</span></div></div>
+  <div class="flashcard"><div class="front">Clamping (X25519)</div><div class="back"><span>Fixing certain bits of the private scalar (low three cleared, top bit cleared, next set) so small-subgroup tricks cannot leak key bits.</span></div></div>
+  <div class="flashcard"><div class="front">KMS custody for HPKE</div><div class="back"><span>Cloud KMS ECDH covers NIST curves only: use DHKEM(P-256), ID 0x0010. X25519 keys cannot be held there.</span></div></div>
+  <div class="flashcard"><div class="front">Invalid-curve attack</div><div class="back"><span>Sending a point not on the curve to a victim who does not validate it, leaking bits of a static private key. Defence: library point validation.</span></div></div>
+</div>
+
+<div class="scene" data-place="NexaSphere HQ, Bengaluru · Week 8, Friday 17:52">
+  <p>The first production manifest went to Kestrel's drop at 16:30 on Monday, exactly when Tomás had promised. By 16:41 their ingest service had opened it, checked the batch ID and posted a green tick in the shared integration channel, along with a thumbs-up from their security lead that Tomás screenshotted and sent to his mother. By Friday the Hub had sent four days of manifests without a single failure. Kabir merged the CADR, updated the partner registry runbook and, for the first time since he joined, considered leaving before seven.</p>
+  <p>At 17:52 Lena rolled her chair into the gap between Kabir's and Priya's desks and turned her laptop around. On screen was the CryptoRange replica of Kestrel's ingest service, running with a lab key pair, and in its log a single line:</p>
+  <p><code>17:49:03 INFO ingest ok batch=B-004502 type=refund_notice body="REFUND APPROVED: order NX-90417-IN, ₹48,500, pay to account ending 7712"</code></p>
+  <p>"I did not break your encryption," Lena said, cheerfully. "It is lovely. I used it. The replica's public key is in the staging partner registry, which twenty people can read, so I sealed a refund notice to it myself. It decrypted perfectly. Then, with their security lead's sign-off, I dropped a copy sealed to the real public key into Kestrel's staging ingest, and it opened perfectly on their side too. They cannot tell my file from yours."</p>
+</div>
+
+<h3 id="root-cause" class="toc">Root cause, and the next design step</h3>
+
+<figure class="fig art" id="fig-6-9">
+  <svg viewBox="0 0 900 340" role="img" aria-labelledby="t69"><title id="t69">Two identical locked boxes, one genuine and one forged</title>
+    <rect x="0" y="0" width="900" height="340" class="i-paper"/>
+    <rect x="80" y="110" width="220" height="140" rx="12" class="i-mint"/><rect x="80" y="110" width="220" height="140" rx="12" class="i-line"/>
+    <rect x="160" y="85" width="60" height="48" rx="8" class="i-sun"/><rect x="160" y="85" width="60" height="48" rx="8" class="i-line"/>
+    <path d="M172 85 v-14 a18 18 0 0 1 36 0 v14" class="i-line"/>
+    <text x="190" y="190" text-anchor="middle" class="i-text">manifest</text>
+    <text x="190" y="210" text-anchor="middle" class="i-text sm">from NexaSphere</text>
+    <rect x="600" y="110" width="220" height="140" rx="12" class="i-mint"/><rect x="600" y="110" width="220" height="140" rx="12" class="i-line"/>
+    <rect x="680" y="85" width="60" height="48" rx="8" class="i-sun"/><rect x="680" y="85" width="60" height="48" rx="8" class="i-line"/>
+    <path d="M692 85 v-14 a18 18 0 0 1 36 0 v14" class="i-line"/>
+    <text x="710" y="190" text-anchor="middle" class="i-text">"refund approved"</text>
+    <text x="710" y="210" text-anchor="middle" class="i-text sm">from… anyone</text>
+    <circle cx="450" cy="170" r="46" class="i-rose"/><circle cx="450" cy="170" r="46" class="i-line"/>
+    <text x="450" y="166" text-anchor="middle" class="i-text lg">?</text>
+    <text x="450" y="186" text-anchor="middle" class="i-text sm">which is real</text>
+    <text x="190" y="290" text-anchor="middle" class="i-text sm">same padlock, opens fine</text>
+    <text x="710" y="290" text-anchor="middle" class="i-text sm">same padlock, opens fine</text>
+    <text x="450" y="320" text-anchor="middle" class="i-text">a lock says who can open it, never who closed it</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 6.9</span> The gap Lena found. Public-key encryption makes both boxes equally valid, because anyone can obtain the open padlock. Telling them apart needs a seal only the sender can make.</figcaption>
+</figure>
+<p class="fig-discussion">This is the padlock picture from Figure 6.2 with its quiet caveat made loud. The root cause is a requirement nobody wrote down: clause 7.2 asked who can read the file, and no one asked who is allowed to write it. Confidentiality answers "who can read this?" Authenticity answers "who made this?" HPKE base mode answers only the first. The design step that follows is an origin signature, and Chapter 7 builds it.</p>
+
+<div class="dialogue">
+  <div class="line"><div class="who kabir">KS</div><div class="say"><b class="name">Kabir</b>But it says right there in the CADR: "no sender authentication, addressed in CADR-B1-07". We just have not done signatures yet.</div></div>
+  <div class="line"><div class="who priya">PR</div><div class="say"><b class="name">Priya</b>(putting on her coat, then taking it off again) It does say that. You wrote the hole down before anyone fell in it. Go home and think about why people used wax seals when they already had locked chests.</div></div>
+</div>
+
+<p>Kabir peeled the sticky note off the printout, <i>nonce = fresh, every time</i>, and stuck a second one beneath it. He copied the batch ID from Lena's log line, and under it, because he could not think of anything better, one question: <i>who sealed this?</i></p>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>W. Diffie and M. Hellman, "New Directions in Cryptography", <i>IEEE Transactions on Information Theory</i>, 1976.</li>
+  <li>R. Rivest, A. Shamir and L. Adleman, "A Method for Obtaining Digital Signatures and Public-Key Cryptosystems", <i>Communications of the ACM</i>, 1978.</li>
+  <li>RFC 7748, <i>Elliptic Curves for Security</i> (X25519, X448), 2016. D. J. Bernstein, "Curve25519: new Diffie-Hellman speed records", PKC 2006.</li>
+  <li>RFC 5869, <i>HMAC-based Extract-and-Expand Key Derivation Function (HKDF)</i>, 2010.</li>
+  <li>RFC 9180, <i>Hybrid Public Key Encryption</i>, 2022 (modes, key schedule, security considerations, Appendix A test vectors).</li>
+  <li>RFC 8017, <i>PKCS #1: RSA Cryptography Specifications Version 2.2</i> (RSAES-OAEP, RSASSA-PSS), 2016.</li>
+  <li>RFC 8446, <i>The Transport Layer Security (TLS) Protocol Version 1.3</i>, section 7.4.2 (ECDHE shared secret checks), 2018.</li>
+  <li>RFC 5280, <i>Internet X.509 Public Key Infrastructure Certificate and CRL Profile</i> (SubjectPublicKeyInfo), 2008.</li>
+  <li>RFC 7919, <i>Negotiated Finite Field Diffie-Hellman Ephemeral Parameters for TLS</i>, 2016.</li>
+  <li>RFC 9420, <i>The Messaging Layer Security (MLS) Protocol</i>, 2023; RFC 9458, <i>Oblivious HTTP</i>, 2024.</li>
+  <li>NIST SP 800-56A Rev. 3 (pair-wise key establishment using discrete logarithm cryptography), SP 800-56B Rev. 2 (using integer factorization), SP 800-56C Rev. 2 (key derivation methods).</li>
+  <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management</i>; SP 800-131A Rev. 2, <i>Transitioning the Use of Cryptographic Algorithms and Key Lengths</i>; NIST IR 8547, <i>Transition to Post-Quantum Cryptography Standards</i>, final, 27 October 2026.</li>
+  <li>NIST SP 800-227, <i>Recommendations for Key-Encapsulation Mechanisms</i>, 2025.</li>
+  <li>FIPS 203, <i>Module-Lattice-Based Key-Encapsulation Mechanism Standard</i>, August 2024; RFC 10024 (the X25519MLKEM768 hybrid group for TLS), 2026; draft-ietf-hpke-pq (hybrid and ML-KEM KEMs for HPKE), work in progress at time of writing.</li>
+  <li>D. Bleichenbacher, "Chosen Ciphertext Attacks Against Protocols Based on the RSA Encryption Standard PKCS #1", CRYPTO 1998. J. Manger, "A Chosen Ciphertext Attack on RSA OAEP as Standardized in PKCS #1 v2.0", CRYPTO 2001.</li>
+  <li>H. Böck, J. Somorovsky and C. Young, "Return Of Bleichenbacher's Oracle Threat (ROBOT)", USENIX Security 2018 (disclosed 2017). H. Kario, "Everlasting ROBOT: the Marvin Attack", ESORICS 2023.</li>
+  <li>D. Adrian et al., "Imperfect Forward Secrecy: How Diffie-Hellman Fails in Practice" (Logjam), ACM CCS 2015.</li>
+  <li>RustSec advisory RUSTSEC-2023-0071, <code>rsa</code> crate, Marvin attack timing side channel.</li>
+  <li>AWS KMS Developer Guide, <i>DeriveSharedSecret</i> (supported key agreement key specs); Bouncy Castle release notes (HPKE in the lightweight API).</li>
+  <li>OWASP Cryptographic Storage Cheat Sheet; pyca/cryptography, Go <code>crypto/ecdh</code> and <code>crypto/hkdf</code>, Cloudflare CIRCL <code>hpke</code>, and rust-hpke documentation.</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="ch05.html"><small>← Previous</small>Chapter 5 · Symmetric Encryption and AEAD</a>
+  <a href="ch07.html" class="next"><small>Next →</small>Chapter 7 · Digital Signatures</a>
+</div>
+
+    <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+<script>
+/* Fig 6.3: "attacker" and "fix" are alternatives, not independent layers */
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll(".layer-toggles[data-exclusive]").forEach(function (g) {
+    var names = g.getAttribute("data-exclusive").split(/\s+/);
+    var btns = Array.prototype.slice.call(g.querySelectorAll("button[data-layer]"))
+      .filter(function (b) { return names.indexOf(b.getAttribute("data-layer")) >= 0; });
+    btns.forEach(function (b) {
+      b.addEventListener("click", function () {
+        if (!b.classList.contains("on")) return;
+        btns.forEach(function (o) { if (o !== b && o.classList.contains("on")) o.click(); });
+      });
+    });
+  });
+});
+</script>
+<script>
+/* Chapter 6 toy Diffie-Hellman widget (teaching sizes only) */
+(function () {
+  "use strict";
+  var w = document.getElementById("dh-toy");
+  if (!w || typeof BigInt === "undefined") return;
+  var sel = w.querySelector(".dh-p"), ra = w.querySelector(".dh-a"), rb = w.querySelector(".dh-b");
+  var oa = w.querySelector(".dh-oa"), ob = w.querySelector(".dh-ob"), out = w.querySelector(".dh-out");
+  function modpow(b, e, m) {
+    var r = BigInt(1); b = b % m;
+    while (e > BigInt(0)) { if (e % BigInt(2) === BigInt(1)) r = (r * b) % m; e = e / BigInt(2); b = (b * b) % m; }
+    return r;
+  }
+  function run() {
+    var parts = sel.value.split(":"), p = BigInt(parts[0]), g = BigInt(parts[1]);
+    var max = p > BigInt(1000) ? 1000000 : 21;
+    if (+ra.max !== max) { ra.max = max; rb.max = max; }
+    var a = BigInt(ra.value), b = BigInt(rb.value);
+    oa.textContent = ra.value; ob.textContent = rb.value;
+    var A = modpow(g, a, p), B = modpow(g, b, p);
+    var sK = modpow(B, a, p), sT = modpow(A, b, p);
+    out.textContent =
+      "PUBLIC (everyone, Marcus too):  p = " + p + "   g = " + g + "   A = " + A + "   B = " + B + "\n" +
+      "Kabir computes  B^a mod p = " + sK + "\n" +
+      "Tomás computes  A^b mod p = " + sT + "\n" +
+      (sK === sT ? "Match: shared secret = " + sK + " (never sent)" : "Mismatch (should not happen)");
+  }
+  [sel, ra, rb].forEach(function (el) { el.addEventListener("input", run); el.addEventListener("change", run); });
+  run();
+})();
+</script>
+</body>
+</html>

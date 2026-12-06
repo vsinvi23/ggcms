@@ -1,0 +1,69 @@
+
+TLS 1.3 Deep Technical Guide
+Audience: Security Engineers, Cryptography Developers, and Senior Software Engineers
+Scope: Wire format, handshake internals, cryptographic key schedule, HKDF derivation, and engineering explanations used in advanced security teams.
+1. Introduction to TLS 1.3
+Transport Layer Security (TLS) secures communication across the internet. TLS 1.3 simplifies the protocol,removes legacy cryptography, and enforces forward secrecy.
+Key improvements include:- Reduced handshake latency (1 RTT)- Mandatory forward secrecy- Encrypted handshake messages- Simplified cipher suites- Removal of insecure algorithms such as RC4 and static RSA key exchange
+2. TLS Protocol Architecture
+TLS sits between the application protocol and TCP.
+Application Layer (HTTP, gRPC, SMTP)TLS Handshake LayerTLS Record LayerTransport Layer (TCP)
+The Record Layer provides encryption and authentication.The Handshake Layer negotiates keys and authenticates peers.
+3. TLS Record Layer Wire Format
+TLS Record Structure:
+struct {    ContentType type;    ProtocolVersion legacy_record_version;    uint16 length;    opaque fragment[length];} TLSPlaintext;
+Content types include Handshake, ApplicationData, and Alert.
+4. TLS Handshake Overview
+Client                        Server
+ClientHello  ------------->                             ServerHello                             EncryptedExtensions                             Certificate                             CertificateVerify                             Finished            <-------------
+Finished   ------------->
+Application Data <=======>
+After ServerHello the handshake messages are encrypted.
+5. ClientHello Structure
+ClientHello advertises client capabilities.
+struct {    ProtocolVersion legacy_version = 0x0303;    Random random;    opaque legacy_session_id<0..32>;    CipherSuite cipher_suites<2..2^16-2>;    opaque legacy_compression_methods<1..2^8-1>;    Extension extensions<8..2^16-1>;} ClientHello;
+Important extensions:supported_versionssupported_groupskey_sharesignature_algorithmsserver_name (SNI)
+6. ServerHello Structure
+ServerHello selects the cipher suite and group.
+struct {   ProtocolVersion legacy_version = 0x0303;   Random random;   opaque legacy_session_id_echo<0..32>;   CipherSuite cipher_suite;   uint8 legacy_compression_method = 0;   Extension extensions<6..2^16-1>;} ServerHello;
+7. ECDHE Key Exchange
+TLS 1.3 requires ephemeral Diffie-Hellman.
+Example groups:X25519secp256r1
+shared_secret = ECDHE(client_private_key, server_public_key)
+8. TLS 1.3 Key Schedule
+TLS 1.3 uses HKDF.
+Key hierarchy:
+Early SecretHandshake SecretMaster Secret
+9. Step-by-Step HKDF Derivation
+HKDF consists of:
+Extract:PRK = HMAC(salt, input_key_material)
+Expand:OKM = HMAC(PRK, info || counter)
+TLS 1.3 derivation:
+early_secret = HKDF-Extract(0, PSK)handshake_secret = HKDF-Extract(early_secret, shared_secret)master_secret = HKDF-Extract(handshake_secret, 0)
+10. Handshake Traffic Keys
+client_handshake_traffic_secret =HKDF-Expand(handshake_secret, transcript_hash)
+server_handshake_traffic_secret =HKDF-Expand(handshake_secret, transcript_hash)
+11. Certificate Authentication
+The server sends an X.509 certificate chain.The client validates it against trusted certificate authorities.
+12. CertificateVerify
+Server signs the handshake transcript.
+signature =Sign(private_key, transcript_hash)
+13. Finished Message
+Finished verifies handshake integrity.
+verify_data =HMAC(finished_key, transcript_hash)
+14. Application Data Encryption
+TLS 1.3 uses AEAD encryption.
+Examples:AES_128_GCM_SHA256AES_256_GCM_SHA384CHACHA20_POLY1305_SHA256
+15. TLS 1.3 vs TLS 1.2
+TLS 1.3 removes weak cryptography and simplifies the protocol.Forward secrecy is mandatory and handshake latency is reduced.
+16. 0‑RTT Early Data
+0-RTT allows clients to send data during handshake using PSK.However, replay protection is required.
+17. Packet Capture Walkthrough
+Using Wireshark filter: tls.handshake
+Observe ClientHello, ServerHello, Certificate, and Finished messages.
+18. Security Improvements
+TLS 1.3 mitigates attacks including BEAST, POODLE, and downgrade attacks.
+19. Engineering Insights
+Performance considerations include session resumption,hardware acceleration, and TLS termination at load balancers.
+20. Summary
+TLS 1.3 provides stronger security, simplified negotiation,and improved performance compared to earlier versions.

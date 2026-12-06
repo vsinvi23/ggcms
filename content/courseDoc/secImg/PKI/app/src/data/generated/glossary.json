@@ -1,0 +1,2258 @@
+[
+  {
+    "term": "Symmetric Cryptography",
+    "slug": "symmetric-cryptography",
+    "plainEnglish": "In Plain English: Symmetric crypto is like a single house key you and a friend both need a",
+    "expertExcerpt": "known mailbox slot, vouched for by someone everyone trusts. Symmetric cryptography (AES, ChaCha20) uses one key for both encryption and decryption. It is fast, well understood, and — this is the part worth stating precisely in an interview — not broken in any way . AES 256 is not the weak link in any modern breach. The problem was never the math; it was distribution, exactly as Chapter 1 argued: both parties must alr",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-1-symmetric-vs-asymmetric-why-pki-specifically-needs-asymmetric"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "2-symmetric-cryptography"
+      }
+    ]
+  },
+  {
+    "term": "Asymmetric Cryptography",
+    "slug": "asymmetric-cryptography",
+    "plainEnglish": "In Plain English: A symmetric secret is like one physical key that both opens and locks a",
+    "expertExcerpt": "hat is. That residual gap is exactly what a PKI closes. So: asymmetric cryptography removes the shared secret bootstrap problem but introduces a new, smaller, more tractable problem — public key authenticity — and PKI is the answer to that smaller problem. This is the single most important reframe for an interview: PKI doesn't exist because \"asymmetric crypto is better.\" PKI exists because asymmetric crypto shifted t",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-4-symmetric-vs-asymmetric-trust"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-1-symmetric-vs-asymmetric-why-pki-specifically-needs-asymmetric"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-14-pki-operations",
+        "sectionId": "14-4-resilience-incident-response-dr-key-escrow-backup-recovery"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-6-passkeys-webauthn-and-pki-related-not-replacing"
+      }
+    ]
+  },
+  {
+    "term": "AES",
+    "slug": "aes",
+    "plainEnglish": "In Plain English: Symmetric crypto is like a single house key you and a friend both need a",
+    "expertExcerpt": "hed for by someone everyone trusts. Symmetric cryptography (AES, ChaCha20) uses one key for both encryption and decryption. It is fast, well understood, and — this is the part worth stating precisely in an interview — not broken in any way . AES 256 is not the weak link in any modern breach. The problem was never the math; it was distribution, exactly as Chapter 1 argued: both parties must already possess the same ke",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-1-symmetric-vs-asymmetric-why-pki-specifically-needs-asymmetric"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-11-hsm",
+        "sectionId": "11-1-what-an-hsm-is-and-why-a-file-on-disk-isn-t-enough"
+      },
+      {
+        "chapterId": "pki-14-pki-operations",
+        "sectionId": "14-5-compliance-mapping-regulatory-frameworks-to-pki-controls"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "2-symmetric-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "4-hybrid-encryption-kem-dem-envelope"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "8-aead-modes-deep-dive"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "11-post-quantum-cryptography"
+      }
+    ]
+  },
+  {
+    "term": "ChaCha20",
+    "slug": "chacha20",
+    "plainEnglish": "In Plain English: Symmetric crypto is like a single house key you and a friend both need a",
+    "expertExcerpt": "or by someone everyone trusts. Symmetric cryptography (AES, ChaCha20) uses one key for both encryption and decryption. It is fast, well understood, and — this is the part worth stating precisely in an interview — not broken in any way . AES 256 is not the weak link in any modern breach. The problem was never the math; it was distribution, exactly as Chapter 1 argued: both parties must already possess the same key, an",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-1-symmetric-vs-asymmetric-why-pki-specifically-needs-asymmetric"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "2-symmetric-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "4-hybrid-encryption-kem-dem-envelope"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "8-aead-modes-deep-dive"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "20-key-takeaways"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "2-symmetric-ciphers-and-aead"
+      }
+    ]
+  },
+  {
+    "term": "RSA",
+    "slug": "rsa",
+    "plainEnglish": "In Plain English: Nobody sat down in 1976 and designed the entire modern passport and border",
+    "expertExcerpt": "h no answer yet to \"whose public key is this.\" 2. 1977–78 — RSA provides a practical asymmetric encryption/signature scheme. 3. Early 1980s — Kohnfelder's MIT thesis first proposes using a trusted authority to sign a binding between an identity and a public key — the conceptual birth of the certificate. 4. 1988 — X.509 standardized as part of the X.500 directory effort, defining the certificate format still in use (e",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-1-symmetric-vs-asymmetric-why-pki-specifically-needs-asymmetric"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-2-rsa-intuition-key-sizes-and-weaknesses"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-3-ecc-ecdsa-ecdh-same-guarantees-smaller-keys"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-4-hashing-collision-vs-preimage-resistance-and-why-sha-1-is-dead-for-certifica"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-5-digital-signatures-mapped-onto-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-6-key-exchange-and-forward-secrecy"
+      }
+    ]
+  },
+  {
+    "term": "ECC",
+    "slug": "ecc",
+    "plainEnglish": "In Plain English: Symmetric crypto is like a single house key you and a friend both need a",
+    "expertExcerpt": "annel that doesn't yet exist. Asymmetric cryptography (RSA, ECC) uses a mathematically related key pair : a private key that never leaves its owner, and a public key that can be broadcast openly. The relationship between the two is built on a trapdoor function — a problem that's computationally easy in one direction and effectively impossible in the other, unless you hold a specific secret (the private key): RSA's tr",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-1-symmetric-vs-asymmetric-why-pki-specifically-needs-asymmetric"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-3-ecc-ecdsa-ecdh-same-guarantees-smaller-keys"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-8-post-quantum-cryptography-and-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-9-common-pitfalls"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-1-the-quantum-threat-why-it-matters-before-q-day-arrives"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "11-post-quantum-cryptography"
+      }
+    ]
+  },
+  {
+    "term": "ECDSA",
+    "slug": "ecdsa",
+    "plainEnglish": "In Plain English: Picture a ball bouncing around a pinball machine shaped like a curve,",
+    "expertExcerpt": "2.3 ECC / ECDSA / ECDH — Same Guarantees, Smaller Keys In Plain English: Picture a ball bouncing around a pinball machine shaped like a curve, where each bounce follows a fixed rule. If someone tells you \"it started here and bounced 10,000 times,\" retracing every bounce to check their math is quick. But if you only see where the ball ended up, figuring out how many times it bounced to get there is nearly impossible —",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-3-ecc-ecdsa-ecdh-same-guarantees-smaller-keys"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-4-hashing-collision-vs-preimage-resistance-and-why-sha-1-is-dead-for-certifica"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-5-digital-signatures-mapped-onto-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-8-post-quantum-cryptography-and-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-11-hands-on-whiteboard-exercise"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-11-hsm",
+        "sectionId": "11-8-performance-signing-throughput-network-latency-batching"
+      }
+    ]
+  },
+  {
+    "term": "ECDH",
+    "slug": "ecdh",
+    "plainEnglish": "In Plain English: Picture a ball bouncing around a pinball machine shaped like a curve,",
+    "expertExcerpt": "2.3 ECC / ECDSA / ECDH — Same Guarantees, Smaller Keys In Plain English: Picture a ball bouncing around a pinball machine shaped like a curve, where each bounce follows a fixed rule. If someone tells you \"it started here and bounced 10,000 times,\" retracing every bounce to check their math is quick. But if you only see where the ball ended up, figuring out how many times it bounced to get there is nearly impossible —",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-3-ecc-ecdsa-ecdh-same-guarantees-smaller-keys"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-8-post-quantum-cryptography-and-pki"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-1-the-quantum-threat-why-it-matters-before-q-day-arrives"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-3-hybrid-certificates-and-migration-sequencing"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-14-interview-questions"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "3-asymmetric-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "11-post-quantum-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "16-padding-attacks"
+      }
+    ]
+  },
+  {
+    "term": "Ed25519",
+    "slug": "ed25519",
+    "plainEnglish": "In Plain English: Picture a ball bouncing around a pinball machine shaped like a curve,",
+    "expertExcerpt": "e government/Suite B successor CNSA profiles). Curve25519 / Ed25519 — designed by Daniel J. Bernstein specifically to avoid the class of implementation pitfalls that plague other curves: no need for a CSPRNG quality nonce per signature the way ECDSA requires (more on why that matters below), resistant to several classes of timing side channels by construction, and fast. Ed25519 is the signature scheme; X25519 is the",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-3-ecc-ecdsa-ecdh-same-guarantees-smaller-keys"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-11-hands-on-whiteboard-exercise"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "3-asymmetric-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "7-digital-signatures"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "11-post-quantum-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "18-fault-injection"
+      }
+    ]
+  },
+  {
+    "term": "Perfect Forward Secrecy",
+    "slug": "perfect-forward-secrecy",
+    "plainEnglish": "In Plain English: Imagine every letter you ever mailed was sealed with the same master key",
+    "expertExcerpt": "to notarize the letter, never to seal it. Chapter 2 covers Perfect Forward Secrecy (PFS) as a cryptographic property in the abstract; here's the concrete TLS mechanics of why 1.3 made it non optional. In TLS 1.2's static RSA key exchange, the client encrypts the pre master secret directly with the server's long term RSA public key. Every session's confidentiality reduces to the same one long term private key. If tha",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-4-forward-secrecy-why-ephemeral-key-exchange-is-mandatory-in-tls-1-3"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "10-perfect-forward-secrecy"
+      }
+    ]
+  },
+  {
+    "term": "AEAD",
+    "slug": "aead",
+    "plainEnglish": "In Plain English: Think of TLS 1.2 as an old fashioned diplomatic negotiation — envoys shuttle",
+    "expertExcerpt": "ndently configurable via (the runtime picks among the fixed AEAD set), so this mainly matters for pinning a TLS 1.2 fallback safely: 5.1.1 Why TLS 1.3 encrypts the Certificate message In Plain English: Imagine showing your passport to a border guard while standing in an open plaza where anyone can photograph it, versus showing it inside a private booth after the door is already locked. TLS 1.2 hands over the \"passpor",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-1-tls-1-2-vs-tls-1-3-what-actually-changed-and-why"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "1-why-cryptography-exists"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "2-symmetric-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "4-hybrid-encryption-kem-dem-envelope"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "6-mac-and-hmac"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "8-aead-modes-deep-dive"
+      }
+    ]
+  },
+  {
+    "term": "HMAC",
+    "slug": "hmac",
+    "plainEnglish": null,
+    "expertExcerpt": "ified as if it were HS256 MAC'd using the public key as the HMAC secret (a well known real world JWT library flaw class). The PKI adjacent version: a certificate or signed object whose parser doesn't strictly enforce which signature algorithm and key type were actually used, opening room for an attacker to substitute a weaker or attacker favorable interpretation of the same bytes. The unifying defensive principle for",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-9-cryptographic-downgrade-and-algorithm-confusion-attacks"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "2-symmetric-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "5-cryptographic-hashing"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "6-mac-and-hmac"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "13-deterministic-vs-randomized-encryption"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "2-symmetric-ciphers-and-aead"
+      }
+    ]
+  },
+  {
+    "term": "Hash Function",
+    "slug": "hash-function",
+    "plainEnglish": "In Plain English: A hash function is like a wax seal pressed onto a document — the seal",
+    "expertExcerpt": "and Why SHA 1 Is Dead for Certificates In Plain English: A hash function is like a wax seal pressed onto a document — the seal gives a unique looking impression of exactly what's underneath it, and it's supposed to be practically impossible to (a) reverse engineer the document from the seal alone, or (b) craft a different document that presses into an identical looking seal. Certificates lean entirely on that second",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-4-hashing-collision-vs-preimage-resistance-and-why-sha-1-is-dead-for-certifica"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-8-post-quantum-cryptography-and-pki"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "6-mac-and-hmac"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "4-hash-functions"
+      },
+      {
+        "chapterId": "handbook-04-tls",
+        "sectionId": "b-tls-1-3-handshake-rfc-8446"
+      },
+      {
+        "chapterId": "handbook-07-pqc",
+        "sectionId": "7-7-slh-dsa-fips-205-deep-dive"
+      }
+    ]
+  },
+  {
+    "term": "HKDF",
+    "slug": "hkdf",
+    "plainEnglish": null,
+    "expertExcerpt": "uncyCastle). Standards anchored: RFC 5116 (AEAD), RFC 5869 (HKDF), RFC 8439 (ChaCha20 Poly1305), RFC 8032 (EdDSA), NIST SP 800 38D (GCM), SP 800 108 (KDF), SP 800 90A (DRBG), FIPS 140 3, FIPS 203/204/205 (PQC).",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "4-hybrid-encryption-kem-dem-envelope"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "19-secure-key-derivation"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "20-key-takeaways"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "5-key-derivation-functions"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "8-post-quantum-cryptography-pqc"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "appendix-b-side-channel-and-implementation-notes-per-algorithm"
+      }
+    ]
+  },
+  {
+    "term": "Argon2",
+    "slug": "argon2",
+    "plainEnglish": null,
+    "expertExcerpt": "p silent migration). 19.7 scrypt (RFC 7914) scrypt predates Argon2 and remains acceptable. Parameters: (CPU/memory cost, e.g. ), (block size, 8), (parallelism, 1), (32). 19.8 Pepper A pepper is a server wide secret added to passwords before hashing, stored in HSM or KMS — not in the database. If your DB is exfiltrated alone, peppered hashes resist offline cracking even with weak passwords. Implement as then feed to A",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "19-secure-key-derivation"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "4-hash-functions"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "5-key-derivation-functions"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "appendix-b-side-channel-and-implementation-notes-per-algorithm"
+      }
+    ]
+  },
+  {
+    "term": "PBKDF2",
+    "slug": "pbkdf2",
+    "plainEnglish": null,
+    "expertExcerpt": "standard answer. 19.3 Password Hashing — Decision Tree 19.4 PBKDF2 (RFC 8018) — Tuning Go PBKDF2 Java PBKDF2 19.5 Argon2id (RFC 9106) — Preferred Argon2id resists both GPU and ASIC cracking via memory hardness. Parameter selection should follow OWASP Password Storage Cheat Sheet (2023/2024) — see also Section 2 §5.4, which uses the same numbers and must be kept in sync with this table. Cross reference: Section 2 §5.4",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "19-secure-key-derivation"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "20-key-takeaways"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "5-key-derivation-functions"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "appendix-b-side-channel-and-implementation-notes-per-algorithm"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b11-crypto-in-ci-cd"
+      }
+    ]
+  },
+  {
+    "term": "Salt",
+    "slug": "salt",
+    "plainEnglish": null,
+    "expertExcerpt": "rs Are the Root of All Crypto Every key, every nonce, every salt, every blinding factor depends on a reliable random source. A broken RNG silently breaks everything above it. Real disasters: Debian OpenSSL 2006–2008 — patch reduced entropy to a 15 bit space. Years of generated keys had to be revoked. Android SecureRandom 2013 — seeded from broken PRNG; Bitcoin wallets lost. Juniper Dual EC 2015 — backdoor in default",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "9-entropy-and-randomness"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "12-cryptographic-agility"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "4-hash-functions"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "5-key-derivation-functions"
+      },
+      {
+        "chapterId": "handbook-06-ops-compliance-cases",
+        "sectionId": "b3-architecture-implications-by-framework"
+      }
+    ]
+  },
+  {
+    "term": "Nonce",
+    "slug": "nonce",
+    "plainEnglish": "In Plain English: Picture a ball bouncing around a pinball machine shaped like a curve,",
+    "expertExcerpt": "alls that plague other curves: no need for a CSPRNG quality nonce per signature the way ECDSA requires (more on why that matters below), resistant to several classes of timing side channels by construction, and fast. Ed25519 is the signature scheme; X25519 is the matching key exchange function. Increasingly the default in new protocol design (SSH, WireGuard, modern TLS libraries) though historically less common in th",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-3-ecc-ecdsa-ecdh-same-guarantees-smaller-keys"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-5-digital-signatures-mapped-onto-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-11-hands-on-whiteboard-exercise"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-12-threat-modeling"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-7-ocsp-online-certificate-status-protocol"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-2-the-handshake-hop-by-hop"
+      }
+    ]
+  },
+  {
+    "term": "Digital Signature",
+    "slug": "digital-signature",
+    "plainEnglish": "In Plain English : a TSA is the postmark on a letter — it doesn't vouch for what's inside the",
+    "expertExcerpt": "t does : a TSA solves a problem that's easy to overlook — a digital signature's validity is tied to the signing certificate being valid at the time of signing , but certificates expire and get revoked, while the things people sign (code, documents, long term archival records) need to remain verifiably valid for years afterward. An RFC 3161 timestamp is a signed assertion from a trusted third party: \"this hash of data",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-10-timestamp-authority-tsa"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-8-interview-questions"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-1-the-quantum-threat-why-it-matters-before-q-day-arrives"
+      }
+    ]
+  },
+  {
+    "term": "Public Key Infrastructure",
+    "slug": "public-key-infrastructure",
+    "plainEnglish": null,
+    "expertExcerpt": "acker doesn't legitimately control. Control: RPKI (Resource Public Key Infrastructure — route origin validation), BGP monitoring, multi perspective validation reducing reliance on any single network path. Trust store time (rogue/adware root CA) : as in Superfish/eDellRoot, an attacker (or careless vendor) inserts a trusted root, after which every subsequent TLS connection on that device can be silently intercepted re",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-6-mitm-attack-surfaces-across-the-certificate-lifecycle"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-1-pki-architecture"
+      }
+    ]
+  },
+  {
+    "term": "Certificate Authority",
+    "slug": "certificate-authority",
+    "plainEnglish": "In Plain English: Self hosted CAs are the \"build an in house print shop\" option — you buy the",
+    "expertExcerpt": "h toward EJBCA or Vault. 6.3.2 EJBCA (Enterprise Java Beans Certificate Authority) In Plain English: If ADCS is one DMV branch, EJBCA is a nationwide chain of DMV offices built from day one to share a single database, run active/active, and speak every form format a customer might bring in — a driver's license request, a passport renewal, a commercial permit — because it was designed for a country's worth of regulato",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-3-internal-self-hosted-cas"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-4-cloud-managed-cas"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-1-the-driving-scenario"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-2-the-core-architectural-question"
+      },
+      {
+        "chapterId": "pki-12-enterprise-challenges",
+        "sectionId": "12-9-organizational-problems-ownership-sprawl-and-shadow-pki"
+      },
+      {
+        "chapterId": "pki-16-case-studies",
+        "sectionId": "16-4-aws-private-ca-eks-a-reference-pattern-for-kubernetes-workload-identity"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-1-pki-architecture"
+      }
+    ]
+  },
+  {
+    "term": "Registration Authority",
+    "slug": "registration-authority",
+    "plainEnglish": "In Plain English : the RA is the front desk clerk who checks your ID and paperwork before your",
+    "expertExcerpt": "3.3 RA — Registration Authority In Plain English : the RA is the front desk clerk who checks your ID and paperwork before your request ever reaches the person with the stamp. The CA is the stamp — it has no opinion about whether you deserved the stamp, it only guarantees the stamp was applied correctly. If the clerk gets fooled by a forged ID, the stamp on the resulting document is technically perfect and completely",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-3-ra-registration-authority"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-0-the-reframe-identity-without-a-human-in-the-loop"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-3-certificate-lifecycle"
+      }
+    ]
+  },
+  {
+    "term": "X.509",
+    "slug": "x-509",
+    "plainEnglish": null,
+    "expertExcerpt": "at binds a public key to an identity\" and walks you through X.509 fields. That's necessary eventually (Chapter 3), but it skips the actual question a Staff/Principal interviewer is testing for: do you understand the problem PKI solves well enough to redesign it from scratch if every existing tool disappeared? This chapter builds that understanding from first principles, before a single field of a certificate is menti",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-2-certificate-authorities-root-intermediate-offline-issuing-cross-bridge"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-8-ct-logs-certificate-transparency"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "interview-questions"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "architecture-exercise"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      }
+    ]
+  },
+  {
+    "term": "Certificate Signing Request",
+    "slug": "certificate-signing-request",
+    "plainEnglish": "In Plain English : A CSR is like walking into the passport office holding your own signed",
+    "expertExcerpt": "the identity claim. Every certificate's life begins with a Certificate Signing Request (CSR) — a structured, signed document that says \"here is a public key, here is who I claim to be, please vouch for the binding between them.\" Understanding the CSR deeply matters because almost every issuance failure, misissuance incident, or SAN mismatch outage traces back to something wrong at this stage. PKCS 10 structure The C",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-3-certificate-lifecycle"
+      }
+    ]
+  },
+  {
+    "term": "Chain of Trust",
+    "slug": "chain-of-trust",
+    "plainEnglish": null,
+    "expertExcerpt": "rtify roots, brokerage still has to happen without a shared chain of trust. The realistic patterns: 1. Out of band trust bundle exchange — each org exports its root/intermediate CA certificate (public, non sensitive) and hands it to the other via a controlled, verified channel (signed email, a shared secrets management system, or a partner portal with its own out of band identity verification). The receiving org load",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-3-mechanics"
+      },
+      {
+        "chapterId": "pki-14-pki-operations",
+        "sectionId": "14-4-resilience-incident-response-dr-key-escrow-backup-recovery"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-6-passkeys-webauthn-and-pki-related-not-replacing"
+      }
+    ]
+  },
+  {
+    "term": "Root Certificate",
+    "slug": "root-certificate",
+    "plainEnglish": null,
+    "expertExcerpt": "sees the private key. The corresponding CSR (or self signed root certificate) is generated and signed, again inside the HSM, and exported — only the public artifact leaves the boundary. The private key material is backed up in encrypted, split form (Section 11.7) onto separate tamper evident smart cards or a cloned HSM, distributed to custodians or a secure vault, following the same M of N control. Hash values of gen",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-11-hsm",
+        "sectionId": "11-4-key-ceremonies-m-of-n-quorum-witnesses-scripts-offline-generation"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-1-pki-architecture"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a4-mobile-security"
+      }
+    ]
+  },
+  {
+    "term": "Intermediate Certificate",
+    "slug": "intermediate-certificate",
+    "plainEnglish": "In Plain English : AIA is the little note stapled to your ID card that says \"if you need to",
+    "expertExcerpt": "ssic PKIX practice), they can potentially serve a different intermediate certificate. This is a lower severity attack than it sounds because a relying party still validates the fetched certificate's signature chains correctly and matches the expected issuer — you can't just serve an arbitrary cert and have it accepted — but it does create a denial of service vector and, in specific misconfigured validation implementa",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-5-aia-authority-information-access"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-4-migration-drivers-worked-scenarios"
+      },
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-6-interview-questions"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-1-pki-architecture"
+      }
+    ]
+  },
+  {
+    "term": "Certificate Revocation List",
+    "slug": "certificate-revocation-list",
+    "plainEnglish": "In Plain English : a CRL is the printed \"do not honor these badge numbers\" list posted at",
+    "expertExcerpt": "3.6 CRL — Certificate Revocation List In Plain English : a CRL is the printed \"do not honor these badge numbers\" list posted at every security checkpoint of a large company — comprehensive, but it can only be as current as the last time it was printed and distributed, and a checkpoint that's still holding yesterday's list will wave through a badge that got revoked ten minutes ago. What it does : a CRL is a CA signed,",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-6-crl-certificate-revocation-list"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-6-certificate-revocation"
+      }
+    ]
+  },
+  {
+    "term": "OCSP",
+    "slug": "ocsp",
+    "plainEnglish": null,
+    "expertExcerpt": "riod). Governments can revoke passports (revocation / CRL / OCSP) — and if the border agent doesn't check the revocation list, a revoked passport still visually looks valid (this maps directly to soft fail OCSP, covered in Chapter 4 — a subtlety most analogies skip, don't skip it). A passport only proves identity , not trustworthiness — a valid passport holder can still be denied entry (mirrors Section 1.3: authentic",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-5-real-world-trust-analogies"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-5-aia-authority-information-access"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-6-crl-certificate-revocation-list"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-7-ocsp-online-certificate-status-protocol"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-11-validation-authority"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "interview-questions"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      }
+    ]
+  },
+  {
+    "term": "OCSP Stapling",
+    "slug": "ocsp-stapling",
+    "plainEnglish": "In Plain English : OCSP is like calling the badge office directly and asking \"is badge 4471",
+    "expertExcerpt": "o, in real time — a genuine concern that directly motivated OCSP stapling. Design decisions : OCSP stapling. Instead of the client querying the OCSP responder live, the server periodically fetches its own OCSP response and \"staples\" it into the TLS handshake. This removes the client's real time dependency on the responder (better latency, better availability, no per connection privacy leak to the CA), at the cost of",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-7-ocsp-online-certificate-status-protocol"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "interview-questions"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-4-certificate-validation"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-6-certificate-revocation"
+      },
+      {
+        "chapterId": "pki-15-interview-masterclass",
+        "sectionId": "15-2-worked-whiteboard-example-pki-for-a-50-000-employee-multinational"
+      },
+      {
+        "chapterId": "pki-15-interview-masterclass",
+        "sectionId": "15-4-common-red-flags-that-get-architect-candidates-rejected"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-4-revocation"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-9-working-code-examples"
+      }
+    ]
+  },
+  {
+    "term": "Certificate Transparency",
+    "slug": "certificate-transparency",
+    "plainEnglish": "In Plain English: Nobody sat down in 1976 and designed the entire modern passport and border",
+    "expertExcerpt": "PKI trust store model solidifies across browsers. 8. 2013 — Certificate Transparency emerges directly because the CA trust model failed publicly (DigiNotar 2011 breach issuing rogue Google certs; other CA compromises) — CT is PKI's own self correcting mechanism: don't just trust CAs, make their issuance publicly auditable. 9. 2015 — Let's Encrypt + ACME — free, automated issuance collapses the cost and friction of ge",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-8-ct-logs-certificate-transparency"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "interview-questions"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-4-certificate-validation"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-7-certificate-expiration"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-8-interview-questions"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-4-attack-tree-mis-issuance-of-a-fraudulent-certificate-for-a-high-value-domai"
+      }
+    ]
+  },
+  {
+    "term": "ACME",
+    "slug": "acme",
+    "plainEnglish": "In Plain English: Nobody sat down in 1976 and designed the entire modern passport and border",
+    "expertExcerpt": "heir issuance publicly auditable. 9. 2015 — Let's Encrypt + ACME — free, automated issuance collapses the cost and friction of getting a certificate to nearly zero, which is why short lived certificates and full automation become viable at all (feeds directly into Chapter 4's rotation/automation content and Chapter 15's \"PKI at ACME scale\" material). 10. 2016–2018 — TLS 1.3 removes weak/legacy cryptographic options a",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-3-ra-registration-authority"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-2-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-7-certificate-expiration"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-8-interview-questions"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-9-hands-on-exercise"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-3-internal-self-hosted-cas"
+      }
+    ]
+  },
+  {
+    "term": "EST",
+    "slug": "est",
+    "plainEnglish": "In Plain English: A bank vault, a government archive, a hospital chart room, a factory floor,",
+    "expertExcerpt": "apped issuance step, then a first boot enrollment protocol (EST/SCEP, Chapter 4) once the device reaches the field. IoT fleets frequently never renew in the traditional sense — they're provisioned once with a long lived cert because reliable connectivity for renewal can't be assumed (revisited in depth in Chapter 12's IoT/satellite scenarios). Cloud Native Dominant pressure : identity churn at a rate classic PKI was",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-8-enterprise-scenarios"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-2-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-3-internal-self-hosted-cas"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-4-cloud-managed-cas"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-5-public-cas-digicert-entrust-sectigo"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-8-interview-questions"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-10-summary"
+      }
+    ]
+  },
+  {
+    "term": "SCEP",
+    "slug": "scep",
+    "plainEnglish": "In Plain English: A bank vault, a government archive, a hospital chart room, a factory floor,",
+    "expertExcerpt": "d issuance step, then a first boot enrollment protocol (EST/SCEP, Chapter 4) once the device reaches the field. IoT fleets frequently never renew in the traditional sense — they're provisioned once with a long lived cert because reliable connectivity for renewal can't be assumed (revisited in depth in Chapter 12's IoT/satellite scenarios). Cloud Native Dominant pressure : identity churn at a rate classic PKI was neve",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-8-enterprise-scenarios"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-2-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-8-interview-questions"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-3-internal-self-hosted-cas"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-4-cloud-managed-cas"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-5-public-cas-digicert-entrust-sectigo"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-8-interview-questions"
+      }
+    ]
+  },
+  {
+    "term": "Hardware Security Module",
+    "slug": "hardware-security-module",
+    "plainEnglish": "In Plain English : an HSM is like a bank vault that will perform a signature for you (stamp",
+    "expertExcerpt": "3.9 HSM — Hardware Security Module (brief; full depth in Chapter 11) Every revocation and transparency mechanism above only matters if the private key behind the certificates in question was never exposed in the first place — which is exactly the problem the HSM exists to solve. In Plain English : an HSM is like a bank vault that will perform a signature for you (stamp a document with the master seal) but will never",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-9-hsm-hardware-security-module-brief-full-depth-in-chapter-11"
+      },
+      {
+        "chapterId": "pki-11-hsm",
+        "sectionId": "11-1-what-an-hsm-is-and-why-a-file-on-disk-isn-t-enough"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-1-pki-architecture"
+      }
+    ]
+  },
+  {
+    "term": "Key Ceremony",
+    "slug": "key-ceremony",
+    "plainEnglish": "In Plain English: A bank vault, a government archive, a hospital chart room, a factory floor,",
+    "expertExcerpt": "hape : HSM backed signing for payment authorization, strict key ceremony discipline (Chapter 11), long audit retention, often multiple internal CAs per business line separated for blast radius containment, PCI DSS key management requirements (Chapter 14) directly shaping HSM and rotation policy. A failure mode unique to this sector : offline or intermittently connected ATMs (Chapter 12) need certificate renewal strat",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-8-enterprise-scenarios"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-9-hsm-hardware-security-module-brief-full-depth-in-chapter-11"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-3-internal-self-hosted-cas"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-9-hands-on-exercise"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-3-hybrid-pki-models-catalog"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-4-migration-drivers-worked-scenarios"
+      },
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-4-where-it-s-implemented-in-practice"
+      }
+    ]
+  },
+  {
+    "term": "TLS Handshake",
+    "slug": "tls-handshake",
+    "plainEnglish": null,
+    "expertExcerpt": "f they're the original intended holder. A certificate based TLS handshake proves live possession of the private key at connection time. Those are different security properties, and for high assurance service to service auth you usually want the proof of possession guarantee, not just a bearer token — which is why mTLS and JWTs coexist rather than one replacing the other.\" Q4 (Senior): \"Explain the difference between",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-5-digital-signatures-mapped-onto-certificate-issuance"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-6-key-exchange-and-forward-secrecy"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-2-certificate-authorities-root-intermediate-offline-issuing-cross-bridge"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-7-ocsp-online-certificate-status-protocol"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-0-the-lifecycle-as-a-state-machine"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-4-certificate-validation"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-2-the-handshake-hop-by-hop"
+      }
+    ]
+  },
+  {
+    "term": "TLS 1.3",
+    "slug": "tls-1-3",
+    "plainEnglish": "In Plain English: Nobody sat down in 1976 and designed the entire modern passport and border",
+    "expertExcerpt": "Chapter 15's \"PKI at ACME scale\" material). 10. 2016–2018 — TLS 1.3 removes weak/legacy cryptographic options and mandates forward secrecy, hardening the protocol PKI ultimately serves. 11. 2018 onward — Cloud native identity : SPIFFE/SPIRE formalize workload identity as something distinct from server/domain identity, because the Web PKI model (long lived certs bound to DNS names, validated by a public CA hierarchy)",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-6-key-exchange-and-forward-secrecy"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-9-common-pitfalls"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-1-tls-1-2-vs-tls-1-3-what-actually-changed-and-why"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-2-the-handshake-hop-by-hop"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-3-session-keys-session-tickets-and-resumption"
+      }
+    ]
+  },
+  {
+    "term": "Cipher Suite",
+    "slug": "cipher-suite",
+    "plainEnglish": "In Plain English: A TLS handshake is two strangers agreeing, over a walkie talkie, on a secret",
+    "expertExcerpt": "f used). 2. ServerHello — server picks one TLS version, one cipher suite, sends its own 32 byte , and (if resuming) a Session ID. 3. Certificate — server sends its full certificate chain, in cleartext . 4. ServerKeyExchange — sent when the negotiated cipher suite uses ephemeral key exchange (ECDHE): contains the server's ephemeral public key share and a signature over it (proving the long term certified key signed of",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-2-the-handshake-hop-by-hop"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-3-session-keys-session-tickets-and-resumption"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-6-alpn-sni-and-ech"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-8-hands-on-exercise"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-6-interview-questions"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-9-cryptographic-downgrade-and-algorithm-confusion-attacks"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "7-tls-cipher-suites"
+      }
+    ]
+  },
+  {
+    "term": "mTLS",
+    "slug": "mtls",
+    "plainEnglish": "In Plain English: Think of a stranger walking up and saying \"I'm a police officer\" (identity",
+    "expertExcerpt": "trusting any cert that chains to a public root for internal mTLS, when the actual requirement was \"trust only certs issued by our own PKI for our own workloads\"). This is also precisely the seam where Zero Trust (Part 7) diverges from classic PKI thinking: classic PKI treats \"chains to a trusted root\" as sufficient for trust. Zero Trust treats authentication as necessary but never sufficient — trust is continuously r",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-3-identity-vs-authentication-vs-trust"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-7-why-pki-still-exists-after-oauth-jwt"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-10-architecture-exercise"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-11-hands-on-whiteboard-exercise"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-11-validation-authority"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "architecture-exercise"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-0-the-lifecycle-as-a-state-machine"
+      }
+    ]
+  },
+  {
+    "term": "SNI",
+    "slug": "sni",
+    "plainEnglish": "In Plain English: Think of TLS 1.2 as an old fashioned diplomatic negotiation — envoys shuttle",
+    "expertExcerpt": "privacy sensitive scenarios (this is the same class of leak SNI has, covered in 5.6). 2. It couples \"identity revealed\" to \"handshake not yet secured\" — the exact window an active attacker wants to manipulate. TLS 1.3 restructures the handshake so that both sides derive a shared secret from a single ECDHE exchange in the very first flight (client sends its key share in ClientHello; server responds with its own key sh",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-1-tls-1-2-vs-tls-1-3-what-actually-changed-and-why"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-2-the-handshake-hop-by-hop"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-6-alpn-sni-and-ech"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-7-full-annotated-packet-level-walkthrough-one-complete-tls-1-3-handshake"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-8-hands-on-exercise"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-2-service-mesh-integration"
+      }
+    ]
+  },
+  {
+    "term": "SPIFFE",
+    "slug": "spiffe",
+    "plainEnglish": "In Plain English: Imagine getting a phone call from someone claiming to be your bank, asking",
+    "expertExcerpt": "is not the only possible answer — this book will also cover SPIFFE, Zero Trust, and post quantum alternatives — but understanding why PKI was the answer that won requires understanding what it was competing against. The three things a trust system must provide 1. Authentication — proof of who/what you're talking to, independent of the network. 2. Integrity — proof that what you received is exactly what was sent, unmo",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-1-the-trust-problem-on-the-internet"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-8-enterprise-scenarios"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-10-architecture-exercise"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-2-the-core-architectural-question"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-9-summary"
+      }
+    ]
+  },
+  {
+    "term": "SPIRE",
+    "slug": "spire",
+    "plainEnglish": "In Plain English: Nobody sat down in 1976 and designed the entire modern passport and border",
+    "expertExcerpt": "ly serves. 11. 2018 onward — Cloud native identity : SPIFFE/SPIRE formalize workload identity as something distinct from server/domain identity, because the Web PKI model (long lived certs bound to DNS names, validated by a public CA hierarchy) doesn't fit ephemeral, high churn, internal only workloads — this is the direct ancestor of Part 6 of this book. 12. 2016–present — Post quantum transition begins : NIST PQC s",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-6-evolution-of-pki"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-8-enterprise-scenarios"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-9-summary"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-0-the-reframe-identity-without-a-human-in-the-loop"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-1-spiffe-and-spire-in-depth"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-2-service-mesh-integration"
+      }
+    ]
+  },
+  {
+    "term": "Zero Trust",
+    "slug": "zero-trust",
+    "plainEnglish": "In Plain English: Imagine getting a phone call from someone claiming to be your bank, asking",
+    "expertExcerpt": "es\" — this is the part engineers underweight. TLS, PKI, and Zero Trust all assume the network is hostile: routers can be compromised, DNS can be poisoned, Wi Fi can be spoofed, an ISP can be coerced. Nothing about the wire is trustworthy. If you accept that last point fully — that the network offers zero guarantees — every design decision downstream follows logically. You cannot ask the network \"is this really google",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-1-the-trust-problem-on-the-internet"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-3-identity-vs-authentication-vs-trust"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-6-alpn-sni-and-ech"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-4-core-cloud-native-identity-properties"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-09-zero-trust-identity",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-09-zero-trust-identity",
+        "sectionId": "9-1-the-shift-explained-architecturally"
+      }
+    ]
+  },
+  {
+    "term": "Heartbleed",
+    "slug": "heartbleed",
+    "plainEnglish": null,
+    "expertExcerpt": "tacks (POODLE, BEAST, Bleichenbacher, ROBOT, Logjam, CRIME, Heartbleed) this chapter only gestured at. Next : Chapter 6 — Enterprise PKI Platforms moves from the wire protocol to the infrastructure that issues, manages, and rotates the certificates TLS depends on — ADCS, EJBCA, Vault, cloud CAs, and how to choose between them.",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "summary"
+      }
+    ]
+  },
+  {
+    "term": "POODLE",
+    "slug": "poodle",
+    "plainEnglish": null,
+    "expertExcerpt": "nown, serious vulnerabilities (SSL 3.0 is the one broken by POODLE, covered in Chapter 13) and shouldn't be enabled anywhere. TLS is the IETF standardized successor, currently at TLS 1.2 and 1.3 in real deployment, with 1.0 and 1.1 formally deprecated by browsers and standards bodies. People still say 'SSL certificate' and 'SSL termination' colloquially because the terminology stuck around historically, but the actua",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "5-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-05-tls-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-9-cryptographic-downgrade-and-algorithm-confusion-attacks"
+      },
+      {
+        "chapterId": "handbook-04-tls",
+        "sectionId": "c-tls-1-2-handshake-rfc-5246"
+      },
+      {
+        "chapterId": "handbook-04-tls",
+        "sectionId": "i-downgrade-protection"
+      }
+    ]
+  },
+  {
+    "term": "STRIDE",
+    "slug": "stride",
+    "plainEnglish": "In Plain English: Every lock you install creates a new question: what if someone steals the",
+    "expertExcerpt": "ll the lock, not waiting for it to be exploited first. Full STRIDE based threat modeling for PKI is Chapter 13's job. This chapter's job is to plant the seed: every trust mechanism you design creates a corresponding attack surface , and you should be able to name it immediately, not as an afterthought. The habit to build starting now: every time you propose a trust mechanism in an interview, say out loud what breaks",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-11-threat-modeling-introductory-pass"
+      },
+      {
+        "chapterId": "pki-12-enterprise-challenges",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-2-stride-applied-to-pki-components"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-11-running-a-pki-threat-modeling-workshop"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-12-interview-questions"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-13-hands-on-whiteboard-exercise"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-14-summary"
+      }
+    ]
+  },
+  {
+    "term": "Harvest Now Decrypt Later",
+    "slug": "harvest-now-decrypt-later",
+    "plainEnglish": "In Plain English: Today's locks (RSA, ECC) are safe because picking them requires trying an",
+    "expertExcerpt": "nge. This is the highest priority piece to deploy given the harvest now decrypt later risk above. ML DSA (based on Dilithium) — the primary standardized lattice based signature scheme, intended as the general purpose RSA/ECDSA signature replacement. SLH DSA (based on SPHINCS+) — a hash based signature scheme, deliberately built on a different mathematical foundation (hash function security, not lattice problems) as a",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-8-post-quantum-cryptography-and-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-14-interview-questions"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "11-post-quantum-cryptography"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "20-key-takeaways"
+      },
+      {
+        "chapterId": "handbook-07-pqc",
+        "sectionId": "when-to-act-decision-tree"
+      }
+    ]
+  },
+  {
+    "term": "Shor's Algorithm",
+    "slug": "shor-s-algorithm",
+    "plainEnglish": "In Plain English: Today's locks (RSA, ECC) are safe because picking them requires trying an",
+    "expertExcerpt": "be invented before opening it. The threat, precisely stated Shor's algorithm , running on a sufficiently large fault tolerant quantum computer, solves both integer factorization and the discrete logarithm problem (including its elliptic curve form) in polynomial time. That single fact breaks RSA, DH, ECDSA, and ECDH simultaneously — not because any flaw was found in the math as currently understood, but because the e",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-8-post-quantum-cryptography-and-pki"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "2-10-interview-questions"
+      },
+      {
+        "chapterId": "pki-02-cryptography-deep-dive",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-1-the-quantum-threat-why-it-matters-before-q-day-arrives"
+      },
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "11-post-quantum-cryptography"
+      },
+      {
+        "chapterId": "handbook-07-pqc",
+        "sectionId": "7-1-why-pqc-the-need"
+      }
+    ]
+  },
+  {
+    "term": "Grover's Algorithm",
+    "slug": "grover-s-algorithm",
+    "plainEnglish": null,
+    "expertExcerpt": "orrection codes and algorithmic improvements are published. Grover's algorithm (1996) gives a quadratic speedup for unstructured search: Symmetric key brute force : O(2^n) → O(2^(n/2)). AES 128 has 64 bit quantum security; AES 256 has 128 bit quantum security and is considered post quantum safe . Hash preimage : O(2^n) → O(2^(n/2)). SHA 256 preimage drops to 128 bit quantum. SHA 384/SHA 512 remain comfortably PQ safe",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-07-pqc",
+        "sectionId": "7-1-why-pqc-the-need"
+      }
+    ]
+  },
+  {
+    "term": "JWT",
+    "slug": "jwt",
+    "plainEnglish": "In Plain English: OAuth and JWTs are like a wristband you get at a concert after showing ID",
+    "expertExcerpt": "1.7 Why PKI Still Exists After OAuth/JWT In Plain English: OAuth and JWTs are like a wristband you get at a concert after showing ID at the gate — the wristband lets staff quickly wave you into different areas without re checking your ID every time. But someone still had to check your ID at the gate, and the gate itself has to be a real, trustworthy checkpoint and not a cardboard cutout. PKI is the gate and the ID ch",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-7-why-pki-still-exists-after-oauth-jwt"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-1-spiffe-and-spire-in-depth"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-4-core-cloud-native-identity-properties"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "8-6-interview-questions"
+      },
+      {
+        "chapterId": "pki-08-cloud-native-pki",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-1-three-kinds-of-brokerage-precisely-distinguished"
+      }
+    ]
+  },
+  {
+    "term": "JOSE",
+    "slug": "jose",
+    "plainEnglish": null,
+    "expertExcerpt": "of the nonce. 2.1 AES GCM Use it for : TLS 1.3, IPsec ESP, JOSE/JWE , COSE, disk block sub record encryption, KMS data key wrapping where the wrapped object is < 64 GiB. Do NOT use for : streaming jobs where a counter derived nonce could repeat across crash/restart (use AES GCM SIV or maintain a durable counter), or where you cannot guarantee uniqueness of the 96 bit nonce per key. Never use random 96 bit nonces bey",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "2-symmetric-ciphers-and-aead"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "3-asymmetric-encryption-and-signatures"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "6-message-authentication-codes"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "9-2025-2026-recommended-defaults"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "section-2-revision-history"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a2-jwt-jose"
+      }
+    ]
+  },
+  {
+    "term": "JWKS",
+    "slug": "jwks",
+    "plainEnglish": "In Plain English: OAuth and JWTs are like a wristband you get at a concert after showing ID",
+    "expertExcerpt": "m from Section 1.4. In practice, that key is fetched from a JWKS endpoint... served over TLS ... authenticated by PKI . JWT trust is bootstrapped on top of PKI, not instead of it. This isn't a special case you have to opt into — it's the default behavior of an ordinary HTTPS client fetching those keys: 2. OAuth flows run over HTTPS. The authorization server, token endpoint, and redirect URIs are all only safe from in",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-7-why-pki-still-exists-after-oauth-jwt"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-9-interview-questions"
+      },
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-1-three-kinds-of-brokerage-precisely-distinguished"
+      },
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-6-interview-questions"
+      },
+      {
+        "chapterId": "handbook-03-pki",
+        "sectionId": "3-1-pki-architecture"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a2-jwt-jose"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      }
+    ]
+  },
+  {
+    "term": "JWS",
+    "slug": "jws",
+    "plainEnglish": null,
+    "expertExcerpt": ", but EU CRA/CNSA 2.0 prefer RSA PSS. Still used by ancient JWS and many enterprise PKIs. Acceptable for verification of legacy artifacts; do not use for new code signing. Detection rule. If your code uses or for encryption , that is a finding. Replace with OAEP or KEM based hybrid (Section 8). 3.4 ECC Curves Overview Engineering selection rule (2025 2026): 1. For ECDH key agreement → X25519 (interop default), or X44",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "3-asymmetric-encryption-and-signatures"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a2-jwt-jose"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a4-mobile-security"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b6-cryptographic-testing"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "section-5-revision-history"
+      },
+      {
+        "chapterId": "handbook-06-ops-compliance-cases",
+        "sectionId": "c3-identity-provider-oidc-at-scale"
+      }
+    ]
+  },
+  {
+    "term": "JWE",
+    "slug": "jwe",
+    "plainEnglish": null,
+    "expertExcerpt": "he nonce. 2.1 AES GCM Use it for : TLS 1.3, IPsec ESP, JOSE/JWE , COSE, disk block sub record encryption, KMS data key wrapping where the wrapped object is < 64 GiB. Do NOT use for : streaming jobs where a counter derived nonce could repeat across crash/restart (use AES GCM SIV or maintain a durable counter), or where you cannot guarantee uniqueness of the 96 bit nonce per key. Never use random 96 bit nonces beyond 2",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "2-symmetric-ciphers-and-aead"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "3-asymmetric-encryption-and-signatures"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a2-jwt-jose"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a4-mobile-security"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b6-cryptographic-testing"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "section-5-revision-history"
+      },
+      {
+        "chapterId": "handbook-07-pqc",
+        "sectionId": "7-14-pqc-in-other-protocols"
+      }
+    ]
+  },
+  {
+    "term": "DPoP",
+    "slug": "dpop",
+    "plainEnglish": null,
+    "expertExcerpt": "t. JWT replay — short , bind to client ( / mTLS thumbprint, DPoP RFC 9449), use refresh tokens with rotation. Cross session replay — sequence numbers must reset only at new session, and the session id must be part of AAD.",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "14-replay-protection"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a2-jwt-jose"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b11-crypto-in-ci-cd"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "section-5-revision-history"
+      }
+    ]
+  },
+  {
+    "term": "OAuth 2.0",
+    "slug": "oauth-2-0",
+    "plainEnglish": "In Plain English: OAuth and JWTs are like a wristband you get at a concert after showing ID",
+    "expertExcerpt": "nnot do without PKI underneath them. The layering reality : OAuth 2.0 and JWTs are authorization/session token frameworks , not foundational trust establishment mechanisms. They answer \"does this already authenticated party have permission to do X\" — but \"already authenticated\" is doing a lot of hidden work in that sentence. Concretely: 1. JWTs are signed or MAC'd tokens — and signature verification requires a key. I",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-7-why-pki-still-exists-after-oauth-jwt"
+      },
+      {
+        "chapterId": "pki-10-mtls-brokerage",
+        "sectionId": "10-3-mechanics"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      }
+    ]
+  },
+  {
+    "term": "OpenID Connect",
+    "slug": "openid-connect",
+    "plainEnglish": null,
+    "expertExcerpt": "A3. OAuth 2.0 / OpenID Connect OAuth 2.0 (RFC 6749) is a delegation framework: a resource owner authorizes a client to obtain an access token for a resource server , mediated by an authorization server . OpenID Connect (OIDC) layers identity on top: an ID Token (signed JWT) about the authenticated user. The OAuth 2.0 Security Best Current Practice (RFC 9700) is mandatory reading; this section summarizes its dictates.",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      }
+    ]
+  },
+  {
+    "term": "PKCE",
+    "slug": "pkce",
+    "plainEnglish": null,
+    "expertExcerpt": "ion, claims, DPoP, mTLS bound A3. OAuth 2.0 / OIDC — flows, PKCE, sender constrained tokens, PAR, RAR, ID Token validation A4. Mobile Security — Android Keystore, iOS Keychain / Secure Enclave, pinning, attestation, biometrics A5. IoT / Embedded — secure boot, hardware roots, IDevID, BRSKI, SUIT firmware, DTLS 1.3, OSCORE Part B — Secure Development Practices B1. Secure SDLC for Cryptography — threat modeling, misuse",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      }
+    ]
+  },
+  {
+    "term": "PAR",
+    "slug": "par",
+    "plainEnglish": null,
+    "expertExcerpt": "OAuth 2.0 / OIDC — flows, PKCE, sender constrained tokens, PAR, RAR, ID Token validation A4. Mobile Security — Android Keystore, iOS Keychain / Secure Enclave, pinning, attestation, biometrics A5. IoT / Embedded — secure boot, hardware roots, IDevID, BRSKI, SUIT firmware, DTLS 1.3, OSCORE Part B — Secure Development Practices B1. Secure SDLC for Cryptography — threat modeling, misuse cases, design review checklist B",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      }
+    ]
+  },
+  {
+    "term": "RAR",
+    "slug": "rar",
+    "plainEnglish": null,
+    "expertExcerpt": "h 2.0 / OIDC — flows, PKCE, sender constrained tokens, PAR, RAR, ID Token validation A4. Mobile Security — Android Keystore, iOS Keychain / Secure Enclave, pinning, attestation, biometrics A5. IoT / Embedded — secure boot, hardware roots, IDevID, BRSKI, SUIT firmware, DTLS 1.3, OSCORE Part B — Secure Development Practices B1. Secure SDLC for Cryptography — threat modeling, misuse cases, design review checklist B2. Se",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a3-oauth-2-0-openid-connect"
+      }
+    ]
+  },
+  {
+    "term": "WebAuthn",
+    "slug": "webauthn",
+    "plainEnglish": null,
+    "expertExcerpt": "17.6 Passkeys, WebAuthn, and PKI: Related, Not Replacing Passkeys (the consumer friendly branding of FIDO2/WebAuthn credentials) have driven the most visible password elimination push in years, and a common — and wrong — interview answer treats passkeys as \"PKI for humans, replacing certificates.\" The relationship is more precise and more interesting than that, and getting it right is a strong differentiator. What pa",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-6-passkeys-webauthn-and-pki-related-not-replacing"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "summary"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a1-web-browsers"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "section-5-revision-history"
+      }
+    ]
+  },
+  {
+    "term": "Passkey",
+    "slug": "passkey",
+    "plainEnglish": null,
+    "expertExcerpt": "shing resistant authentication (certificate backed or FIDO2/passkey) plus device posture for human identity. 2. Authorization is expressed in terms of identity attributes, not network location. A policy says \"the identity may call on \" — not \"10.2.4.0/24 may reach 10.2.9.0/24 on port 8443.\" The firewall's job shrinks to basic reachability and DDoS/network hygiene; the actual access decision moves up the stack to an i",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-09-zero-trust-identity",
+        "sectionId": "9-1-the-shift-explained-architecturally"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-6-passkeys-webauthn-and-pki-related-not-replacing"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-14-interview-questions"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a1-web-browsers"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b1-secure-sdlc-for-cryptography"
+      }
+    ]
+  },
+  {
+    "term": "FIDO2",
+    "slug": "fido2",
+    "plainEnglish": null,
+    "expertExcerpt": "g, phishing resistant authentication (certificate backed or FIDO2/passkey) plus device posture for human identity. 2. Authorization is expressed in terms of identity attributes, not network location. A policy says \"the identity may call on \" — not \"10.2.4.0/24 may reach 10.2.9.0/24 on port 8443.\" The firewall's job shrinks to basic reachability and DDoS/network hygiene; the actual access decision moves up the stack t",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-09-zero-trust-identity",
+        "sectionId": "9-1-the-shift-explained-architecturally"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-6-passkeys-webauthn-and-pki-related-not-replacing"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a1-web-browsers"
+      }
+    ]
+  },
+  {
+    "term": "Secure Enclave",
+    "slug": "secure-enclave",
+    "plainEnglish": null,
+    "expertExcerpt": "ly prove possession of a specific hardware backed key (TPM, secure enclave) as the \"challenge,\" rather than proving control of a DNS name — extending ACME's automation model into the device identity and IoT provisioning space covered in Chapter 12, which historically had no standardized automated issuance story at all. ACME as the client side interface for internal service mesh / workload PKI , sitting alongside or i",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-5-acme-s-expanding-role-beyond-the-public-web"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-6-passkeys-webauthn-and-pki-related-not-replacing"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a1-web-browsers"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a4-mobile-security"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b1-secure-sdlc-for-cryptography"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b11-crypto-in-ci-cd"
+      },
+      {
+        "chapterId": "handbook-06-ops-compliance-cases",
+        "sectionId": "table-of-contents"
+      }
+    ]
+  },
+  {
+    "term": "Android Keystore",
+    "slug": "android-keystore",
+    "plainEnglish": null,
+    "expertExcerpt": "tokens, PAR, RAR, ID Token validation A4. Mobile Security — Android Keystore, iOS Keychain / Secure Enclave, pinning, attestation, biometrics A5. IoT / Embedded — secure boot, hardware roots, IDevID, BRSKI, SUIT firmware, DTLS 1.3, OSCORE Part B — Secure Development Practices B1. Secure SDLC for Cryptography — threat modeling, misuse cases, design review checklist B2. Secret Management — Vault, cloud SM, K8s, CI OIDC",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "a4-mobile-security"
+      }
+    ]
+  },
+  {
+    "term": "Envelope Encryption",
+    "slug": "envelope-encryption",
+    "plainEnglish": null,
+    "expertExcerpt": "c key with AEAD. The pair ( ) is the hybrid ciphertext. 4.2 Envelope Encryption in Cloud KMS The cloud native variant: the KMS (AWS KMS, GCP KMS, Azure Key Vault, HashiCorp Vault Transit) holds a KEK (Key Encryption Key). The application generates a random DEK (Data Encryption Key) per object, encrypts data locally with the DEK, and stores . This minimises KMS round trips and limits blast radius — DEK rotation per ob",
+    "sourceRefs": [
+      {
+        "chapterId": "handbook-01-foundations",
+        "sectionId": "4-hybrid-encryption-kem-dem-envelope"
+      },
+      {
+        "chapterId": "handbook-02-algorithms",
+        "sectionId": "appendix-d-worked-example-end-to-end-envelope-encryption"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b2-secret-management"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b3-key-rotation"
+      },
+      {
+        "chapterId": "handbook-05-platform-and-secdev",
+        "sectionId": "b4-secure-storage-patterns"
+      },
+      {
+        "chapterId": "handbook-06-ops-compliance-cases",
+        "sectionId": "table-of-contents"
+      },
+      {
+        "chapterId": "handbook-06-ops-compliance-cases",
+        "sectionId": "a3-cloud-kms-envelope-encryption"
+      }
+    ]
+  },
+  {
+    "term": "Bridge CA",
+    "slug": "bridge-ca",
+    "plainEnglish": null,
+    "expertExcerpt": "o equivalent of intermediate CAs, cross certification, or a bridge CA in most passport systems. Don't push the analogy into Chapter 3/5/7 territory. The notary analogy (best fit for CSR/issuance flow) You draft a document (your key pair + identifying info = a CSR). A notary (RA/CA) checks your ID through some vetting process (domain validation, organization validation, extended validation) before applying their seal.",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-5-real-world-trust-analogies"
+      },
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-8-enterprise-scenarios"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-2-certificate-authorities-root-intermediate-offline-issuing-cross-bridge"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "interview-questions"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      },
+      {
+        "chapterId": "pki-06-enterprise-pki-platforms",
+        "sectionId": "6-8-interview-questions"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "intro"
+      },
+      {
+        "chapterId": "pki-07-hybrid-pki",
+        "sectionId": "7-2-the-core-architectural-question"
+      }
+    ]
+  },
+  {
+    "term": "Domain Validation",
+    "slug": "domain-validation",
+    "plainEnglish": null,
+    "expertExcerpt": "notary (RA/CA) checks your ID through some vetting process (domain validation, organization validation, extended validation) before applying their seal. The notary's seal is trusted because the notary's own credentials are publicly known and verifiable — this maps to root CA public keys being pre distributed in trust stores. The \"letter of introduction\" analogy (best fit for the O(N²) → O(N) scaling argument) In the",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-5-real-world-trust-analogies"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-3-ra-registration-authority"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      },
+      {
+        "chapterId": "pki-13-threat-modeling",
+        "sectionId": "13-6-mitm-attack-surfaces-across-the-certificate-lifecycle"
+      },
+      {
+        "chapterId": "pki-14-pki-operations",
+        "sectionId": "14-3-assurance-auditing-siem-integration-metrics-and-slos"
+      },
+      {
+        "chapterId": "pki-17-future-of-pki",
+        "sectionId": "17-4-short-lived-certificates-as-the-new-default"
+      }
+    ]
+  },
+  {
+    "term": "Organization Validation",
+    "slug": "organization-validation",
+    "plainEnglish": null,
+    "expertExcerpt": "ks your ID through some vetting process (domain validation, organization validation, extended validation) before applying their seal. The notary's seal is trusted because the notary's own credentials are publicly known and verifiable — this maps to root CA public keys being pre distributed in trust stores. The \"letter of introduction\" analogy (best fit for the O(N²) → O(N) scaling argument) In the 18th century, if yo",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-5-real-world-trust-analogies"
+      },
+      {
+        "chapterId": "pki-03-pki-components",
+        "sectionId": "3-3-ra-registration-authority"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      }
+    ]
+  },
+  {
+    "term": "Extended Validation",
+    "slug": "extended-validation",
+    "plainEnglish": null,
+    "expertExcerpt": "etting process (domain validation, organization validation, extended validation) before applying their seal. The notary's seal is trusted because the notary's own credentials are publicly known and verifiable — this maps to root CA public keys being pre distributed in trust stores. The \"letter of introduction\" analogy (best fit for the O(N²) → O(N) scaling argument) In the 18th century, if you traveled to a city wher",
+    "sourceRefs": [
+      {
+        "chapterId": "pki-01-why-pki-exists",
+        "sectionId": "1-5-real-world-trust-analogies"
+      },
+      {
+        "chapterId": "pki-04-certificate-lifecycle",
+        "sectionId": "4-1-certificate-request"
+      }
+    ]
+  }
+]

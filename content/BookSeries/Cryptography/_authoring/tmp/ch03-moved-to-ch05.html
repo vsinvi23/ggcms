@@ -1,0 +1,125 @@
+<!-- Material removed from book1/ch03.html (decision 9: nonce strategy and the SP 800-38D cap belong in Chapter 5).
+     Not wired into any chapter. Figure 3.5 (nonce layouts), the strategy table, Nadia's telemetry-ingest exchange and the Go counter sketch. -->
+<h3 id="nonce-strategies" class="toc">Random or counter? Choosing a nonce strategy</h3>
+
+<p>Marcus pushed back, as Marcus does. "If a counter is allowed, why not use a counter everywhere? Zero, one, two. Can't repeat."</p>
+
+<p>"It can't repeat in a textbook," Priya said. "In production it repeats the first time a pod restarts and forgets where it was, or two replicas count from zero with the same key. Counters swap probability for state management. Random nonces swap it back. Pick the problem you're better at."</p>
+
+<p>There are three strategies you will see in application code, a fourth that the TLS 1.3 designers chose (Figure 3.5), and a misuse-resistant fallback, AES-GCM-SIV, in the table below.</p>
+
+<figure class="fig" id="fig-3-5">
+  <svg viewBox="0 0 960 400" role="img" aria-labelledby="t3-5">
+    <title id="t3-5">Byte layouts of four nonce strategies: random 96-bit, fixed field plus counter, XChaCha20 192-bit random, and the TLS 1.3 per-record nonce</title>
+    <text class="d-label" x="20" y="30">A · Random 96-bit (AES-GCM, ChaCha20-Poly1305)</text>
+    <g data-tip="12 bytes straight from the CSPRNG, new for every message">
+      <rect class="d-box key" x="20" y="40" width="600" height="40" rx="6"/>
+      <path class="d-flow" d="M70 40 v40 M120 40 v40 M170 40 v40 M220 40 v40 M270 40 v40 M320 40 v40 M370 40 v40 M420 40 v40 M470 40 v40 M520 40 v40 M570 40 v40"/>
+      <text class="d-text" x="320" y="65" text-anchor="middle">12 random bytes</text>
+    </g>
+    <text class="d-small" x="640" y="58">stateless; safe up to about 2^32</text>
+    <text class="d-small" x="640" y="74">messages per key (SP 800-38D)</text>
+    <text class="d-label" x="20" y="120">B · Fixed field + invocation counter (SP 800-38D §8.2.1)</text>
+    <rect class="d-box hl" x="20" y="130" width="200" height="40" rx="6" data-tip="Unique per sender/instance: never shared by two writers using the same key"/>
+    <text class="d-text" x="120" y="155" text-anchor="middle">4-byte instance ID</text>
+    <rect class="d-box" x="220" y="130" width="400" height="40" rx="6" data-tip="Persisted before use; incremented per message; rotate the key before it wraps"/>
+    <text class="d-text" x="420" y="155" text-anchor="middle">8-byte counter: 0, 1, 2, ...</text>
+    <text class="d-small" x="640" y="148">very high volume (still bounded by the</text>
+    <text class="d-small" x="640" y="164">AEAD's per-key limits); durable state</text>
+    <text class="d-label" x="20" y="210">C · XChaCha20-Poly1305: 192-bit random</text>
+    <g data-tip="24 random bytes: random collisions are not a practical concern at any realistic volume">
+      <rect class="d-box key" x="20" y="220" width="600" height="40" rx="6"/>
+      <path class="d-flow" d="M45 220 v40 M70 220 v40 M95 220 v40 M120 220 v40 M145 220 v40 M170 220 v40 M195 220 v40 M220 220 v40 M245 220 v40 M270 220 v40 M295 220 v40 M320 220 v40 M345 220 v40 M370 220 v40 M395 220 v40 M420 220 v40 M445 220 v40 M470 220 v40 M495 220 v40 M520 220 v40 M545 220 v40 M570 220 v40 M595 220 v40"/>
+      <text class="d-text" x="320" y="245" text-anchor="middle">24 random bytes</text>
+    </g>
+    <text class="d-small" x="640" y="238">stateless; nonce collisions not a concern;</text>
+    <text class="d-small" x="640" y="254">not FIPS-approved</text>
+    <text class="d-label" x="20" y="300">D · TLS 1.3 record nonce (RFC 8446 §5.3)</text>
+    <rect class="d-box" x="20" y="310" width="260" height="40" rx="6" data-tip="12-byte write IV derived from the handshake secrets, never sent on the wire"/>
+    <text class="d-text" x="150" y="335" text-anchor="middle">per-connection write IV</text>
+    <text class="d-text" x="310" y="336" text-anchor="middle">XOR</text>
+    <rect class="d-box" x="340" y="310" width="280" height="40" rx="6" data-tip="64-bit record sequence number, left-padded with zeros to 12 bytes"/>
+    <text class="d-text" x="480" y="335" text-anchor="middle">record sequence number</text>
+    <text class="d-small" x="640" y="328">counter hidden by a secret IV;</text>
+    <text class="d-small" x="640" y="344">fresh keys every connection</text>
+    <text class="d-small" x="20" y="385">Every strategy satisfies the same rule: no (key, nonce) pair is ever used twice. They differ in what can go wrong.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 3.5</span> Four nonce layouts. Hover each one to see what it depends on.</figcaption>
+</figure>
+<p class="fig-discussion">Layout D shows protocol designers at their best. TLS 1.3 avoids the counter's restart problem because every connection derives new keys and a new IV during the handshake; starting at zero is safe because zero has never been used with <em>this</em> key. It still respects AES-GCM's own per-key limits: RFC 8446 §5.5 tells implementations to rekey with KeyUpdate before about 2<sup>24.5</sup> full-size records. When you can, make keys short-lived and tightly scoped so nonce management becomes trivial.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Strategy</th><th>Good fit at NexaSphere</th><th>Failure mode to design against</th></tr></thead>
+<tbody>
+<tr><td>A · Random 96-bit</td><td>Field encryption in <code>orders-svc</code>, token encryption; any service with many replicas and modest volume per key</td><td>Volume creeps past the cap; key never rotates. Count encryptions per key and alert.</td></tr>
+<tr><td>B · Instance ID + counter</td><td>A single high-volume writer, such as <code>telemetry-ingest</code> sealing NexaTrack batches</td><td>Counter lost on restart; two pods given the same instance ID; container clones (see below).</td></tr>
+<tr><td>C · XChaCha20-Poly1305</td><td>Envelope encryption of many small objects where FIPS is not required</td><td>Not on the FIPS 140-3 approved list; requires libsodium, Go <code>x/crypto</code> or RustCrypto.</td></tr>
+<tr><td>AES-GCM-SIV (RFC 8452)</td><td>Pipelines that may replay or retry with the same nonce</td><td>A repeated nonce only reveals that two identical messages were sent; slightly slower; not FIPS-approved.</td></tr>
+</tbody>
+</table></div>
+
+
+<!-- ---- counter sketch ---- -->
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Four billion per key is a lot. Does anything at NexaSphere get close?</div></div>
+  <div class="line"><span class="who nadia">NP</span><div class="say"><b class="name">Nadia</b><code>telemetry-ingest</code> does, if you're careless. NexaTrack devices send a reading every thirty seconds. A big enough fleet on one long-lived key gets to billions inside a year. That's why that service uses per-day data keys and a counter layout, and why someone has to own the rotation job.</div></div>
+</div>
+
+<p>Here is the counter layout from <code>telemetry-ingest</code>, simplified. Read the comments: the counter is persisted before use, jumps forward after a restart, and refuses to wrap.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>A teaching sketch of SP 800-38D's deterministic construction. In production, keep the reservation in a transactional store, unit-test the crash paths, and prefer per-epoch data keys so a lost counter only ever affects one key.</p>
+</div>
+<pre><code class="language-go">// Package noncectr builds 96-bit GCM nonces as instanceID(4) || counter(8).
+package noncectr
+
+import (
+	"encoding/binary"
+	"errors"
+	"sync"
+)
+
+// Store persists the highest counter value that may have been handed out.
+type Store interface {
+	Load() (uint64, error)
+	Save(uint64) error // must be durable (fsync / committed transaction)
+}
+
+const block = 1 &lt;&lt; 20 // reserve counters in blocks of about one million
+
+type Counter struct {
+	mu       sync.Mutex
+	store    Store
+	instance [4]byte // unique per writer for this key: never shared by replicas
+	next     uint64
+	reserved uint64 // values below this are durably reserved for us
+}
+
+func New(store Store, instance [4]byte) (*Counter, error) {
+	last, err := store.Load()
+	if err != nil {
+		return nil, err
+	}
+	// Anything below `last` may already have been used before a crash: skip it.
+	return &amp;Counter{store: store, instance: instance, next: last, reserved: last}, nil
+}
+
+func (c *Counter) Next() ([12]byte, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	var n [12]byte
+	if c.next == c.reserved {
+		if c.reserved &gt; ^uint64(0)-block {
+			return n, errors.New("nonce space exhausted: rotate the key")
+		}
+		if err := c.store.Save(c.reserved + block); err != nil {
+			return n, err // fail closed: never emit an unreserved nonce
+		}
+		c.reserved += block
+	}
+	copy(n[:4], c.instance[:])
+	binary.BigEndian.PutUint64(n[4:], c.next)
+	c.next++
+	return n, nil
+}
+</code></pre>

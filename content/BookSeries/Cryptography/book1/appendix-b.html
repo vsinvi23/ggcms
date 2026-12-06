@@ -1,0 +1,1389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appendix B — Friendly Mathematics</title>
+<meta name="description" content="Appendix B of Cryptography for Modern Developers: clock arithmetic, inverses, groups, discrete logarithms, toy Diffie-Hellman and RSA, elliptic curves, GF(2^128) and GHASH, birthday bounds and security levels, told over coffee.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="../index.html">Cryptography <span>in Practice</span></a>
+  <nav>
+    <a href="../index.html">Series</a>
+    <a href="index.html" class="active">Book 1 · Manuscript</a>
+    <a href="../book1.html">1 · Blueprint</a>
+    <a href="../book2.html">2 · Exploits &amp; Defense</a>
+    <a href="../book3.html">3 · Enterprise &amp; KMS</a>
+    <a href="../book4.html">4 · Distributed Systems</a>
+    <a href="../book5.html">5 · Cryptoagility &amp; PQC</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="chapter-opener sky">
+  <div class="ch-label">Appendix B · Back matter</div>
+  <h1>The Friendly Mathematics</h1>
+  <p class="epigraph">THINGS I USED BUT DON'T UNDERSTAND<br>7. why 2<sup>32</sup> keeps showing up next to GCM<br>9. what GF(2<sup>128</sup>) even is<br>11. why a 256-bit curve is only "128-bit"<br>Kabir's notebook, page 41</p>
+  <div class="opener-meta">
+    <span>≈ 55 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-B</span><span>Pencil · Python · Go · Rust</span><span>Optional, but you'll be glad</span>
+  </div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <circle cx="110" cy="100" r="70" fill="none" stroke-width="6"/>
+    <path d="M110 100 L110 50" fill="none" stroke-width="6"/>
+    <path d="M110 100 L150 118" fill="none" stroke-width="6"/>
+    <circle cx="110" cy="100" r="7"/>
+    <path d="M190 160 C210 120 230 120 245 80" fill="none" stroke-width="5"/>
+    <path d="M190 60 C215 90 215 120 190 150" fill="none" stroke-width="5"/>
+    <circle cx="205" cy="40" r="6"/><circle cx="232" cy="64" r="6"/><circle cx="222" cy="150" r="6"/>
+  </svg>
+</section>
+
+<div class="journey"><span class="on">Intuition</span><span class="on">Mechanics</span><span class="on">Engineering</span><span class="on">Expert</span></div>
+
+<div class="scene" data-place="Filter &amp; Fold café, Indiranagar, Bengaluru · Saturday, 08:45">
+  <svg class="scene-art" viewBox="0 0 220 150" role="img" aria-labelledby="tbscene"><title id="tbscene">Two coffee cups and a paper napkin with a clock face drawn on it</title>
+    <rect x="8" y="96" width="204" height="46" rx="8" class="i-sand"/>
+    <rect x="58" y="18" width="104" height="96" rx="6" class="i-paper"/>
+    <rect x="58" y="18" width="104" height="96" rx="6" class="i-line thin"/>
+    <circle cx="110" cy="64" r="34" class="i-line"/>
+    <path d="M110 64 L110 40 M110 64 L128 74" class="i-line"/>
+    <text x="110" y="38" text-anchor="middle" class="i-text sm">12</text>
+    <text x="80" y="68" text-anchor="middle" class="i-text sm">9</text>
+    <text x="140" y="68" text-anchor="middle" class="i-text sm">3</text>
+    <rect x="16" y="76" width="34" height="38" rx="6" class="i-coral"/>
+    <path d="M50 86 q12 0 12 10 q0 10 -12 10" class="i-line"/>
+    <rect x="172" y="76" width="34" height="38" rx="6" class="i-violet"/>
+    <path d="M24 70 q4 -8 0 -16 M36 70 q4 -8 0 -16" class="i-line thin"/>
+    <path d="M180 70 q4 -8 0 -16 M192 70 q4 -8 0 -16" class="i-line thin"/>
+  </svg>
+  <p>The café on 100 Feet Road had a wall clock with a cracked face and a barista who knew Priya's order before she reached the counter: cutting chai, extra ginger, no sugar. Kabir arrived four minutes late with a notebook that had been new on his first day at NexaSphere. It was not new any more. The last twenty pages were a list headed, in capitals, THINGS I USED BUT DON'T UNDERSTAND.</p>
+  <p>The list had grown fast since Friday evening, when Lena announced Operation Glass Lantern and he and Priya spent four hours on a one-page algorithm card (<a href="appendix-a.html">Appendix A</a>). By the lifts at ten, Lena had asked him a friendly question that did not feel friendly: "If two AES-GCM messages share a nonce, how do I get the authentication key out? Not the slogan. The algebra." Kabir had said something about XOR. Lena had smiled the way people smile at a puppy that has walked into a glass door. Then, in the lift, he had looked at the strength ladder on the card and realised he could not explain why a 256-bit curve counts as "128-bit security", or why Shor's algorithm wipes out the whole public-key column.</p>
+  <p>At 22:31 he had messaged Priya. <em>Can you teach me the maths? Just enough. I promise not to implement any of it.</em> Her reply was this café, 08:45, and two instructions: bring a notebook, leave the laptop.</p>
+</div>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>I made a list. Modular arithmetic, groups, "discrete log", why a 256-bit curve is "128-bit security", what GF(2<sup>128</sup>) even means, why 2<sup>32</sup> keeps showing up next to GCM. I've written code that depends on every one of these.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Good list. Here are the rules. One napkin per idea. Small numbers only, ones you can check in your head. And every idea has to end with something that changes how you write or review code. If it doesn't, we skip it.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>What if I don't get it?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Then blame the napkin. Look at that clock behind the counter. What time will it be five hours from now?</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>It says nearly nine. Nine plus five… two. Ten to two.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Congratulations. You just did modular arithmetic. Everything else this morning is that clock, wearing different clothes.</div></div>
+</div>
+
+<p>This appendix is where we look under the bonnet. You do not need it to write correct code; Chapters 3 to 14 give you libraries, parameters and checklists that work without a single equation. What it gives you is the ability to read a standard without flinching, to see <em>why</em> "never reuse a GCM nonce" is absolute, and to hold your own when a reviewer or a Lena asks the follow-up question. Every number is small enough to check with a pencil.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>Every algorithm implemented by hand here (modular exponentiation, toy RSA, GHASH) exists so you can see the mechanism and check it against a real library. None of it is constant-time or validates inputs, and the parameters are tiny on purpose. In production you call the vetted library, as in <a href="#use-libraries">B.10</a>.</p>
+</div>
+
+<h2 id="outcomes">What you'll be able to do</h2>
+<ul>
+  <li>Compute with remainders confidently, including the negative-number trap that differs between Python, Go and Rust.</li>
+  <li>Explain groups, generators and element order, and why prime-order groups matter.</li>
+  <li>Run Diffie-Hellman and RSA by hand with toy numbers and say exactly which step an attacker cannot reverse.</li>
+  <li>Describe elliptic-curve point addition in pictures and in formulas, and explain why a 256-bit curve matches a 3072-bit RSA key.</li>
+  <li>Rebuild an AES-GCM tag from GF(2<sup>128</sup>) arithmetic and see why nonce reuse leaks the authentication key.</li>
+  <li>Use the birthday bound to reason about random nonces, tag lengths and hash output sizes.</li>
+  <li>Spot the maths-shaped bugs reviewers look for: small subgroups, invalid points, biased or repeated nonces, non-constant-time arithmetic.</li>
+</ul>
+
+<h2 id="clock">B.1 Clock arithmetic <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Priya pulled a napkin from the dispenser, drew a circle, and wrote twelve numbers around it. Then she drew a curved arrow starting at 9 and sweeping five steps clockwise.</p>
+
+<figure class="fig art" id="fig-b-1">
+  <svg viewBox="0 0 640 300" role="img" aria-labelledby="tb1"><title id="tb1">A napkin clock showing nine plus five landing on two</title>
+    <rect x="70" y="20" width="260" height="260" rx="14" class="i-paper"/>
+    <rect x="70" y="20" width="260" height="260" rx="14" class="i-line thin"/>
+    <circle cx="200" cy="150" r="96" class="i-sand"/>
+    <circle cx="200" cy="150" r="96" class="i-line"/>
+    <text x="200.0" y="81.4" text-anchor="middle" class="i-text">12</text>
+    <text x="236.8" y="91.3" text-anchor="middle" class="i-text">1</text>
+    <text x="263.7" y="118.2" text-anchor="middle" class="i-text lg">2</text>
+    <text x="273.6" y="155.0" text-anchor="middle" class="i-text">3</text>
+    <text x="263.7" y="191.8" text-anchor="middle" class="i-text">4</text>
+    <text x="236.8" y="218.7" text-anchor="middle" class="i-text">5</text>
+    <text x="200.0" y="228.6" text-anchor="middle" class="i-text">6</text>
+    <text x="163.2" y="218.7" text-anchor="middle" class="i-text">7</text>
+    <text x="136.3" y="191.8" text-anchor="middle" class="i-text">8</text>
+    <text x="126.4" y="155.0" text-anchor="middle" class="i-text lg">9</text>
+    <text x="136.3" y="118.2" text-anchor="middle" class="i-text">10</text>
+    <text x="163.2" y="91.3" text-anchor="middle" class="i-text">11</text>
+    <path d="M88.0,150.0 A112,112 0 0 1 297.0,94.0" class="i-line i-stroke-rose" style="stroke-width:5" marker-end="url(#abm-art)"/>
+    <defs><marker id="abm-art" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="i-rose"/></marker></defs>
+    <circle cx="200" cy="150" r="6" class="i-ink"/>
+    <path d="M200 150 L200 92" class="i-line"/>
+    <path d="M200 150 L238 172" class="i-line"/>
+    <rect x="372" y="52" width="232" height="58" rx="12" class="i-sun"/>
+    <text x="488" y="88" text-anchor="middle" class="i-text lg">9 + 5 ≡ 2 (mod 12)</text>
+    <rect x="372" y="128" width="232" height="58" rx="12" class="i-mint"/>
+    <text x="488" y="164" text-anchor="middle" class="i-text lg">14 mod 12 = 2</text>
+    <rect x="372" y="204" width="232" height="58" rx="12" class="i-sky"/>
+    <text x="488" y="230" text-anchor="middle" class="i-text">only the remainder</text>
+    <text x="488" y="250" text-anchor="middle" class="i-text">survives the trip</text>
+    <path d="M300 264 q14 -10 28 0 q14 10 28 0" class="i-line thin"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.1</span> The napkin clock. Adding on a clock throws away whole laps and keeps the remainder. That single habit is modular arithmetic.</figcaption>
+</figure>
+<p class="fig-discussion">The clock cannot tell whether you added 5 hours, 17 or 29: they differ by whole laps of 12, so all three land on 2. We write 5 ≡ 17 ≡ 29 (mod 12). Because information is thrown away on every lap, running backwards is ambiguous, and every public-key algorithm in this book is built on that ambiguity.</p>
+
+<p>Write <code>a mod n</code> for the remainder when you divide <i>a</i> by <i>n</i>, a number from 0 to <i>n</i> − 1. The modulus <i>n</i> is the size of the clock. Addition, subtraction and multiplication work as you would hope, and you can take remainders early and often: (17 × 23) mod 12 equals (5 × 11) mod 12, which is 7. An overflowing 32-bit unsigned integer is arithmetic modulo 2<sup>32</sup>.</p>
+
+<div class="plain"><span class="bt">In plain words</span>
+<p>"Mod <i>n</i>" means "on a clock with <i>n</i> positions": compute normally, keep the remainder.</p>
+</div>
+
+<p>Kabir tapped the napkin. "Fine. Every programmer knows <code>%</code>."</p>
+<p>"Do they?" Priya asked. "What's minus three mod seventeen?"</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>Going back 3 from 0 on a 17-clock lands on 14, and Python agrees: <code>-3 % 17</code> is <code>14</code>. In Go, Rust, Java, C and JavaScript <code>%</code> is a remainder that keeps the sign of the left operand, so it gives <code>-3</code>. In Rust use <code>(-3i64).rem_euclid(17)</code>; in Go use <code>new(big.Int).Mod(x, n)</code> (which returns a non-negative result) or add <i>n</i> and reduce again. I have seen this slip in a hand-written Luhn check and a homegrown sharding function, and both times the tests used only positive numbers.</p>
+</div>
+
+<h2 id="inverses">B.2 Division on a clock, and why primes matter <span class="level l1">Level 1 · Intuition</span></h2>
+
+<p>Addition and multiplication are easy. Division is where the clock gets interesting. Dividing by 3 means "multiply by the number that undoes 3", its <em>inverse</em>. On a 17-hour clock, 3 × 6 = 18, which is 1 mod 17, so 6 is the inverse of 3. Multiplying by 6 is the clock's way of dividing by 3.</p>
+
+<p>Now try the 12-hour clock. What times 4 gives 1 mod 12? Try them all: 4, 8, 0, 4, 8, 0… never 1, because 4 shares a factor with 12. On a <em>prime</em> clock every non-zero position has an inverse, which is why cryptographers work "modulo a prime <i>p</i>" so often. On RSA's clock, <i>n</i> = <i>p</i> × <i>q</i>, the numbers without inverses are exactly those sharing a factor with <i>n</i>, and finding one factors <i>n</i>. <span class="tag hist">Historical</span> Weak boot-time randomness once made tens of thousands of devices share RSA primes, and a single gcd exposed them (Heninger et al., USENIX Security 2012).</p>
+
+<p>Two small facts carry most of the weight from here on:</p>
+<ul>
+  <li><b>Fermat's little theorem.</b> If <i>p</i> is prime and <i>a</i> is not a multiple of <i>p</i>, then <i>a</i><sup><i>p</i>−1</sup> ≡ 1 (mod <i>p</i>). Check it: 3<sup>16</sup> mod 17 is 1. A consequence is that <i>a</i><sup><i>p</i>−2</sup> is the inverse of <i>a</i>, which is how many constant-time libraries compute inverses.</li>
+  <li><b>Euler's generalisation.</b> For any modulus <i>n</i>, if <i>a</i> shares no factor with <i>n</i> then <i>a</i><sup>φ(<i>n</i>)</sup> ≡ 1 (mod <i>n</i>), where φ(<i>n</i>) counts the positions on the clock that do have inverses. For <i>n</i> = <i>p</i> × <i>q</i> with distinct primes, φ(<i>n</i>) = (<i>p</i> − 1)(<i>q</i> − 1). RSA is built on this one line.</li>
+</ul>
+<p>For big numbers you find inverses with the extended Euclidean algorithm, the school gcd method plus bookkeeping (code in <a href="#rsa">B.6</a>; in Python simply <code>pow(7, -1, 160)</code>).</p>
+
+<h2 id="groups">B.3 Groups: a set with one well-behaved operation <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>A second chai arrived. Priya ignored it and drew sixteen dots round a fresh napkin.</p>
+
+<div class="dialogue">
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Forget zero for a moment. Take the numbers 1 to 16 on a 17-clock, and only multiplication. Start at 3 and keep multiplying by 3. Call out where you land.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>3, 9, 27 is… 10. Then 30 is 13. 39 is 5. 15. 45 is 11. 33 is 16. 48 is 14. 42 is 8. 24 is 7. 21 is 4. 12. 36 is 2. 6. 18 is 1. And then 3 again.</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Sixteen stops, every dot visited exactly once, back home at 1. Now do it starting from 2.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>2, 4, 8, 16, 15, 13, 9, 1. Oh. Only eight, then it repeats.</div></div>
+</div>
+
+<div class="layer-toggles" data-target="svg-b-cycle"><button data-layer="gen3">Powers of 3 (generator)</button><button data-layer="sub2" data-off>Powers of 2 (subgroup)</button></div>
+<figure class="fig" id="fig-b-2">
+  <svg id="svg-b-cycle" viewBox="0 0 640 410" role="img" aria-labelledby="tb2"><title id="tb2">Powers of 3 and of 2 modulo 17 drawn as paths around a ring of sixteen numbers</title>
+    <defs>
+      <marker id="abm-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="abm-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <circle cx="250" cy="205" r="150" class="d-zone"/>
+    <g class="layer" data-layer="gen3">
+      <line x1="349.6" y1="114.6" x2="257.3" y2="337.4" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="233.3" y1="351.7" x2="211.2" y2="347.3" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="183.2" y1="329.4" x2="110.6" y2="220.8" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="117.0" y1="205.0" x2="381.0" y2="205.0" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="384.3" y1="198.5" x2="161.5" y2="106.2" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="143.9" y1="115.9" x2="143.9" y2="292.1" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="147.3" y1="294.4" x2="188.9" y2="85.1" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="180.6" y1="78.4" x2="124.9" y2="134.2" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="123.4" y1="159.6" x2="294.0" y2="330.1" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="321.5" y1="334.1" x2="340.3" y2="321.6" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="359.4" y1="294.4" x2="384.9" y2="166.2" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="372.9" y1="154.1" x2="129.0" y2="255.1" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="123.4" y1="250.4" x2="294.0" y2="79.9" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="313.9" y1="82.1" x2="381.3" y2="244.8" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="379.1" y1="248.3" x2="260.6" y2="70.8" class="d-flow" marker-end="url(#abm-arr)"/>
+      <line x1="265.7" y1="61.5" x2="338.5" y2="91.7" class="d-flow" marker-end="url(#abm-arr)"/>
+    </g>
+    <g class="layer" data-layer="sub2">
+      <line x1="319.4" y1="78.4" x2="375.1" y2="134.2" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="382.1" y1="163.3" x2="314.7" y2="326.0" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="300.9" y1="327.9" x2="199.9" y2="84.0" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="178.5" y1="75.9" x2="159.7" y2="88.4" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="137.4" y1="114.6" x2="107.3" y2="187.4" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="112.0" y1="217.0" x2="236.6" y2="341.6" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="250.0" y1="338.0" x2="250.0" y2="74.0" class="d-okflow" marker-end="url(#abm-ok)"/>
+      <line x1="266.7" y1="58.3" x2="288.8" y2="62.7" class="d-okflow" marker-end="url(#abm-ok)"/>
+    </g>
+    <circle cx="250.0" cy="55.0" r="15" class="i-mint" data-tip="3^16 mod 17 = 1"/><circle cx="250.0" cy="55.0" r="15" class="i-line thin"/><text x="250.0" y="59.0" text-anchor="middle" class="i-text sm">1</text>
+    <circle cx="307.4" cy="66.4" r="15" class="i-mint" data-tip="3^14 mod 17 = 2"/><circle cx="307.4" cy="66.4" r="15" class="i-line thin"/><text x="307.4" y="70.4" text-anchor="middle" class="i-text sm">2</text>
+    <circle cx="356.1" cy="98.9" r="15" class="i-sun" data-tip="3^1 mod 17 = 3"/><circle cx="356.1" cy="98.9" r="15" class="i-line thin"/><text x="356.1" y="102.9" text-anchor="middle" class="i-text sm">3</text>
+    <circle cx="388.6" cy="147.6" r="15" class="i-mint" data-tip="3^12 mod 17 = 4"/><circle cx="388.6" cy="147.6" r="15" class="i-line thin"/><text x="388.6" y="151.6" text-anchor="middle" class="i-text sm">4</text>
+    <circle cx="400.0" cy="205.0" r="15" class="i-sun" data-tip="3^5 mod 17 = 5"/><circle cx="400.0" cy="205.0" r="15" class="i-line thin"/><text x="400.0" y="209.0" text-anchor="middle" class="i-text sm">5</text>
+    <circle cx="388.6" cy="262.4" r="15" class="i-sun" data-tip="3^15 mod 17 = 6"/><circle cx="388.6" cy="262.4" r="15" class="i-line thin"/><text x="388.6" y="266.4" text-anchor="middle" class="i-text sm">6</text>
+    <circle cx="356.1" cy="311.1" r="15" class="i-sun" data-tip="3^11 mod 17 = 7"/><circle cx="356.1" cy="311.1" r="15" class="i-line thin"/><text x="356.1" y="315.1" text-anchor="middle" class="i-text sm">7</text>
+    <circle cx="307.4" cy="343.6" r="15" class="i-mint" data-tip="3^10 mod 17 = 8"/><circle cx="307.4" cy="343.6" r="15" class="i-line thin"/><text x="307.4" y="347.6" text-anchor="middle" class="i-text sm">8</text>
+    <circle cx="250.0" cy="355.0" r="15" class="i-mint" data-tip="3^2 mod 17 = 9"/><circle cx="250.0" cy="355.0" r="15" class="i-line thin"/><text x="250.0" y="359.0" text-anchor="middle" class="i-text sm">9</text>
+    <circle cx="192.6" cy="343.6" r="15" class="i-sun" data-tip="3^3 mod 17 = 10"/><circle cx="192.6" cy="343.6" r="15" class="i-line thin"/><text x="192.6" y="347.6" text-anchor="middle" class="i-text sm">10</text>
+    <circle cx="143.9" cy="311.1" r="15" class="i-sun" data-tip="3^7 mod 17 = 11"/><circle cx="143.9" cy="311.1" r="15" class="i-line thin"/><text x="143.9" y="315.1" text-anchor="middle" class="i-text sm">11</text>
+    <circle cx="111.4" cy="262.4" r="15" class="i-sun" data-tip="3^13 mod 17 = 12"/><circle cx="111.4" cy="262.4" r="15" class="i-line thin"/><text x="111.4" y="266.4" text-anchor="middle" class="i-text sm">12</text>
+    <circle cx="100.0" cy="205.0" r="15" class="i-mint" data-tip="3^4 mod 17 = 13"/><circle cx="100.0" cy="205.0" r="15" class="i-line thin"/><text x="100.0" y="209.0" text-anchor="middle" class="i-text sm">13</text>
+    <circle cx="111.4" cy="147.6" r="15" class="i-sun" data-tip="3^9 mod 17 = 14"/><circle cx="111.4" cy="147.6" r="15" class="i-line thin"/><text x="111.4" y="151.6" text-anchor="middle" class="i-text sm">14</text>
+    <circle cx="143.9" cy="98.9" r="15" class="i-mint" data-tip="3^6 mod 17 = 15"/><circle cx="143.9" cy="98.9" r="15" class="i-line thin"/><text x="143.9" y="102.9" text-anchor="middle" class="i-text sm">15</text>
+    <circle cx="192.6" cy="66.4" r="15" class="i-mint" data-tip="3^8 mod 17 = 16"/><circle cx="192.6" cy="66.4" r="15" class="i-line thin"/><text x="192.6" y="70.4" text-anchor="middle" class="i-text sm">16</text>
+    <rect x="440" y="40" width="186" height="104" rx="10" class="d-box hl" data-tip="An element whose powers reach every member of the group generates it."/>
+    <text x="533" y="66" text-anchor="middle" class="d-text">3 is a generator</text>
+    <text x="533" y="88" text-anchor="middle" class="d-small">order 16: visits all</text>
+    <text x="533" y="104" text-anchor="middle" class="d-small">sixteen non-zero values</text>
+    <text x="533" y="128" text-anchor="middle" class="d-small">3^16 ≡ 1 (Fermat)</text>
+    <rect x="440" y="160" width="186" height="120" rx="10" class="d-box good" data-tip="The powers of 2 form a subgroup of size 8. Lagrange: subgroup sizes divide the group size."/>
+    <text x="533" y="186" text-anchor="middle" class="d-ok-text">2 has order 8</text>
+    <text x="533" y="208" text-anchor="middle" class="d-small">mint: 1,2,4,8,9,13,15,16</text>
+    <text x="533" y="226" text-anchor="middle" class="d-small">a subgroup, half the size</text>
+    <text x="533" y="244" text-anchor="middle" class="d-small">8 divides 16 (Lagrange)</text>
+    <text x="533" y="266" text-anchor="middle" class="d-small">trapped: never reaches 3</text>
+    <rect x="440" y="296" width="186" height="72" rx="10" class="d-box bad" data-tip="16 = 2^4 has only small factors, so this toy group would fall to Pohlig-Hellman (B.11)."/>
+    <text x="533" y="322" text-anchor="middle" class="d-attack-text">toy only: 16 = 2·2·2·2</text>
+    <text x="533" y="342" text-anchor="middle" class="d-small">small factors make logs</text>
+    <text x="533" y="358" text-anchor="middle" class="d-small">easy (see B.11)</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.2</span> Powers of 3 modulo 17 visit all sixteen non-zero values; powers of 2 are trapped in a subgroup of eight. Toggle the layers; hover a dot for its power of 3.</figcaption>
+</figure>
+<p class="fig-discussion">From 3 the dark arrows go to 9, then across the ring to 10, then 13, and no pattern announces itself. Give someone the start and the number of steps and the destination is easy. Give them only the destination and they must trace the tangle. Switch on the green layer and the powers of 2 touch only the mint dots, half the ring. A key exchange trapped in a subset like that has far fewer possible secrets than its designers believed, and B.11 shows how attackers push victims into such traps.</p>
+
+<p>Mathematicians gave this kind of structure a name. A <b>group</b> is a set of things together with one operation that obeys four rules:</p>
+<ol>
+  <li><b>Closure.</b> Combining two members gives a member.</li>
+  <li><b>Associativity.</b> (<i>a</i>·<i>b</i>)·<i>c</i> = <i>a</i>·(<i>b</i>·<i>c</i>), which lets libraries compute 3<sup>1000</sup> in clever orders.</li>
+  <li><b>Identity.</b> There is a do-nothing member. For multiplication it is 1.</li>
+  <li><b>Inverses.</b> Every member has an undo. On a prime clock, B.2 guaranteed that.</li>
+</ol>
+<p>The non-zero numbers mod a prime <i>p</i> under multiplication form a group, usually written ℤ<sub><i>p</i></sub><sup>*</sup>. The points on an elliptic curve under "point addition" form another (B.7). So do the 2<sup>128</sup> possible 16-byte blocks under XOR, the bit-by-bit "differ or not" operation (0 ⊕ 0 = 0, 0 ⊕ 1 = 1, 1 ⊕ 1 = 0), where every block is its own inverse. Three facts come free:</p>
+<ul>
+  <li>The <b>order</b> of an element is how many steps it takes to get back to the identity. 3 has order 16 mod 17; 2 has order 8.</li>
+  <li>An element whose powers reach everything is a <b>generator</b>, and a group with one is <b>cyclic</b>.</li>
+  <li><b>Lagrange's theorem</b>: a subgroup's size divides the group's size, so a group of 16 has subgroups of only 1, 2, 4, 8 or 16. A group of large prime size has no small subgroups at all, which is why careful designs work in a <b>prime-order group</b> (or prime-order subgroup).</li>
+</ul>
+
+<div class="widget card" id="ab-cycle-widget">
+  <p class="small"><b>Try it: power-cycle explorer.</b> Pick a prime clock and a starting number. It reports the element's order; notice that every order divides <i>p</i> − 1.</p>
+  <div class="ab-controls"></div>
+  <div class="ab-ring"></div>
+  <pre class="ab-out" style="white-space:pre-wrap;word-break:break-all"></pre>
+</div>
+
+<h2 id="dlog">B.4 The one-way street: discrete logarithms <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<figure class="fig art" id="fig-b-3">
+  <svg viewBox="0 0 680 290" role="img" aria-labelledby="tb3"><title id="tb3">A one-way street: computing a power is a short drive, finding the exponent is a maze</title>
+    <rect x="10" y="10" width="660" height="270" rx="16" class="i-paper"/>
+    <rect x="30" y="40" width="620" height="70" rx="35" class="i-mint"/>
+    <path d="M90 75 L560 75" class="i-line" style="stroke-dasharray:14 10"/>
+    <path d="M560 58 L600 75 L560 92 z" class="i-leaf"/>
+    <path d="M560 58 L600 75 L560 92 z" class="i-line thin"/>
+    <circle cx="70" cy="75" r="24" class="i-sun"/><circle cx="70" cy="75" r="24" class="i-line"/>
+    <text x="70" y="80" text-anchor="middle" class="i-text">3, 7</text>
+    <rect x="200" y="54" width="250" height="42" rx="21" class="i-paper"/>
+    <text x="325" y="81" text-anchor="middle" class="i-text">3^7 mod 17: a few squarings</text>
+    <circle cx="625" cy="75" r="24" class="i-sky"/><circle cx="625" cy="75" r="24" class="i-line"/>
+    <text x="625" y="80" text-anchor="middle" class="i-text">11</text>
+    <rect x="30" y="150" width="620" height="110" rx="20" class="i-sand"/>
+    <circle cx="625" cy="205" r="24" class="i-sky"/><circle cx="625" cy="205" r="24" class="i-line"/>
+    <text x="625" y="210" text-anchor="middle" class="i-text">11</text>
+    <path d="M598 205 C560 160 540 250 500 205 C470 170 450 245 410 220 C380 200 400 165 360 170 C320 176 340 240 300 238 C260 236 280 170 240 172 C200 174 230 236 190 236 C150 236 170 175 130 180" class="i-line i-stroke-coral" style="stroke-width:4"/>
+    <circle cx="110" cy="190" r="22" class="i-rose"/><circle cx="110" cy="190" r="22" class="i-line"/>
+    <text x="110" y="196" text-anchor="middle" class="i-text lg">?</text>
+    <rect x="248" y="248" width="200" height="24" rx="12" class="i-paper"/>
+    <text x="348" y="265" text-anchor="middle" class="i-text sm">which exponent? try, try, try…</text>
+    <rect x="520" y="118" width="110" height="26" rx="6" class="i-coral"/>
+    <text x="575" y="136" text-anchor="middle" class="i-text sm">NO ENTRY ←</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.3</span> The one-way street. Going forward (base and exponent to result) is a short, direct drive. Coming back (result to exponent) is a maze with no signposts.</figcaption>
+</figure>
+<p class="fig-discussion">The top lane is modular exponentiation: from 3 and 7 to 11 in a handful of multiplications. The bottom lane asks the reverse: given 3 and 11, which exponent? On a 17-clock you can try all sixteen in your head. With a 2048-bit modulus the best known attack still needs around 2<sup>112</sup> operations, and on a 256-bit curve around 2<sup>128</sup>. The one-way street is a well-studied bet, not a proven law; B.9 says how big the clock must be.</p>
+
+<p>The backward direction is the <b>discrete logarithm</b>: given <i>g</i>, <i>p</i> and <i>h</i> = <i>g</i><sup><i>x</i></sup> mod <i>p</i>, find <i>x</i>. Real logarithms are easy because powers grow smoothly and you can tell you are getting warm. On a clock, 3<sup>7</sup>, 3<sup>8</sup> and 3<sup>9</sup> land on 11, 16 and 14. There is no "warm".</p>
+
+<p>Kabir frowned. "But the forward direction isn't easy either. 3 to the power of a 256-bit number is a number with more digits than there are atoms in…"</p>
+<p>"So nobody computes it," Priya said, and wrote 7 in binary on the napkin: 111.</p>
+
+<p>The trick is <b>square-and-multiply</b>. To compute <i>g</i><sup>7</sup>, square repeatedly to get <i>g</i>, <i>g</i><sup>2</sup>, <i>g</i><sup>4</sup>, then multiply together the ones whose bits are set in the exponent. Reduce mod <i>p</i> after every step. A 256-bit exponent needs about 256 squarings and at most 256 multiplications: microseconds. The reverse has no such shortcut. Generic attacks on a group of size <i>n</i>, like Pollard's rho or baby-step giant-step, need about √<i>n</i> steps: for a group of around 2<sup>256</sup> elements, 2<sup>128</sup> steps, the security level you met in Chapter 6.</p>
+
+<div class="analogy"><span class="bt">Analogy</span>
+<p>Mixing paint (Chapter 6) is the same one-way street: stirring yellow into blue takes seconds, unmixing the green is hopeless.</p>
+</div>
+
+<h2 id="dh">B.5 Diffie-Hellman on a napkin <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>With a one-way street, key agreement is almost embarrassing. In public, Priya and Kabir agree on <i>p</i> = 17 and <i>g</i> = 3. Each picks a secret exponent, announces <i>g</i> raised to it, and raises the other's announcement to their own secret. Both reach 13 without ever saying it aloud.</p>
+
+<div class="layer-toggles" data-target="svg-b-dh"><button data-layer="secrets">Private values</button><button data-layer="eve" data-off>What the eavesdropper sees</button></div>
+<figure class="fig" id="fig-b-4">
+  <svg id="svg-b-dh" viewBox="0 0 760 400" role="img" aria-labelledby="tb4"><title id="tb4">Toy Diffie-Hellman with p 17 and g 3 between Kabir and Priya, with an eavesdropper layer</title>
+    <defs>
+      <marker id="abm-dh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="abm-dhk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect x="270" y="20" width="220" height="40" rx="8" class="d-box hl" data-tip="Public parameters: anyone may know them."/>
+    <text x="380" y="45" text-anchor="middle" class="d-text">public: p = 17, g = 3</text>
+    <rect x="30" y="80" width="170" height="44" rx="8" class="d-box"/>
+    <text x="115" y="107" text-anchor="middle" class="d-text">Kabir</text>
+    <rect x="560" y="80" width="170" height="44" rx="8" class="d-box"/>
+    <text x="645" y="107" text-anchor="middle" class="d-text">Priya</text>
+    <path d="M115 124 L115 380" class="d-flow dash"/>
+    <path d="M645 124 L645 380" class="d-flow dash"/>
+    <g class="layer" data-layer="secrets">
+      <rect x="40" y="140" width="150" height="40" rx="8" class="d-box key" data-tip="Private exponent. Never leaves Kabir's machine."/>
+      <text x="115" y="165" text-anchor="middle" class="d-key-text">secret a = 7</text>
+      <rect x="570" y="140" width="150" height="40" rx="8" class="d-box key" data-tip="Private exponent. Never leaves Priya's machine."/>
+      <text x="645" y="165" text-anchor="middle" class="d-key-text">secret b = 12</text>
+    </g>
+    <path d="M120 215 L640 215" class="d-flow" marker-end="url(#abm-dh)"/>
+    <rect x="270" y="196" width="220" height="24" rx="6" class="d-box"/>
+    <text x="380" y="213" text-anchor="middle" class="d-text">A = 3^7 mod 17 = 11</text>
+    <path d="M640 265 L120 265" class="d-flow" marker-end="url(#abm-dh)"/>
+    <rect x="270" y="246" width="220" height="24" rx="6" class="d-box"/>
+    <text x="380" y="263" text-anchor="middle" class="d-text">B = 3^12 mod 17 = 4</text>
+    <rect x="30" y="310" width="170" height="54" rx="8" class="d-box good" data-tip="Kabir computes B^a mod p."/>
+    <text x="115" y="333" text-anchor="middle" class="d-ok-text">4^7 mod 17 = 13</text>
+    <text x="115" y="352" text-anchor="middle" class="d-small">shared secret</text>
+    <rect x="560" y="310" width="170" height="54" rx="8" class="d-box good" data-tip="Priya computes A^b mod p. Same value: (g^b)^a = (g^a)^b."/>
+    <text x="645" y="333" text-anchor="middle" class="d-ok-text">11^12 mod 17 = 13</text>
+    <text x="645" y="352" text-anchor="middle" class="d-small">shared secret</text>
+    <g class="layer" data-layer="eve">
+      <rect x="268" y="300" width="224" height="78" rx="10" class="d-box bad" data-tip="The eavesdropper must solve a discrete log (or the Diffie-Hellman problem) to get 13."/>
+      <text x="380" y="322" text-anchor="middle" class="d-attack-text">next table: sees 17, 3, 11, 4</text>
+      <text x="380" y="342" text-anchor="middle" class="d-small">needs 7 or 12 to get 13</text>
+      <text x="380" y="360" text-anchor="middle" class="d-small">= a discrete log</text>
+      <path d="M380 300 L380 274" class="d-attack" marker-end="url(#abm-dhk)"/>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.4</span> Toy Diffie-Hellman with <i>p</i> = 17, <i>g</i> = 3. Both sides reach 13 because (3<sup>12</sup>)<sup>7</sup> and (3<sup>7</sup>)<sup>12</sup> are both 3<sup>84</sup>. Toggle the eavesdropper to see what someone at the next table learns.</figcaption>
+</figure>
+<p class="fig-discussion">The protocol rests on one line of algebra: (<i>g</i><sup><i>b</i></sup>)<sup><i>a</i></sup> = <i>g</i><sup><i>ab</i></sup> = (<i>g</i><sup><i>a</i></sup>)<sup><i>b</i></sup>. The eavesdropper sees <i>g</i><sup><i>a</i></sup> and <i>g</i><sup><i>b</i></sup> but cannot combine the hidden exponents without recovering one of them. Two things in the picture should worry you. Nothing proves the 4 Kabir received came from Priya, so real protocols authenticate the exchange. And 13 is a group element, not a uniformly random key, so real protocols run it through a key derivation function (KDF) such as HKDF (Chapter 4) first.</p>
+<p>If Kabir's 7 and Priya's 12 are fresh for each session and erased afterwards, someone who records the conversation and later steals the long-term signing keys still cannot recompute 13. That is <em>forward secrecy</em>. TLS 1.3 removed static-RSA and static-DH key exchange altogether: every certificate-authenticated handshake uses ephemeral (EC)DHE (RFC 8446). Only PSK-only resumption and 0-RTT early data give up forward secrecy, as Chapter 9 explains.</p>
+
+<div class="callout warn"><span class="ct">Why the toy numbers are dangerous</span>
+<p><span class="tag est">Established practice</span> With <i>p</i> = 17 the eavesdropper simply tries all sixteen exponents. Finite-field Diffie-Hellman needs a prime of at least 2048 bits (112-bit strength; 3072 for 128, per SP 800-57) from a vetted set such as the RFC 7919 groups. X25519 gives the same idea with smaller numbers and fewer parameters to get wrong.</p>
+</div>
+
+<h2 id="rsa">B.6 RSA in five lines, and why "textbook RSA" is a trap <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>RSA uses a clock whose size is the product of two secret primes. Priya wrote the toy version down the side of the napkin, small enough to check with the calculator on Kabir's phone:</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Step</th><th>Toy value</th><th>What it means</th></tr></thead>
+<tbody>
+<tr><td>Pick primes <i>p</i>, <i>q</i></td><td>11, 17</td><td>Kept secret forever.</td></tr>
+<tr><td><i>n</i> = <i>p</i>·<i>q</i></td><td>187</td><td>The public clock size (the "modulus").</td></tr>
+<tr><td>φ(<i>n</i>) = (<i>p</i>−1)(<i>q</i>−1)</td><td>160</td><td>Easy if you know <i>p</i> and <i>q</i>, believed hard otherwise.</td></tr>
+<tr><td>Public exponent <i>e</i></td><td>7</td><td>Shares no factor with 160. Real keys use 65537.</td></tr>
+<tr><td>Private exponent <i>d</i> = <i>e</i><sup>−1</sup> mod φ(<i>n</i>)</td><td>23</td><td>7 × 23 = 161 = 160 + 1.</td></tr>
+<tr><td>"Encrypt" <i>m</i> = 42</td><td>42<sup>7</sup> mod 187 = 15</td><td>Anyone can do this with (<i>n</i>, <i>e</i>).</td></tr>
+<tr><td>"Decrypt"</td><td>15<sup>23</sup> mod 187 = 42</td><td>Only the holder of <i>d</i> can.</td></tr>
+</tbody></table></div>
+
+<p>Why does it come back? Because <i>e</i>·<i>d</i> = 1 + <i>k</i>·φ(<i>n</i>) for some whole number <i>k</i>, and Euler says <i>m</i><sup>φ(<i>n</i>)</sup> ≡ 1, so <i>m</i><sup><i>ed</i></sup> = <i>m</i> · (<i>m</i><sup>φ(<i>n</i>)</sup>)<sup><i>k</i></sup> ≡ <i>m</i>. (The Chinese remainder theorem covers the rare <i>m</i> that shares a factor with <i>n</i>.) The trapdoor is φ(<i>n</i>): computing <i>d</i> needs it, and computing it needs the factors of <i>n</i>.</p>
+
+<p>"So I could just do that with big numbers?" Kabir asked. Priya put her cup down a little harder than necessary.</p>
+
+<div class="mistake"><span class="bt">Common mistake</span>
+<p>The table above is <em>textbook RSA</em>, and it is broken as encryption. It is deterministic, so an attacker can guess-and-check small messages like "yes" or a PIN. It is malleable: multiply a ciphertext by 2<sup><i>e</i></sup> mod <i>n</i> and the plaintext doubles. Real RSA uses randomised OAEP padding (RFC 8017) or PSS for signatures, and Bleichenbacher (1998) and ROBOT (2017) show what a leaky padding check costs. Chapter 6 steers new designs away from RSA encryption altogether.</p>
+</div>
+
+<p>Here is the toy arithmetic so far in all three languages. Change a secret and watch both sides follow.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>Toy parameters, no padding, no side-channel protection.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># toy_numbers.py  (Python 3.8+; no third-party packages)
+p, g = 17, 3
+a, b = 7, 12                     # Kabir's and Priya's secrets
+A, B = pow(g, a, p), pow(g, b, p)
+print("DH public values:", A, B)                 # 11 4
+print("DH shared:", pow(B, a, p), pow(A, b, p))  # 13 13
+
+n, phi, e = 11 * 17, 10 * 16, 7
+d = pow(e, -1, phi)              # modular inverse via extended Euclid
+m = 42
+c = pow(m, e, n)
+print("RSA d, c, back:", d, c, pow(c, d, n))     # 23 15 42
+
+print("-3 % 17 =", -3 % 17)      # 14 in Python; Go and Rust print -3
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">// toy_numbers.go  (Go 1.22+; standard library only)
+package main
+
+import (
+	"fmt"
+	"math/big"
+)
+
+func main() {
+	p, g := big.NewInt(17), big.NewInt(3)
+	a, b := big.NewInt(7), big.NewInt(12) // Kabir's and Priya's secrets
+	A := new(big.Int).Exp(g, a, p)        // 11
+	B := new(big.Int).Exp(g, b, p)        // 4
+	k1 := new(big.Int).Exp(B, a, p)
+	k2 := new(big.Int).Exp(A, b, p)
+	fmt.Println("DH:", A, B, k1, k2) // 11 4 13 13
+
+	n, phi, e := big.NewInt(187), big.NewInt(160), big.NewInt(7)
+	d := new(big.Int).ModInverse(e, phi) // 23 (nil if no inverse exists)
+	m := big.NewInt(42)
+	c := new(big.Int).Exp(m, e, n)    // 15
+	back := new(big.Int).Exp(c, d, n) // 42
+	fmt.Println("RSA:", d, c, back)
+
+	fmt.Println(-3 % 17)                                          // -3: Go's % keeps the sign
+	fmt.Println(new(big.Int).Mod(big.NewInt(-3), big.NewInt(17))) // 14
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">// src/main.rs  (Rust 2021; standard library only)
+fn mod_pow(mut base: u64, mut exp: u64, m: u64) -&gt; u64 {
+    let mut acc: u64 = 1 % m;
+    base %= m;
+    while exp &gt; 0 {
+        if exp &amp; 1 == 1 {
+            acc = ((acc as u128 * base as u128) % m as u128) as u64;
+        }
+        base = ((base as u128 * base as u128) % m as u128) as u64;
+        exp &gt;&gt;= 1;
+    }
+    acc
+}
+
+fn mod_inverse(a: i64, m: i64) -&gt; Option&lt;i64&gt; {
+    // extended Euclid: keeps old_s * a == old_r (mod m)
+    let (mut old_r, mut r) = (a.rem_euclid(m), m);
+    let (mut old_s, mut s) = (1i64, 0i64);
+    while r != 0 {
+        let q = old_r / r;
+        (old_r, r) = (r, old_r - q * r);
+        (old_s, s) = (s, old_s - q * s);
+    }
+    if old_r != 1 {
+        return None; // a shares a factor with m
+    }
+    Some(old_s.rem_euclid(m))
+}
+
+fn main() {
+    let (p, g) = (17, 3);
+    let (a, b) = (7, 12);
+    let (big_a, big_b) = (mod_pow(g, a, p), mod_pow(g, b, p));
+    println!("DH: {} {} {} {}", big_a, big_b, mod_pow(big_b, a, p), mod_pow(big_a, b, p));
+
+    let (n, phi, e) = (187u64, 160i64, 7i64);
+    let d = mod_inverse(e, phi).expect("e must be invertible mod phi") as u64;
+    let c = mod_pow(42, e as u64, n);
+    println!("RSA: {} {} {}", d, c, mod_pow(c, d, n)); // 23 15 42
+
+    println!("{} {}", -3i64 % 17, (-3i64).rem_euclid(17)); // -3 14
+}
+</code></pre></div>
+</div>
+
+<p>In <code>mod_pow</code>, the <code>if exp &amp; 1 == 1</code> branch runs only for one-bits of the exponent. If the exponent is a secret key, the loop's timing, power draw and cache pattern leak which bits are set. Production libraries use constant-time ladders and fixed-window methods that do the same work for every bit.</p>
+
+<h2 id="curves">B.7 Elliptic curves: same game, cleverer board <span class="level l2">Level 2 · Mechanics</span></h2>
+
+<p>Priya flipped the napkin over. "Elliptic-curve cryptography keeps the whole story, Diffie-Hellman, signatures, discrete logs, and swaps in a different group. The members are points on a curve; the operation is a geometric rule for 'adding' two of them."</p>
+
+<p>An elliptic curve here is the set of points (<i>x</i>, <i>y</i>) with <i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> + <i>ax</i> + <i>b</i>. It is not an ellipse; the name is a historical accident. Over the real numbers it is a smooth swoosh, mirrored in the <i>x</i>-axis.</p>
+
+<div class="layer-toggles" data-target="svg-b-curve" data-exclusive><button data-layer="add">Addition P + Q</button><button data-layer="dbl" data-off>Doubling Q + Q</button></div>
+<figure class="fig" id="fig-b-5">
+  <svg id="svg-b-curve" viewBox="0 0 680 420" role="img" aria-labelledby="tb5"><title id="tb5">The curve y squared equals x cubed minus x plus 1 with chord-and-tangent point addition</title>
+    <defs>
+      <marker id="abm-cv" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <path d="M40 210 L660 210" class="d-flow"/>
+    <path d="M260 412 L260 8" class="d-flow"/>
+    <text x="650" y="228" class="d-small">x</text>
+    <text x="268" y="20" class="d-small">y</text>
+    <path d="M628.5,8.1 613.9,20.4 599.4,32.4 585.1,43.9 571.0,55.0 557.0,65.8 543.2,76.2 529.6,86.2 516.1,95.7 502.8,105.0 489.7,113.8 476.7,122.2 463.9,130.2 451.3,137.7 438.8,144.9 426.5,151.5 414.4,157.7 402.5,163.4 390.8,168.5 379.2,172.9 367.9,176.6 356.7,179.6 345.7,181.7 334.9,182.9 324.3,183.3 313.9,183.1 303.7,182.3 293.7,181.1 283.9,179.7 274.3,178.3 264.9,176.8 255.8,175.4 246.8,174.1 238.1,172.9 229.6,171.9 221.3,171.1 213.3,170.5 205.5,170.1 197.9,170.0 190.6,170.1 183.6,170.4 176.8,170.9 170.2,171.6 164.0,172.6 158.0,173.9 152.3,175.3 146.9,177.0 141.9,178.9 137.1,181.1 132.7,183.5 128.7,186.1 125.1,189.0 121.8,192.2 119.0,195.7 116.8,199.6 115.1,204.0 114.3,210.0 L115.1,216.0 L116.8,220.4 L119.0,224.3 L121.8,227.8 L125.1,231.0 L128.7,233.9 L132.7,236.5 L137.1,238.9 L141.9,241.1 L146.9,243.0 L152.3,244.7 L158.0,246.1 L164.0,247.4 L170.2,248.4 L176.8,249.1 L183.6,249.6 L190.6,249.9 L197.9,250.0 L205.5,249.9 L213.3,249.5 L221.3,248.9 L229.6,248.1 L238.1,247.1 L246.8,245.9 L255.8,244.6 L264.9,243.2 L274.3,241.7 L283.9,240.3 L293.7,238.9 L303.7,237.7 L313.9,236.9 L324.3,236.7 L334.9,237.1 L345.7,238.3 L356.7,240.4 L367.9,243.4 L379.2,247.1 L390.8,251.5 L402.5,256.6 L414.4,262.3 L426.5,268.5 L438.8,275.1 L451.3,282.3 L463.9,289.8 L476.7,297.8 L489.7,306.2 L502.8,315.0 L516.1,324.3 L529.6,333.8 L543.2,343.8 L557.0,354.2 L571.0,365.0 L585.1,376.1 L599.4,387.6 L613.9,399.6 L628.5,411.9" class="d-flow" style="stroke-width:3"/>
+    <text x="60" y="60" class="d-text">y² = x³ − x + 1 (over the reals)</text>
+    <g class="layer" data-layer="add">
+      <path d="M194 284.8 L612 26.4" class="d-keyflow"/>
+      <path d="M590 40 L590 380" class="d-okflow" style="stroke-dasharray:5 4" marker-end="url(#abm-cv)"/>
+      <circle cx="260" cy="244" r="7" class="i-sky" data-tip="P = (0, −1)"/><text x="232" y="262" class="d-text">P</text>
+      <circle cx="370" cy="176" r="7" class="i-sky" data-tip="Q = (1, 1)"/><text x="378" y="170" class="d-text">Q</text>
+      <circle cx="590" cy="40" r="7" class="i-sun" data-tip="The line through P and Q meets the curve a third time at (3, 5)."/><text x="578" y="36" text-anchor="end" class="d-key-text">third hit</text>
+      <circle cx="590" cy="380" r="8" class="i-mint" data-tip="Reflect in the x-axis: P + Q = (3, −5)."/><text x="578" y="384" text-anchor="end" class="d-ok-text">P + Q = (3, −5)</text>
+    </g>
+    <g class="layer" data-layer="dbl">
+      <path d="M84 264.4 L502 135.2" class="d-keyflow"/>
+      <path d="M150 176 L150 244" class="d-okflow" style="stroke-dasharray:5 4" marker-end="url(#abm-cv)"/>
+      <circle cx="370" cy="176" r="7" class="i-violet" data-tip="Q = (1, 1). Doubling uses the tangent line at Q."/><text x="378" y="196" class="d-text">Q (tangent)</text>
+      <circle cx="150" cy="244" r="7" class="i-sun" data-tip="The tangent at Q meets the curve again at (−1, −1)."/><text x="150" y="280" text-anchor="middle" class="d-key-text">second hit</text>
+      <circle cx="150" cy="176" r="8" class="i-mint" data-tip="Reflect: 2Q = (−1, 1)."/><text x="138" y="170" text-anchor="end" class="d-ok-text">2Q = (−1, 1)</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.5</span> Chord-and-tangent addition on <i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> − <i>x</i> + 1 over the reals: line through P and Q, third hit, reflect. Toggle "Doubling" for the tangent case.</figcaption>
+</figure>
+<p class="fig-discussion">The line through P = (0, −1) and Q = (1, 1) has slope 2 and meets the cubic again at (3, 5); reflecting gives the sum, (3, −5). Without the reflection the group rules from B.3 would fail. Doubling uses the tangent. A vertical line never hits the curve a third time, so we invent a "point at infinity", O, as that hit: the identity, with P + O = P.</p>
+
+<p>The picture turns into formulas. For two different points with <i>x</i><sub>1</sub> ≠ <i>x</i><sub>2</sub>, the slope is λ = (<i>y</i><sub>2</sub> − <i>y</i><sub>1</sub>)/(<i>x</i><sub>2</sub> − <i>x</i><sub>1</sub>); for doubling, λ = (3<i>x</i><sub>1</sub><sup>2</sup> + <i>a</i>)/(2<i>y</i><sub>1</sub>). Then <i>x</i><sub>3</sub> = λ<sup>2</sup> − <i>x</i><sub>1</sub> − <i>x</i><sub>2</sub> and <i>y</i><sub>3</sub> = λ(<i>x</i><sub>1</sub> − <i>x</i><sub>3</sub>) − <i>y</i><sub>1</sub>. Check it against the figure: λ = 2, <i>x</i><sub>3</sub> = 4 − 0 − 1 = 3, <i>y</i><sub>3</sub> = 2(0 − 3) + 1 = −5.</p>
+
+<h3 id="curves-finite" class="toc">From a smooth curve to a cloud of points</h3>
+
+<p>Real numbers need infinite precision, so cryptography runs the same formulas on a prime clock, with division as "multiply by the inverse" from B.2. The swoosh dissolves into dots. Here is the curve <i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> + 2<i>x</i> + 2 over the 17-clock.</p>
+
+<figure class="fig" id="fig-b-6">
+  <svg id="svg-b-f17" viewBox="0 0 480 450" role="img" aria-labelledby="tb6"><title id="tb6">The eighteen points of y squared equals x cubed plus 2x plus 2 modulo 17</title>
+    <rect x="50" y="70" width="340" height="340" class="d-zone"/>
+    <path d="M50 230 L390 230" class="d-flow dash" data-tip="Mirror line: (x, y) and (x, 17 − y) are both on the curve."/>
+    <text x="398" y="234" class="d-small">mirror</text>
+    <text x="56" y="428" class="d-small">0</text><text x="136" y="428" class="d-small">4</text><text x="216" y="428" class="d-small">8</text><text x="292" y="428" class="d-small">12</text><text x="372" y="428" class="d-small">16</text>
+    <text x="32" y="404" class="d-small">0</text><text x="32" y="324" class="d-small">4</text><text x="32" y="244" class="d-small">8</text><text x="26" y="164" class="d-small">12</text><text x="26" y="84" class="d-small">16</text>
+    <text x="220" y="446" text-anchor="middle" class="d-label">x (mod 17)</text>
+    <text x="220" y="40" text-anchor="middle" class="d-text">y² = x³ + 2x + 2 over the 17-clock: 18 points + O = 19</text>
+    <g class="ab-pts">
+      <circle id="abpt-0-6" cx="60" cy="280" r="7" class="i-sky" data-tip="(0, 6)"/>
+      <circle id="abpt-0-11" cx="60" cy="180" r="7" class="i-sky" data-tip="(0, 11)"/>
+      <circle id="abpt-3-1" cx="120" cy="380" r="7" class="i-sky" data-tip="(3, 1)"/>
+      <circle id="abpt-3-16" cx="120" cy="80" r="7" class="i-sky" data-tip="(3, 16)"/>
+      <circle id="abpt-5-1" cx="160" cy="380" r="7" class="i-sky" data-tip="G = (5, 1), the generator used in the widget"/>
+      <circle id="abpt-5-16" cx="160" cy="80" r="7" class="i-sky" data-tip="(5, 16) = −G"/>
+      <circle id="abpt-6-3" cx="180" cy="340" r="7" class="i-sky" data-tip="(6, 3) = 2G"/>
+      <circle id="abpt-6-14" cx="180" cy="120" r="7" class="i-sky" data-tip="(6, 14)"/>
+      <circle id="abpt-7-6" cx="200" cy="280" r="7" class="i-sky" data-tip="(7, 6)"/>
+      <circle id="abpt-7-11" cx="200" cy="180" r="7" class="i-sky" data-tip="(7, 11)"/>
+      <circle id="abpt-9-1" cx="240" cy="380" r="7" class="i-sky" data-tip="(9, 1)"/>
+      <circle id="abpt-9-16" cx="240" cy="80" r="7" class="i-sky" data-tip="(9, 16)"/>
+      <circle id="abpt-10-6" cx="260" cy="280" r="7" class="i-sky" data-tip="(10, 6) = 3G"/>
+      <circle id="abpt-10-11" cx="260" cy="180" r="7" class="i-sky" data-tip="(10, 11)"/>
+      <circle id="abpt-13-7" cx="320" cy="260" r="7" class="i-sky" data-tip="(13, 7)"/>
+      <circle id="abpt-13-10" cx="320" cy="200" r="7" class="i-sky" data-tip="(13, 10)"/>
+      <circle id="abpt-16-4" cx="380" cy="320" r="7" class="i-sky" data-tip="(16, 4)"/>
+      <circle id="abpt-16-13" cx="380" cy="140" r="7" class="i-sky" data-tip="(16, 13)"/>
+    </g>
+    <rect x="404" y="270" width="70" height="56" rx="8" class="d-box hl" data-tip="The point at infinity is the identity element. It has no (x, y) position."/>
+    <text x="439" y="294" text-anchor="middle" class="d-text">O</text>
+    <text x="439" y="312" text-anchor="middle" class="d-small">identity</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.6</span> The same rule on a prime clock: 18 scattered points plus the point at infinity. Use the stepper below to walk the multiples of G = (5, 1).</figcaption>
+</figure>
+<p class="fig-discussion">The only visible structure is the mirror: each <i>x</i> has two points, <i>y</i> and 17 − <i>y</i>. The multiples scatter like noise: G = (5, 1), 2G = (6, 3), 3G = (10, 6), 4G = (3, 1), 5G = (9, 16). The group has 19 elements, a prime, so every point except O is a generator. P-256 also has prime order; Curve25519's is 8 times a prime (B.11).</p>
+
+<div class="widget card" id="ab-ec-widget">
+  <p class="small"><b>Try it: scalar multiplication stepper.</b> Each press adds G once more. The highlighted dot in Figure B.6 is <i>k</i>·G. Notice that after 19 presses you are back at O.</p>
+  <div class="ab-controls"></div>
+  <pre class="ab-out" style="white-space:pre-wrap"></pre>
+</div>
+
+<p>Adding a point to itself <i>k</i> times is <b>scalar multiplication</b>, <i>k</i>·G, the curve's version of exponentiation, made fast by double-and-add. Reversing it is the <b>elliptic-curve discrete logarithm problem</b> (ECDLP), and for a well-chosen 256-bit curve nobody knows much better than the generic √<i>n</i> attacks: about 2<sup>128</sup> work.</p>
+
+<p>X25519 is the Diffie-Hellman of Figure B.4 played on a curve: Kabir sends <i>a</i>·G, Priya sends <i>b</i>·G, both compute <i>ab</i>·G. ECDSA and Ed25519 signatures (Chapter 7) are built from the same scalar multiplication plus a hash.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Curve you will meet</th><th>Field prime</th><th>Shape</th><th>Group</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td>P-256 (secp256r1)</td><td>2<sup>256</sup> − 2<sup>224</sup> + 2<sup>192</sup> + 2<sup>96</sup> − 1</td><td><i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> − 3<i>x</i> + <i>b</i></td><td>prime order</td><td>ECDSA, ECDH; TLS, WebPKI, FIPS 186-5</td></tr>
+<tr><td>P-384 (secp384r1)</td><td>384-bit special prime</td><td>same form</td><td>prime order</td><td>CNSA profiles, high-assurance PKI</td></tr>
+<tr><td>Curve25519 / X25519</td><td>2<sup>255</sup> − 19</td><td>Montgomery: <i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> + 486662<i>x</i><sup>2</sup> + <i>x</i></td><td>8 × large prime</td><td>Key agreement, RFC 7748; TLS 1.3, WireGuard, Signal</td></tr>
+<tr><td>Edwards25519 / Ed25519</td><td>2<sup>255</sup> − 19</td><td>twisted Edwards, birationally equivalent to Curve25519</td><td>8 × large prime</td><td>Signatures, RFC 8032; OpenSSH, signify/minisign, Tor v3 onion services</td></tr>
+<tr><td>secp256k1</td><td>2<sup>256</sup> − 2<sup>32</sup> − 977</td><td><i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> + 7</td><td>prime order</td><td>Bitcoin, Ethereum; permitted by NIST SP 800-186 only for blockchain-related use</td></tr>
+</tbody></table></div>
+
+<div class="dialogue">
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So when Go makes me call <code>ecdh.P256().NewPublicKey(bytes)</code> and it returns an error, it's checking the point is actually one of those dots?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Yes. Skip the check and the formulas still run. Look at them: <i>b</i> never appears.</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>So they quietly work on some other curve?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>One the attacker chose, with tiny subgroups. Hold that for the expert corner.</div></div>
+</div>
+
+<h2 id="fields">B.8 GF(2<sup>128</sup>) and GHASH: where Lena's question lives <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>"Now the question that sent you here," Priya said. "GCM's authentication tag. You need one more kind of clock."</p>
+
+<p>A <b>field</b> is a set where you can add, subtract, multiply and divide by anything non-zero; the prime clocks are fields. Computers prefer bytes and XOR, and there is a field with exactly 2<sup>128</sup> elements, GF(2<sup>128</sup>) ("Galois field"), whose elements are 128-bit strings:</p>
+<ul>
+  <li>Think of a 128-bit block as a polynomial whose coefficients are its bits: the block <code>1011</code> would be <i>x</i><sup>3</sup> + <i>x</i> + 1 in a 4-bit world. (GCM actually reads the bits the other way round; more on that below.)</li>
+  <li><b>Addition</b> is adding coefficients mod 2, which is XOR. Subtraction is also XOR. There are no carries. Every element is its own negative.</li>
+  <li><b>Multiplication</b> is polynomial multiplication (shift-and-XOR, like long multiplication without carries), followed by taking the remainder modulo a fixed irreducible polynomial, the polynomial version of a prime. For GCM that polynomial is <i>x</i><sup>128</sup> + <i>x</i><sup>7</sup> + <i>x</i><sup>2</sup> + <i>x</i> + 1 (NIST SP 800-38D).</li>
+</ul>
+<p>AES itself computes in the smaller cousin GF(2<sup>8</sup>) (FIPS 197), and Poly1305 evaluates a similar polynomial on the prime clock 2<sup>130</sup> − 5.</p>
+
+<p><span class="tag est">Established practice</span> GHASH is a polynomial evaluated at a secret point. AES-GCM derives a hash key <i>H</i> = AES<sub><i>K</i></sub>(0<sup>128</sup>), the encryption of an all-zero block. It splits the associated data and ciphertext into 128-bit blocks <i>X</i><sub>1</sub>, …, <i>X</i><sub><i>m</i></sub> (padded with zeros), appends one block encoding both lengths, and computes, using Horner's rule:</p>
+<p style="text-align:center"><i>Y</i><sub>0</sub> = 0, &nbsp; <i>Y</i><sub><i>i</i></sub> = (<i>Y</i><sub><i>i</i>−1</sub> ⊕ <i>X</i><sub><i>i</i></sub>) · <i>H</i></p>
+<p>which works out to GHASH = <i>X</i><sub>1</sub><i>H</i><sup><i>m</i></sup> ⊕ <i>X</i><sub>2</sub><i>H</i><sup><i>m</i>−1</sup> ⊕ … ⊕ <i>X</i><sub><i>m</i></sub><i>H</i>. The tag is that value XORed with a one-time mask, AES<sub><i>K</i></sub>(<i>J</i><sub>0</sub>), where <i>J</i><sub>0</sub> is the 96-bit nonce followed by the 32-bit counter value 1 (for the standard 96-bit nonce; other lengths derive <i>J</i><sub>0</sub> through GHASH).</p>
+
+<div class="layer-toggles" data-target="svg-b-ghash"><button data-layer="chain">One message</button><button data-layer="reuse" data-off>Nonce reused</button></div>
+<figure class="fig" id="fig-b-7">
+  <svg id="svg-b-ghash" viewBox="0 0 900 400" role="img" aria-labelledby="tb7"><title id="tb7">GHASH as a Horner chain of XOR and multiply-by-H steps, and how nonce reuse cancels the tag mask</title>
+    <defs>
+      <marker id="abm-gh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead"/></marker>
+      <marker id="abm-ghk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead key"/></marker>
+      <marker id="abm-gha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <g class="layer" data-layer="chain">
+      <rect x="40" y="30" width="110" height="36" rx="6" class="d-box" data-tip="Associated data block (e.g. order id), zero-padded to 16 bytes."/><text x="95" y="53" text-anchor="middle" class="d-text">A₁ (AAD)</text>
+      <rect x="220" y="30" width="110" height="36" rx="6" class="d-box" data-tip="First ciphertext block."/><text x="275" y="53" text-anchor="middle" class="d-text">C₁</text>
+      <rect x="400" y="30" width="110" height="36" rx="6" class="d-box" data-tip="Second ciphertext block, zero-padded."/><text x="455" y="53" text-anchor="middle" class="d-text">C₂</text>
+      <rect x="580" y="30" width="130" height="36" rx="6" class="d-box" data-tip="64-bit AAD length in bits || 64-bit ciphertext length in bits."/><text x="645" y="53" text-anchor="middle" class="d-text">len(A) ‖ len(C)</text>
+      <path d="M95 66 L95 104" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M275 66 L275 104" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M455 66 L455 104" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M645 66 L645 104" class="d-flow" marker-end="url(#abm-gh)"/>
+      <circle cx="95" cy="120" r="15" class="d-box"/><text x="95" y="125" text-anchor="middle" class="d-text">⊕</text>
+      <circle cx="275" cy="120" r="15" class="d-box"/><text x="275" y="125" text-anchor="middle" class="d-text">⊕</text>
+      <circle cx="455" cy="120" r="15" class="d-box"/><text x="455" y="125" text-anchor="middle" class="d-text">⊕</text>
+      <circle cx="645" cy="120" r="15" class="d-box"/><text x="645" y="125" text-anchor="middle" class="d-text">⊕</text>
+      <text x="30" y="125" class="d-small">0 →</text>
+      <path d="M50 120 L78 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <rect x="140" y="102" width="70" height="36" rx="6" class="d-box key" data-tip="Multiply by H in GF(2^128). H = AES_K(0^128) is the secret hash key."/><text x="175" y="125" text-anchor="middle" class="d-key-text">× H</text>
+      <rect x="320" y="102" width="70" height="36" rx="6" class="d-box key"/><text x="355" y="125" text-anchor="middle" class="d-key-text">× H</text>
+      <rect x="500" y="102" width="70" height="36" rx="6" class="d-box key"/><text x="535" y="125" text-anchor="middle" class="d-key-text">× H</text>
+      <rect x="690" y="102" width="70" height="36" rx="6" class="d-box key"/><text x="725" y="125" text-anchor="middle" class="d-key-text">× H</text>
+      <path d="M110 120 L138 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M210 120 L258 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M290 120 L318 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M390 120 L438 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M470 120 L498 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M570 120 L628 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M660 120 L688 120" class="d-flow" marker-end="url(#abm-gh)"/>
+      <path d="M760 120 L800 120 L800 176" class="d-flow" marker-end="url(#abm-gh)"/>
+      <circle cx="800" cy="192" r="15" class="d-box"/><text x="800" y="197" text-anchor="middle" class="d-text">⊕</text>
+      <rect x="560" y="174" width="170" height="36" rx="6" class="d-box key" data-tip="One-time mask. Safe only while the nonce is never repeated under this key."/><text x="645" y="197" text-anchor="middle" class="d-key-text">AES_K(nonce ‖ 1)</text>
+      <path d="M730 192 L783 192" class="d-keyflow" marker-end="url(#abm-ghk)"/>
+      <path d="M800 207 L800 236" class="d-flow" marker-end="url(#abm-gh)"/>
+      <rect x="745" y="238" width="110" height="36" rx="6" class="d-box good" data-tip="128-bit authentication tag sent with the ciphertext."/><text x="800" y="261" text-anchor="middle" class="d-ok-text">Tag T</text>
+      <text x="40" y="186" class="d-small">GHASH = A₁·H⁴ ⊕ C₁·H³ ⊕ C₂·H² ⊕ L·H</text>
+      <text x="40" y="206" class="d-small">a polynomial in the secret H, with the message as coefficients</text>
+    </g>
+    <g class="layer" data-layer="reuse">
+      <rect x="40" y="296" width="820" height="92" rx="10" class="d-box bad" data-tip="Joux 2006: the 'forbidden attack'. Book 2 Chapter 2 runs it in CryptoRange."/>
+      <text x="450" y="320" text-anchor="middle" class="d-attack-text">Same key + nonce: T₁ = GHASH₁(H) ⊕ M and T₂ = GHASH₂(H) ⊕ M share ONE mask M</text>
+      <text x="450" y="344" text-anchor="middle" class="d-text">T₁ ⊕ T₂ = GHASH₁(H) ⊕ GHASH₂(H): the mask cancels, every other value is public</text>
+      <text x="450" y="368" text-anchor="middle" class="d-small">a known polynomial equation in H → find its roots → H recovered → forge tags for this key</text>
+      <path d="M645 210 L645 292" class="d-attack" marker-end="url(#abm-gha)"/>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.7</span> GHASH as a Horner chain: XOR in a block, multiply by <i>H</i>, repeat, then mask with AES<sub><i>K</i></sub>(nonce ‖ 1). Toggle "Nonce reused" to see the tag become an equation in <i>H</i>.</figcaption>
+</figure>
+<p class="fig-discussion">Here is the answer to Lena's question. The attacker sees everything in the top row; the only secrets are <i>H</i> and the mask, a one-time pad for the GHASH value. Reuse the nonce and two tags share the pad. XOR them and it vanishes, leaving a polynomial equation whose only unknown is <i>H</i>. Such polynomials factor efficiently, so the attacker gets a short list of candidates, often one, and can then forge tags. Confidentiality went when the keystream repeated (Chapter 5); now integrity goes too.</p>
+
+<p>Kabir stared at the napkin for a long time. "So the 'G' in GCM is this field. Nonce reuse publishes the MAC key. That's the whole rule."</p>
+<p>"Now you can answer Lena," Priya said. "And you can do better than answer. You can rebuild a tag."</p>
+
+<p>The code below encrypts with the library's AES-GCM, rebuilds the tag by hand and checks they match. The multiplication follows Algorithm 1 of SP 800-38D. GCM's bit order is "reflected" (the first bit is the coefficient of <i>x</i><sup>0</sup>), so the reduction constant is <code>0xE1</code> followed by zeros and the code shifts right. I still remember the silly thrill the first time my hand-built GHASH printed the same sixteen bytes as the library.</p>
+
+<div class="callout edu"><span class="ct">Educational code — not for production</span>
+<p>The Python version branches on secret bits; the Go and Rust versions use masks but are still teaching code. Real GCM uses carry-less multiply instructions (PCLMULQDQ, PMULL) or careful constant-time software. Calling the raw AES block function (through ECB in the Python version) is done only to expose the internals.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># rebuild_gcm_tag.py   pip install cryptography   (cryptography 42 or later)
+import os
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+R = 0xE1 &lt;&lt; 120  # 11100001 || 0^120: x^128 + x^7 + x^2 + x + 1 in GCM's reflected order
+
+def gf_mul(x: int, y: int) -&gt; int:
+    """Multiply two GF(2^128) elements in GCM bit order (SP 800-38D, Algorithm 1)."""
+    z, v = 0, y
+    for i in range(127, -1, -1):          # walk x from its leftmost bit
+        if (x &gt;&gt; i) &amp; 1:
+            z ^= v
+        v = (v &gt;&gt; 1) ^ R if v &amp; 1 else v &gt;&gt; 1
+    return z
+
+def ghash(h: int, aad: bytes, ct: bytes) -&gt; int:
+    def blocks(b: bytes):
+        b += b"\x00" * (-len(b) % 16)
+        return [int.from_bytes(b[i:i + 16], "big") for i in range(0, len(b), 16)]
+    lengths = ((len(aad) * 8) &lt;&lt; 64) | (len(ct) * 8)
+    y = 0
+    for x in blocks(aad) + blocks(ct) + [lengths]:
+        y = gf_mul(y ^ x, h)                # Horner: (Y + X_i) * H
+    return y
+
+key, nonce = AESGCM.generate_key(bit_length=128), os.urandom(12)
+aad, msg = b"order:ORD-88412", b"refund approved: 1299 INR"
+sealed = AESGCM(key).encrypt(nonce, msg, aad)
+ct, tag = sealed[:-16], sealed[-16:]
+
+ecb = Cipher(algorithms.AES(key), modes.ECB()).encryptor()  # raw block function, internals demo only
+h = int.from_bytes(ecb.update(b"\x00" * 16), "big")
+mask = int.from_bytes(ecb.update(nonce + b"\x00\x00\x00\x01"), "big")
+mine = (ghash(h, aad, ct) ^ mask).to_bytes(16, "big")
+print("library tag :", tag.hex())
+print("by-hand tag :", mine.hex())
+print("match       :", mine == tag)
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">// rebuild_gcm_tag.go  (Go 1.22+; standard library only)
+package main
+
+import (
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/binary"
+	"fmt"
+)
+
+// gfMul multiplies two GF(2^128) elements in GCM bit order.
+// Each element is (hi, lo): hi holds the first 8 bytes of the block.
+func gfMul(xHi, xLo, yHi, yLo uint64) (uint64, uint64) {
+	var zHi, zLo uint64
+	vHi, vLo := yHi, yLo
+	for i := 0; i &lt; 128; i++ {
+		var bit uint64
+		if i &lt; 64 {
+			bit = (xHi &gt;&gt; (63 - i)) &amp; 1
+		} else {
+			bit = (xLo &gt;&gt; (127 - i)) &amp; 1
+		}
+		mask := -bit // all ones when bit == 1: select without branching on data
+		zHi ^= vHi &amp; mask
+		zLo ^= vLo &amp; mask
+		lsb := vLo &amp; 1
+		vLo = (vLo &gt;&gt; 1) | (vHi &lt;&lt; 63)
+		vHi = (vHi &gt;&gt; 1) ^ (0xE100000000000000 &amp; -lsb)
+	}
+	return zHi, zLo
+}
+
+func ghash(hHi, hLo uint64, aad, ct []byte) (uint64, uint64) {
+	var yHi, yLo uint64
+	absorb := func(data []byte) {
+		for len(data) &gt; 0 {
+			var blk [16]byte
+			n := copy(blk[:], data) // zero-pads the final partial block
+			data = data[n:]
+			yHi ^= binary.BigEndian.Uint64(blk[:8])
+			yLo ^= binary.BigEndian.Uint64(blk[8:])
+			yHi, yLo = gfMul(yHi, yLo, hHi, hLo)
+		}
+	}
+	absorb(aad)
+	absorb(ct)
+	yHi ^= uint64(len(aad)) * 8 // length block: bits of AAD || bits of ciphertext
+	yLo ^= uint64(len(ct)) * 8
+	return gfMul(yHi, yLo, hHi, hLo)
+}
+
+func main() {
+	key, nonce := make([]byte, 16), make([]byte, 12)
+	if _, err := rand.Read(key); err != nil {
+		panic(err)
+	}
+	if _, err := rand.Read(nonce); err != nil {
+		panic(err)
+	}
+	aad, msg := []byte("order:ORD-88412"), []byte("refund approved: 1299 INR")
+
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		panic(err)
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		panic(err)
+	}
+	sealed := gcm.Seal(nil, nonce, msg, aad)
+	ct, tag := sealed[:len(sealed)-16], sealed[len(sealed)-16:]
+
+	var h, j0, mask [16]byte
+	block.Encrypt(h[:], h[:]) // H = AES_K(0^128)
+	copy(j0[:], nonce)
+	j0[15] = 1 // J0 = nonce || 0x00000001
+	block.Encrypt(mask[:], j0[:])
+
+	gHi, gLo := ghash(binary.BigEndian.Uint64(h[:8]), binary.BigEndian.Uint64(h[8:]), aad, ct)
+	var mine [16]byte
+	binary.BigEndian.PutUint64(mine[:8], gHi^binary.BigEndian.Uint64(mask[:8]))
+	binary.BigEndian.PutUint64(mine[8:], gLo^binary.BigEndian.Uint64(mask[8:]))
+	fmt.Printf("library tag : %x\nby-hand tag : %x\nmatch       : %v\n",
+		tag, mine, subtle.ConstantTimeCompare(mine[:], tag) == 1)
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">// src/lib.rs  (Rust 2021; standard library only)
+// GHASH with u128, checked against the published GCM test case 2
+// (McGrew &amp; Viega): K = 0^128, IV = 0^96, P = 0^128.
+const R: u128 = 0xE1 &lt;&lt; 120;
+
+pub fn gf_mul(x: u128, y: u128) -&gt; u128 {
+    let mut z = 0u128;
+    let mut v = y;
+    for i in (0..128).rev() {
+        let bit = (x &gt;&gt; i) &amp; 1;
+        z ^= v &amp; 0u128.wrapping_sub(bit); // mask instead of branch
+        let lsb = v &amp; 1;
+        v = (v &gt;&gt; 1) ^ (R &amp; 0u128.wrapping_sub(lsb));
+    }
+    z
+}
+
+pub fn ghash(h: u128, aad: &amp;[u8], ct: &amp;[u8]) -&gt; u128 {
+    let mut y = 0u128;
+    for data in [aad, ct] {
+        for chunk in data.chunks(16) {
+            let mut blk = [0u8; 16];
+            blk[..chunk.len()].copy_from_slice(chunk); // zero-pad
+            y = gf_mul(y ^ u128::from_be_bytes(blk), h);
+        }
+    }
+    let lengths = ((aad.len() as u128 * 8) &lt;&lt; 64) | (ct.len() as u128 * 8);
+    gf_mul(y ^ lengths, h)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gcm_spec_test_case_2() {
+        let h = 0x66e94bd4ef8a2c3b884cfa59ca342b2e_u128; // AES_0(0^128)
+        let c = 0x0388dace60b6a392f328c2b971b2fe78_u128.to_be_bytes();
+        assert_eq!(ghash(h, &amp;[], &amp;c), 0xf38cbb1ad69223dcc3457ae5b6b0f885);
+        // tag = GHASH xor AES_0(J0) = ab6e47d42cec13bdf53a67b21257bddf in the spec
+    }
+}
+</code></pre></div>
+</div>
+
+<p>Run the Python or Go version and the two lines match. Then encrypt two different messages under the same key and nonce, XOR the two tags, and compare with the XOR of the two GHASH values. They are equal, with no mask in sight: the first half of the forbidden attack, done on your own laptop with your own keys.</p>
+
+<h2 id="birthday">B.9 The birthday bound, and how big is big enough <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>At the long table someone was being sung happy birthday, badly. Priya pointed her spoon at them as if she had arranged it.</p>
+
+<div class="dialogue">
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>How many people do you need in a room before it's more likely than not that two share a birthday?</div></div>
+  <div class="line right"><span class="who kabir">KS</span><div class="say"><b class="name">Kabir</b>Three hundred and sixty-five divided by two? About 183?</div></div>
+  <div class="line"><span class="who priya">PR</span><div class="say"><b class="name">Priya</b>Twenty-three. And that number is why your AES-GCM key has a message budget.</div></div>
+</div>
+
+<figure class="fig art" id="fig-b-8">
+  <svg viewBox="0 0 800 300" role="img" aria-labelledby="tb8"><title id="tb8">Twenty-three party guests with birthday badges, two of whom share 14 March</title>
+    <rect x="10" y="10" width="780" height="280" rx="16" class="i-paper"/>
+    <g><path d="M46,79 L60,51 L74,79z" class="i-sun"/><path d="M46,79 L60,51 L74,79z" class="i-line thin"/><circle cx="60" cy="95" r="17" class="i-sand"/><circle cx="60" cy="95" r="17" class="i-line thin"/><circle cx="54" cy="92" r="2" class="i-ink"/><circle cx="66" cy="92" r="2" class="i-ink"/><path d="M54,101 Q60,106 66,101" class="i-line thin"/><rect x="41" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="60" y="128" text-anchor="middle" class="i-text sm">2/1</text></g>
+    <g><path d="M108,79 L122,51 L136,79z" class="i-coral"/><path d="M108,79 L122,51 L136,79z" class="i-line thin"/><circle cx="122" cy="95" r="17" class="i-sand"/><circle cx="122" cy="95" r="17" class="i-line thin"/><circle cx="116" cy="92" r="2" class="i-ink"/><circle cx="128" cy="92" r="2" class="i-ink"/><path d="M116,101 Q122,106 128,101" class="i-line thin"/><rect x="103" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="122" y="128" text-anchor="middle" class="i-text sm">9/2</text></g>
+    <g><path d="M170,79 L184,51 L198,79z" class="i-rose"/><path d="M170,79 L184,51 L198,79z" class="i-line thin"/><circle cx="184" cy="95" r="17" class="i-sand"/><circle cx="184" cy="95" r="17" class="i-line thin"/><circle cx="178" cy="92" r="2" class="i-ink"/><circle cx="190" cy="92" r="2" class="i-ink"/><path d="M178,101 Q184,106 190,101" class="i-line thin"/><rect x="165" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="184" y="128" text-anchor="middle" class="i-text sm">21/2</text></g>
+    <g><path d="M232,79 L246,51 L260,79z" class="i-violet"/><path d="M232,79 L246,51 L260,79z" class="i-line thin"/><circle cx="246" cy="95" r="17" class="i-sand"/><circle cx="246" cy="95" r="17" class="i-line thin"/><circle cx="240" cy="92" r="2" class="i-ink"/><circle cx="252" cy="92" r="2" class="i-ink"/><path d="M240,101 Q246,106 252,101" class="i-line thin"/><rect x="227" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="246" y="128" text-anchor="middle" class="i-text sm">5/3</text></g>
+    <g><path d="M294,79 L308,51 L322,79z" class="i-sky"/><path d="M294,79 L308,51 L322,79z" class="i-line thin"/><circle cx="308" cy="95" r="17" class="i-sand"/><circle cx="308" cy="95" r="17" class="i-line thin"/><circle cx="302" cy="92" r="2" class="i-ink"/><circle cx="314" cy="92" r="2" class="i-ink"/><path d="M302,101 Q308,106 314,101" class="i-line thin"/><rect x="289" y="117" width="38" height="14" rx="7" class="i-rose"/><text x="308" y="128" text-anchor="middle" class="i-text sm">14/3</text></g>
+    <g><path d="M356,79 L370,51 L384,79z" class="i-mint"/><path d="M356,79 L370,51 L384,79z" class="i-line thin"/><circle cx="370" cy="95" r="17" class="i-sand"/><circle cx="370" cy="95" r="17" class="i-line thin"/><circle cx="364" cy="92" r="2" class="i-ink"/><circle cx="376" cy="92" r="2" class="i-ink"/><path d="M364,101 Q370,106 376,101" class="i-line thin"/><rect x="351" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="370" y="128" text-anchor="middle" class="i-text sm">30/3</text></g>
+    <g><path d="M418,79 L432,51 L446,79z" class="i-leaf"/><path d="M418,79 L432,51 L446,79z" class="i-line thin"/><circle cx="432" cy="95" r="17" class="i-sand"/><circle cx="432" cy="95" r="17" class="i-line thin"/><circle cx="426" cy="92" r="2" class="i-ink"/><circle cx="438" cy="92" r="2" class="i-ink"/><path d="M426,101 Q432,106 438,101" class="i-line thin"/><rect x="413" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="432" y="128" text-anchor="middle" class="i-text sm">8/4</text></g>
+    <g><path d="M480,79 L494,51 L508,79z" class="i-sun"/><path d="M480,79 L494,51 L508,79z" class="i-line thin"/><circle cx="494" cy="95" r="17" class="i-sand"/><circle cx="494" cy="95" r="17" class="i-line thin"/><circle cx="488" cy="92" r="2" class="i-ink"/><circle cx="500" cy="92" r="2" class="i-ink"/><path d="M488,101 Q494,106 500,101" class="i-line thin"/><rect x="475" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="494" y="128" text-anchor="middle" class="i-text sm">19/4</text></g>
+    <g><path d="M542,79 L556,51 L570,79z" class="i-coral"/><path d="M542,79 L556,51 L570,79z" class="i-line thin"/><circle cx="556" cy="95" r="17" class="i-sand"/><circle cx="556" cy="95" r="17" class="i-line thin"/><circle cx="550" cy="92" r="2" class="i-ink"/><circle cx="562" cy="92" r="2" class="i-ink"/><path d="M550,101 Q556,106 562,101" class="i-line thin"/><rect x="537" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="556" y="128" text-anchor="middle" class="i-text sm">3/5</text></g>
+    <g><path d="M604,79 L618,51 L632,79z" class="i-rose"/><path d="M604,79 L618,51 L632,79z" class="i-line thin"/><circle cx="618" cy="95" r="17" class="i-sand"/><circle cx="618" cy="95" r="17" class="i-line thin"/><circle cx="612" cy="92" r="2" class="i-ink"/><circle cx="624" cy="92" r="2" class="i-ink"/><path d="M612,101 Q618,106 624,101" class="i-line thin"/><rect x="599" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="618" y="128" text-anchor="middle" class="i-text sm">27/5</text></g>
+    <g><path d="M666,79 L680,51 L694,79z" class="i-violet"/><path d="M666,79 L680,51 L694,79z" class="i-line thin"/><circle cx="680" cy="95" r="17" class="i-sand"/><circle cx="680" cy="95" r="17" class="i-line thin"/><circle cx="674" cy="92" r="2" class="i-ink"/><circle cx="686" cy="92" r="2" class="i-ink"/><path d="M674,101 Q680,106 686,101" class="i-line thin"/><rect x="661" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="680" y="128" text-anchor="middle" class="i-text sm">11/6</text></g>
+    <g><path d="M728,79 L742,51 L756,79z" class="i-sky"/><path d="M728,79 L742,51 L756,79z" class="i-line thin"/><circle cx="742" cy="95" r="17" class="i-sand"/><circle cx="742" cy="95" r="17" class="i-line thin"/><circle cx="736" cy="92" r="2" class="i-ink"/><circle cx="748" cy="92" r="2" class="i-ink"/><path d="M736,101 Q742,106 748,101" class="i-line thin"/><rect x="723" y="117" width="38" height="14" rx="7" class="i-paper"/><text x="742" y="128" text-anchor="middle" class="i-text sm">24/6</text></g>
+    <g><path d="M77,174 L91,146 L105,174z" class="i-mint"/><path d="M77,174 L91,146 L105,174z" class="i-line thin"/><circle cx="91" cy="190" r="17" class="i-sand"/><circle cx="91" cy="190" r="17" class="i-line thin"/><circle cx="85" cy="187" r="2" class="i-ink"/><circle cx="97" cy="187" r="2" class="i-ink"/><path d="M85,196 Q91,201 97,196" class="i-line thin"/><rect x="72" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="91" y="223" text-anchor="middle" class="i-text sm">6/7</text></g>
+    <g><path d="M139,174 L153,146 L167,174z" class="i-leaf"/><path d="M139,174 L153,146 L167,174z" class="i-line thin"/><circle cx="153" cy="190" r="17" class="i-sand"/><circle cx="153" cy="190" r="17" class="i-line thin"/><circle cx="147" cy="187" r="2" class="i-ink"/><circle cx="159" cy="187" r="2" class="i-ink"/><path d="M147,196 Q153,201 159,196" class="i-line thin"/><rect x="134" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="153" y="223" text-anchor="middle" class="i-text sm">18/7</text></g>
+    <g><path d="M201,174 L215,146 L229,174z" class="i-sun"/><path d="M201,174 L215,146 L229,174z" class="i-line thin"/><circle cx="215" cy="190" r="17" class="i-sand"/><circle cx="215" cy="190" r="17" class="i-line thin"/><circle cx="209" cy="187" r="2" class="i-ink"/><circle cx="221" cy="187" r="2" class="i-ink"/><path d="M209,196 Q215,201 221,196" class="i-line thin"/><rect x="196" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="215" y="223" text-anchor="middle" class="i-text sm">1/8</text></g>
+    <g><path d="M263,174 L277,146 L291,174z" class="i-coral"/><path d="M263,174 L277,146 L291,174z" class="i-line thin"/><circle cx="277" cy="190" r="17" class="i-sand"/><circle cx="277" cy="190" r="17" class="i-line thin"/><circle cx="271" cy="187" r="2" class="i-ink"/><circle cx="283" cy="187" r="2" class="i-ink"/><path d="M271,196 Q277,201 283,196" class="i-line thin"/><rect x="258" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="277" y="223" text-anchor="middle" class="i-text sm">22/8</text></g>
+    <g><path d="M325,174 L339,146 L353,174z" class="i-rose"/><path d="M325,174 L339,146 L353,174z" class="i-line thin"/><circle cx="339" cy="190" r="17" class="i-sand"/><circle cx="339" cy="190" r="17" class="i-line thin"/><circle cx="333" cy="187" r="2" class="i-ink"/><circle cx="345" cy="187" r="2" class="i-ink"/><path d="M333,196 Q339,201 345,196" class="i-line thin"/><rect x="320" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="339" y="223" text-anchor="middle" class="i-text sm">9/9</text></g>
+    <g><path d="M387,174 L401,146 L415,174z" class="i-violet"/><path d="M387,174 L401,146 L415,174z" class="i-line thin"/><circle cx="401" cy="190" r="17" class="i-sand"/><circle cx="401" cy="190" r="17" class="i-line thin"/><circle cx="395" cy="187" r="2" class="i-ink"/><circle cx="407" cy="187" r="2" class="i-ink"/><path d="M395,196 Q401,201 407,196" class="i-line thin"/><rect x="382" y="212" width="38" height="14" rx="7" class="i-rose"/><text x="401" y="223" text-anchor="middle" class="i-text sm">14/3</text></g>
+    <g><path d="M449,174 L463,146 L477,174z" class="i-sky"/><path d="M449,174 L463,146 L477,174z" class="i-line thin"/><circle cx="463" cy="190" r="17" class="i-sand"/><circle cx="463" cy="190" r="17" class="i-line thin"/><circle cx="457" cy="187" r="2" class="i-ink"/><circle cx="469" cy="187" r="2" class="i-ink"/><path d="M457,196 Q463,201 469,196" class="i-line thin"/><rect x="444" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="463" y="223" text-anchor="middle" class="i-text sm">29/9</text></g>
+    <g><path d="M511,174 L525,146 L539,174z" class="i-mint"/><path d="M511,174 L525,146 L539,174z" class="i-line thin"/><circle cx="525" cy="190" r="17" class="i-sand"/><circle cx="525" cy="190" r="17" class="i-line thin"/><circle cx="519" cy="187" r="2" class="i-ink"/><circle cx="531" cy="187" r="2" class="i-ink"/><path d="M519,196 Q525,201 531,196" class="i-line thin"/><rect x="506" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="525" y="223" text-anchor="middle" class="i-text sm">12/10</text></g>
+    <g><path d="M573,174 L587,146 L601,174z" class="i-leaf"/><path d="M573,174 L587,146 L601,174z" class="i-line thin"/><circle cx="587" cy="190" r="17" class="i-sand"/><circle cx="587" cy="190" r="17" class="i-line thin"/><circle cx="581" cy="187" r="2" class="i-ink"/><circle cx="593" cy="187" r="2" class="i-ink"/><path d="M581,196 Q587,201 593,196" class="i-line thin"/><rect x="568" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="587" y="223" text-anchor="middle" class="i-text sm">4/11</text></g>
+    <g><path d="M635,174 L649,146 L663,174z" class="i-sun"/><path d="M635,174 L649,146 L663,174z" class="i-line thin"/><circle cx="649" cy="190" r="17" class="i-sand"/><circle cx="649" cy="190" r="17" class="i-line thin"/><circle cx="643" cy="187" r="2" class="i-ink"/><circle cx="655" cy="187" r="2" class="i-ink"/><path d="M643,196 Q649,201 655,196" class="i-line thin"/><rect x="630" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="649" y="223" text-anchor="middle" class="i-text sm">27/11</text></g>
+    <g><path d="M697,174 L711,146 L725,174z" class="i-coral"/><path d="M697,174 L711,146 L725,174z" class="i-line thin"/><circle cx="711" cy="190" r="17" class="i-sand"/><circle cx="711" cy="190" r="17" class="i-line thin"/><circle cx="705" cy="187" r="2" class="i-ink"/><circle cx="717" cy="187" r="2" class="i-ink"/><path d="M705,196 Q711,201 717,196" class="i-line thin"/><rect x="692" y="212" width="38" height="14" rx="7" class="i-paper"/><text x="711" y="223" text-anchor="middle" class="i-text sm">16/12</text></g>
+    <path d="M308 131 C330 175 380 170 401 210" class="i-line i-stroke-rose" style="stroke-width:3;stroke-dasharray:6 5"/>
+    <rect x="470" y="244" width="300" height="34" rx="17" class="i-sun"/>
+    <text x="620" y="266" text-anchor="middle" class="i-text">23 guests → 50.7% chance of a match</text>
+    <rect x="30" y="244" width="300" height="34" rx="17" class="i-mint"/>
+    <text x="180" y="266" text-anchor="middle" class="i-text">253 pairs, not 22 comparisons</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.8</span> The birthday party. Twenty-three guests already make a shared birthday more likely than not, because what matters is the number of <em>pairs</em>, which grows with the square of the crowd.</figcaption>
+</figure>
+<p class="fig-discussion">Intuition counts matches with <em>your</em> birthday, 22 comparisons. But any pair will do, and 23 people form 253 pairs. After <i>q</i> random draws from <i>N</i> possibilities the collision probability is about 1 − e<sup>−<i>q</i>²/2<i>N</i></sup>, which reaches one half near <i>q</i> ≈ 1.18√<i>N</i>.</p>
+
+<p>Translate that into the things you configure:</p>
+<ul>
+  <li><b>Random GCM nonces.</b> With <i>N</i> = 2<sup>96</sup>, collisions loom around 2<sup>48</sup> messages, and the risk is uncomfortable long before that. After <i>q</i> = 2<sup>32</sup> messages it is about <i>q</i>²/2<sup>97</sup> = 2<sup>−33</sup>, and NIST SP 800-38D (section 8.3) caps the number of invocations with random 96-bit IVs at 2<sup>32</sup> per key. Hence the key-rotation rules in Chapter 5, and hence XChaCha20-Poly1305's 192-bit nonces, which push the same comfort level out to roughly 2<sup>80</sup> messages.</li>
+  <li><b>Hash outputs.</b> Finding <em>any</em> two inputs with the same <i>n</i>-bit hash takes about 2<sup><i>n</i>/2</sup> work. SHA-256 gives 128-bit collision resistance. A 64-bit truncated hash used as a deduplication key collides after about four billion items, a Tuesday for a busy event pipeline.</li>
+  <li><b>64-bit block ciphers.</b> <span class="tag hist">Historical</span> Sweet32 (Bhargavan and Leurent, 2016) recovered secrets from 3DES and Blowfish in CBC mode after a few hundred gigabytes, because 64-bit blocks collide around 2<sup>32</sup> blocks. AES's 128-bit block removes the problem.</li>
+  <li><b>Identifiers.</b> A UUIDv4's 122 random bits make collisions negligible, though, as Chapter 3 warned, unique is not secret.</li>
+</ul>
+
+<div class="widget card" id="ab-bday-widget">
+  <p class="small"><b>Try it: birthday calculator.</b> Choose the space size in bits and how many values you draw (as a power of two) to see the chance of a collision.</p>
+  <div class="ab-controls"></div>
+  <p class="ab-verdict" style="font-family:var(--font-ui);font-weight:700;margin:.6rem 0 0"></p>
+</div>
+
+<h3 id="strength" class="toc">Security levels: why RSA needs so many more bits</h3>
+
+<p>A scheme has <i>k</i>-bit security if the best known attack costs about 2<sup><i>k</i></sup> operations. AES-128 has 128-bit security because the best attack is, essentially, trying keys. RSA and finite-field Diffie-Hellman are different: their structure admits the number field sieve, much faster than generic search though still slower than polynomial, so their keys must be far longer for the same level.</p>
+<p>That answers the two questions Kabir carried out of the lift on Friday. A 256-bit curve counts as 128-bit security because the best attack is a √<i>n</i> search, which halves the exponent: 2<sup>256</sup> possible keys, about 2<sup>128</sup> steps. And Shor's algorithm removes the whole public-key column, whatever the key size, because it does not search at all: it finds the period of <i>k</i> ↦ <i>g</i><sup><i>k</i></sup> directly, in polynomial time, so doubling the key only makes the quantum attacker's job modestly longer.</p>
+
+<figure class="fig" id="fig-b-9">
+  <svg viewBox="0 0 780 380" role="img" aria-labelledby="tb9"><title id="tb9">Key sizes for equal security levels: symmetric, elliptic curve and RSA, drawn to the same linear scale</title>
+    <text x="20" y="30" class="d-label">security level</text>
+    <text x="170" y="30" class="d-label">key size in bits, one linear scale (NIST SP 800-57 Part 1 Rev. 5, Table 2)</text>
+    <g data-tip="112-bit: the floor. RSA-2048 and 224-bit curves are acceptable only through 2030 (SP 800-57 Part 1, SP 800-131A). NIST IR 8547, final since October 2026, goes further and retires quantum-vulnerable public-key algorithms at every size after 2030. 3-key TDEA encryption has been disallowed since 2024 (SP 800-131A Rev. 2).">
+      <text x="20" y="78" class="d-text">112</text>
+      <rect x="170" y="56" width="4" height="12" class="i-sky"/><text x="182" y="66" class="d-small">112 (3TDEA, disallowed for encryption)</text>
+      <rect x="170" y="72" width="8" height="12" class="i-mint"/><text x="186" y="82" class="d-small">224 curve</text>
+      <rect x="170" y="88" width="72" height="12" class="i-coral"/><text x="250" y="98" class="d-small">RSA / DH 2048</text>
+    </g>
+    <g data-tip="128-bit: today's default target. AES-128, P-256 / X25519, RSA-3072.">
+      <text x="20" y="142" class="d-text">128</text>
+      <rect x="170" y="120" width="5" height="12" class="i-sky"/><text x="182" y="130" class="d-small">AES-128</text>
+      <rect x="170" y="136" width="9" height="12" class="i-mint"/><text x="186" y="146" class="d-small">P-256, X25519, Ed25519</text>
+      <rect x="170" y="152" width="108" height="12" class="i-coral"/><text x="286" y="162" class="d-small">RSA / DH 3072</text>
+    </g>
+    <g data-tip="192-bit: AES-192, P-384, RSA-7680.">
+      <text x="20" y="206" class="d-text">192</text>
+      <rect x="170" y="184" width="7" height="12" class="i-sky"/><text x="184" y="194" class="d-small">AES-192</text>
+      <rect x="170" y="200" width="14" height="12" class="i-mint"/><text x="190" y="210" class="d-small">P-384</text>
+      <rect x="170" y="216" width="270" height="12" class="i-coral"/><text x="448" y="226" class="d-small">RSA / DH 7680</text>
+    </g>
+    <g data-tip="256-bit: AES-256, P-521, RSA-15360 (nobody deploys that).">
+      <text x="20" y="270" class="d-text">256</text>
+      <rect x="170" y="248" width="9" height="12" class="i-sky"/><text x="186" y="258" class="d-small">AES-256</text>
+      <rect x="170" y="264" width="18" height="12" class="i-mint"/><text x="194" y="274" class="d-small">P-521</text>
+      <rect x="170" y="280" width="540" height="12" class="i-coral"/><text x="600" y="274" class="d-small">RSA / DH 15360</text>
+    </g>
+    <rect x="170" y="318" width="14" height="12" class="i-sky"/><text x="190" y="328" class="d-small">symmetric key</text>
+    <rect x="300" y="318" width="14" height="12" class="i-mint"/><text x="320" y="328" class="d-small">elliptic-curve key (≈ 2 × level)</text>
+    <rect x="510" y="318" width="14" height="12" class="i-coral"/><text x="530" y="328" class="d-small">RSA / finite-field DH modulus</text>
+    <text x="170" y="350" class="d-attack-text">A large quantum computer running Shor's algorithm breaks</text>
+    <text x="170" y="366" class="d-attack-text">the mint and coral rows at every size (Book 5).</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure B.9</span> Equal security, very unequal key sizes, drawn to one linear scale. The RSA gap widens with each level because the number field sieve gets relatively better as numbers grow.</figcaption>
+</figure>
+<p class="fig-discussion">Symmetric keys equal the level; curve keys are twice it; RSA moduli climb to 15360 bits for 256-bit security. RSA-4096 is often cited at around 140 bits, a little margin for a lot of CPU. Against a quantum computer, symmetric keys and hashes lose at most about half their bits, to Grover's algorithm. The mint and coral bars lose everything, which is why the transition schedule in B.11 treats them all alike.</p>
+
+<h2 id="use-libraries">B.10 Using the maths without implementing it <span class="level l3">Level 3 · Engineering</span></h2>
+
+<p>Priya stacked Kabir's four napkins and put the sugar bowl on top.</p>
+<p>"Here's the line I need you to repeat in every review for the next year," she said. "<em>I understand it, therefore I will not write it.</em>"</p>
+
+<p>The production version of the morning's Diffie-Hellman is a handful of lines. The library draws secrets from the operating system's CSPRNG (Chapter 3), uses constant-time ladders, rejects malformed or low-order peer keys where the API allows, and hands you bytes that still need a KDF.</p>
+
+<div class="callout prod"><span class="ct">Production guidance</span>
+<p><span class="tag est">Established practice</span> Use X25519 (or P-256 where FIPS 140-3 validation requires it) through a maintained library, always derive keys with HKDF and a context-specific <code>info</code> string, authenticate the exchange (signatures, certificates or a pre-shared key), and prefer a higher-level construction such as TLS 1.3 or HPKE (RFC 9180) over wiring raw key agreement into your own protocol. The listing below is production-shaped but still a demo: it holds both private keys in one process, which no real deployment does, and it exits on error where a service would return one.</p>
+</div>
+
+<div class="tabs">
+  <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
+  <div class="tab-panel"><pre><code class="language-python"># x25519_hkdf.py   pip install cryptography
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+kabir = X25519PrivateKey.generate()          # 32 random bytes from the OS CSPRNG
+priya = X25519PrivateKey.generate()
+
+s1 = kabir.exchange(priya.public_key())      # a·(b·G)
+s2 = priya.exchange(kabir.public_key())      # b·(a·G)
+assert s1 == s2
+
+key = HKDF(
+    algorithm=hashes.SHA256(),
+    length=32,
+    salt=None,
+    info=b"nexasphere appendix-b demo v1",   # bind the key to its purpose
+).derive(s1)
+print(key.hex())
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-go">// x25519_hkdf.go  (Go 1.24+ for crypto/hkdf)
+package main
+
+import (
+	"bytes"
+	"crypto/ecdh"
+	"crypto/hkdf"
+	"crypto/rand"
+	"crypto/sha256"
+	"fmt"
+	"log"
+)
+
+func main() {
+	curve := ecdh.X25519()
+	kabir, err := curve.GenerateKey(rand.Reader)
+	if err != nil {
+		log.Fatal(err)
+	}
+	priya, err := curve.GenerateKey(rand.Reader)
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	// In real code the peer key arrives as bytes: parse it, which validates length.
+	peer, err := curve.NewPublicKey(priya.PublicKey().Bytes())
+	if err != nil {
+		log.Fatal(err)
+	}
+	s1, err := kabir.ECDH(peer) // errors on an all-zero (low-order) result
+	if err != nil {
+		log.Fatal(err)
+	}
+	s2, err := priya.ECDH(kabir.PublicKey())
+	if err != nil {
+		log.Fatal(err)
+	}
+	if !bytes.Equal(s1, s2) {
+		log.Fatal("shared secrets differ")
+	}
+
+	key, err := hkdf.Key(sha256.New, s1, nil, "nexasphere appendix-b demo v1", 32)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%x\n", key)
+}
+</code></pre></div>
+  <div class="tab-panel"><pre><code class="language-rust">// Cargo.toml:
+//   x25519-dalek = "2"
+//   rand_core = { version = "0.6", features = ["getrandom"] }
+//   hkdf = "0.12"
+//   sha2 = "0.10"
+use hkdf::Hkdf;
+use rand_core::OsRng;
+use sha2::Sha256;
+use x25519_dalek::{EphemeralSecret, PublicKey};
+
+fn main() {
+    let kabir = EphemeralSecret::random_from_rng(OsRng);
+    let kabir_pub = PublicKey::from(&amp;kabir);
+    let priya = EphemeralSecret::random_from_rng(OsRng);
+    let priya_pub = PublicKey::from(&amp;priya);
+
+    let s1 = kabir.diffie_hellman(&amp;priya_pub); // consumes the ephemeral secret
+    let s2 = priya.diffie_hellman(&amp;kabir_pub);
+    // A real service should return an error here rather than panic on hostile input.
+    if !s1.was_contributory() {
+        eprintln!("peer sent a low-order point; rejecting");
+        std::process::exit(1);
+    }
+    assert_eq!(s1.as_bytes(), s2.as_bytes());
+
+    let hk = Hkdf::&lt;Sha256&gt;::new(None, s1.as_bytes());
+    let mut key = [0u8; 32];
+    hk.expand(b"nexasphere appendix-b demo v1", &amp;mut key)
+        .expect("32 bytes is a valid HKDF-SHA256 output length");
+    println!("{}", key.iter().map(|b| format!("{b:02x}")).collect::&lt;String&gt;());
+}
+</code></pre></div>
+</div>
+
+<p>Compare these with the toy code in B.6. The shape is identical: two secrets, two public values, one shared result. The validation, the constant-time ladder and the KDF are what twenty years of broken implementations added around it.</p>
+
+<h2 id="expert">B.11 Expert corner: maths-shaped bugs <span class="level l4">Level 4 · Expert</span></h2>
+
+<p>By noon the napkin stack was a small tower. Priya ordered a third chai and became, in Kabir's words later, "slightly frightening". Every item below is a real bug class with a public history.</p>
+
+<div class="expert"><span class="bt">Expert corner</span>
+<p><b>Small subgroups and Pohlig-Hellman.</b> If a group's order factors into small primes, the discrete log can be solved modulo each factor and stitched together with the Chinese remainder theorem; our order-16 toy would collapse in a few steps. In <em>small-subgroup confinement</em> (Lim and Lee, 1997) the attacker sends a value of small order, and a victim who reuses a static key and leaks anything derived from the result gives away the key modulo that order, piece by piece. Defences: prime-order groups, peer-value validation, ephemeral keys, vetted groups.</p>
+<p><b>Invalid-curve attacks.</b> The B.7 formulas never use <i>b</i>, so an off-curve point adds happily on another curve, possibly one with tiny subgroups. Jager, Schwenk and Somorovsky (ESORICS 2015) pulled static ECDH keys from TLS libraries this way; CVE-2018-5383 did it to Bluetooth pairing. Defence: check every received point is on the curve and not the identity, as Go's <code>crypto/ecdh</code> and pyca do.</p>
+<p><b>Cofactors, clamping and twist security.</b> Curve25519's group has order 8ℓ with ℓ a 253-bit prime; 8 is the <em>cofactor</em>. X25519 "clamps" secret scalars (RFC 7748): clearing the three lowest bits makes the scalar a multiple of 8, wiping out any smuggled low-order component, and setting bit 254 fixes the ladder length. Because X25519 uses <i>x</i>-coordinates only, a received value lies on the curve or its quadratic twist, and the twist was chosen with order 4 times a large prime. Low-order inputs still give an all-zero secret, which Go's <code>crypto/ecdh</code> rejects and x25519-dalek flags via <code>was_contributory()</code>. For Ed25519 the cofactor shows up as subtly different verification equations across libraries, which matters most for consensus systems.</p>
+<p><b>Constant-time arithmetic.</b> B.6's <code>mod_pow</code> branches on secret bits, exactly what Kocher's 1996 timing attacks exploited. Production code uses ladders or fixed windows, constant-time swaps and no secret-dependent memory indices. Tiny leaks add up: Minerva and TPM-FAIL (2019) timed ECDSA signing, inferred each nonce's bit-length, and fed thousands of signatures to a lattice attack that recovered the private key.</p>
+<p><b>The quantum footnote.</b> Shor's period-finding breaks factoring and both kinds of discrete log at once, so every coral and mint bar in Figure B.9 falls together. <span class="tag est">Established practice</span> NIST IR 8547 (final, October 2026) therefore deprecates RSA, ECDSA, EdDSA and finite-field and elliptic-curve Diffie-Hellman after 2030 and disallows them after 2035, at every key size, so RSA-3072 and P-256 get no exemption. Book 5 covers the replacements (ML-KEM, ML-DSA and SLH-DSA, FIPS 203, 204 and 205), which rest on lattices and hash functions instead of the clocks in this appendix.</p>
+</div>
+
+<details class="math"><summary>Optional maths: recovering an ECDSA key from a repeated nonce</summary>
+<p>An ECDSA signature on hash <i>z</i> with key <i>d</i>, curve order <i>n</i> and nonce <i>k</i> is (<i>r</i>, <i>s</i>): <i>r</i> is the <i>x</i>-coordinate of <i>k</i>·G mod <i>n</i> and <i>s</i> = <i>k</i><sup>−1</sup>(<i>z</i> + <i>rd</i>) mod <i>n</i>. Two signatures with the same <i>k</i> share <i>r</i>, which gives them away. Subtracting the two equations <i>s</i><sub>1</sub><i>k</i> = <i>z</i><sub>1</sub> + <i>rd</i> and <i>s</i><sub>2</sub><i>k</i> = <i>z</i><sub>2</sub> + <i>rd</i> eliminates <i>d</i>:</p>
+<p style="text-align:center"><i>k</i> = (<i>z</i><sub>1</sub> − <i>z</i><sub>2</sub>) · (<i>s</i><sub>1</sub> − <i>s</i><sub>2</sub>)<sup>−1</sup> mod <i>n</i>, &nbsp;&nbsp; then &nbsp;&nbsp; <i>d</i> = (<i>s</i><sub>1</sub><i>k</i> − <i>z</i><sub>1</sub>) · <i>r</i><sup>−1</sup> mod <i>n</i>.</p>
+<p>Two modular inverses from B.2 and the key is gone: the arithmetic behind the 2010 PlayStation 3 disclosure (Chapter 7). RFC 6979 makes ECDSA nonces deterministic, Ed25519 (RFC 8032) derives its nonce from a secret prefix and the message, and modern libraries hedge with fresh randomness. None asks your application for a nonce.</p>
+</details>
+
+<details class="math"><summary>Optional maths: the GCM "forbidden attack" equation</summary>
+<p>Write message 1's GHASH input blocks as <i>U</i><sub>1</sub>, …, <i>U</i><sub><i>m</i></sub> and message 2's as <i>V</i><sub>1</sub>, …, <i>V</i><sub><i>m</i></sub> (pad the shorter with zero blocks at the front so the powers line up; the length blocks are included). With the same key and nonce, both tags share the mask <i>M</i> = AES<sub><i>K</i></sub>(<i>J</i><sub>0</sub>):</p>
+<p style="text-align:center"><i>T</i><sub>1</sub> ⊕ <i>T</i><sub>2</sub> = ⊕<sub><i>i</i></sub> (<i>U</i><sub><i>i</i></sub> ⊕ <i>V</i><sub><i>i</i></sub>) · <i>H</i><sup><i>m</i>−<i>i</i>+1</sup></p>
+<p>Move <i>T</i><sub>1</sub> ⊕ <i>T</i><sub>2</sub> across and you have a polynomial <i>f</i>(<i>H</i>) = 0 of degree at most <i>m</i> with public coefficients. Factoring over GF(2<sup>128</sup>) is efficient (Berlekamp, Cantor-Zassenhaus), so the roots, <i>H</i> among them, come out in seconds at most on a laptop. Joux pointed this out to NIST in 2006; Böck et al. (USENIX WOOT 2016) found real HTTPS servers repeating GCM nonces. Book 2 runs the attack in CryptoRange.</p>
+</details>
+
+<div class="callout author"><span class="ct">What reviewers look for</span>
+<p><span class="tag rec">Author recommendation</span> When I review code that touches any of this, I scan for: (1) <code>pow</code>, <code>modPow</code>, <code>big.Int.Exp</code> or curve arithmetic outside a crypto library; (2) peer public keys used without the library's parse-and-validate step; (3) a raw shared secret used as a key; (4) application-made ECDSA nonces, or random GCM nonces with no per-key counter; (5) <code>%</code> on possibly negative values; (6) tag or hash truncation without a birthday-bound argument; (7) custom groups or curves; (8) "RSA-4096, so we're quantum-safe".</p>
+</div>
+
+<h2 id="map">B.12 Where each idea lives in the book</h2>
+
+<p>Before the bill, Kabir asked for a map from the napkins back to the chapters where he had used each idea without knowing it. Priya dictated; he typed.</p>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Idea in this appendix</th><th>Where it does real work</th><th>The rule it explains</th></tr></thead>
+<tbody>
+<tr><td>Clocks, inverses, groups (B.1 to B.3)</td><td><a href="ch06.html">Ch 6</a> key exchange, <a href="ch09.html">Ch 9</a> TLS groups</td><td>Library big-number code and named, vetted groups only; never <code>%</code> on signed values.</td></tr>
+<tr><td>Diffie-Hellman and RSA (B.4 to B.6)</td><td><a href="ch06.html">Ch 6</a> X25519, HPKE and RSA-OAEP, <a href="ch07.html">Ch 7</a> RSA-PSS, <a href="ch09.html">Ch 9</a> key share</td><td>Authenticate the exchange, run the result through a KDF, never textbook RSA.</td></tr>
+<tr><td>Elliptic curves (B.7)</td><td><a href="ch06.html">Ch 6</a> X25519, <a href="ch07.html">Ch 7</a> Ed25519 and ECDSA, <a href="ch10.html">Ch 10</a> P-256 certificates</td><td>Validate points; let the library own nonces and scalars.</td></tr>
+<tr><td>GF(2<sup>128</sup>) and GHASH (B.8)</td><td><a href="ch05.html">Ch 5</a> AES-GCM, <a href="ch12.html">Ch 12</a> field encryption</td><td>A nonce never repeats under a key; full 128-bit tags.</td></tr>
+<tr><td>Birthday bound, security levels (B.9)</td><td><a href="ch03.html">Ch 3</a> to <a href="ch05.html">5</a> nonce budgets and hashing, <a href="appendix-a.html">Appendix A</a>, Book 5</td><td>At most 2<sup>32</sup> random 96-bit nonces per key; compare by level, not bits.</td></tr>
+</tbody></table></div>
+
+<h2 id="lab">Lab: maths by hand, verified by machine</h2>
+
+<p><b>LAB-B1-B · Build + Explore · Pencil, Python, Go or Rust · Your own laptop (no CryptoRange needed)</b></p>
+
+<p><b>Goal.</b> Redo each napkin calculation with your own numbers, make a computer agree, then rebuild a real AES-GCM tag and watch nonce reuse cancel the mask.</p>
+
+<p><b>Setup.</b> Python 3.12 or later with <code>pip install cryptography</code>; Go 1.24 or later; current stable Rust if you want the third language. Appendix C sets up all three. Keep a paper notebook open.</p>
+
+<ul class="checklist" data-key="b1-appb-lab">
+  <li><label><input type="checkbox"><span>By hand, list the powers of 5 mod 23 until you return to 1. Is 5 a generator? Confirm with the explorer, then find an element of order 11.</span></label></li>
+  <li><label><input type="checkbox"><span>Run Diffie-Hellman on paper with <i>p</i> = 23, <i>g</i> = 5 and two secrets of your choice. Check both sides with <code>pow()</code> in Python and <code>big.Int.Exp</code> in Go.</span></label></li>
+  <li><label><input type="checkbox"><span>Build toy RSA with <i>p</i> = 13, <i>q</i> = 19, <i>e</i> = 5: compute <i>n</i>, φ(<i>n</i>) and <i>d</i>, round-trip <i>m</i> = 100, then multiply the ciphertext by 2<sup><i>e</i></sup> mod <i>n</i> and confirm it decrypts to 2<i>m</i> mod <i>n</i>.</span></label></li>
+  <li><label><input type="checkbox"><span>Brute-force the points of <i>y</i><sup>2</sup> = <i>x</i><sup>3</sup> + 2<i>x</i> + 2 mod 17 (expect 18 plus O), and compute 2G for G = (5, 1) by hand.</span></label></li>
+  <li><label><input type="checkbox"><span>Run <code>rebuild_gcm_tag</code> in two languages until the tags match; put the Rust GHASH test in a <code>cargo new --lib</code> project and run <code>cargo test</code>.</span></label></li>
+  <li><label><input type="checkbox"><span>Nonce-reuse experiment (your own keys only): append helper 1 below to <code>rebuild_gcm_tag.py</code>, run it, and check that <i>T</i><sub>1</sub> ⊕ <i>T</i><sub>2</sub> equals GHASH<sub>1</sub> ⊕ GHASH<sub>2</sub>. Explain in one sentence why the mask disappeared.</span></label></li>
+  <li><label><input type="checkbox"><span>Birthday simulation: run helper 2 below, which draws random 32-bit values until the first repeat, 400 times. Compare its average with √(π·2<sup>31</sup>) ≈ 82,000.</span></label></li>
+  <li><label><input type="checkbox"><span>Search your team's repository with the <code>grep</code> line below for hand-rolled modular arithmetic in security code, then read the code around every signed <code>%</code> by eye; give each hit a one-line verdict.</span></label></li>
+</ul>
+
+<p><b>Helpers for steps 6 to 8.</b> Each is short enough to type, which is the point.</p>
+
+<div class="callout edu"><span class="ct">Educational code — your own keys only</span>
+<p>Helper 1 reuses a nonce on purpose. It belongs in this lab and nowhere else.</p>
+</div>
+
+<pre><code class="language-python"># helper 1: appended to rebuild_gcm_tag.py (reuses aad, ct, tag, key, nonce, h and ghash from it)
+aad2, msg2 = b"order:ORD-88413", b"refund denied: 0 INR"
+sealed2 = AESGCM(key).encrypt(nonce, msg2, aad2)     # SAME key, SAME nonce: the bug
+ct2, tag2 = sealed2[:-16], sealed2[-16:]
+t_xor = int.from_bytes(tag, "big") ^ int.from_bytes(tag2, "big")
+g_xor = ghash(h, aad, ct) ^ ghash(h, aad2, ct2)
+print("T1 xor T2          :", t_xor.to_bytes(16, "big").hex())
+print("GHASH1 xor GHASH2  :", g_xor.to_bytes(16, "big").hex())
+print("mask cancelled     :", t_xor == g_xor)
+</code></pre>
+
+<div class="callout edu"><span class="ct">Educational code — statistics, not secrets</span>
+<p>Helper 2 uses <code>random</code> because it only counts repeats. Anything secret still comes from the OS CSPRNG, as in Chapter 3.</p>
+</div>
+
+<pre><code class="language-python"># helper 2: birthday_sim.py  (Python 3.8+; standard library only)
+import random, statistics
+
+def first_repeat() -> int:
+    seen, draws = set(), 0
+    while True:
+        draws += 1
+        v = random.getrandbits(32)
+        if v in seen:
+            return draws
+        seen.add(v)
+
+runs = [first_repeat() for _ in range(400)]
+print(round(statistics.mean(runs)), "draws on average")   # near 82,000; takes a few seconds
+</code></pre>
+
+<pre><code class="language-bash"># helper 3: run from the repository root
+grep -rnE "pow\(|modPow|\.Exp\(|rem_euclid|big\.NewInt" --include=*.py --include=*.go --include=*.rs --include=*.java --include=*.ts .
+</code></pre>
+
+<p><b>Expected output.</b> 5 has order 22 modulo 23, so it is a generator, and 5<sup>2</sup> = 2 has order 11. Toy RSA gives <i>n</i> = 247, φ = 216, <i>d</i> = 173. On the curve, 2G = (6, 3). Your GCM script prints <code>match : True</code> (or <code>true</code> in Go); helper 1 prints two identical 32-character hex strings and <code>mask cancelled : True</code>. The birthday simulation should land within about five percent of 82,000.</p>
+
+<p><b>Stretch goals.</b> Implement baby-step giant-step and solve 2<sup><i>x</i></sup> ≡ <i>h</i> (mod 1,000,003) in about a thousand steps instead of a million, then estimate the cost against a 256-bit curve. And take the toy moduli <i>n</i><sub>1</sub> = 143 and <i>n</i><sub>2</sub> = 187: gcd(<i>n</i><sub>1</sub>, <i>n</i><sub>2</sub>) = 11 factors both, the shared-prime failure from B.2 in two lines.</p>
+
+<div class="takeaways"><span class="bt">What to remember</span>
+<ul>
+  <li>Modular arithmetic is clock arithmetic. Beware: <code>%</code> in Go, Rust, Java and C keeps the sign, Python's does not.</li>
+  <li>On a prime clock every non-zero number has an inverse; on RSA's clock, a missing inverse reveals a factor.</li>
+  <li>Subgroup sizes divide the group size, so prime-order groups leave attackers nowhere small to hide.</li>
+  <li>Exponentiation and scalar multiplication are fast; reversing them costs about √<i>n</i> on good curves, while finite-field discrete logs and factoring fall to the sub-exponential number field sieve, so those keys are longer.</li>
+  <li>Textbook RSA and raw Diffie-Hellman are teaching shapes. Real systems add padding, authentication and a KDF.</li>
+  <li>GHASH is a polynomial in the secret <i>H</i>. One repeated GCM nonce cancels the tag mask and publishes an equation for <i>H</i>.</li>
+  <li>Collisions arrive after about √<i>N</i> random draws: 2<sup>32</sup> messages per key for random 96-bit nonces, 2<sup><i>n</i>/2</sup> for an <i>n</i>-bit hash.</li>
+  <li>Maths-shaped bugs are validation and side-channel bugs: unvalidated points, small subgroups, repeated or biased nonces, secret-dependent branches. Libraries are how you avoid them.</li>
+</ul>
+</div>
+
+<h2 id="check">Check your understanding</h2>
+
+<div class="quiz-set">
+  <div class="quiz" data-answer="c">
+    <p class="q">1. A Go service computes a shard index as <code>hash % 17</code>, where <code>hash</code> is a signed <code>int64</code> that can be negative. What does <code>-3 % 17</code> evaluate to in Go?</p>
+    <div class="opts"><button class="opt" data-opt="a">14, because Go wraps negative values around the modulus the way Python does</button><button class="opt" data-opt="b">3, because Go takes the absolute value of both operands before dividing</button><button class="opt" data-opt="c">-3, because the remainder keeps the sign of the left operand</button><button class="opt" data-opt="d">A runtime panic, because the left operand is negative</button></div>
+    <p class="explain">Go's <code>%</code> is a remainder that keeps the sign of the left operand, so the result is −3. Python returns 14. For cryptographic or indexing code, use <code>big.Int.Mod</code> or add the modulus and reduce again.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">2. Why do careful designs run Diffie-Hellman in a group (or subgroup) of large prime order?</p>
+    <div class="opts"><button class="opt" data-opt="a">Lagrange's theorem leaves no proper subgroups, so a peer cannot confine your secret to a small set</button><button class="opt" data-opt="b">Prime moduli make square-and-multiply roughly twice as fast as composite ones, which matters for handshakes</button><button class="opt" data-opt="c">A prime-order group yields a uniformly random shared value, so the key derivation step can be skipped</button><button class="opt" data-opt="d">The group order is public, so an attacker cannot tell which exponent a given value was built from</button></div>
+    <p class="explain">Subgroup sizes divide the group size. With prime order there is nothing between "just the identity" and "everything", which blocks small-subgroup confinement and Pohlig-Hellman shortcuts. Authentication and a KDF are still required.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">3. Two AES-GCM messages are sealed with the same key and the same nonce. Beyond leaking the XOR of the plaintexts, what does the attacker gain?</p>
+    <div class="opts"><button class="opt" data-opt="a">The AES key K itself, because XORing the two tags lets them run the block cipher backwards on the mask block and read K off directly</button><button class="opt" data-opt="b">Nothing more than the XOR of the plaintexts; the tags still cannot be forged without knowing the AES key K</button><button class="opt" data-opt="c">The ability to replay either message later, because each tag now binds the ciphertext to its own nonce only</button><button class="opt" data-opt="d">XORing the tags cancels the mask and leaves a polynomial in H; its roots expose the GHASH key, so tags can be forged</button></div>
+    <p class="explain">This is Joux's forbidden attack. H is not K, but with H the attacker can forge valid tags for ciphertexts under that key and nonce.</p>
+  </div>
+  <div class="quiz" data-answer="b">
+    <p class="q">4. NIST SP 800-38D limits AES-GCM with random 96-bit nonces to 2<sup>32</sup> invocations per key. Which idea explains the limit?</p>
+    <div class="opts"><button class="opt" data-opt="a">AES-GCM's counter mode has a 2<sup>32</sup>-block period, after which the keystream starts repeating itself</button><button class="opt" data-opt="b">The birthday bound: random 96-bit nonces start colliding well before 2<sup>96</sup> draws; at 2<sup>32</sup> the odds are about 2<sup>−33</sup></button><button class="opt" data-opt="c">Grover's algorithm halves the effective nonce length, so 96 random bits behave like 48 against a quantum attacker</button><button class="opt" data-opt="d">The authentication tag is truncated to 32 bits, so past 2<sup>32</sup> messages a random forgery is likely to succeed</button></div>
+    <p class="explain">Collisions appear after about √N draws. The cap keeps the chance of a catastrophic nonce repeat tiny. Counter-based nonces or XChaCha20-Poly1305 avoid the issue differently.</p>
+  </div>
+  <div class="quiz" data-answer="a">
+    <p class="q">5. Why does a 256-bit elliptic-curve key give roughly the same security as a 3072-bit RSA key?</p>
+    <div class="opts"><button class="opt" data-opt="a">Good curves face only generic √n discrete-log attacks (about 2<sup>128</sup> work); RSA moduli also fall to the number field sieve</button><button class="opt" data-opt="b">Curve arithmetic works with larger intermediate numbers, so each guess costs an attacker far more computation</button><button class="opt" data-opt="c">Most bits of an RSA modulus are consumed by padding and by the redundancy between the two primes, leaving about 128 usable</button><button class="opt" data-opt="d">They are not comparable, because elliptic curves rest on a different kind of mathematics and are always stronger</button></div>
+    <p class="explain">Security level depends on the best known attack. The number field sieve makes factoring sub-exponential, so RSA needs far longer moduli for the same level.</p>
+  </div>
+  <div class="quiz" data-answer="d">
+    <p class="q">6. A service receives an ECDH public key over the network and multiplies it by its static private scalar without checking it. What is the most direct risk?</p>
+    <div class="opts"><button class="opt" data-opt="a">The derived key will be slightly biased, which weakens every message later encrypted under it</button><button class="opt" data-opt="b">The multiplication will take longer on some inputs, a mild denial-of-service concern and nothing worse</button><button class="opt" data-opt="c">The handshake will fail with some peers, because the point is silently reduced into the right range before the multiplication</button><button class="opt" data-opt="d">An invalid-curve attack: the formulas ignore <i>b</i>, so a point on a weak curve can leak the static key bit by bit</button></div>
+    <p class="explain">Validate that every received point is on the intended curve and not the identity, or use X25519 through a library that handles the edge cases. Static keys make this attack much worse.</p>
+  </div>
+  <div class="quiz" data-answer="c">
+    <p class="q">7. Which property makes "textbook RSA" (c = m<sup>e</sup> mod n, no padding) unsuitable for encryption?</p>
+    <div class="opts"><button class="opt" data-opt="a">It can be decrypted only by someone who knows both primes, so a single party cannot use it alone</button><button class="opt" data-opt="b">It requires a fresh nonce for every message, which applications almost never manage to supply correctly</button><button class="opt" data-opt="c">It is deterministic and malleable: equal messages match, and multiplying by 2<sup><i>e</i></sup> doubles the plaintext</button><button class="opt" data-opt="d">It works only for messages shorter than sixteen bits, so anything realistic overflows the modulus</button></div>
+    <p class="explain">Randomised OAEP padding (RFC 8017) fixes both problems for encryption; PSS does the equivalent job for signatures. New designs should prefer HPKE or hybrid schemes anyway.</p>
+  </div>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>a mod n</span></div><div class="back"><span>The remainder of a divided by n, from 0 to n − 1: the position on an n-hour clock.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Modular inverse</span></div><div class="back"><span>The number that undoes multiplication by a: a·a⁻¹ ≡ 1 (mod n). Exists exactly when a and n share no factor.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Group</span></div><div class="back"><span>A set with one operation satisfying closure, associativity, identity and inverses.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Generator</span></div><div class="back"><span>An element whose repeated combination reaches every member of the group. 3 generates the non-zero numbers mod 17.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Discrete logarithm</span></div><div class="back"><span>Given g and h = gˣ in a group, find x. Easy to pose, believed hard in well-chosen large groups.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Point at infinity (O)</span></div><div class="back"><span>The identity of an elliptic-curve group: the "third hit" of a vertical line. P + O = P.</span></div></div>
+  <div class="flashcard"><div class="front"><span>GF(2¹²⁸)</span></div><div class="back"><span>A field of 2¹²⁸ elements: 128-bit blocks as polynomials, addition is XOR, multiplication is reduced mod x¹²⁸ + x⁷ + x² + x + 1 in GCM.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Birthday bound</span></div><div class="back"><span>Random values from a space of size N start colliding after about √N draws: 2^(n/2) for n-bit outputs.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Cofactor</span></div><div class="back"><span>Group order divided by the large prime subgroup order. 8 for Curve25519; X25519 clamping neutralises it.</span></div></div>
+  <div class="flashcard"><div class="front"><span>H in AES-GCM</span></div><div class="back"><span>The GHASH key, AES_K(0¹²⁸). A repeated nonce lets an attacker solve for it and forge tags.</span></div></div>
+</div>
+
+<div class="scene" data-place="Filter &amp; Fold café, Indiranagar · Saturday, 12:40">
+  <p>The bill came on a saucer. Priya paid before Kabir could reach for his wallet and pointed at the napkin tower. "Keep those. In a year you'll find them in a drawer and be embarrassed by how hard they looked."</p>
+  <p>Kabir opened his phone and typed a message to Lena, deleted it, typed it again more carefully. <em>Same key, same nonce: T1 xor T2 cancels the AES_K(J0) mask. What's left is a polynomial in H with public coefficients. Factor it, get H, forge tags. Want me to show you the Go version?</em></p>
+  <p>The reply arrived before Priya had finished her last mouthful of chai. <em>Better. Much better. Now show me a laptop that can actually run my lab. Half the team is still on Python 3.9 and a Rust toolchain from the Stone Age.</em></p>
+  <p>He turned the screen towards Priya. She read it, laughed, and stood up. "She's right. Maths on napkins is a start. Before you touch the range you'll need a lab that builds the same way on every machine. The steps are in <a href="appendix-c.html">Appendix C</a>, and Lena checks."</p>
+</div>
+
+<h2 id="sources">Sources and further reading</h2>
+<ul class="sources">
+  <li>NIST SP 800-38D, <i>Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC</i>, 2007 (GHASH, Algorithm 1 multiplication, section 8.3 invocation limits).</li>
+  <li>D. McGrew and J. Viega, <i>The Galois/Counter Mode of Operation (GCM)</i>, submission to NIST, revised 2005 (test cases used in B.8).</li>
+  <li>FIPS 197, <i>Advanced Encryption Standard (AES)</i>, 2001, updated 2023 (GF(2<sup>8</sup>) arithmetic).</li>
+  <li>FIPS 186-5, <i>Digital Signature Standard</i>, 2023; NIST SP 800-186, <i>Recommendations for Discrete Logarithm-based Cryptography: Elliptic Curve Domain Parameters</i>, 2023.</li>
+  <li>NIST SP 800-56A Rev. 3, <i>Recommendation for Pair-Wise Key-Establishment Schemes Using Discrete Logarithm Cryptography</i>, 2018 (public-key validation).</li>
+  <li>NIST IR 8547, <i>Transition to Post-Quantum Cryptography Standards</i>, final, October 2026 (deprecation after 2030 and disallowance after 2035 for quantum-vulnerable public-key algorithms); FIPS 203 (ML-KEM), FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA), 2024.</li>
+  <li>NIST SP 800-131A Rev. 2, <i>Transitioning the Use of Cryptographic Algorithms and Key Lengths</i>, 2019 (3-key TDEA and 112-bit strength timelines).</li>
+  <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management: Part 1 – General</i>, 2020 (Table 2, comparable security strengths).</li>
+  <li>RFC 7748, <i>Elliptic Curves for Security</i> (X25519, X448), 2016; RFC 8032, <i>Edwards-Curve Digital Signature Algorithm (EdDSA)</i>, 2017.</li>
+  <li>RFC 7919, <i>Negotiated Finite Field Diffie-Hellman Ephemeral Parameters for TLS</i>, 2016; RFC 8017, <i>PKCS #1: RSA Cryptography Specifications Version 2.2</i>, 2016; RFC 6979, <i>Deterministic Usage of DSA and ECDSA</i>, 2013.</li>
+  <li>RFC 5869, <i>HKDF</i>, 2010; RFC 9180, <i>Hybrid Public Key Encryption</i>, 2022; RFC 8439, <i>ChaCha20 and Poly1305 for IETF Protocols</i>, 2018.</li>
+  <li>A. Joux, <i>Authentication Failures in NIST Version of GCM</i>, public comment to NIST, 2006.</li>
+  <li>H. Böck, A. Zauner, S. Devlin, J. Somorovsky, P. Jovanovic, "Nonce-Disrespecting Adversaries: Practical Forgery Attacks on GCM in TLS", USENIX WOOT 2016.</li>
+  <li>K. Bhargavan and G. Leurent, "On the Practical (In-)Security of 64-bit Block Ciphers" (Sweet32), ACM CCS 2016.</li>
+  <li>N. Heninger, Z. Durumeric, E. Wustrow, J. A. Halderman, "Mining Your Ps and Qs: Detection of Widespread Weak Keys in Network Devices", USENIX Security 2012; A. K. Lenstra et al., "Ron was wrong, Whit is right", IACR ePrint 2012/064.</li>
+  <li>T. Jager, J. Schwenk, J. Somorovsky, "Practical Invalid Curve Attacks on TLS-ECDH", ESORICS 2015; E. Biham and L. Neumann, "Breaking the Bluetooth Pairing: The Fixed Coordinate Invalid Curve Attack", SAC 2019.</li>
+  <li>C. H. Lim and P. J. Lee, "A Key Recovery Attack on Discrete Log-based Schemes Using a Prime Order Subgroup", CRYPTO 1997.</li>
+  <li>D. J. Bernstein, "Curve25519: New Diffie-Hellman Speed Records", PKC 2006.</li>
+  <li>P. C. Kocher, "Timing Attacks on Implementations of Diffie-Hellman, RSA, DSS, and Other Systems", CRYPTO 1996; J. Jančár et al., "Minerva: The Curse of ECDSA Nonces", TCHES 2020; D. Moghimi et al., "TPM-FAIL: TPM meets Timing and Lattice Attacks", USENIX Security 2020.</li>
+  <li>P. W. Shor, "Polynomial-Time Algorithms for Prime Factorization and Discrete Logarithms on a Quantum Computer", SIAM Journal on Computing, 1997.</li>
+  <li>J. Hoffstein, J. Pipher, J. H. Silverman, <i>An Introduction to Mathematical Cryptography</i>, 2nd ed., Springer, 2014; D. Boneh and V. Shoup, <i>A Graduate Course in Applied Cryptography</i> (free online draft).</li>
+</ul>
+
+<div class="chapter-nav">
+  <a href="appendix-a.html"><small>Previous</small>Appendix A · Algorithm Selection Quick Reference</a>
+  <a class="next" href="appendix-c.html"><small>Next</small>Appendix C · Your Lab: Setting Up the NexaSphere Practice Environment</a>
+</div>
+
+<div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1</div>
+</main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+<script>
+/* Appendix B teaching widgets (toy sizes only) */
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var inputStyle = "font:500 .9rem var(--font-mono);padding:.3rem .4rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)";
+  function el(tag, attrs, parent) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function sv(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  /* 1. power-cycle explorer */
+  function cycleWidget() {
+    var w = document.getElementById("ab-cycle-widget"); if (!w) return;
+    var ctl = w.querySelector(".ab-controls"), ring = w.querySelector(".ab-ring"), out = w.querySelector(".ab-out");
+    var lp = el("label", { "class": "small" }, ctl); lp.textContent = "Prime p ";
+    var sel = el("select", { style: inputStyle }, lp);
+    [7, 11, 13, 17, 19, 23, 29].forEach(function (p) { var o = el("option", { value: p }, sel); o.textContent = p; if (p === 17) o.selected = true; });
+    var lg = el("label", { "class": "small", style: "margin-left:1rem" }, ctl); lg.textContent = "start g ";
+    var gin = el("input", { type: "number", min: "1", max: "16", value: "3", style: inputStyle + ";width:5rem" }, lg);
+    function run() {
+      var p = +sel.value; gin.max = p - 1;
+      var g = Math.max(1, Math.min(p - 1, Math.floor(+gin.value || 1)));
+      var seq = [], x = 1;
+      do { x = (x * g) % p; seq.push(x); } while (x !== 1 && seq.length < p);
+      var order = seq.length, gen = order === p - 1;
+      out.textContent = "powers of " + g + " mod " + p + ": " + seq.join(", ") +
+        "\norder of " + g + " = " + order + "  (divides p - 1 = " + (p - 1) + ")" +
+        (gen ? "\n" + g + " is a generator: it reaches every non-zero value." : "\n" + g + " is trapped in a subgroup of size " + order + ".");
+      while (ring.firstChild) ring.removeChild(ring.firstChild);
+      var svg = sv("svg", { viewBox: "0 0 320 320", role: "img", "aria-label": "Ring of residues visited by powers of g", style: "max-width:320px;display:block;margin:.4rem auto" }, ring);
+      var visited = {}; seq.forEach(function (v) { visited[v] = true; });
+      for (var r = 1; r < p; r++) {
+        var a = (r - 1) / (p - 1) * 2 * Math.PI, cx = 160 + 125 * Math.sin(a), cy = 160 - 125 * Math.cos(a);
+        sv("circle", { cx: cx.toFixed(1), cy: cy.toFixed(1), r: "13", "class": visited[r] ? "i-mint" : "i-sand" }, svg);
+        sv("circle", { cx: cx.toFixed(1), cy: cy.toFixed(1), r: "13", "class": "i-line thin" }, svg);
+        var t = sv("text", { x: cx.toFixed(1), y: (cy + 4).toFixed(1), "text-anchor": "middle", "class": "i-text sm" }, svg); t.textContent = r;
+      }
+      var c = sv("text", { x: "160", y: "166", "text-anchor": "middle", "class": "i-text lg" }, svg); c.textContent = "order " + order;
+    }
+    sel.addEventListener("change", run); gin.addEventListener("input", run); run();
+  }
+
+  /* 2. scalar multiplication stepper on y^2 = x^3 + 2x + 2 mod 17 */
+  function ecWidget() {
+    var w = document.getElementById("ab-ec-widget"); if (!w) return;
+    var P = 17, A = 2, G = [5, 1];
+    var ctl = w.querySelector(".ab-controls"), out = w.querySelector(".ab-out");
+    function md(n) { return ((n % P) + P) % P; }
+    function inv(n) { var r = 1, b = md(n), e = P - 2; while (e > 0) { if (e & 1) r = r * b % P; b = b * b % P; e >>= 1; } return r; }
+    function add(p1, p2) {
+      if (!p1) return p2; if (!p2) return p1;
+      if (p1[0] === p2[0] && md(p1[1] + p2[1]) === 0) return null;
+      var l = (p1[0] === p2[0] && p1[1] === p2[1]) ? md((3 * p1[0] * p1[0] + A) * inv(2 * p1[1])) : md((p2[1] - p1[1]) * inv(p2[0] - p1[0]));
+      var x3 = md(l * l - p1[0] - p2[0]); return [x3, md(l * (p1[0] - x3) - p1[1])];
+    }
+    var k = 0, cur = null, last = null;
+    var next = el("button", { type: "button", "class": "icon-btn" }, ctl); next.textContent = "Add G (k + 1)";
+    var reset = el("button", { type: "button", "class": "icon-btn", style: "margin-left:.5rem" }, ctl); reset.textContent = "Reset";
+    function mark(pt, cls) { if (!pt) return; var c = document.getElementById("abpt-" + pt[0] + "-" + pt[1]); if (c) c.setAttribute("class", cls); }
+    function show() {
+      mark(last, "i-sky"); mark(cur, "i-coral"); last = cur;
+      out.textContent = k === 0 ? "k = 0: start at O (the identity). Press the button." :
+        "k = " + k + ": " + k + "G = " + (cur ? "(" + cur[0] + ", " + cur[1] + ")" : "O, the point at infinity. The group has 19 elements.");
+    }
+    next.addEventListener("click", function () { k = k % 19 + 1; cur = add(cur, G); if (k === 19) cur = null; show(); if (k === 19) { k = 0; } });
+    reset.addEventListener("click", function () { mark(last, "i-sky"); k = 0; cur = null; last = null; show(); });
+    show();
+  }
+
+  /* 3. birthday calculator */
+  function bdayWidget() {
+    var w = document.getElementById("ab-bday-widget"); if (!w) return;
+    var ctl = w.querySelector(".ab-controls"), v = w.querySelector(".ab-verdict");
+    var l1 = el("label", { "class": "small", style: "display:block" }, ctl); l1.innerHTML = "<b>space size</b>: 2^<output>96</output> values ";
+    var b = el("input", { type: "range", min: "16", max: "256", step: "8", value: "96", style: "width:100%" }, l1);
+    var l2 = el("label", { "class": "small", style: "display:block;margin-top:.4rem" }, ctl); l2.innerHTML = "<b>draws</b>: 2^<output>32</output> values ";
+    var q = el("input", { type: "range", min: "1", max: "130", step: "1", value: "32", style: "width:100%" }, l2);
+    function run() {
+      var bits = +b.value, m = +q.value;
+      l1.querySelector("output").textContent = bits; l2.querySelector("output").textContent = m;
+      var e = 2 * m - bits - 1, x = Math.pow(2, e), pr = -Math.expm1(-x), txt;
+      var col;
+      if (e <= -32) { txt = "collision probability ≈ 2^" + e + " (below the 2^-32 bar used for AES-GCM nonces)"; col = "var(--ok)"; }
+      else if (e < -10) { txt = "collision probability ≈ 2^" + e + ": small, but above the 2^-32 bar; unacceptable for nonces or keys"; col = "var(--warn)"; }
+      else { txt = pr < 0.999 ? "collision probability ≈ " + (100 * pr).toFixed(1) + "%" : "a collision is practically certain"; col = "var(--bad)"; }
+      v.style.color = col;
+      v.textContent = txt + ". Half-way point: about 2^" + (bits / 2).toFixed(0) + " draws.";
+    }
+    b.addEventListener("input", run); q.addEventListener("input", run); run();
+  }
+
+  document.addEventListener("DOMContentLoaded", function () { cycleWidget(); ecWidget(); bdayWidget(); });
+})();
+</script>
+</body>
+</html>
