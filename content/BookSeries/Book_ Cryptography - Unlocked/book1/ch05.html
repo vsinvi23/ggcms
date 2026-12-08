@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 5 — One Key or Two?</title>
+<meta name="description" content="Chapter 5 of Cryptography: Unlocked, Volume 1: symmetric and asymmetric encryption, the key distribution problem, public and private keys, and why real systems combine both.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part II · Chapter 5</div>
+  <h1>One Key or Two? The Two Worlds of Encryption</h1>
+  <span class="part-tag">Part II · Understand</span>
+  <p class="epigraph">Locking a box was never the hard part. The hard part was getting the key to the other side. <br>— the authors</p>
+  <div class="opener-meta"><span>Reading time: about 30 minutes</span><span>Page budget: 18 pages</span><span>Maths: one friendly formula</span></div>
+  <svg class="opener-art" viewBox="0 0 260 200" aria-hidden="true">
+    <circle cx="70" cy="80" r="26" fill="none" stroke-width="5"/>
+    <path d="M94 80 H170 M140 80 V100 M156 80 V96" fill="none" stroke-width="5"/>
+    <circle cx="70" cy="150" r="18" fill="none" stroke-width="4"/>
+    <path d="M88 150 H140 M120 150 V164" fill="none" stroke-width="4"/>
+    <circle cx="200" cy="150" r="18" fill="none" stroke-width="4"/>
+    <path d="M182 150 H160" fill="none" stroke-width="4"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Plaintext, ciphertext, and our cast Alice, Bob and Eve (<a href="ch03.html">Chapter 3</a>)</li>
+    <li>What a key is, key space, and Kerckhoffs's principle (<a href="ch04.html">Chapter 4</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>How symmetric encryption works with one shared secret key</li>
+    <li>Why delivering that key safely is a real problem, and how fast it grows</li>
+    <li>How a public key and a private key work as a pair</li>
+    <li>Where each kind of encryption is used in daily life</li>
+    <li>Why almost every real system combines both (hybrid encryption)</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>symmetric encryption · asymmetric encryption</li>
+    <li>public key · private key · key pair</li>
+    <li>key distribution problem</li>
+    <li>hybrid encryption · session key · key agreement</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="the-hook">Two strangers and a secret</h2></div>
+  <p class="big-q">How can two people who have never met agree on a secret while the whole world is listening?</p>
+  <p>It is a little after eleven at night in Lima. Valeria, a second-year engineering student, has found a secondhand textbook on a bookshop's website in Germany. She has never spoken to anyone at this shop. She has never been to Germany. She types her card number, presses <i>Pay</i>, and the little padlock in her browser's address bar sits there looking calm.</p>
+  <p>Her card number will cross undersea cables and routers owned by companies she has never heard of, any of which could copy the traffic. So it must be encrypted, and from <a href="ch04.html">Chapter 4</a> you know encryption needs a key that the receiver also has.</p>
+  <p>So when did Valeria and the bookshop agree on a key? They didn't. There was no phone call, no letter, no meeting in a café. Yet within a fraction of a second of her browser reaching the shop, her laptop and a server in Germany were sharing a fresh secret key that nobody else on the planet knew.</p>
+  <p>For most of history this would have sounded like magic. Enigma operators worked from printed key sheets delivered in advance; diplomats carried code books in locked bags. No shared secret, no private conversation.</p>
+  <p>This chapter explains what changed. There are two great families of encryption. One uses a single key both sides share. The other uses two keys that belong together, one you show the world and one you show nobody. The padlock in Valeria's browser is the two working as a team.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="explain-like-10">The lockbox and the letterbox</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>You and your best friend share a little lockbox at school. You each have a copy of the same key. You put a note in, lock it, and only your friend can open it. Easy. That's the first world: <b>one key, two copies</b>.</p>
+    <p>Now a new friend moves to another city. They need a copy of a key, but if you post it, the postman could copy it. You'd have to meet first. With twenty friends you'd need twenty different keys, all handed over in person.</p>
+    <p>Here's the second world: a letterbox on a front door. <i>Anyone</i> can push a letter through the slot, but only the person with the letterbox key can take it out. Nobody had to share a secret for you to post that letter safely.</p>
+    <p>Computers have both kinds of box, and the cleverest systems use them together.</p>
+  </div>
+
+<figure class="fig art" id="fig-5-1">
+  <svg viewBox="0 0 900 350" role="img" aria-labelledby="t51"><title id="t51">A shared lockbox with two identical keys, next to a letterbox that anyone can post into but only the owner can open</title>
+    <rect x="0" y="0" width="900" height="350" class="i-paper"/>
+    <text x="215" y="34" text-anchor="middle" class="i-text lg">One key, two copies</text>
+    <text x="675" y="34" text-anchor="middle" class="i-text lg">A slot for all, one key</text>
+    <line x1="450" y1="20" x2="450" y2="330" class="i-line thin"/>
+    <!-- left: two friends -->
+    <circle cx="75" cy="120" r="34" class="i-sky"/><circle cx="75" cy="120" r="34" class="i-line"/>
+    <text x="75" y="125" text-anchor="middle" class="i-text sm">you</text>
+    <circle cx="355" cy="120" r="34" class="i-leaf"/><circle cx="355" cy="120" r="34" class="i-line"/>
+    <text x="355" y="125" text-anchor="middle" class="i-text sm">friend</text>
+    <!-- lockbox -->
+    <rect x="160" y="180" width="110" height="80" rx="10" class="i-sand"/><rect x="160" y="180" width="110" height="80" rx="10" class="i-line"/>
+    <rect x="160" y="180" width="110" height="22" rx="6" class="i-coral"/><rect x="160" y="180" width="110" height="22" rx="6" class="i-line thin"/>
+    <circle cx="215" cy="230" r="8" class="i-ink"/>
+    <text x="215" y="285" text-anchor="middle" class="i-text sm">shared lockbox</text>
+    <!-- key A -->
+    <g transform="translate(55,190)">
+      <circle r="10" class="i-sun"/><circle r="10" class="i-line thin"/>
+      <path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-sun"/><path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-line thin"/>
+    </g>
+    <g transform="translate(330,190)">
+      <circle r="10" class="i-sun"/><circle r="10" class="i-line thin"/>
+      <path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-sun"/><path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-line thin"/>
+    </g>
+    <text x="215" y="312" text-anchor="middle" class="i-text sm">same key locks and unlocks</text>
+    <path d="M110 140 C 140 160, 150 170, 160 190" class="i-line thin"/>
+    <path d="M320 140 C 290 160, 280 170, 270 190" class="i-line thin"/>
+    <!-- right: letterbox -->
+    <rect x="620" y="110" width="120" height="150" rx="12" class="i-coral"/><rect x="620" y="110" width="120" height="150" rx="12" class="i-line"/>
+    <rect x="645" y="140" width="70" height="10" rx="4" class="i-ink"/>
+    <circle cx="680" cy="220" r="8" class="i-ink"/>
+    <text x="680" y="285" text-anchor="middle" class="i-text sm">letterbox</text>
+    <!-- senders -->
+    <circle cx="510" cy="90" r="22" class="i-mint"/><circle cx="510" cy="90" r="22" class="i-line"/>
+    <circle cx="500" cy="160" r="22" class="i-violet"/><circle cx="500" cy="160" r="22" class="i-line"/>
+    <circle cx="515" cy="232" r="22" class="i-sun"/><circle cx="515" cy="232" r="22" class="i-line"/>
+    <rect x="555" y="80" width="34" height="22" rx="3" class="i-paper"/><rect x="555" y="80" width="34" height="22" rx="3" class="i-line thin"/>
+    <rect x="545" y="150" width="34" height="22" rx="3" class="i-paper"/><rect x="545" y="150" width="34" height="22" rx="3" class="i-line thin"/>
+    <path d="M592 95 C 610 105, 625 125, 640 140" class="i-line thin"/>
+    <path d="M582 160 C 600 155, 620 150, 640 146" class="i-line thin"/>
+    <text x="510" y="290" text-anchor="middle" class="i-text sm">anyone can post</text>
+    <!-- owner with single key -->
+    <circle cx="830" cy="150" r="34" class="i-leaf"/><circle cx="830" cy="150" r="34" class="i-line"/>
+    <text x="830" y="155" text-anchor="middle" class="i-text sm">owner</text>
+    <g transform="translate(790,225)">
+      <circle r="10" class="i-sun"/><circle r="10" class="i-line thin"/>
+      <path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-sun"/><path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-line thin"/>
+    </g>
+    <text x="810" y="290" text-anchor="middle" class="i-text sm">only this key opens it</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.1</span> The two worlds in one picture. On the left, a lockbox with one key copied for two people. On the right, a letterbox: the slot is open to everyone, but a single key, kept by the owner, takes letters out.</figcaption>
+</figure>
+<p class="fig-discussion">Before the left box was usable, a key had to be copied and carried safely to your friend. On the right, nothing secret moved: the owner simply fixed the box to the door. That difference is the whole chapter in miniature.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="understanding">Understanding the two worlds</h2></div>
+
+  <h3 id="symmetric" class="toc">World one: a single shared secret</h3>
+  <p>In <a href="ch03.html">Chapter 3</a> we quietly assumed Bob had the right key to decrypt Alice's message. In the oldest and still most common kind of encryption, he holds <i>exactly the same key</i> she used.</p>
+  <p><dfn>Symmetric encryption</dfn> is encryption in which the same key both encrypts and decrypts. Alice and Bob hold identical copies of one <dfn>secret key</dfn> (sometimes called a shared key), like mirror images. Every cipher in <a href="ch02.html">Chapter 2</a>, from Caesar's shift to Enigma, was symmetric. So are the modern ciphers that protect your phone's storage and your Wi-Fi, such as AES.</p>
+  <p>Symmetric encryption is <b>fast</b>: a phone can encrypt video as quickly as the camera records it. Its keys are also <b>short</b> for the protection they give: a random 128-bit key is far beyond any brute-force search, as the key spaces of <a href="ch04.html">Chapter 4</a> showed. Its weakness is practical, not mathematical. Before Alice and Bob can talk privately, they must already share a secret.</p>
+
+  <h3 id="key-distribution" class="toc">The key distribution problem</h3>
+  <p>The <dfn>key distribution problem</dfn> is the challenge of getting a secret key to the right people, and only them, before encrypted conversation can start. Email the key and Eve reads it. Encrypt the key and you need another key first.</p>
+  <p>For centuries the answer was physical: meet in person, or trust a courier. That works for an embassy. It fails for Valeria and a German bookshop, and it collapses on the internet, because every <i>pair</i> of people needs its own key (a key shared by a whole group lets every member read everyone else's mail). Ten friends need 45 keys; a thousand employees need nearly half a million. The Mathematical Corner shows why.</p>
+
+  <h3 id="asymmetric" class="toc">World two: two keys that belong together</h3>
+  <p>The second world breaks the mirror. <dfn>Asymmetric encryption</dfn> (also called <dfn>public-key encryption</dfn>) uses two different but mathematically linked keys: one locks, the other unlocks. Together they form a <dfn>key pair</dfn>.</p>
+  <ul>
+    <li>The <dfn>public key</dfn> is the half you share with everyone. Anyone may use it to encrypt a message to you.</li>
+    <li>The <dfn>private key</dfn> is the half you never share. It is the only thing that can decrypt what was locked with your public key.</li>
+  </ul>
+  <p>The best everyday picture is an open padlock, shown in Figure 5.2.</p>
+
+<figure class="fig art" id="fig-5-2">
+  <svg viewBox="0 0 900 360" role="img" aria-labelledby="t52"><title id="t52">Bob hands out open padlocks to people in several cities while keeping the only key in his pocket</title>
+    <rect x="0" y="0" width="900" height="360" class="i-paper"/>
+    <!-- Bob -->
+    <circle cx="110" cy="150" r="38" class="i-leaf"/><circle cx="110" cy="150" r="38" class="i-line"/>
+    <text x="110" y="155" text-anchor="middle" class="i-text">Bob</text>
+    <g transform="translate(80,235)">
+      <circle r="10" class="i-sun"/><circle r="10" class="i-line thin"/>
+      <path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-sun"/><path d="M10 -3 H44 V3 H40 V9 H35 V3 H30 V8 H25 V3 H10 Z" class="i-line thin"/>
+    </g>
+    <text x="110" y="275" text-anchor="middle" class="i-text sm">private key:</text>
+    <text x="110" y="291" text-anchor="middle" class="i-text sm">never leaves Bob</text>
+    <!-- open padlocks handed out -->
+    <g transform="translate(330,80)">
+      <path d="M-12 -6 V-20 A12 12 0 0 1 12 -20 V-14" class="i-line"/>
+      <rect x="-17" y="-6" width="34" height="28" rx="5" class="i-sun"/><rect x="-17" y="-6" width="34" height="28" rx="5" class="i-line"/>
+    </g>
+    <g transform="translate(330,180)">
+      <path d="M-12 -6 V-20 A12 12 0 0 1 12 -20 V-14" class="i-line"/>
+      <rect x="-17" y="-6" width="34" height="28" rx="5" class="i-sun"/><rect x="-17" y="-6" width="34" height="28" rx="5" class="i-line"/>
+    </g>
+    <g transform="translate(330,280)">
+      <path d="M-12 -6 V-20 A12 12 0 0 1 12 -20 V-14" class="i-line"/>
+      <rect x="-17" y="-6" width="34" height="28" rx="5" class="i-sun"/><rect x="-17" y="-6" width="34" height="28" rx="5" class="i-line"/>
+    </g>
+    <path d="M150 140 C 220 100, 260 85, 305 82" class="i-line thin"/>
+    <path d="M150 155 L 305 182" class="i-line thin"/>
+    <path d="M150 170 C 220 220, 260 270, 305 280" class="i-line thin"/>
+    <text x="330" y="30" text-anchor="middle" class="i-text sm">open padlocks = public key</text>
+    <!-- recipients -->
+    <circle cx="480" cy="85" r="26" class="i-mint"/><circle cx="480" cy="85" r="26" class="i-line"/>
+    <text x="480" y="89" text-anchor="middle" class="i-text sm">Nairobi</text>
+    <circle cx="480" cy="280" r="26" class="i-violet"/><circle cx="480" cy="280" r="26" class="i-line"/>
+    <text x="480" y="284" text-anchor="middle" class="i-text sm">Toronto</text>
+    <circle cx="480" cy="182" r="26" class="i-sky"/><circle cx="480" cy="182" r="26" class="i-line"/>
+    <text x="480" y="186" text-anchor="middle" class="i-text sm">Alice</text>
+    <!-- Alice locks a box -->
+    <rect x="560" y="160" width="90" height="56" rx="8" class="i-sand"/><rect x="560" y="160" width="90" height="56" rx="8" class="i-line"/>
+    <g transform="translate(605,190)">
+      <path d="M-10 -6 V-16 A10 10 0 0 1 10 -16 V-6" class="i-line"/>
+      <rect x="-14" y="-6" width="28" height="22" rx="4" class="i-sun"/><rect x="-14" y="-6" width="28" height="22" rx="4" class="i-line"/>
+    </g>
+    <text x="605" y="238" text-anchor="middle" class="i-text sm">snapped shut</text>
+    <path d="M510 182 L 556 186" class="i-line thin"/>
+    <path d="M655 188 C 720 188, 760 150, 804 143" class="i-line"/>
+    <path d="M794 136 L 806 143 L 794 150" class="i-line"/>
+    <circle cx="838" cy="142" r="28" class="i-leaf"/><circle cx="838" cy="142" r="28" class="i-line"/>
+    <text x="838" y="147" text-anchor="middle" class="i-text sm">Bob</text>
+    <text x="838" y="100" text-anchor="middle" class="i-text sm">Bob unlocks it</text>
+    <!-- Eve -->
+    <circle cx="720" cy="290" r="26" class="i-rose"/><circle cx="720" cy="290" r="26" class="i-line"/>
+    <text x="720" y="295" text-anchor="middle" class="i-text sm">Eve</text>
+    <g transform="translate(672,300)">
+      <path d="M-9 -5 V-16 A9 9 0 0 1 9 -16 V-11" class="i-line thin"/>
+      <rect x="-12" y="-5" width="24" height="20" rx="4" class="i-sun"/><rect x="-12" y="-5" width="24" height="20" rx="4" class="i-line thin"/>
+    </g>
+    <text x="790" y="250" text-anchor="middle" class="i-text sm">Eve has a padlock too.</text>
+    <text x="805" y="268" text-anchor="middle" class="i-text sm">It opens nothing.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.2</span> Public-key encryption as open padlocks. Bob gives out as many open padlocks as people want. Anyone can snap one shut on a box; only Bob's key opens it again.</figcaption>
+</figure>
+<p class="fig-discussion">Two details matter. Once Alice snaps the padlock shut, even <i>she</i> cannot reopen the box: locking and unlocking are different abilities. And Eve can hold one of Bob's padlocks, even take it apart, without getting his key. That is what the mathematics must guarantee: the public key must not reveal the private key.</p>
+
+  <p>How can a key be public without betraying its partner? The two keys are generated together from secret random numbers, using mathematics that is easy to run forwards and, as far as anyone knows, practically impossible to reverse. One famous example: multiplying two huge prime numbers is easy, but splitting the result back into those primes is enormously hard. Other key pairs rest on different one-way puzzles. <a href="ch07.html">Chapter 7</a> explores this "easy one way, hard the other" idea.</p>
+
+<div class="history"><span class="bt">From the history books</span>
+  <p>In November 1976 two Stanford researchers, Whitfield Diffie and Martin Hellman, published "New Directions in Cryptography". Its first line read: "We stand today on the brink of a revolution in cryptography." They were right. The paper showed how two strangers could agree on a secret key over an open channel and laid out the idea of public-key cryptography. Ralph Merkle, a Berkeley student, had been exploring a related idea independently. In 1977, at MIT, Ron Rivest, Adi Shamir and Leonard Adleman found a practical public-key encryption method, now called RSA.</p>
+  <p>The twist: at GCHQ, Britain's signals intelligence agency, James Ellis had shown around 1970 that "non-secret encryption" was possible in principle. In 1973 a newly arrived mathematician, Clifford Cocks, found a method very close to RSA, reportedly in a single evening, and Malcolm Williamson soon described key agreement much like Diffie and Hellman's. It all stayed classified until GCHQ allowed publication in 1997.</p>
+</div>
+
+  <h3 id="key-agreement" class="toc">Growing a shared secret in public</h3>
+  <p>Diffie and Hellman's own trick answers the hook directly. It sends no secret at all. Both sides <i>grow</i> the same secret, in public, from ingredients useless to anyone watching. This is called <b>key agreement</b>, and paint makes it easy to see.</p>
+
+<figure class="fig art" id="fig-5-3">
+  <svg viewBox="0 0 900 430" role="img" aria-labelledby="t53"><title id="t53">Paint-mixing picture of key agreement: Alice and Bob each mix a secret colour into a public one, swap, and reach the same final colour</title>
+    <rect x="0" y="0" width="900" height="430" class="i-paper"/>
+    <rect x="395" y="30" width="110" height="64" rx="12" class="i-sun"/><rect x="395" y="30" width="110" height="64" rx="12" class="i-line"/>
+    <text x="450" y="68" text-anchor="middle" class="i-text">yellow</text>
+    <text x="450" y="114" text-anchor="middle" class="i-text sm">public: everyone, Eve too</text>
+    <circle cx="110" cy="80" r="34" class="i-sky"/><circle cx="110" cy="80" r="34" class="i-line"/>
+    <text x="110" y="85" text-anchor="middle" class="i-text">Alice</text>
+    <rect x="60" y="140" width="100" height="52" rx="10" class="i-coral"/><rect x="60" y="140" width="100" height="52" rx="10" class="i-line"/>
+    <text x="110" y="171" text-anchor="middle" class="i-text sm">secret: red</text>
+    <circle cx="790" cy="80" r="34" class="i-leaf"/><circle cx="790" cy="80" r="34" class="i-line"/>
+    <text x="790" y="85" text-anchor="middle" class="i-text">Bob</text>
+    <rect x="740" y="140" width="100" height="52" rx="10" class="i-sky"/><rect x="740" y="140" width="100" height="52" rx="10" class="i-line"/>
+    <text x="790" y="171" text-anchor="middle" class="i-text sm">secret: blue</text>
+    <path d="M215 150 h90 l-12 70 h-66 z" class="i-sun"/><path d="M222 158 h76 l-10 56 h-56 z" class="i-coral" opacity="0.6"/><path d="M215 150 h90 l-12 70 h-66 z" class="i-line"/>
+    <text x="260" y="190" text-anchor="middle" class="i-text sm">orange</text>
+    <text x="260" y="242" text-anchor="middle" class="i-text sm">yellow + red</text>
+    <path d="M595 150 h90 l-12 70 h-66 z" class="i-mint"/><path d="M595 150 h90 l-12 70 h-66 z" class="i-line"/>
+    <text x="640" y="190" text-anchor="middle" class="i-text sm">green</text>
+    <text x="640" y="242" text-anchor="middle" class="i-text sm">yellow + blue</text>
+    <path d="M310 172 C 420 135, 480 135, 590 172" class="i-line"/>
+    <path d="M590 205 C 480 245, 420 245, 310 205" class="i-line"/>
+    <path d="M579 165 l12 7 l-13 6" class="i-line"/><path d="M321 212 l-12 -7 l13 -6" class="i-line"/>
+    <text x="450" y="146" text-anchor="middle" class="i-text sm">swapped in public</text>
+    <circle cx="450" cy="292" r="28" class="i-rose"/><circle cx="450" cy="292" r="28" class="i-line"/>
+    <text x="450" y="297" text-anchor="middle" class="i-text sm">Eve</text>
+    <text x="450" y="338" text-anchor="middle" class="i-text sm">sees yellow, orange, green</text>
+    <text x="450" y="354" text-anchor="middle" class="i-text sm">cannot un-mix them</text>
+    <path d="M200 300 h120 l-15 80 h-90 z" class="i-sand"/><path d="M200 300 h120 l-15 80 h-90 z" class="i-line"/>
+    <circle cx="260" cy="330" r="16" class="i-coral"/><circle cx="260" cy="330" r="16" class="i-line thin"/>
+    <text x="260" y="404" text-anchor="middle" class="i-text sm">green + her red = brown</text>
+    <path d="M580 300 h120 l-15 80 h-90 z" class="i-sand"/><path d="M580 300 h120 l-15 80 h-90 z" class="i-line"/>
+    <circle cx="640" cy="330" r="16" class="i-sky"/><circle cx="640" cy="330" r="16" class="i-line thin"/>
+    <text x="640" y="404" text-anchor="middle" class="i-text sm">orange + his blue = brown</text>
+    <text x="450" y="420" text-anchor="middle" class="i-text lg">same brown, never sent</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.3</span> Key agreement with paint. Each side mixes a private colour into a public one, they swap the mixtures openly, and each adds its own private colour again. Both end with the same brown; Eve saw only the in-between mixtures.</figcaption>
+</figure>
+<p class="fig-discussion">Only yellow, orange and green crossed the table; the brown never travelled. To make it, Eve would have to separate orange back into yellow and red, and paint does not un-mix. Real key agreement uses numbers and a "mixing" step that is easy forwards and infeasible backwards. Notice what the picture does <i>not</i> settle: how Alice knows the green cup really came from Bob. The Security Perspective returns to that.</p>
+
+  <h3 id="differences" class="toc">How the two worlds differ</h3>
+  <table>
+    <thead><tr><th></th><th>Symmetric</th><th>Asymmetric</th></tr></thead>
+    <tbody>
+      <tr><td>Keys</td><td>One secret key, shared by both sides</td><td>A key pair: public key shared, private key kept</td></tr>
+      <tr><td>Speed</td><td>Very fast; handles huge files and live video</td><td>Much slower; best for small pieces of data</td></tr>
+      <tr><td>Key size for strong security</td><td>Short (128 or 256 bits)</td><td>Longer, often hundreds or thousands of bits</td></tr>
+      <tr><td>Hard part</td><td>Delivering the key secretly in advance</td><td>Making sure a public key really belongs to the right person</td></tr>
+      <tr><td>Keys for 1,000 people</td><td>Nearly 500,000 shared keys</td><td>1,000 key pairs</td></tr>
+    </tbody>
+  </table>
+  <p>A common misconception says asymmetric encryption must be "stronger" because it is newer and cleverer. It isn't. A well-designed symmetric cipher with a random 128-bit key is about as hard to brute-force as anything we can build. Asymmetric methods need much longer keys for similar strength. The families solve <i>different problems</i>; strength comes from design and key length, not from the family.</p>
+
+  <h3 id="hybrid" class="toc">Why real systems use both</h3>
+  <p>Symmetric encryption is fast but needs a shared key. Asymmetric encryption needs no shared secret but is slow. So let each do what it does best.</p>
+  <p><dfn>Hybrid encryption</dfn> does exactly that. Alice's device picks a brand-new random symmetric key, encrypts the message with it (fast, any size), and uses Bob's public key to lock just that small key. She sends both. Bob's private key unlocks the small key, which then decrypts the message.</p>
+  <p>Real systems get the session key to the other side in one of two ways: they lock it with the receiver's public key, as here (common in encrypted email and file encryption), or both sides grow it together by key agreement, as in Figure 5.3 (modern HTTPS and messaging apps).</p>
+  <p>A short-lived symmetric key made for one conversation, message or connection is a <dfn>session key</dfn>. It is used and thrown away, so if one is ever exposed, only that conversation is at risk. Session keys must also be truly unpredictable, the subject of <a href="ch06.html">Chapter 6</a>.</p>
+  <p>That is what happened in Valeria's browser: public-key cryptography let her laptop and the bookshop agree on fresh session keys without ever meeting, and fast symmetric encryption protected her card number. HTTPS, WhatsApp, Signal and encrypted email all combine the two worlds like this.</p>
+
+<div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How do the real algorithms work? Volume 2 opens up the modern symmetric ciphers themselves, the mathematics behind RSA and elliptic-curve cryptography, and the numbers inside Diffie–Hellman key agreement. Here we only need the shapes.</div></div>
+
+<div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Watch the paint mix.</b> An animated version of Figure 5.3 where you choose the secret colours yourself and play Eve, trying to work out the final colour from what you saw.</p></div></div>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-breakdown">Visual breakdown</h2></div>
+  <p>Three diagrams follow: the two worlds side by side, the key distribution problem, and hybrid encryption taken apart. Buttons above the first two switch layers on and off.</p>
+
+<div class="layer-toggles" data-target="svg-5-4"><button data-layer="keys">Show the keys</button><button data-layer="delivery">Show how keys arrive</button><button data-layer="eve" data-off>Show Eve</button></div>
+<figure class="fig" id="fig-5-4">
+  <svg id="svg-5-4" viewBox="0 0 940 480" role="img" aria-labelledby="t54"><title id="t54">Symmetric and asymmetric encryption side by side, with optional layers for keys, key delivery and the eavesdropper</title>
+    <defs>
+      <marker id="c05-a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+      <marker id="c05-k4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+      <marker id="c05-x4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <!-- symmetric lane -->
+    <text x="20" y="28" class="d-label">Symmetric: one shared key</text>
+    <rect x="20" y="50" width="110" height="44" rx="8" class="d-box"/><text x="75" y="77" text-anchor="middle" class="d-text">Alice</text>
+    <rect x="170" y="50" width="120" height="44" rx="8" class="d-box"/><text x="230" y="77" text-anchor="middle" class="d-text">Encrypt</text>
+    <rect x="640" y="50" width="120" height="44" rx="8" class="d-box"/><text x="700" y="77" text-anchor="middle" class="d-text">Decrypt</text>
+    <rect x="800" y="50" width="110" height="44" rx="8" class="d-box"/><text x="855" y="77" text-anchor="middle" class="d-text">Bob</text>
+    <path d="M130 72 H166" class="d-flow" marker-end="url(#c05-a4)"/>
+    <path d="M290 72 H636" class="d-flow" marker-end="url(#c05-a4)"/>
+    <path d="M760 72 H796" class="d-flow" marker-end="url(#c05-a4)"/>
+    <text x="390" y="64" text-anchor="middle" class="d-small">ciphertext crosses the internet</text>
+    <g class="layer" data-layer="keys">
+      <rect x="170" y="120" width="120" height="32" rx="6" class="d-box key"/><text x="230" y="141" text-anchor="middle" class="d-text">shared key K</text>
+      <rect x="640" y="120" width="120" height="32" rx="6" class="d-box key"/><text x="700" y="141" text-anchor="middle" class="d-text">same key K</text>
+      <path d="M230 120 V98" class="d-keyflow" marker-end="url(#c05-k4)"/>
+      <path d="M700 120 V98" class="d-keyflow" marker-end="url(#c05-k4)"/>
+    </g>
+    <g class="layer" data-layer="delivery">
+      <path d="M260 152 C 360 200, 580 200, 680 156" class="d-boundary" marker-end="url(#c05-x4)"/>
+      <text x="375" y="214" text-anchor="middle" class="d-attack-text">K must reach Bob secretly, in advance. How?</text>
+    </g>
+    <!-- asymmetric lane -->
+    <text x="20" y="292" class="d-label">Asymmetric: Bob's key pair</text>
+    <rect x="20" y="310" width="110" height="44" rx="8" class="d-box"/><text x="75" y="337" text-anchor="middle" class="d-text">Alice</text>
+    <rect x="170" y="310" width="120" height="44" rx="8" class="d-box"/><text x="230" y="337" text-anchor="middle" class="d-text">Encrypt</text>
+    <rect x="640" y="310" width="120" height="44" rx="8" class="d-box"/><text x="700" y="337" text-anchor="middle" class="d-text">Decrypt</text>
+    <rect x="800" y="310" width="110" height="44" rx="8" class="d-box"/><text x="855" y="337" text-anchor="middle" class="d-text">Bob</text>
+    <path d="M130 332 H166" class="d-flow" marker-end="url(#c05-a4)"/>
+    <path d="M290 332 H636" class="d-flow" marker-end="url(#c05-a4)"/>
+    <path d="M760 332 H796" class="d-flow" marker-end="url(#c05-a4)"/>
+    <text x="390" y="324" text-anchor="middle" class="d-small">ciphertext crosses the internet</text>
+    <g class="layer" data-layer="keys">
+      <rect x="160" y="380" width="140" height="32" rx="6" class="d-box key"/><text x="230" y="401" text-anchor="middle" class="d-text">Bob's public key</text>
+      <rect x="630" y="380" width="140" height="32" rx="6" class="d-box key"/><text x="700" y="401" text-anchor="middle" class="d-text">Bob's private key</text>
+      <path d="M230 380 V358" class="d-keyflow" marker-end="url(#c05-k4)"/>
+      <path d="M700 380 V358" class="d-keyflow" marker-end="url(#c05-k4)"/>
+    </g>
+    <g class="layer" data-layer="delivery">
+      <path d="M855 354 V440 H230 V416" class="d-keyflow" marker-end="url(#c05-k4)"/>
+      <text x="540" y="464" text-anchor="middle" class="d-small">Bob publishes his public key openly. No secret has to travel.</text>
+    </g>
+    <!-- Eve -->
+    <g class="layer" data-layer="eve">
+      <rect x="505" y="232" width="110" height="36" rx="8" class="d-box bad"/><text x="560" y="255" text-anchor="middle" class="d-text">Eve</text>
+      <path d="M560 76 V228" class="d-attack" marker-end="url(#c05-x4)"/>
+      <path d="M560 330 V272" class="d-attack" marker-end="url(#c05-x4)"/>
+      <text x="628" y="246" class="d-attack-text">copies every ciphertext</text>
+      <text x="628" y="262" class="d-attack-text">and the public key: no help</text>
+    </g>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.4</span> The two worlds side by side. The message path looks identical; the difference is in the keys and how they got there. Toggle the layers to compare key delivery and to add Eve.</figcaption>
+</figure>
+<p class="fig-discussion">Switch on "Show how keys arrive". In the top lane the shared key K must travel secretly before the first message. In the bottom lane the key that travels is Bob's public key, and it goes openly, past Eve. Now add Eve: in both lanes she gets the ciphertext, and in the bottom lane the public key too, which helps her no more than an open padlock helps you open a locked box.</p>
+
+<div class="layer-toggles" data-target="svg-5-5" data-exclusive><button data-layer="sym">Shared secret keys</button><button data-layer="asym">Key pairs</button></div>
+<figure class="fig" id="fig-5-5">
+  <svg id="svg-5-5" viewBox="0 0 900 370" role="img" aria-labelledby="t55"><title id="t55">Five people connected by ten shared keys, or by five key pairs and a public directory</title>
+    <g class="layer" data-layer="sym">
+      <path d="M300 65 L414 148 M300 65 L371 282 M300 65 L229 282 M300 65 L186 148 M414 148 L371 282 M414 148 L229 282 M414 148 L186 148 M371 282 L229 282 M371 282 L186 148 M229 282 L186 148" class="d-keyflow"/>
+      <text x="560" y="90" class="d-text">10 secret keys, one for every pair</text>
+      <text x="560" y="125" class="d-small">Each person guards 4 different keys.</text>
+      <text x="560" y="150" class="d-small">Every key must be delivered privately.</text>
+      <text x="560" y="175" class="d-small">A sixth person joining needs 5 new keys.</text>
+      <text x="560" y="220" class="d-attack-text">Grows roughly with the square</text>
+      <text x="560" y="237" class="d-attack-text">of the number of people.</text>
+    </g>
+    <g class="layer" data-layer="asym">
+      <rect x="250" y="170" width="100" height="44" rx="8" class="d-zone"/>
+      <text x="300" y="189" text-anchor="middle" class="d-text">public</text>
+      <text x="300" y="205" text-anchor="middle" class="d-text">directory</text>
+      <path d="M300 91 V168 M390 156 L346 176 M358 258 L330 216 M242 258 L270 216 M210 156 L254 176" class="d-flow dash"/>
+      <text x="560" y="90" class="d-text">5 key pairs, one per person</text>
+      <text x="560" y="125" class="d-small">Public halves listed openly in a directory.</text>
+      <text x="560" y="150" class="d-small">Private halves never leave their owners.</text>
+      <text x="560" y="175" class="d-small">A sixth person joining adds 1 key pair.</text>
+      <text x="560" y="220" class="d-text">Grows in step with the</text>
+      <text x="560" y="237" class="d-text">number of people.</text>
+    </g>
+    <circle cx="300" cy="65" r="26" class="d-box"/><text x="300" y="70" text-anchor="middle" class="d-text">Ama</text>
+    <circle cx="414" cy="148" r="26" class="d-box"/><text x="414" y="153" text-anchor="middle" class="d-text">Ben</text>
+    <circle cx="371" cy="282" r="26" class="d-box"/><text x="371" y="287" text-anchor="middle" class="d-text">Chen</text>
+    <circle cx="229" cy="282" r="26" class="d-box"/><text x="229" y="287" text-anchor="middle" class="d-text">Dev</text>
+    <circle cx="186" cy="148" r="26" class="d-box"/><text x="186" y="153" text-anchor="middle" class="d-text">Elif</text>
+    <text x="300" y="345" text-anchor="middle" class="d-small">five people who all want to talk privately</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.5</span> The key distribution problem in a picture. With symmetric keys only, every pair needs its own secret (10 lines for 5 people). With key pairs, each person needs one pair and publishes the public half.</figcaption>
+</figure>
+<p class="fig-discussion">Five people is manageable either way. But in the symmetric view each newcomer adds a line to <i>everyone</i> already there, so the tangle thickens faster than the group grows. In the key-pair view a newcomer adds one dot and one directory entry. Who checks that each entry is genuine? The Security Perspective takes that up.</p>
+
+<figure class="fig" id="fig-5-6">
+  <svg viewBox="0 0 960 400" role="img" aria-labelledby="t56"><title id="t56">Hybrid encryption: a session key encrypts the message, and Bob's public key locks the session key</title>
+    <defs>
+      <marker id="c05-a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+      <marker id="c05-k6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+      <marker id="c05-o6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+    </defs>
+    <rect x="10" y="30" width="370" height="360" rx="12" class="d-zone"/>
+    <rect x="395" y="30" width="170" height="360" rx="12" class="d-zone"/>
+    <rect x="580" y="30" width="370" height="360" rx="12" class="d-zone"/>
+    <text x="22" y="52" class="d-label">Alice's device</text>
+    <text x="407" y="52" class="d-label">Sent together</text>
+    <text x="592" y="52" class="d-label">Bob's device</text>
+    <!-- Alice -->
+    <rect x="25" y="70" width="150" height="44" rx="8" class="d-box"/><text x="100" y="97" text-anchor="middle" class="d-text">Message, any size</text>
+    <rect x="25" y="170" width="150" height="44" rx="8" class="d-box key"/><text x="100" y="190" text-anchor="middle" class="d-text">New session key</text><text x="100" y="206" text-anchor="middle" class="d-small">random, used once</text>
+    <rect x="25" y="310" width="150" height="44" rx="8" class="d-box key"/><text x="100" y="337" text-anchor="middle" class="d-text">Bob's public key</text>
+    <rect x="210" y="70" width="150" height="44" rx="8" class="d-box"/><text x="285" y="90" text-anchor="middle" class="d-text">Symmetric lock</text><text x="285" y="106" text-anchor="middle" class="d-small">fast, any size</text>
+    <rect x="210" y="240" width="150" height="44" rx="8" class="d-box"/><text x="285" y="260" text-anchor="middle" class="d-text">Public-key lock</text><text x="285" y="276" text-anchor="middle" class="d-small">slow, small input</text>
+    <path d="M175 92 H206" class="d-flow" marker-end="url(#c05-a6)"/>
+    <path d="M150 170 L 250 118" class="d-keyflow" marker-end="url(#c05-k6)"/>
+    <path d="M150 214 L 250 238" class="d-keyflow" marker-end="url(#c05-k6)"/>
+    <path d="M175 332 C 215 332, 260 310, 275 288" class="d-keyflow" marker-end="url(#c05-k6)"/>
+    <!-- travel -->
+    <rect x="405" y="70" width="150" height="44" rx="8" class="d-box hl"/><text x="480" y="90" text-anchor="middle" class="d-text">Encrypted</text><text x="480" y="106" text-anchor="middle" class="d-text">message</text>
+    <rect x="405" y="240" width="150" height="44" rx="8" class="d-box hl"/><text x="480" y="260" text-anchor="middle" class="d-text">Locked</text><text x="480" y="276" text-anchor="middle" class="d-text">session key</text>
+    <path d="M360 92 H401" class="d-flow" marker-end="url(#c05-a6)"/>
+    <path d="M360 262 H401" class="d-flow" marker-end="url(#c05-a6)"/>
+    <!-- Bob -->
+    <rect x="595" y="70" width="150" height="44" rx="8" class="d-box"/><text x="670" y="90" text-anchor="middle" class="d-text">Symmetric unlock</text><text x="670" y="106" text-anchor="middle" class="d-small">fast</text>
+    <rect x="595" y="240" width="150" height="44" rx="8" class="d-box"/><text x="670" y="260" text-anchor="middle" class="d-text">Public-key unlock</text><text x="670" y="276" text-anchor="middle" class="d-small">one small job</text>
+    <rect x="595" y="320" width="150" height="44" rx="8" class="d-box key"/><text x="670" y="347" text-anchor="middle" class="d-text">Bob's private key</text>
+    <rect x="785" y="240" width="150" height="44" rx="8" class="d-box key"/><text x="860" y="267" text-anchor="middle" class="d-text">Session key</text>
+    <rect x="785" y="70" width="150" height="44" rx="8" class="d-box good"/><text x="860" y="97" text-anchor="middle" class="d-text">Message</text>
+    <path d="M555 92 H591" class="d-flow" marker-end="url(#c05-a6)"/>
+    <path d="M555 262 H591" class="d-flow" marker-end="url(#c05-a6)"/>
+    <path d="M670 320 V288" class="d-keyflow" marker-end="url(#c05-k6)"/>
+    <path d="M745 262 H781" class="d-keyflow" marker-end="url(#c05-k6)"/>
+    <path d="M860 240 V170 H700 V118" class="d-keyflow" marker-end="url(#c05-k6)"/>
+    <path d="M745 92 H781" class="d-okflow" marker-end="url(#c05-o6)"/>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.6</span> Hybrid encryption, step by step. A fresh session key encrypts the message quickly; Bob's public key locks only that small session key. Bob's private key unlocks the session key, which then unlocks the message.</figcaption>
+</figure>
+<p class="fig-discussion">The gold dashed arrows are keys moving around. The slow public-key machinery does one small job on each side; the fast symmetric machinery does everything else. If Alice sends the same holiday video to five friends, she encrypts the video <i>once</i> and locks the session key five times, once with each friend's public key.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="mathematical-corner">Mathematical corner: counting keys</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p><b>Intuition first.</b> At a party, everyone shakes hands with everyone else exactly once. With 3 people there are 3 handshakes; with 4 there are 6; with 5 there are 10. Each handshake is one pair of people, and with symmetric encryption every pair needs its own secret key. So the number of keys equals the number of handshakes.</p>
+    <p>Each of <i>n</i> people shakes hands with the <i>n</i> − 1 others, giving <i>n</i> × (<i>n</i> − 1), but that counts every handshake twice, so we halve it.</p>
+    <div class="eq">K = n × (n − 1) ÷ 2</div>
+    <dl class="vars">
+      <dt>K</dt><dd>the number of different secret keys the group needs, if every pair talks privately using symmetric encryption only</dd>
+      <dt>n</dt><dd>the number of people (or devices) in the group</dd>
+      <dt>n − 1</dt><dd>how many partners each person has; it is also how many keys each person must store and protect</dd>
+      <dt>÷ 2</dt><dd>removes double counting: the Alice–Bob key and the Bob–Alice key are the same key</dd>
+    </dl>
+    <p><b>Worked example.</b> A school class of 30 students: K = 30 × 29 ÷ 2 = 870 ÷ 2 = <b>435</b> keys. A company of 1,000 people: K = 1,000 × 999 ÷ 2 = <b>499,500</b> keys, each to be delivered privately. With key pairs, the same company needs <b>1,000</b> pairs, and only the 1,000 private halves are secret.</p>
+    <p>When a newcomer joins <i>n</i> people, symmetric-only needs <i>n</i> new secret keys; key pairs need one new pair. The first grows <i>quadratically</i> (roughly with the square of <i>n</i>), the second <i>linearly</i>.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world">Real-world connection: both worlds in your pocket</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p>You use both kinds of encryption dozens of times a day. Here is where each shows up.</p>
+    <ul>
+      <li><b>Messaging.</b> Since 2016 WhatsApp has used the Signal Protocol to encrypt chats end to end by default, according to its published security whitepaper. Each phone holds key pairs whose public halves are registered with WhatsApp's servers. When a student in Manila messages her cousin in Dubai, their phones use those public keys to set up shared secrets, then symmetric encryption protects the messages, photos and voice notes. The property gained is <i>confidentiality</i>: the server relays messages it cannot read.</li>
+      <li><b>Websites.</b> Every <code>https://</code> address works like Valeria's bookshop. The browser and the site use public-key cryptography to agree on fresh session keys, then switch to symmetric encryption for the page itself. <a href="ch12.html">Chapter 12</a> walks through it at a high level.</li>
+      <li><b>Payments.</b> When a shopkeeper in Pune is paid by UPI, or a customer in São Paulo pays with Pix, the apps reach their banks over encrypted connections built the same hybrid way as HTTPS. A chip bank card computes a one-time code (a "cryptogram") for each payment using a secret key it shares with the issuing bank, as the EMV specifications describe. Many cards also carry public-key data so a terminal can check the card is genuine. Here cryptography gives <i>authenticity</i>: a cloned card cannot produce valid codes.</li>
+      <li><b>Identity cards.</b> Estonia's national ID card, issued since 2002, holds a private key on its chip. The key never leaves the card; citizens use it to log in to government services and to sign documents, while anyone can check the results with the matching public key. The properties: <i>authentication</i> and signatures.</li>
+      <li><b>Your own devices.</b> Phone and laptop storage encryption, and the traffic on your home Wi-Fi, are protected symmetrically: there is no stranger to reach, so one secret key does the job quickly. (Newer WPA3 routers add a public-key-style step to turn the password into fresh keys.) The property is <i>confidentiality</i>.</li>
+    </ul>
+    <p>A good rule of thumb: <b>whenever data is large or flowing fast, symmetric encryption is doing the lifting. Whenever two parties need to start trusting each other without a prior secret, public keys are involved.</b></p>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security perspective: where each world breaks</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+        <p><b>Symmetric keys travel, so they leak.</b> A shared key lives in at least two places, often many more: laptops, servers, backups, a note in a drawer. Steal it from any one and an attacker reads every message in both directions. Defenders keep copies few, store them carefully, and replace them regularly (key rotation, <a href="ch04.html">Chapter 4</a>).</p>
+    <p><b>Private keys are a single point of failure.</b> If Bob's private key is stolen, everything locked to his public key may be exposed. That is why ID cards and phones keep private keys in chips that use the key but never hand it out.</p>
+    <p><b>Public keys must be genuine.</b> This is the subtle one. A public key needs no secrecy, but it does need <i>authenticity</i>: Alice must be sure that the padlock labelled "Bob" really is Bob's. Eve, as we defined her in <a href="ch03.html">Chapter 3</a>, only listens. An attacker who can also <i>change</i> what travels has a far nastier option, shown in Figure 5.7. <a href="ch10.html">Chapter 10</a> gives this active attacker a name.</p>
+
+<figure class="fig" id="fig-5-7">
+  <svg viewBox="0 0 900 300" role="img" aria-labelledby="t57"><title id="t57">An impostor in the middle swaps Bob's public key for their own, reads Alice's message and relocks it for Bob</title>
+    <defs>
+      <marker id="c05-a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+      <marker id="c05-k7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+      <marker id="c05-x7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+    </defs>
+    <rect x="30" y="110" width="140" height="60" rx="10" class="d-box"/><text x="100" y="145" text-anchor="middle" class="d-text">Alice</text>
+    <rect x="360" y="100" width="180" height="80" rx="10" class="d-box bad"/><text x="450" y="132" text-anchor="middle" class="d-text">Impostor</text><text x="450" y="152" text-anchor="middle" class="d-small">sits on the network</text>
+    <rect x="730" y="110" width="140" height="60" rx="10" class="d-box"/><text x="800" y="145" text-anchor="middle" class="d-text">Bob</text>
+    <path d="M730 125 H544" class="d-keyflow" marker-end="url(#c05-k7)"/>
+    <text x="637" y="112" text-anchor="middle" class="d-small">1. Bob's real public key</text>
+    <path d="M360 125 H174" class="d-attack" marker-end="url(#c05-x7)"/>
+    <text x="267" y="104" text-anchor="middle" class="d-attack-text">2. impostor's key,</text>
+    <text x="267" y="118" text-anchor="middle" class="d-attack-text">labelled "Bob"</text>
+    <path d="M170 158 H356" class="d-attack" marker-end="url(#c05-x7)"/>
+    <text x="267" y="182" text-anchor="middle" class="d-attack-text">3. locked with the</text>
+    <text x="267" y="196" text-anchor="middle" class="d-attack-text">impostor's key</text>
+    <path d="M540 158 H726" class="d-flow" marker-end="url(#c05-a7)"/>
+    <text x="637" y="182" text-anchor="middle" class="d-small">5. relocked with</text>
+    <text x="637" y="196" text-anchor="middle" class="d-small">Bob's real key</text>
+    <text x="450" y="216" text-anchor="middle" class="d-attack-text">4. opens it, reads it, may change it</text>
+    <text x="450" y="262" text-anchor="middle" class="d-text">Alice and Bob both see a message that decrypts perfectly.</text>
+    <text x="450" y="282" text-anchor="middle" class="d-small">Nothing in the encryption itself warns them.</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure 5.7</span> The swapped padlock. If an attacker can replace a public key in transit, Alice encrypts to the attacker without knowing it. Encryption worked perfectly; it simply protected the message for the wrong person.</figcaption>
+</figure>
+<p class="fig-discussion">Every step uses encryption correctly, which is what makes the attack so quiet. The fix is not stronger encryption but a trustworthy way to check whose key you hold. Messaging apps let you compare a "safety number" or "security code" with your contact. Websites use certificates, signed statements that a public key belongs to a particular site, which arrive in <a href="ch09.html">Chapter 9</a> and <a href="ch12.html">Chapter 12</a>. The paint in Figure 5.3 has the same gap: you share a secret with <i>whoever</i> handed you the cup.</p>
+
+    <div class="case documented"><span class="case-badge">Documented case</span>
+      <p><b>DigiNotar, 2011: a trusted voice vouching for fake keys.</b> Attackers broke into DigiNotar, a Dutch company browsers trusted to vouch for websites' public keys, and issued fraudulent certificates, including one for Google's domains, used mainly against users in Iran. The encryption was never broken; what failed was the proof of whose public key it was, exactly the weak point in Figure 5.7. <a href="ch12.html">Chapter 12</a> tells the full story.</p>
+      <p class="case-src">Source: Fox-IT, "Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach", 2012.</p>
+    </div>
+
+    <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+      <p><b>The password in the same email.</b> A small accounting firm in Manchester sends each client a tax return as an encrypted PDF. Good. The password, which is the symmetric key in disguise, is typed into the body of the same email. Anyone who reads that mailbox, or intercepts that one email, gets the lock and the key together.</p>
+      <p><b>Lesson:</b> the key distribution problem, solved badly. Send the password by a different channel (a phone call), or encrypt to the client's public key so no shared password exists.</p>
+    </div>
+
+    <p><b>Attacker's view, defender's view.</b> Attackers rarely attack the mathematics; they go after stray shared keys, poorly guarded private keys and unchecked public keys. Defenders answer each in turn: few short-lived shared keys, private keys in hardware, public keys verified through a trusted route.</p>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-like-a-cryptographer">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>Challenge 1: Which key locks the box?</b> Alice wants to send Bob a message that only Bob can read. There are four keys in play: Alice's public key, Alice's private key, Bob's public key and Bob's private key. Which one should Alice use to encrypt? For each candidate ask: <i>who could open the result?</i></p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>With <b>her own public key</b>, only <i>she</i> could decrypt it. Her <b>private key</b> is the wrong tool for secrecy; anything her private key produces can be checked by anyone with her public key, which is the idea behind digital signatures in <a href="ch09.html">Chapter 9</a>. <b>Bob's private key</b> is something Alice should never have. That leaves <b>Bob's public key</b>: anyone can lock with it, and only Bob can unlock. The rule to remember: <i>to keep a message secret for someone, encrypt with their public key.</i></p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>Challenge 2: Why not public keys for everything?</b> Public-key encryption solves the key distribution problem. So why does every real system bother with symmetric encryption and session keys at all? Think about speed, message size, and a key leaking a year from now.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Public-key operations are much slower, so encrypting a film or video call with them wastes time and battery. They handle only small inputs, so a big file would need chopping up, inviting mistakes. And a fresh session key per conversation limits damage if one leaks. Hybrid encryption keeps public keys for the job only they can do, getting a secret to a stranger, and lets symmetric encryption do the rest.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-corner">Practical corner</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="paper-activity">Paper and pencil: the key web</h3>
+    <ol>
+      <li>Draw six dots in a rough circle and give each one the name of someone you message often.</li>
+      <li>Connect every pair of dots with a line: one shared secret key each. Count them, and check with the formula from the Mathematical Corner.</li>
+      <li>Add a seventh dot. How many new lines appear? Picture each as a trip across town to hand over a key.</li>
+      <li>On a fresh page, draw the six dots again, each with a small open padlock (public key) and a small key (private key). Copy every padlock into a central box labelled "directory".</li>
+      <li>Add a seventh person. What did you have to draw this time?</li>
+      <li>Circle everything on both pages that must stay <i>secret</i>. Compare the two pages.</li>
+    </ol>
+    <p>With a friend, try a role-play: one hands out sticky notes marked "Bob's padlock" while the other plays an impostor slipping in fakes.</p>
+
+    <h3 id="sorter-activity">Interactive: which world is this?</h3>
+    <div data-widget="sorter" data-title="Symmetric, asymmetric or hybrid?" data-cats='["Symmetric","Asymmetric","Hybrid"]' data-items='[["A laptop encrypts its own hard drive with a key stored on the laptop","Symmetric","One owner, one key, lots of data: a single secret key is fast and enough."],["Two people who have never met start an encrypted chat","Hybrid","Public keys set up a fresh session key, then symmetric encryption protects every message."],["Army units use code sheets handed over in person last month","Symmetric","Both sides hold the same secret, delivered in advance by hand."],["You open a shopping website that shows the padlock icon","Hybrid","Public-key cryptography agrees on session keys; symmetric encryption protects the page."],["A chip on an ID card proves it holds a private key that never leaves it","Asymmetric","The private key stays on the chip; anyone can check the result with the public key."],["A USB stick is encrypted with a password its owner types each time","Symmetric","One owner, one secret: a single key derived from the password protects the data."],["A stranger locks a short secret code with your published padlock","Asymmetric","They used your public key; only your private key can open it."]]'></div>
+
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python"># How many keys does a group need?
+def shared_keys(n):
+    """Symmetric only: every pair of people needs its own secret key."""
+    return n * (n - 1) // 2
+
+def key_pairs(n):
+    """Public-key: every person needs one key pair."""
+    return n
+
+print(f"{'people':>10} {'shared keys':>16} {'key pairs':>10}")
+for n in [2, 5, 30, 1_000, 1_000_000]:
+    print(f"{n:>10,} {shared_keys(n):>16,} {key_pairs(n):>10,}")
+
+# What does one newcomer cost?
+n = 1_000
+print(f"\nA newcomer joins a group of {n:,}:")
+print(f"  symmetric only: {n:,} new secret keys, each delivered privately")
+print("  key pairs:      1 new pair, public half published openly")
+</code></pre>
+      <p>Look at the last row: a million people would need about half a trillion shared keys.</p>
+    </details>
+
+<div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Hybrid encryption explorer.</b> A step-by-step animation of Figure 5.6 in which you send one file to several friends and watch which parts are encrypted once and which are repeated per person, plus extra printable key-web worksheets.</p></div></div>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>Symmetric encryption uses one secret key for both locking and unlocking. It is fast, its keys are short, and it carries almost all the world's encrypted data.</li>
+      <li>Its practical weakness is the key distribution problem: the key must reach the other side secretly first, and the number of keys explodes as groups grow.</li>
+      <li>Asymmetric encryption uses a key pair. The public key can be given to anyone; only the matching private key can decrypt. No shared secret has to travel.</li>
+      <li>Public-key methods are slower and suit small data, so real systems use hybrid encryption: a random session key encrypts the data, and a public key protects the session key.</li>
+      <li>Neither family is simply "stronger"; attackers usually target keys, not mathematics.</li>
+      <li>Public keys need no secrecy but do need authenticity; a swapped public key defeats encryption that works perfectly.</li>
+    </ul>
+    <p><b>Quick revision</b></p>
+    <ul>
+      <li>How many keys in symmetric encryption? → One, shared by both sides.</li>
+      <li>To send Bob a secret, which key do you use? → Bob's public key.</li>
+      <li>Which key must never be shared? → The private key.</li>
+      <li>Keys for 10 people, symmetric only? → 10 × 9 ÷ 2 = 45.</li>
+      <li>What is a session key? → A fresh symmetric key used for one conversation, then discarded.</li>
+      <li>Why combine both worlds? → Public keys solve key delivery; symmetric encryption is fast.</li>
+    </ul>
+    <p><b>Terminology</b></p>
+    <dl class="terms">
+      <dt>Symmetric encryption</dt><dd>Encryption where the same secret key encrypts and decrypts.</dd>
+      <dt>Asymmetric encryption</dt><dd>Encryption with a key pair: one key locks, the other unlocks. Also called public-key encryption.</dd>
+      <dt>Key pair</dt><dd>A public key and a private key generated together and mathematically linked.</dd>
+      <dt>Public key</dt><dd>The half of a key pair you share openly; others use it to encrypt messages to you.</dd>
+      <dt>Private key</dt><dd>The half of a key pair you never share; it decrypts what was locked with your public key.</dd>
+      <dt>Key distribution problem</dt><dd>The difficulty of getting a secret key safely to the right people before encrypted communication can begin.</dd>
+      <dt>Hybrid encryption</dt><dd>Encrypting data with a fast symmetric key and protecting that key with public-key cryptography.</dd>
+      <dt>Session key</dt><dd>A short-lived symmetric key created for one conversation or connection.</dd>
+      <dt>Key agreement</dt><dd>Two parties building the same secret key from values exchanged in public, without ever sending the key itself.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="knowledge-check">Knowledge check</h2></div>
+
+  <h3 id="quiz">Multiple-choice questions</h3>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>In symmetric encryption, which keys do the sender and receiver use?</p>
+      <div class="opts"><button class="opt" data-opt="a">Two unrelated keys, one each</button><button class="opt" data-opt="b">No key; the method itself is secret</button><button class="opt" data-opt="c">Identical copies of one secret key</button><button class="opt" data-opt="d">A public key and a private key</button></div>
+      <p class="explain">The same secret key encrypts and decrypts. Option (d) is asymmetric encryption; (b) breaks Kerckhoffs's principle.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier basic">Basic</span>Alice wants to send Bob a message only he can read. Which key does she encrypt with?</p>
+      <div class="opts"><button class="opt" data-opt="a">Bob's public key</button><button class="opt" data-opt="b">Bob's private key</button><button class="opt" data-opt="c">Alice's private key</button><button class="opt" data-opt="d">Alice's public key</button></div>
+      <p class="explain">Anyone can lock with Bob's public key; only his private key unlocks. Alice should never hold Bob's private key.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Why don't real systems encrypt large files directly with public-key encryption?</p>
+      <div class="opts"><button class="opt" data-opt="a">Public keys are easy for attackers to guess</button><button class="opt" data-opt="b">It only works on text, not on photos</button><button class="opt" data-opt="c">The public key would have to be kept secret</button><button class="opt" data-opt="d">It is much slower and suits only small data</button></div>
+      <p class="explain">Public-key operations are slow and meant for small inputs, so they protect a session key while symmetric encryption handles the data.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>Eight friends want every pair to have its own shared secret key. How many keys do they need?</p>
+      <div class="opts"><button class="opt" data-opt="a">16</button><button class="opt" data-opt="b">28</button><button class="opt" data-opt="c">56</button><button class="opt" data-opt="d">64</button></div>
+      <p class="explain">K = 8 × 7 ÷ 2 = 28. Answer 56 counts every pair twice.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier advanced">Advanced</span>Eve records Bob's public key and every ciphertext sent to him for a year. What has she gained?</p>
+      <div class="opts"><button class="opt" data-opt="a">The ability to read all the past messages</button><button class="opt" data-opt="b">Bob's private key, after some calculation</button><button class="opt" data-opt="c">Nothing readable, while his private key stays safe</button><button class="opt" data-opt="d">The ability to read only future messages</button></div>
+      <p class="explain">The public key reveals nothing practical about the private key. Eve's recordings stay locked unless Bob's private key or a session key is later exposed.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>In a hybrid system, an attacker steals one session key. What can they read?</p>
+      <div class="opts"><button class="opt" data-opt="a">The one conversation that session key protected</button><button class="opt" data-opt="b">Every message the recipient has ever received</button><button class="opt" data-opt="c">Nothing, because session keys lock no data</button><button class="opt" data-opt="d">Only messages sent after the theft happened</button></div>
+      <p class="explain">Each session key protects one conversation. That containment is why systems make fresh ones.</p></div>
+  </div>
+
+  <h3 id="logical-questions">Logical thinking questions</h3>
+  <ol>
+    <li>A shop owner in Nairobi panics: "My public key is all over the internet! We've been hacked!" What would you tell her, and what would you ask next?</li>
+    <li>An army in 1940 and an online shop today both need encryption. Why was the key distribution problem bearable for the army but impossible for the shop without public keys?</li>
+    <li>If an attacker swaps the public key used in hybrid encryption, which part has failed: the symmetric part, the asymmetric part, or something else?</li>
+  </ol>
+
+  <h3 id="puzzles">Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <ol>
+      <li><span class="diff easy">Easy</span> A choir of 40 singers wants private messaging between every pair, using symmetric keys only. How many keys is that? How many key pairs would they need with public-key cryptography instead?</li>
+      <li><span class="diff medium">Medium</span> <b>The two-padlock box.</b> Alice and Bob share no key, but each owns a padlock and its key. Alice locks a letter in a box with <i>her</i> padlock and posts it to Bob. How can Bob end up reading it without any key ever being posted? What could a dishonest postman do?</li>
+      <li><span class="diff challenging">Challenging</span> Alice sends a 1 GB video to five friends with hybrid encryption. (a) How many times is the video encrypted, and how many locked session keys are sent? (b) A year later one friend's private key is stolen. Who can now watch the video? (c) What would have reduced the damage?</li>
+    </ol>
+    <p><a class="answer-link" href="answers.html#ch05">Hints and solutions</a></p>
+  </div>
+
+  <h3 id="interview">Interview and industry questions</h3>
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. Explain the difference between symmetric and asymmetric encryption to a non-technical manager.</dt>
+      <dd><details><summary>Show a model answer</summary><p>Symmetric is one key copied to both sides, like a shared house key: fast, but the copy must be handed over safely. Asymmetric is an open padlock anyone can use plus a private key only you hold, so strangers can send you secrets. Strong answers add that real systems combine them, showing you know <i>why</i> each exists.</p></details></dd>
+      <dt>2. If public keys are public, what still needs protecting?</dt>
+      <dd><details><summary>Show a model answer</summary><p>The private key needs secrecy; losing it exposes everything locked to the public key. The public key needs authenticity, or an impostor can swap in their own. Mentioning certificates or safety numbers shows practical awareness.</p></details></dd>
+      <dt>3. What is a session key and why do systems use a new one each time?</dt>
+      <dd><details><summary>Show a model answer</summary><p>A short-lived symmetric key for one conversation or connection. Fresh keys limit damage (one leak exposes one session) and keep the fast cipher doing the heavy work. Each must be unpredictable, which links to randomness.</p></details></dd>
+      <dt>4. A colleague wants to encrypt the nightly 50 GB backup directly with a public key "because it's more secure". Your response?</dt>
+      <dd><details><summary>Show a model answer</summary><p>Public-key encryption isn't inherently more secure, and it is slow and meant for small inputs. Use hybrid: encrypt the backup with a random symmetric key, protect that key with the public key, and guard the private key for recovery.</p></details></dd>
+    </dl>
+  </div>
+
+  <h3 id="flashcards-ch5">Flashcards</h3>
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Symmetric encryption</span></div><div class="back"><span>One secret key, shared by both sides, encrypts and decrypts.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Asymmetric encryption</span></div><div class="back"><span>A key pair: the public key locks, the private key unlocks.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Public key</span></div><div class="back"><span>Shared with anyone; used by others to encrypt to you.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Private key</span></div><div class="back"><span>Never shared; decrypts what your public key locked.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Key pair</span></div><div class="back"><span>A public and a private key generated together.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Key distribution problem</span></div><div class="back"><span>Getting a secret key safely to the right people before talking privately.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Hybrid encryption</span></div><div class="back"><span>Symmetric key encrypts the data; public key protects that symmetric key.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Session key</span></div><div class="back"><span>A fresh symmetric key for one conversation, then thrown away.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p><b>Who vouches for a public key?</b> How can millions of people trust the public keys a messaging service hands them without comparing safety numbers in person? Researchers proposed <i>key transparency</i>: publish all public keys in an append-only log anyone can audit, so a secretly swapped key leaves evidence. The academic design CONIKS appeared at USENIX Security in 2015, and WhatsApp announced its own key transparency system in 2023.</p>
+  </div>
+  <ul class="sources">
+    <li>W. Diffie and M. E. Hellman, "New Directions in Cryptography", <i>IEEE Transactions on Information Theory</i>, 22(6), 1976.</li>
+    <li>R. L. Rivest, A. Shamir and L. Adleman, "A Method for Obtaining Digital Signatures and Public-Key Cryptosystems", <i>Communications of the ACM</i>, 21(2), 1978.</li>
+    <li>R. C. Merkle, "Secure Communications over Insecure Channels", <i>Communications of the ACM</i>, 21(4), 1978.</li>
+    <li>J. H. Ellis, "The History of Non-Secret Encryption", written 1987, released by GCHQ in 1997.</li>
+    <li>Simon Singh, <i>The Code Book</i>, Fourth Estate / Doubleday, 1999. Chapter 6 tells the public-key story for general readers.</li>
+    <li>WhatsApp, "WhatsApp Encryption Overview" (technical whitepaper).</li>
+    <li>Fox-IT, "Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach", 2012.</li>
+    <li>Meta Engineering, "Deploying key transparency at WhatsApp", April 2023.</li>
+    <li>M. S. Melara, A. Blankstein, J. Bonneau, E. W. Felten and M. J. Freedman, "CONIKS: Bringing Key Transparency to End Users", USENIX Security Symposium, 2015.</li>
+    <li>EMVCo, <i>EMV Integrated Circuit Card Specifications for Payment Systems, Book 2: Security and Key Management</i>.</li>
+    <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management</i>, 2020.</li>
+    <li>RFC 8446, <i>The Transport Layer Security (TLS) Protocol Version 1.3</i>, IETF, 2018.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch04.html"><small>Previous</small>Chapter 4 · The Power of the Key</a><a class="next" href="ch06.html"><small>Next</small>Chapter 6 · The Unpredictable Secret</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

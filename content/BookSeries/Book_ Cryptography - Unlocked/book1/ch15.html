@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 15 — Your First Cryptography Lab</title>
+<meta name="description" content="Chapter 15 of Cryptography: Unlocked, Volume 1: a guided, hands-on lab of Caesar and substitution puzzles, encryption-or-hashing detective work, public and private key choices, real-world scenarios and a final three-lock challenge.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part V · Chapter 15</div>
+  <h1>Your First Cryptography Lab: Think, Solve and Unlock</h1>
+  <span class="part-tag">Part V · Question &amp; Apply</span>
+  <p class="epigraph">"It may well be doubted whether human ingenuity can construct an enigma of the kind which human ingenuity may not, by proper application, resolve." — spoken by William Legrand in Edgar Allan Poe, <i>The Gold-Bug</i> (1843)</p>
+  <div class="opener-meta"><span>About 25 minutes reading, plus lab time</span><span>14 pages</span><span>5 figures</span><span>Pencil, paper and curiosity</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="70" fill="none" stroke-width="10"/>
+    <circle cx="100" cy="100" r="42" fill="none" stroke-width="8"/>
+    <path d="M100 30 V58 M100 142 V170 M30 100 H58 M142 100 H170" stroke-width="8"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Caesar, substitution and frequency analysis (<a href="ch02.html">Chapter 2</a>)</li>
+    <li>Public and private keys (<a href="ch05.html">Chapter 5</a>) and signatures (<a href="ch09.html">Chapter 9</a>)</li>
+    <li>Hashing and salt (<a href="ch08.html">Chapter 8</a>)</li>
+    <li>A pencil, paper and, ideally, a friend</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>How to break a Caesar cipher two ways: by trying every key and by a clever guess</li>
+    <li>How to crack short substitution puzzles with pattern words and letter counts</li>
+    <li>How to tell encryption, hashing and encoding apart from their outputs alone</li>
+    <li>How to pick the right public or private key for any job</li>
+    <li>How to reason through real-world security scenarios, and practise ethically</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>pattern word · cryptogram</li>
+    <li>capture the flag (CTF)</li>
+    <li>responsible disclosure · bug bounty</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="note-in-atlas">A note inside an old atlas</h2></div>
+  <p class="big-q">You have the ciphertext but not the key. Where do you start?</p>
+  <p>It is a wet Sunday afternoon in Pune, and fourteen-year-old Meera is helping her grandmother clear a cupboard. Out of a faded school atlas slides a square of yellowed paper. In her grandfather's careful capitals it says:</p>
+<pre><code>WKH NHB LV LQ WKH EOXH ERRN</code></pre>
+  <p>Her grandfather loved puzzles, and nobody in the family knows what this one means. No key, no instructions: just twenty-one letters.</p>
+  <p>Meera looks before she guesses. The group WKH appears twice, at the start and again later in the note. The word lengths run 3, 3, 2, 2, 3, 4, 4, which is how an ordinary English sentence looks. Nothing is jumbled out of order; each letter seems simply to have been swapped for another. The letter H appears four times, more than any other, and a shift of three would turn it into E, the commonest letter in English. That gives her a first test to run, and a second one if the first holds up.</p>
+  <p>Her grandmother remembers more. Every morning Grandpa solved the cipher puzzle in the newspaper, and he left notes like this for his children on their birthdays, each one pointing to a small present. "There was always a book in it somewhere," she says. "A blue one, I think." If Meera can read the note, she will know which to open. She fetches a pencil and paper.</p>
+  <p>By now you have met Caesar and al-Kindi, keys, hashes, signatures and padlocks. This chapter asks you to stop reading about cryptography and start <em>doing</em> it.</p>
+  <p>The note and Meera are our invention. The method is real, and professionals use it on far harder problems: look closely, guess, test, explain. We crack her note together in step 4. Try it first; five minutes with a pencil is enough.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="treasure-hunt">The birthday treasure hunt</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>At a birthday party, the grown-ups hide six boxes around the house. Each lid has a puzzle, and solving it tells you where the next box is. The last box holds the cake.</p>
+    <p>The winners don't know every answer. They ask good questions: what do I see, what could it mean, did my idea work? If not, they try another.</p>
+    <p>This chapter is that treasure hunt, with six stations. The cake is a final puzzle that opens only if you have understood the whole book.</p>
+  </div>
+  <figure class="fig art" id="fig-15-1">
+    <svg viewBox="0 0 760 300" role="img" aria-labelledby="c15-t1"><title id="c15-t1">Six puzzle stations on a lab bench, each with an icon, leading to a treasure chest</title>
+      <rect x="8" y="8" width="744" height="284" rx="18" class="i-sand"/>
+      <text x="380" y="40" text-anchor="middle" class="i-text lg">Six stations, one lab</text>
+      <rect x="30" y="230" width="700" height="18" rx="6" class="i-ink"/>
+      <rect x="36" y="80" width="108" height="140" rx="14" class="i-sky"/>
+      <circle cx="90" cy="135" r="30" class="i-paper"/><circle cx="90" cy="135" r="30" class="i-line"/><circle cx="90" cy="135" r="16" class="i-line thin"/>
+      <text x="90" y="139" text-anchor="middle" class="i-text sm">+3</text>
+      <text x="90" y="188" text-anchor="middle" class="i-text sm">1 Caesar</text>
+      <text x="90" y="204" text-anchor="middle" class="i-text sm">challenge</text>
+      <rect x="156" y="80" width="108" height="140" rx="14" class="i-mint"/>
+      <rect x="172" y="108" width="22" height="28" rx="3" class="i-paper"/><text x="183" y="127" text-anchor="middle" class="i-text sm">K</text>
+      <rect x="199" y="108" width="22" height="28" rx="3" class="i-paper"/><text x="210" y="127" text-anchor="middle" class="i-text sm">?</text>
+      <rect x="226" y="108" width="22" height="28" rx="3" class="i-paper"/><text x="237" y="127" text-anchor="middle" class="i-text sm">E</text>
+      <text x="210" y="188" text-anchor="middle" class="i-text sm">2 Substitution</text>
+      <text x="210" y="204" text-anchor="middle" class="i-text sm">puzzles</text>
+      <rect x="276" y="80" width="108" height="140" rx="14" class="i-violet"/>
+      <rect x="292" y="118" width="30" height="26" rx="4" class="i-paper"/><path d="M297 118 v-8 a10 10 0 0 1 20 0 v8" class="i-line"/>
+      <ellipse cx="354" cy="128" rx="15" ry="20" class="i-paper"/><path d="M346 116 q8 -6 16 0 M343 126 q11 -7 22 0 M344 136 q10 -6 20 0" class="i-line thin"/>
+      <text x="330" y="188" text-anchor="middle" class="i-text sm">3 Encryption</text>
+      <text x="330" y="204" text-anchor="middle" class="i-text sm">or hashing?</text>
+      <rect x="396" y="80" width="108" height="140" rx="14" class="i-coral"/>
+      <circle cx="430" cy="130" r="9" class="i-sun"/><path d="M439 130 h22 m-6 0 v8" class="i-line"/>
+      <circle cx="470" cy="150" r="9" class="i-leaf"/><path d="M461 150 h-22 m6 0 v8" class="i-line"/>
+      <text x="450" y="188" text-anchor="middle" class="i-text sm">4 Public or</text>
+      <text x="450" y="204" text-anchor="middle" class="i-text sm">private?</text>
+      <rect x="516" y="80" width="108" height="140" rx="14" class="i-leaf"/>
+      <circle cx="570" cy="135" r="30" class="i-sky"/><path d="M542 128 h56 M545 145 h50 M570 105 q-18 30 0 60 q18 -30 0 -60" class="i-line thin"/>
+      <text x="570" y="188" text-anchor="middle" class="i-text sm">5 Real-world</text>
+      <text x="570" y="204" text-anchor="middle" class="i-text sm">scenarios</text>
+      <rect x="636" y="80" width="100" height="140" rx="14" class="i-sun"/>
+      <rect x="652" y="118" width="68" height="40" rx="6" class="i-rose"/><path d="M652 132 h68" class="i-line"/><rect x="680" y="128" width="12" height="12" rx="2" class="i-ink"/>
+      <text x="686" y="188" text-anchor="middle" class="i-text sm">6 Final</text>
+      <text x="686" y="204" text-anchor="middle" class="i-text sm">challenge</text>
+      <text x="380" y="275" text-anchor="middle" class="i-text sm">Observe · guess · test · explain, at every station</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 15.1</span> The lab bench. Six stations, each using ideas from earlier chapters, end in a final challenge that needs all of them.</figcaption>
+  </figure>
+  <p class="fig-discussion">The stations climb in difficulty. The last two mix everything, as real problems do: nobody hands you a label saying "this is a hashing question".</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="lab-toolkit">Your toolkit and your method</h2></div>
+
+  <h3 id="parts-list" class="toc">The parts list</h3>
+  <table>
+    <thead><tr><th>Tool</th><th>Met in</th></tr></thead>
+    <tbody>
+      <tr><td>Caesar, substitution, frequency analysis, cribs</td><td><a href="ch02.html">Ch 2</a></td></tr>
+      <tr><td>Encryption, decryption, encoding</td><td><a href="ch03.html">Ch 3</a></td></tr>
+      <tr><td>Key space, brute force, Kerckhoffs's principle, key rotation</td><td><a href="ch04.html">Ch 4</a></td></tr>
+      <tr><td>Public and private keys</td><td><a href="ch05.html">Ch 5</a></td></tr>
+      <tr><td>Randomness and entropy</td><td><a href="ch06.html">Ch 6</a></td></tr>
+      <tr><td>Clock (modular) arithmetic</td><td><a href="ch07.html">Ch 7</a></td></tr>
+      <tr><td>Hashes and salt</td><td><a href="ch08.html">Ch 8</a></td></tr>
+      <tr><td>Digital signatures</td><td><a href="ch09.html">Ch 9</a></td></tr>
+      <tr><td>Security objectives, Mallory</td><td><a href="ch10.html">Ch 10</a></td></tr>
+      <tr><td>Everyday systems, HTTPS, certificates, Trent</td><td><a href="ch11.html">Ch 11</a>, <a href="ch12.html">12</a></td></tr>
+      <tr><td>Failures, myths, threat models</td><td><a href="ch13.html">Ch 13</a>, <a href="ch14.html">14</a></td></tr>
+    </tbody>
+  </table>
+
+  <h3 id="cryptographers-loop" class="toc">The cryptographer's loop</h3>
+  <p>Beginners stare at a puzzle and wait for inspiration. Codebreakers work in a loop. They <b>observe</b> (what is unusual?), <b>guess</b> (perhaps this word is THE), <b>test</b> (apply the guess everywhere: sense or nonsense?) and <b>explain</b> (why did it work?). A wrong guess is information, not failure.</p>
+
+  <figure class="fig" id="fig-15-2">
+    <svg viewBox="0 0 760 260" role="img" aria-labelledby="c15-t2"><title id="c15-t2">A loop of four steps: observe, guess, test and explain, with a return arrow when a test fails</title>
+      <defs>
+        <marker id="c15-f2-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c15-f2-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+        <marker id="c15-f2-aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <rect x="20" y="60" width="150" height="70" rx="12" class="d-box hl"/>
+      <text x="95" y="90" text-anchor="middle" class="d-text">1 Observe</text>
+      <text x="95" y="110" text-anchor="middle" class="d-small">lengths, repeats, counts</text>
+      <rect x="210" y="60" width="150" height="70" rx="12" class="d-box"/>
+      <text x="285" y="90" text-anchor="middle" class="d-text">2 Guess</text>
+      <text x="285" y="110" text-anchor="middle" class="d-small">"WKH might be THE"</text>
+      <rect x="400" y="60" width="150" height="70" rx="12" class="d-box"/>
+      <text x="475" y="90" text-anchor="middle" class="d-text">3 Test</text>
+      <text x="475" y="110" text-anchor="middle" class="d-small">apply it everywhere</text>
+      <rect x="590" y="60" width="150" height="70" rx="12" class="d-box good"/>
+      <text x="665" y="90" text-anchor="middle" class="d-text">4 Explain</text>
+      <text x="665" y="110" text-anchor="middle" class="d-small">why did it work?</text>
+      <path d="M170 95 H207" class="d-flow" marker-end="url(#c15-f2-ah)"/>
+      <path d="M360 95 H397" class="d-flow" marker-end="url(#c15-f2-ah)"/>
+      <path d="M550 95 H587" class="d-okflow" marker-end="url(#c15-f2-aho)"/>
+      <text x="568" y="52" text-anchor="middle" class="d-ok-text">sense</text>
+      <path d="M475 130 V190 H95 V133" class="d-attack" stroke-dasharray="5 4" marker-end="url(#c15-f2-aha)"/>
+      <text x="285" y="212" text-anchor="middle" class="d-attack-text">nonsense? keep what you learned and go round again</text>
+      <text x="380" y="30" text-anchor="middle" class="d-label">The loop behind every station</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 15.2</span> The cryptographer's loop. The red path is not a punishment; most real codebreaking is many fast trips round it.</figcaption>
+  </figure>
+  <p class="fig-discussion">"Test" means applying a guess to the <em>whole</em> message. A guess that makes one word English and the rest gibberish fails fast.</p>
+
+  <h3 id="clues-to-look-for" class="toc">Clues worth looking for</h3>
+  <p>A <dfn>cryptogram</dfn> is a short message hidden by letter substitution and offered as a puzzle. A <dfn>pattern word</dfn> is a word you can recognise by where its letters repeat, even when every letter is disguised. SECRET has the shape A B C D B E. Substitution hides each letter but cannot hide that repeat.</p>
+  <p>Also watch for one-letter words (usually A or I), doubled letters, the commonest cipher letter (often E) and any <i>crib</i>, an expected word, like Bletchley Park's WETTER (<a href="ch02.html">Chapter 2</a>).</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="four-stations">Stations 1 to 4, worked through</h2></div>
+
+  <h3 id="station-caesar" class="toc">Station 1: the Caesar challenge</h3>
+  <p>Back to Meera's note: <code>WKH NHB LV LQ WKH EOXH ERRN</code>. She starts with Caesar.</p>
+  <p><b>Route A: try every key.</b> Caesar has only 25 useful shifts, the tiny key space of <a href="ch04.html">Chapter 4</a>. Write out all 25; only one reads as English.</p>
+  <p><b>Route B: make a clever guess.</b> WKH appears twice, and the commonest three-letter English word is THE. On the wheel in Figure 15.3, W sits three places after T. Move every letter back three: <b>THE KEY IS IN THE BLUE BOOK</b>. Sense, first time, with Caesar's own shift as Suetonius recorded it.</p>
+
+  <figure class="fig art" id="fig-15-3">
+    <svg viewBox="0 0 760 330" role="img" aria-labelledby="c15-t3"><title id="c15-t3">A Caesar cipher wheel set to a shift of three, beside a card showing how the word SECRET keeps its pattern of repeated letters after substitution</title>
+      <rect x="8" y="8" width="744" height="314" rx="18" class="i-sand"/>
+      <circle cx="170" cy="165" r="122" class="i-sun"/>
+      <circle cx="170" cy="165" r="92" class="i-paper"/>
+      <circle cx="170" cy="165" r="64" class="i-sky"/>
+      <circle cx="170" cy="165" r="122" class="i-line thin"/><circle cx="170" cy="165" r="92" class="i-line thin"/>
+      <text x="170" y="65" text-anchor="middle" class="i-text sm">A</text><text x="195" y="68" text-anchor="middle" class="i-text sm">B</text><text x="218" y="77" text-anchor="middle" class="i-text sm">C</text><text x="239" y="91" text-anchor="middle" class="i-text sm">D</text><text x="256" y="110" text-anchor="middle" class="i-text sm">E</text><text x="267" y="132" text-anchor="middle" class="i-text sm">F</text><text x="273" y="156" text-anchor="middle" class="i-text sm">G</text><text x="273" y="182" text-anchor="middle" class="i-text sm">H</text><text x="267" y="206" text-anchor="middle" class="i-text sm">I</text><text x="256" y="228" text-anchor="middle" class="i-text sm">J</text><text x="239" y="247" text-anchor="middle" class="i-text sm">K</text><text x="218" y="261" text-anchor="middle" class="i-text sm">L</text><text x="195" y="270" text-anchor="middle" class="i-text sm">M</text><text x="170" y="273" text-anchor="middle" class="i-text sm">N</text><text x="145" y="270" text-anchor="middle" class="i-text sm">O</text><text x="122" y="261" text-anchor="middle" class="i-text sm">P</text><text x="101" y="247" text-anchor="middle" class="i-text sm">Q</text><text x="84" y="228" text-anchor="middle" class="i-text sm">R</text><text x="73" y="206" text-anchor="middle" class="i-text sm">S</text><text x="67" y="182" text-anchor="middle" class="i-text sm">T</text><text x="67" y="156" text-anchor="middle" class="i-text sm">U</text><text x="73" y="132" text-anchor="middle" class="i-text sm">V</text><text x="84" y="110" text-anchor="middle" class="i-text sm">W</text><text x="101" y="91" text-anchor="middle" class="i-text sm">X</text><text x="122" y="77" text-anchor="middle" class="i-text sm">Y</text><text x="145" y="68" text-anchor="middle" class="i-text sm">Z</text>
+      <text x="170" y="91" text-anchor="middle" class="i-text sm">D</text><text x="189" y="93" text-anchor="middle" class="i-text sm">E</text><text x="206" y="100" text-anchor="middle" class="i-text sm">F</text><text x="222" y="111" text-anchor="middle" class="i-text sm">G</text><text x="234" y="125" text-anchor="middle" class="i-text sm">H</text><text x="243" y="141" text-anchor="middle" class="i-text sm">I</text><text x="247" y="160" text-anchor="middle" class="i-text sm">J</text><text x="247" y="178" text-anchor="middle" class="i-text sm">K</text><text x="243" y="197" text-anchor="middle" class="i-text sm">L</text><text x="234" y="213" text-anchor="middle" class="i-text sm">M</text><text x="222" y="227" text-anchor="middle" class="i-text sm">N</text><text x="206" y="238" text-anchor="middle" class="i-text sm">O</text><text x="189" y="245" text-anchor="middle" class="i-text sm">P</text><text x="170" y="247" text-anchor="middle" class="i-text sm">Q</text><text x="151" y="245" text-anchor="middle" class="i-text sm">R</text><text x="134" y="238" text-anchor="middle" class="i-text sm">S</text><text x="118" y="227" text-anchor="middle" class="i-text sm">T</text><text x="106" y="213" text-anchor="middle" class="i-text sm">U</text><text x="97" y="197" text-anchor="middle" class="i-text sm">V</text><text x="93" y="178" text-anchor="middle" class="i-text sm">W</text><text x="93" y="160" text-anchor="middle" class="i-text sm">X</text><text x="97" y="141" text-anchor="middle" class="i-text sm">Y</text><text x="106" y="125" text-anchor="middle" class="i-text sm">Z</text><text x="118" y="111" text-anchor="middle" class="i-text sm">A</text><text x="134" y="100" text-anchor="middle" class="i-text sm">B</text><text x="151" y="93" text-anchor="middle" class="i-text sm">C</text>
+      <text x="170" y="160" text-anchor="middle" class="i-text">shift</text>
+      <text x="170" y="180" text-anchor="middle" class="i-text lg">+3</text>
+      <text x="170" y="312" text-anchor="middle" class="i-text sm">Outer ring: plaintext · inner ring: ciphertext</text>
+      <rect x="380" y="40" width="350" height="250" rx="14" class="i-paper"/>
+      <rect x="380" y="40" width="350" height="250" rx="14" class="i-line thin"/>
+      <text x="555" y="70" text-anchor="middle" class="i-text">The pattern-word card</text>
+      <text x="410" y="118" class="i-text sm">plain</text>
+      <text x="410" y="178" class="i-text sm">cipher</text>
+      <text x="410" y="236" class="i-text sm">shape</text>
+      <rect x="470" y="96" width="34" height="34" rx="5" class="i-sky"/><text x="487" y="118" text-anchor="middle" class="i-text">S</text>
+      <rect x="512" y="96" width="34" height="34" rx="5" class="i-sun"/><text x="529" y="118" text-anchor="middle" class="i-text">E</text>
+      <rect x="554" y="96" width="34" height="34" rx="5" class="i-sky"/><text x="571" y="118" text-anchor="middle" class="i-text">C</text>
+      <rect x="596" y="96" width="34" height="34" rx="5" class="i-sky"/><text x="613" y="118" text-anchor="middle" class="i-text">R</text>
+      <rect x="638" y="96" width="34" height="34" rx="5" class="i-sun"/><text x="655" y="118" text-anchor="middle" class="i-text">E</text>
+      <rect x="680" y="96" width="34" height="34" rx="5" class="i-sky"/><text x="697" y="118" text-anchor="middle" class="i-text">T</text>
+      <rect x="470" y="156" width="34" height="34" rx="5" class="i-mint"/><text x="487" y="178" text-anchor="middle" class="i-text">W</text>
+      <rect x="512" y="156" width="34" height="34" rx="5" class="i-sun"/><text x="529" y="178" text-anchor="middle" class="i-text">K</text>
+      <rect x="554" y="156" width="34" height="34" rx="5" class="i-mint"/><text x="571" y="178" text-anchor="middle" class="i-text">M</text>
+      <rect x="596" y="156" width="34" height="34" rx="5" class="i-mint"/><text x="613" y="178" text-anchor="middle" class="i-text">E</text>
+      <rect x="638" y="156" width="34" height="34" rx="5" class="i-sun"/><text x="655" y="178" text-anchor="middle" class="i-text">K</text>
+      <rect x="680" y="156" width="34" height="34" rx="5" class="i-mint"/><text x="697" y="178" text-anchor="middle" class="i-text">Y</text>
+      <path d="M529 130 V156 M655 130 V156" class="i-line thin"/>
+      <text x="487" y="236" text-anchor="middle" class="i-text">A</text><text x="529" y="236" text-anchor="middle" class="i-text">B</text><text x="571" y="236" text-anchor="middle" class="i-text">C</text><text x="613" y="236" text-anchor="middle" class="i-text">D</text><text x="655" y="236" text-anchor="middle" class="i-text">B</text><text x="697" y="236" text-anchor="middle" class="i-text">E</text>
+      <text x="555" y="272" text-anchor="middle" class="i-text sm">The repeat survives, so the word can be spotted</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 15.3</span> Two detective tools. Left: a cipher wheel set to Caesar's shift of three; read outward to decrypt. Right: the pattern-word card. Whatever letters substitution chooses, SECRET keeps its shape, with the second and fifth letters matching.</figcaption>
+  </figure>
+  <p class="fig-discussion">The wheel shows why Caesar is weak: its whole key is one turn of a disc. The card shows that substitution keeps the pattern too, however many keys it has: the gold squares stay twins after encryption.</p>
+
+  <h3 id="station-substitution" class="toc">Station 2: a substitution puzzle</h3>
+  <p>Now any letter may stand for any other. Here is a cryptogram with one crib: it mentions a SECRET. Below, small letters are solved; capitals are still disguised.</p>
+<pre><code>Cipher   PKKY PK DY YJK WKMEKY CDYK DOYKE WMJSSX
+Step 1   WKMEKY has the SECRET shape:  W=s K=e M=c E=r Y=t
+         Peet Pe Dt tJe secret CDte DOter scJSSX
+Step 2   tJe → the (J=h)   Peet Pe → meet me (P=m)
+         meet me Dt the secret CDte DOter schSSX
+Step 3   Dt → at (D=a)     aOter → after (O=f)
+         meet me at the secret Cate after schSSX
+Step 4   schSSX → school (S=o, X=l)   Cate → gate? date? bate?</code></pre>
+  <p>Step 4 is the honest part: C could be G, D, B or P (L, H, M, R, F and S are already taken, which rules out late, hate and mate: itself a clue). Only context picks "gate", since a secret gate suits a meeting place better than a secret date. Longer messages settle such doubts, because every word is another test. And K, the commonest cipher letter, was e, the commonest letter in English too.</p>
+
+  <h3 id="station-encrypt-hash" class="toc">Station 3: encryption, hashing or encoding?</h3>
+  <p>Three very different tools produce scrambled-looking output: encryption and encoding (<a href="ch03.html">Chapter 3</a>) and hashing (<a href="ch08.html">Chapter 8</a>). Here is what <i>hello</i> becomes:</p>
+<pre><code>Base64 encoding:  hello → aGVsbG8=
+SHA-256 hash:     hello → 2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824
+SHA-256 hash:     Hello → 185f8db32271fe25f561a6fc938b2e264306ec304eda518007d1764826381969</code></pre>
+  <p>Any free online decoder turns <code>aGVsbG8=</code> back into <i>hello</i>; no secret is involved. These SHA-256 values are always 64 hexadecimal characters, for one word or a whole library. One capital letter changes everything (the avalanche effect). An encrypted chat message grows with its content, and only the key holder can turn it back; many modern schemes also mix in fresh randomness, so sending <i>hello</i> twice gives two different jumbles.</p>
+
+  <figure class="fig" id="fig-15-4">
+    <svg viewBox="0 0 760 300" role="img" aria-labelledby="c15-t4"><title id="c15-t4">Decision diagram: three questions that classify a scrambled output as encoding, encryption or hashing</title>
+      <defs>
+        <marker id="c15-f4-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c15-f4-aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <rect x="15" y="125" width="130" height="60" rx="10" class="d-box store"/>
+      <text x="80" y="151" text-anchor="middle" class="d-text">Mystery</text>
+      <text x="80" y="169" text-anchor="middle" class="d-text">output</text>
+      <rect x="185" y="125" width="160" height="60" rx="10" class="d-box"/>
+      <text x="265" y="151" text-anchor="middle" class="d-text">Can public rules</text>
+      <text x="265" y="169" text-anchor="middle" class="d-text">undo it, no key?</text>
+      <rect x="385" y="125" width="160" height="60" rx="10" class="d-box"/>
+      <text x="465" y="151" text-anchor="middle" class="d-text">Can a key holder</text>
+      <text x="465" y="169" text-anchor="middle" class="d-text">turn it back?</text>
+      <rect x="585" y="125" width="160" height="60" rx="10" class="d-box"/>
+      <text x="665" y="151" text-anchor="middle" class="d-text">Same length always?</text>
+      <text x="665" y="169" text-anchor="middle" class="d-text">Same in, same out?</text>
+      <path d="M145 155 H182" class="d-flow" marker-end="url(#c15-f4-ah)"/>
+      <path d="M345 155 H382" class="d-flow" marker-end="url(#c15-f4-ah)"/>
+      <path d="M545 155 H582" class="d-flow" marker-end="url(#c15-f4-ah)"/>
+      <text x="363" y="146" text-anchor="middle" class="d-small">no</text>
+      <text x="563" y="146" text-anchor="middle" class="d-small">no</text>
+      <rect x="185" y="20" width="160" height="62" rx="10" class="d-box hl"/>
+      <text x="265" y="46" text-anchor="middle" class="d-text">ENCODING</text>
+      <text x="265" y="66" text-anchor="middle" class="d-small">Base64, Morse, QR codes</text>
+      <rect x="385" y="20" width="160" height="62" rx="10" class="d-box key"/>
+      <text x="465" y="46" text-anchor="middle" class="d-text">ENCRYPTION</text>
+      <text x="465" y="66" text-anchor="middle" class="d-small">chats, files, card data</text>
+      <rect x="585" y="228" width="160" height="62" rx="10" class="d-box good"/>
+      <text x="665" y="254" text-anchor="middle" class="d-text">HASHING</text>
+      <text x="665" y="274" text-anchor="middle" class="d-small">passwords, file checks</text>
+      <path d="M265 125 V85" class="d-okflow" marker-end="url(#c15-f4-aho)"/>
+      <path d="M465 125 V85" class="d-okflow" marker-end="url(#c15-f4-aho)"/>
+      <path d="M665 185 V225" class="d-okflow" marker-end="url(#c15-f4-aho)"/>
+      <text x="277" y="108" class="d-ok-text">yes</text>
+      <text x="477" y="108" class="d-ok-text">yes</text>
+      <text x="677" y="210" class="d-ok-text">yes</text>
+      <path d="M665 125 V82" class="d-flow" marker-end="url(#c15-f4-ah)"/>
+      <text x="677" y="108" class="d-small">no</text>
+      <text x="665" y="52" text-anchor="middle" class="d-small">none of these? perhaps</text>
+      <text x="665" y="68" text-anchor="middle" class="d-small">compressed or random data</text>
+      <text x="300" y="250" text-anchor="middle" class="d-small">Encoding protects nothing. Encryption hides content from people without the key.</text>
+      <text x="300" y="268" text-anchor="middle" class="d-small">A plain hash has no key and no way back: it proves sameness.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 15.4</span> Three questions, three tools. Ask them in this order and almost any scrambled output falls into the right box.</figcaption>
+  </figure>
+  <p class="fig-discussion">Order matters. Asking about public rules first stops you calling Base64 "encryption", a mistake that is easy to make, because Base64 output looks scrambled. The last question isolates hashing: a fixed-length fingerprint that nobody, not even its maker, can turn back. A short or common input like hello can still be found by guessing and comparing, which is why stored passwords get salt (Chapter 8). Compressed or random data may fit no box.</p>
+
+  <h3 id="station-keys" class="toc">Station 4: public or private?</h3>
+  <p>One rule from <a href="ch05.html">Chapter 5</a> and <a href="ch09.html">Chapter 9</a> settles nearly every key question. <b>A private key does what only its owner should do:</b> open messages sent to them and sign in their name. <b>A public key does what anyone may do:</b> lock a message for the owner and check the owner's signature. Switch between the two jobs in Figure 15.5, then bring in Eve.</p>
+
+  <figure class="fig" id="fig-15-5">
+    <div class="layer-toggles" data-target="c15-keys-svg" data-exclusive>
+      <button data-layer="encrypt">Sending a secret to Bob</button>
+      <button data-layer="sign">Alice signs a message</button>
+    </div>
+    <div class="layer-toggles" data-target="c15-keys-svg">
+      <button data-layer="eve" data-off>Show Eve</button>
+    </div>
+    <svg id="c15-keys-svg" viewBox="0 0 760 320" role="img" aria-labelledby="c15-t5"><title id="c15-t5">Alice and Bob exchange a message; layers show which public or private key each uses for encryption or for signing, and what Eve can do</title>
+      <defs>
+        <marker id="c15-f5-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+        <marker id="c15-f5-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <circle cx="90" cy="140" r="30" class="i-sky"/><circle cx="81" cy="134" r="3" class="i-ink"/><circle cx="99" cy="134" r="3" class="i-ink"/>
+      <text x="90" y="192" text-anchor="middle" class="d-text">Alice</text>
+      <circle cx="670" cy="140" r="30" class="i-leaf"/><circle cx="661" cy="134" r="3" class="i-ink"/><circle cx="679" cy="134" r="3" class="i-ink"/>
+      <text x="670" y="192" text-anchor="middle" class="d-text">Bob</text>
+      <rect x="320" y="110" width="120" height="60" rx="8" class="d-box"/>
+      <path d="M130 140 H316" class="d-keyflow" marker-end="url(#c15-f5-ah)"/>
+      <path d="M440 140 H626" class="d-keyflow" marker-end="url(#c15-f5-ah)"/>
+      <g class="layer" data-layer="encrypt">
+        <text x="380" y="34" text-anchor="middle" class="d-label">Job: keep the message secret</text>
+        <text x="380" y="137" text-anchor="middle" class="d-text">locked box</text>
+        <text x="380" y="155" text-anchor="middle" class="d-small">ciphertext</text>
+        <circle cx="200" cy="100" r="9" class="i-sun"/><path d="M209 100 h24 m-6 0 v7" class="i-line"/>
+        <text x="220" y="80" text-anchor="middle" class="d-key-text">Bob's PUBLIC key</text>
+        <text x="220" y="166" text-anchor="middle" class="d-small">Alice locks</text>
+        <circle cx="530" cy="100" r="9" class="i-sun"/><path d="M539 100 h24 m-6 0 v7" class="i-line"/>
+        <text x="550" y="80" text-anchor="middle" class="d-key-text">Bob's PRIVATE key</text>
+        <text x="550" y="166" text-anchor="middle" class="d-small">only Bob opens</text>
+      </g>
+      <g class="layer" data-layer="sign">
+        <text x="380" y="34" text-anchor="middle" class="d-label">Job: prove who wrote it</text>
+        <text x="380" y="137" text-anchor="middle" class="d-text">message</text>
+        <text x="380" y="155" text-anchor="middle" class="d-small">+ signature</text>
+        <circle cx="200" cy="100" r="9" class="i-sun"/><path d="M209 100 h24 m-6 0 v7" class="i-line"/>
+        <text x="220" y="80" text-anchor="middle" class="d-key-text">Alice's PRIVATE key</text>
+        <text x="220" y="166" text-anchor="middle" class="d-small">Alice signs</text>
+        <circle cx="530" cy="100" r="9" class="i-sun"/><path d="M539 100 h24 m-6 0 v7" class="i-line"/>
+        <text x="550" y="80" text-anchor="middle" class="d-key-text">Alice's PUBLIC key</text>
+        <text x="550" y="166" text-anchor="middle" class="d-small">anyone can check</text>
+      </g>
+      <g class="layer" data-layer="eve">
+        <circle cx="380" cy="262" r="22" class="i-rose"/><circle cx="373" cy="257" r="3" class="i-ink"/><circle cx="387" cy="257" r="3" class="i-ink"/>
+        <text x="380" y="304" text-anchor="middle" class="d-text">Eve</text>
+        <path d="M380 238 V174" class="d-attack" stroke-dasharray="4 3" marker-end="url(#c15-f5-aha)"/>
+        <g class="layer" data-layer="encrypt"><text x="412" y="252" class="d-attack-text">has Bob's public key too,</text><text x="412" y="270" class="d-attack-text">but it only locks; she cannot open</text></g>
+        <g class="layer" data-layer="sign"><text x="412" y="252" class="d-attack-text">can read the message,</text><text x="412" y="270" class="d-attack-text">but cannot forge Alice's signature</text></g>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 15.5</span> Two jobs, four keys. For secrecy, the <em>receiver's</em> keys are used. For signing, the <em>sender's</em> keys are used. Show Eve to see what each job does and does not stop.</figcaption>
+  </figure>
+  <p class="fig-discussion">The Eve layer adds the trap: a signature alone hides nothing. For secrecy and proof together, Alice must do both jobs.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="math-caesar-clock">Mathematical corner: Caesar on a clock</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p><b>Intuition.</b> The cipher wheel is a clock with 26 positions. Three places past Y wraps round to B, just as three hours after 11 o'clock is 2 o'clock (<a href="ch07.html">Chapter 7</a>).</p>
+    <div class="eq">C = (P + k) mod 26 &nbsp;&nbsp;&nbsp; P = (C − k) mod 26</div>
+    <dl class="vars">
+      <dt>P</dt><dd>the plaintext letter as a number: A = 0, B = 1, … Z = 25</dd>
+      <dt>C</dt><dd>the ciphertext letter as a number, on the same scale</dd>
+      <dt>k</dt><dd>the key: how many places to shift, from 1 to 25</dd>
+      <dt>mod 26</dt><dd>"keep only the remainder after dividing by 26", which makes counting wrap round the 26-letter clock</dd>
+    </dl>
+    <p><b>Worked example.</b> Encrypt Y with k = 3: P = 24, so 24 + 3 = 27, and 27 mod 26 = 1, which is B. To decrypt B: 1 − 3 = −2, and on the clock −2 lands on 24, which is Y again.</p>
+    <p><b>The number worth remembering.</b> Caesar has 25 useful keys. A general substitution alphabet has 26 × 25 × … × 1 = 26! keys, about 4 × 10<sup>26</sup>, roughly an 88-bit key space. Yet you broke one with a pencil. A huge key space is necessary, never sufficient (<a href="ch04.html">Chapter 4</a>): if the ciphertext leaks patterns, the attacker skips the counting.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="station-scenarios">Station 5: real-world security scenarios</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p><b>Hypothetical scenarios.</b> For each one, name the property at stake (<a href="ch10.html">Chapter 10</a>), the tool that supplies it, and what cryptography <em>cannot</em> do. The six people are invented; the systems they mention are real and described in general terms.</p>
+    <ol>
+      <li><b>Chennai.</b> Kamala, 71, pays her vegetable seller ₹120 by UPI and types her UPI PIN.</li>
+      <li><b>Lagos.</b> Tunde downloads software from a mirror site; the official site lists the file's SHA-256 value.</li>
+      <li><b>Toronto.</b> Daniel, a nurse, sends handover notes on an end-to-end encrypted app.</li>
+      <li><b>São Paulo.</b> A customer shows Ana a Pix "payment complete" screen and starts to leave.</li>
+      <li><b>Tallinn.</b> Kristjan signs a rental contract online with his national ID card.</li>
+      <li><b>Osaka.</b> Yuki's encrypted, passcode-locked phone is stolen on a train.</li>
+    </ol>
+    <details class="reveal"><summary>Compare with our answers</summary>
+      <table>
+        <thead><tr><th>#</th><th>Property and tool</th><th>What cryptography cannot do</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Authentication and confidentiality: PIN, bound phone, protected messages (<a href="ch11.html">Ch 11</a>)</td><td>Stop her approving a request she misread</td></tr>
+          <tr><td>2</td><td>Integrity: hash the download and compare (<a href="ch08.html">Ch 8</a>)</td><td>Help if the official page itself was tampered with</td></tr>
+          <tr><td>3</td><td>Confidentiality and integrity: only the sender's and receiver's devices hold the keys</td><td>Protect an unlocked, unattended phone</td></tr>
+          <tr><td>4</td><td>Integrity and authentication of the real transfer between banks</td><td>Make a screen trustworthy; Ana must check her own bank app</td></tr>
+          <tr><td>5</td><td>Authenticity, integrity, non-repudiation: a digital signature (<a href="ch09.html">Ch 9</a>)</td><td>Make the contract fair</td></tr>
+          <tr><td>6</td><td>Confidentiality of data at rest</td><td>Return the phone; her photos depend on backups</td></tr>
+        </tbody>
+      </table>
+    </details>
+  </div>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p>In December 1839, a young Philadelphia writer named Edgar Allan Poe challenged readers of <i>Alexander's Weekly Messenger</i> to send him substitution ciphers, boasting he could solve almost any. He wrote "A Few Words on Secret Writing" for <i>Graham's Magazine</i> in 1841, and in 1843 "The Gold-Bug" reportedly won a $100 prize from the <i>Dollar Newspaper</i>.</p>
+    <p>In the story, William Legrand counts the symbols in a pirate's message. The most frequent, the figure 8, he takes as e; a repeated three-symbol group ending in 8 must be "the". That is Station 2, step for step. Poe's boast held for the simple substitution ciphers his readers sent, but not for every hand cipher. A correctly used one-time pad (<a href="ch02.html">Chapter 2</a>) cannot be broken, however much effort is spent. Two cryptograms printed in <i>Graham's Magazine</i> in December 1841 under the name W. B. Tyler, whose authorship is debated, took until 1992 and 2000 to solve: Terence Whalen cracked the first, Gil Broza the second.</p>
+  </div>
+
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Scenario cards.</b> Printable security scenarios from many countries, for classrooms and family game nights, with answer sheets.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="lab-ethics">Security perspective: rules of the lab</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p>Every station had two sides. The attacker asks "what leaks?" The defender asks "what would remove that leak?" Random keys from a huge space and patternless output answer the second question.</p>
+    <p>Break your own puzzles, a friend's, or ones built to be broken, like this book's or a <dfn>capture the flag</dfn> (CTF) contest, where players legally attack practice systems to retrieve hidden "flags". Never test a real website, app or account without written permission; in many countries that is a crime, whatever your intentions. If you stumble on a real weakness, use <dfn>responsible disclosure</dfn>: report it privately and give the owner time to fix it before telling anyone. Some companies run a <dfn>bug bounty</dfn>, paying finders for valid reports, and many sites publish a security.txt file saying where to send reports.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented case</span>
+    <p><b>The 340 cipher, solved after 51 years.</b> In November 1969 the <i>San Francisco Chronicle</i> received a 340-symbol cipher from the self-named Zodiac killer. In December 2020 three people cracked it: David Oranchak, Sam Blake and Jarl Van Eycke, who wrote the AZdecrypt software. It combined homophonic substitution (several symbols per letter) with an unusual transposition (a reshuffled reading order). Blake enumerated billions of candidate transposition schemes. Oranchak processed each variant in AZdecrypt, and the three of them noticed readable fragments in the output. Van Eycke also determined that the LIFE IS portion had to be ignored during the transposition step. The FBI confirmed the solution.</p>
+    <p class="case-src">Source: D. Oranchak, S. Blake and J. Van Eycke, "The Solution of the Zodiac Killer's 340-Character Cipher", arXiv:2403.17350 (2024); FBI San Francisco public statement, December 2020.</p>
+  </div>
+
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><b>The coupon that wrote itself.</b> An online shop in Kuala Lumpur gives each subscriber a "secret" discount code: their first name, Caesar-shifted by 7. Siti receives <code>ZPAP</code>, spots her own name moved seven letters along, and realises she can make codes for any name. The shop relied on a hidden method and a 25-key space, both mistakes <a href="ch04.html">Chapter 4</a> warned against.</p>
+  </div>
+
+  <p><b>Misconception: "If I can't read it, it must be encrypted."</b> Unreadable can mean encoded (no protection), hashed (no way back) or encrypted (readable by key holders). The test is never how it looks, but whether a secret key is involved.</p>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-lab">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer · 1</span>
+    <p><b>Twice as strong?</b> A classmate encrypts a message with a Caesar shift of 5, then encrypts the result with a shift of 9. "Double encryption," he says. "Twice as hard to break." Is he right?</p>
+    <p><i>Hint:</i> use the formula from step 5 twice and simplify.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>No. Shifting by 5 then 9 lands every letter where a single shift of 14 would: ((P + 5) + 9) mod 26 = (P + 14) mod 26. The attacker still faces 25 keys and need not even know two steps happened.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer · 2</span>
+    <p><b>The helpful website.</b> You click "Forgot password?" on a hobby forum, and an email arrives: "Your password is <i>Monsoon2019</i>." What has the forum told you about its password storage, and what should you do?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>If it can send your password back, it stores passwords in plain text or encrypted, not salted and hashed as <a href="ch08.html">Chapter 8</a> recommends; a hash cannot be turned back, which is why good sites offer only a reset link. This has happened at scale (documented): Adobe's 2013 breach exposed passwords encrypted rather than hashed, stored beside plain-text hints, and analysts deduced many without ever finding the key. Your move: change that password wherever you reused it.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="lab-bench">Practical corner: the lab bench</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="paper-swap" class="toc">Paper activity: swap cryptograms</h3>
+    <ol>
+      <li>Write a sentence of 15 to 25 words.</li>
+      <li>Write A to Z, and under it the 26 letters shuffled. Encrypt your sentence, keeping spaces.</li>
+      <li>Give your friend the ciphertext and one crib, then swap and start a timer.</li>
+      <li>Compare notes. Which clue cracked it first: a pattern word, a one-letter word, a double letter or letter counts?</li>
+    </ol>
+
+    <h3 id="digital-bench" class="toc">Digital bench</h3>
+    <p>Paste a Caesar ciphertext into the wheel, set the shift to 0 and press "Try all 25 keys". Key 0 is the ciphertext itself; the real keys are 1 to 25.</p>
+    <div data-widget="caesar" data-text="ZNK YKIUTJ RUIQ UVKTY COZN ZNK LOXYZ RKZZKXY UL LOBK GTYCKXY"></div>
+    <div data-widget="sorter" data-title="Station 3 drill: encryption, hashing or encoding?" data-cats='["Encryption","Hashing","Encoding"]' data-items='[["A website checks your password without being able to read it","Hashing","It stores a salted hash and compares hashes."],["Your sister alone can play the voice note you sent","Encryption","Only her phone holds the key to turn it back."],["An attachment rewritten as plain letters and digits for email","Encoding","Base64 re-expresses the bytes using 64 printable symbols; anyone can reverse it."],["A 64-character value printed beside a software download","Hashing","You hash your copy and compare."],["A laptop disk that is unreadable until you log in","Encryption","The key is unlocked by your login."],["Morse code tapped out by a ship radio operator","Encoding","Public rules, no secret."],["A cloud service spots that your upload is identical to an existing file","Hashing","Same input, same fingerprint."]]'></div>
+    <div data-widget="sorter" data-title="Station 4 drill: which key does the job?" data-cats='["Bob&apos;s public key","Bob&apos;s private key","Alice&apos;s private key","Alice&apos;s public key"]' data-items='[["Alice locks a secret message for Bob","Bob&apos;s public key","Anyone may lock a box for Bob."],["Bob opens the message Alice sent","Bob&apos;s private key","Only the owner opens."],["Alice signs her scholarship application","Alice&apos;s private key","Only the owner signs."],["The university checks that Alice really signed","Alice&apos;s public key","Anyone may check a signature."],["Eve also wants to send Bob a secret","Bob&apos;s public key","Public means Eve can use it too, for locking only."],["Must never leave Bob&apos;s device or appear in an email","Bob&apos;s private key","That is what private means."]]'></div>
+
+    <h3 id="station-final" class="toc">Station 6: the final challenge, three locks</h3>
+    <p><b>Lock 1.</b> Decrypt this Caesar message (the wheel above already holds it):</p>
+<pre><code>ZNK YKIUTJ RUIQ UVKTY COZN ZNK LOXYZ RKZZKXY UL LOBK GTYCKXY</code></pre>
+    <p><b>Lock 2.</b> Answer the five clues in order and keep each first letter.</p>
+    <ol>
+      <li>Cryptography's traditional name for the trusted third party in its cast of characters.</li>
+      <li>Replacing a key on a regular schedule is called key ______.</li>
+      <li>India's instant payment system, launched in 2016.</li>
+      <li>Two users share a password but get different stored hashes. What random value explains it?</li>
+      <li>Today's three-letter protocol, successor to SSL, that HTTPS wraps around web traffic.</li>
+    </ol>
+    <p><b>Lock 3.</b> Shift your five-letter word forward by the number of the chapter where you first met the trusted third party. Every letter wraps round (step 5). The result opens the final box; check it in the answers section.</p>
+
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">from string import ascii_uppercase as A
+
+# Rough share of each letter in English text, A to Z (in percent)
+EN = [8.2, 1.5, 2.8, 4.3, 12.7, 2.2, 2.0, 6.1, 7.0, 0.15, 0.77, 4.0, 2.4,
+      6.7, 7.5, 1.9, 0.095, 6.0, 6.3, 9.1, 2.8, 0.98, 2.4, 0.15, 2.0, 0.074]
+
+def shift(text, k):
+    return "".join(A[(A.index(c) + k) % 26] if c in A else c for c in text)
+
+def englishness(text):
+    # Higher score: the letters look more like ordinary English
+    return sum(EN[A.index(c)] for c in text if c in A)
+
+secret = input("Caesar ciphertext: ").upper() or "WKH NHB LV LQ WKH EOXH ERRN"
+tries = [(englishness(shift(secret, -k)), k) for k in range(1, 26)]
+for score, k in sorted(tries, reverse=True)[:3]:
+    print(f"key {k:2}: {shift(secret, -k)}  (score {score:.0f})")
+</code></pre>
+    <p>It tries every key, then ranks results by how English the letters look. Press Enter to crack Meera's note.</p>
+    </details>
+
+    <h3 id="lab-passport" class="toc">Your lab passport</h3>
+    <ul class="checklist" data-key="v1-ch15-a">
+      <li><label><input type="checkbox"> <span>Station 1: Caesar cracked by a guess</span></label></li>
+      <li><label><input type="checkbox"> <span>Station 2: cryptogram solved with a pattern word</span></label></li>
+      <li><label><input type="checkbox"> <span>Station 3: drill sorted without mistakes</span></label></li>
+      <li><label><input type="checkbox"> <span>Station 4: right key for all six jobs</span></label></li>
+      <li><label><input type="checkbox"> <span>Station 5: scenarios answered before peeking</span></label></li>
+      <li><label><input type="checkbox"> <span>Station 6: all three locks open</span></label></li>
+    </ul>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The lab kit.</b> A printable cipher wheel, pattern-word cards and graded extra cryptograms, from warm-ups to a full puzzle trail.</p></div></div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-lab">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>Codebreaking is a loop, not a flash of genius: observe, guess, test on the whole message, explain.</li>
+      <li>Caesar falls to brute force (25 keys) or, faster, to one good guess such as THE.</li>
+      <li>Substitution has about 4 × 10<sup>26</sup> keys, yet patterns break it by hand. Key space is necessary, not sufficient.</li>
+      <li>Public rules mean encoding; a key that reverses it means encryption; a fixed-length fingerprint with no way back means hashing.</li>
+      <li>Private keys open and sign; public keys lock and check. Secrecy uses the receiver's pair, signatures the sender's.</li>
+      <li>Practise only on puzzles built to be broken, and report real weaknesses privately.</li>
+    </ul>
+    <h3 id="quick-revision-ch15">Quick revision</h3>
+    <ul>
+      <li>Best guess for a repeated three-letter word? → THE.</li>
+      <li>What does a pattern word preserve? → The positions of repeated letters.</li>
+      <li>Is Base64 encryption? → No; it is encoding, with no key.</li>
+      <li>Which key locks a secret for Bob? → Bob's public key.</li>
+      <li>Which key signs as Alice? → Alice's private key.</li>
+      <li>Found a real flaw? → Responsible disclosure, never a "test" attack.</li>
+    </ul>
+    <h3 id="terms-ch15">Terminology</h3>
+    <dl class="terms">
+      <dt>Cryptogram</dt><dd>A short message hidden by letter substitution and offered as a puzzle.</dd>
+      <dt>Pattern word</dt><dd>A word recognisable by where its letters repeat, even when every letter is disguised.</dd>
+      <dt>Capture the flag (CTF)</dt><dd>A contest in which players legally attack practice systems or puzzles to recover hidden "flags".</dd>
+      <dt>Responsible disclosure</dt><dd>Reporting a security weakness privately to its owner and allowing time for a fix before going public.</dd>
+      <dt>Bug bounty</dt><dd>A programme in which an organisation pays people for valid reports of weaknesses in its systems.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-lab">Knowledge check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>How many useful keys does a Caesar cipher have?</p><div class="opts">
+      <button class="opt" data-opt="a">26</button>
+      <button class="opt" data-opt="b">25</button>
+      <button class="opt" data-opt="c">52</button>
+      <button class="opt" data-opt="d">26!</button></div>
+      <p class="explain">Shifts 1 to 25; a shift of 0 or 26 changes nothing.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>An output is always the same length, whatever the input, and nobody can turn it back. What is it?</p><div class="opts">
+      <button class="opt" data-opt="a">Base64 encoding</button>
+      <button class="opt" data-opt="b">A Caesar ciphertext</button>
+      <button class="opt" data-opt="c">An encrypted chat message</button>
+      <button class="opt" data-opt="d">A hash value</button></div>
+      <p class="explain">Fixed length and no way back mark a hash (Figure 15.4).</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>Bob wants to send Alice a secret. Which key does he lock it with?</p><div class="opts">
+      <button class="opt" data-opt="a">Alice's public key</button>
+      <button class="opt" data-opt="b">Alice's private key</button>
+      <button class="opt" data-opt="c">Bob's private key</button>
+      <button class="opt" data-opt="d">Bob's public key</button></div>
+      <p class="explain">Secrecy uses the receiver's pair; only Alice can open.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier intermediate">Intermediate</span>Why can a beginner crack a substitution cipher despite its enormous key space?</p><div class="opts">
+      <button class="opt" data-opt="a">Most people choose the key ABCDEFG</button>
+      <button class="opt" data-opt="b">Computers have tried every key already</button>
+      <button class="opt" data-opt="c">Letter frequencies and repeat patterns survive encryption</button>
+      <button class="opt" data-opt="d">The key is always printed under the message</button></div>
+      <p class="explain">Leaked patterns lead to the answer without searching keys.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>A site emails you your forgotten password. What does that reveal?</p><div class="opts">
+      <button class="opt" data-opt="a">Passwords are stored so they can be recovered, not hashed</button>
+      <button class="opt" data-opt="b">The site uses a salted hash with a strong algorithm</button>
+      <button class="opt" data-opt="c">Your password was strong enough to resist guessing</button>
+      <button class="opt" data-opt="d">The email itself is protected by a digital signature</button></div>
+      <p class="explain">A hash cannot be reversed, so the password is stored in plain text or encrypted.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>While learning, you notice your city's bus-ticket app seems to accept edited tickets. What is the best next step?</p><div class="opts">
+      <button class="opt" data-opt="a">Make a few free tickets to prove it works</button>
+      <button class="opt" data-opt="b">Post the trick on social media as a warning</button>
+      <button class="opt" data-opt="c">Ignore it, because it is not your system</button>
+      <button class="opt" data-opt="d">Report it privately through the operator's official channel</button></div>
+      <p class="explain">Responsible disclosure gets it fixed without harm or law-breaking.</p></div>
+  </div>
+
+  <h3 id="logic-ch15">Logical thinking questions</h3>
+  <ol>
+    <li>Why does a <em>longer</em> message encrypted with the same substitution alphabet become easier, not harder, to crack?</li>
+    <li>One scrambled output is a hash, the other encrypted. Without knowing any algorithm, what experiment tells them apart?</li>
+    <li>Use Kerckhoffs's principle to explain why the coupon shop's secret method was never enough.</li>
+  </ol>
+
+  <div class="puzzles"><h3 id="puzzles-ch15">Chapter-end puzzles and challenges</h3>
+    <ol>
+      <li><span class="diff easy">Easy</span> <b>The one-letter clue.</b> Decrypt this Caesar message: <code>N FRPERG VF BAYL NF FNSR NF VGF XRL</code>. Which word gave the key away?</li>
+      <li><span class="diff easy">Easy</span> <b>Three outputs.</b> Encoding, encryption or hashing? (a) <code>TUVFVCBBVCBOT09O</code>, which a free website turns back into text; (b) a value that is 64 characters for any input; (c) a chat message that is a different jumble each time, readable only on your friend's phone.</li>
+      <li><span class="diff medium">Medium</span> <b>The keyboard cryptogram.</b> The message contains the words KEYS and SECRET. Decrypt it, then write out as much of the cipher alphabet (A to Z) as you can, and fill the gaps. Where have you seen that alphabet before?<br><code>UGGR ATNL QKT KQFRGD QFR SGFU WXZ UGGR IQWOZL ATTH ZITD LTEKTZ</code></li>
+      <li><span class="diff medium">Medium</span> <b>Whose key?</b> (a) A Nairobi hospital sends results only the patient can read. (b) The patient checks they came from the hospital. (c) Which key would an impostor need, and why can't they get it?</li>
+      <li><span class="diff challenging">Challenging</span> <b>The strip around the rod.</b> A message was written along a rod in rows; each turn of the unwound strip holds 4 letters: <code>MHLN EELI EOAG TLTH ADMT TWIX TEDX</code>. Recover it. Why does a letter count show this is transposition, not substitution?</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch15">Hints and solutions</a>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. Explain the difference between encoding, encryption and hashing to a non-technical colleague.</dt>
+      <dd><details><summary>How we would answer</summary><p>Encoding is a public translation, like Morse code, and protects nothing. Encryption locks data so only a key holder can unlock it. Hashing makes a fixed-size fingerprint that cannot be turned back, for file checks and password storage.</p></details></dd>
+      <dt>2. A team proposes its own secret cipher for customer data "because nobody knows how it works". How do you respond?</dt>
+      <dd><details><summary>How we would answer</summary><p>By Kerckhoffs's principle, assume the attacker knows the method; only the key should be secret. Home-made ciphers usually leak patterns, as this lab's did. Use well-studied, standardised algorithms and spend the effort protecting keys.</p></details></dd>
+      <dt>3. You find a weakness in a real app while learning. What do you do?</dt>
+      <dd><details><summary>How we would answer</summary><p>Stop testing, note what you saw, and report it privately through the owner's security contact or bug bounty. Don't use or publicise it until fixed. That protects users, the owner and you, since unauthorised testing can be illegal.</p></details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Cryptogram</span></div><div class="back"><span>A short substitution-encrypted message offered as a puzzle.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Pattern word</span></div><div class="back"><span>A word spotted by its repeats: SECRET = A B C D B E.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Caesar formula</span></div><div class="back"><span>C = (P + k) mod 26, with 25 useful keys.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Encoding vs hashing</span></div><div class="back"><span>Encoding: public, reversible. Hashing: fixed length, no way back.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Capture the flag</span></div><div class="back"><span>A legal contest of breaking practice challenges.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Responsible disclosure</span></div><div class="back"><span>Report a weakness privately; publish only after a fix.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-ch15">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>Capture the flag contests have run at DEF CON from the mid-1990s, and Carnegie Mellon's picoCTF, launched in 2013, invites school students to break challenges built for them.</p>
+  </div>
+  <ul class="sources">
+    <li>E. A. Poe, "The Gold-Bug", <i>Dollar Newspaper</i> (Philadelphia), 1843; and "A Few Words on Secret Writing", <i>Graham's Magazine</i>, July 1841.</li>
+    <li>D. Oranchak, S. Blake and J. Van Eycke, "The Solution of the Zodiac Killer's 340-Character Cipher", arXiv:2403.17350, 2024.</li>
+    <li>Suetonius, <i>The Twelve Caesars</i>, "Julius Caesar", section 56.</li>
+    <li>A. Kerckhoffs, "La cryptographie militaire", <i>Journal des sciences militaires</i>, 1883.</li>
+    <li>D. Kahn, <i>The Codebreakers</i>, revised edition, Scribner, 1996.</li>
+    <li>S. Singh, <i>The Code Book</i>, Fourth Estate / Doubleday, 1999.</li>
+    <li>E. Foudil and Y. Shafranovich, RFC 9116, "A File Format to Aid in Security Vulnerability Disclosure", IETF, 2022.</li>
+    <li>K. Leutwyler, "A Cipher from Poe Solved at Last", <i>Scientific American</i>, 3 November 2000 (the W. B. Tyler cryptograms, <i>Graham's Magazine</i>, December 1841).</li>
+    <li>ISO/IEC 29147:2018, <i>Information technology — Security techniques — Vulnerability disclosure</i>.</li>
+    <li>OWASP, <i>Password Storage Cheat Sheet</i>.</li>
+    <li>P. Ducklin, "Anatomy of a password disaster: Adobe's giant-sized cryptographic blunder", Sophos Naked Security, November 2013.</li>
+    <li>picoCTF, Carnegie Mellon University.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch14.html"><small>Previous</small>Chapter 14 · Cryptography Under the Microscope: Myths, Mistakes and Misconceptions</a><a class="next" href="glossary.html"><small>Next</small>Glossary</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

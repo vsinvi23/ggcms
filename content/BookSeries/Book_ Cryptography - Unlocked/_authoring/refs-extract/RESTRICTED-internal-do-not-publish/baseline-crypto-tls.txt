@@ -1,0 +1,348 @@
+--- page 1 ---
+Cryptography TLS Guidelines
+SSL of all versions must not be used
+Do not use TLS v1.0 and TLS v1.1
+Transport Layer Security (TLS) version v1.2 must be supported
+Cipher suites with known vulnerabilities must not be used
+Use secure_renegotiation or disable renegotiation
+Disable TLS Compression
+CipherSuites order shall be defined by the server
+Use Authenticated Encryption cipher suites
+Use cipher suites with strong key exchange
+Use Perfect Forward Secrecy
+Make TLS Configuration Medium-Term Compliant
+References
+TLS/SSL Checker
+SSL of all versions must not be used 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_NO_SSL
+ID SEC_CRYPT_TLS_NO_SSL Criticity: HIGH
+Title SSL of all versions must not be used
+Requirement SSL of all versions must not be used. SSL support must be disabled.
+Motivation SSL is insecure due to security flaws and vulnerabilities. SSL v1 was never publicly released. SSL v2 contained a number of 
+security flaws and was prohibited to use (). SSL v3 is vulnerable to various attacks, such as POODLE (Padding Oracle RFC 6176
+on Downgraded Legacy Encryption), and was deprecated by .RFC 7568
+Implementation For products that use GWAF, SSLv2 and SSLv3 are disabled by default.
+About other products, check the default implementation and remove SSL support.
+Test procedure The   tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It supports https://testssl.sh/
+HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated   is available to avoid openssl compilation and ease testing of intranet or internel docker image of testssl.sh
+servers.
+Reference RFC 6176, "Prohibiting Security Sockets Layer (SSL) Version 2.0".
+RFC 7568, "Deprecating Secure Sockets Layer Version 3.0".
+SSL/TLS Deployment Best Practices from   Qualys SSL Labs
+Do not use TLS v1.0 and TLS v1.1 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPTO_TLS_OLD_VER
+ID SEC_CRYPTO_TLS_OLD_VER Criticity: HIGH
+Title Do not use Transport Layer Security (TLS) version v1.0 and v1.1
+Recommendation Use TLS v1.2 or higher versions
+--- page 2 ---
+Motivation TLS v1.0 and v1.1 suffer from several attacks. Therefore, they are not secure and must not be enabled. Major attacks that TLS 
+v1.0 and v1.1 are vulnerable to include:
+1) BEAST attack. Beast attack exploits the vulnerability in the implementation of the Cipher Block Chaining (CBC) mode in TLS 
+1.0 which allows to perform chosen plaintext attack.
+The implementation uses predictable IVs in CBC mode.
+https://tools.ietf.org/html/rfc7457#section-2.3
+2) POODLE (Padding Oracle On Downgraded Legacy Encryption) attack, a man-in-the-middle attack that could downgrade the 
+connection to a protocol, such as SSL 3.0, which is vulnerable to the attack.
+https://tools.ietf.org/html/rfc7457#section-2.4
+PCI DSS 3.2 prohibits the use of TLS 1.0 after June 30, 2018 (suffers from CBC chaining attacks and Padding Oracle attacks).
+3) Lucky Thirteen - a timing side channel attack
+http://www.ieee-security.org/TC/SP2013/papers/4977a526.pdf
+https://en.wikipedia.org/wiki/Lucky_Thirteen_attack
+Standard organizations have recommended to move to TLS v1.2 or higher. The following is NIST’s recommendation (https://csrc.
+, section 3.1):nist.gov/CSRC/media/Publications/sp/800-52/rev-2/draft/documents/sp800-52r2-draft2.pdf
+“Servers that support government-only applications shall be configured to use TLS 1.2, and should be configured to use TLS 
+1.3. These servers should not be configured to use TLS 1.1, and shall not use TLS 1.0, SSL 3.0, or SSL 2.0.”
+“Servers that support citizen or business-facing applications (i.e., the client may not be part of a government IT system) shall be 
+configured to negotiate TLS 1.2, should be configured to negotiate TLS 1.3. The use of TLS versions 1.1 and 1.0 is generally 
+discouraged, but these versions may be configured when necessary to enable interaction with citizens and businesses.”
+BSI recommendation (https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-
+):02102-2.pdf?__blob=publicationFile&v=7
+In general, TLS 1.2 should be used.
+•TLS 1.1 is (see Section 3.3.2).no longer recommended 
+•TLS 1.0 is not recommended.
+Implementation Check the documentation of the product you are using and disable TLS v1.0 and v1.1
+Gemalto Tomcat Docker Image by default disables TLS v1.0 and v1.1, and enables only v1.2 and v1.3.
+gemalto/alpine.java.tomcat
+Test procedure The   tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It can be https://testssl.sh/
+used to check for vulnerabilities and protocols.
+An automatically updated   is available to avoid openssl compilation and ease testing of intranet or docker image of testssl.sh
+internal servers.
+Reference https://tools.ietf.org/id/draft-moriarty-tls-oldversions-diediedie-00.html
+https://www.pcisecuritystandards.org/documents/Migrating-from-SSL-Early-TLS-Info-Supp-v1_1.pdf
+https://csrc.nist.gov/CSRC/media/Publications/sp/800-52/rev-2/draft/documents/sp800-52r2-draft.pdf
+https://www.bsi.bund.de/SharedDocs/Downloads/EN/BSI/Publications/TechGuidelines/TG02102/BSI-TR-02102-2.pdf?
+__blob=publicationFile&v=7-
+Transport Layer Security (TLS) version v1.2 must be supported 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_VER
+ID SEC_CRYPT_TLS_VER Criticity: HIGH
+Title Transport Layer Security (TLS) version v1.2 must be supported
+Requirement Products must support TLS v1.2. TLS v1.1 may be supported for legacy products.
+ Signaling Cipher Suite ValueSupport the extension 'TLS_FALLBACK_SCSV'
+--- page 3 ---
+Motivation PCI DSS 3.2 prohibits the use of TLS 1.0 after June 30, 2018 (suffers from CBC chaining attacks and Padding Oracle attacks).
+TLS v1.2 supports updated cryptographic algorithm (compared to TLS v1.1):
+MD5 / SHA-1 replaced by SHA-256
+GCM mode added to CBC
+ supportTLS_RSA_WITH_AES_128_CBC_SHA
+TLS Fallback Signaling Cipher Suite Value prevents SSL/TLS protocol downgrades a man-in-the-middle can enforce when both 
+sides actually support higher protocol versions.
+Implementation When configuring TLS protocol support in the network layer, a blacklist of not-to-support protocol versions should be configured 
+rather than a whitelist of to-support protocol versions.
+Example: TLS:!TLS1.0:!SSL, but not TLS1.2:TLS1.1
+In this way, when the TLS library in use supports a new TLS implementation, e.g. a new version, your software will support it 
+immediately. 
+Test procedure The  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It supports https://testssl.sh/
+HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or internel docker image of testssl.sh
+servers.
+Reference https://www.owasp.org/index.php/Transport_Layer_Protection_Cheat_Sheet
+SSL/TLS Deployment Best Practices from   Qualys SSL Labs
+ Cipher suites with known vulnerabilities must not be used
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_SUITE
+ID SEC_CRYPT_TLS_SUITE Criticity: HIGH
+Title Cipher suites with known vulnerabilities must not be used
+Requirement The following cipher suites must not be used:
+Null encryption eNULL, NULL
+Null authentication aNULL. (aNULL includes anonymous cipher suites ADH (Anonymous Diffie-Hellman) and AECDH 
+(Anonymous Elliptic Curve Diffie Hellman).
+export level ciphers EXP
+key sizes of symmetric keys smaller than 128bits
+MD5 as hashing algorithm
+IDEA cipher suites
+RC4
+Non-Ephemeral (EC)DH Cipher suites
+DHE cipher suites with DHE key length less than 1024 (see note in the implementation)
+For signature, do not use DSA/DSS because signature operation can be weak if a bad entropy source is used.
+Note, the above list is identified at this time (September 2017). The list will change when new vulnerabilities of cipher suites are 
+identified.
+Motivation Cipher suite determines the encryption process used during TLS communication. The Cipher suites with short keys or known 
+design flaws / vulnerabilities increase security risks because they do not sufficiently protect the transferred data.
+--- page 4 ---
+Implementation Some of the major TLS implementations do not support a strong DH key for DHE cipher suites  (as defined in SEC_CRYPT_MIN_K
+EY_ST )
+For these implementation the minimum allowed DHE  key length (discrete logarithm group) must be at least 1024 or all DHE 
+ciphers must be disabled
+Java 6 is too weak and must not be used. Java 7 prefers ECDHE over DHE (weak key length < 1024).  Java 8 defaults DHE key 
+length to 1024 , which can be increased to 2048 by a param -Djdk.tls.ephemeralDHKeySize=2048.
+OpenSSL:  in up-to-date versions; strong 2048 DHE key is used by default
+Windows (.NET) uses DHE 1024 key size after 2015 https://support.microsoft.com/en-us/help/3061518/ms15-055-vulnerability-in-
+schannel-could-allow-information-disclosure-may-12,-2015
+Note that DHE params are determined after the TLS handshaking by the server-side only. Setting DHE key length that is not 
+supported by clients will fail to complete the handshake for the connection.
+When configuring TLS cipher suites in a server, If the implementation supports it, the server should blacklist insecure ciphers
+/protocols instead of whitelisting cipher suites. In this way, when the server's TLS library supports stronger cipher suites, the server 
+software will support the cipher suites immediately.
+Test procedure The   tool (based on OpenSSL) should be used to  of the remote server. It supports https://testssl.sh/ test the TLS/SSL configuration
+HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated   is available to avoid openssl compilation and ease testing of intranet or internel docker image of testssl.sh
+servers.
+Reference https://www.owasp.org/index.php/Transport_Layer_Protection_Cheat_Sheet#Rule_-_Only_Support_Strong_Cryptographic_Ciphers
+SSL/TLS Deployment Best Practices from   Qualys SSL Labs
+Use secure_renegotiation or disable renegotiation 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_SEC_RENEGO
+ID SEC_CRYPT_TLS_SEC_RENEGO Criticity: HIGH
+Title Use secure renegotiation
+Requirement Once a secure session has been established, a renegotiation may be possible (renegotiation refers to an attempt to repeat the 
+negotiation on an existing connection).
+There are four types of renegotiation:
+Client secure renegotiation
+Client insecure renegotiation
+Server secure renegotiation
+Server insecure renegotiation
+Either disable the renegotiation or in case renegotiation is required, only use secure renegotiation.
+Motivation Insecure Renegotiation must be disabled, due to MiTM attacks. (CVE-2009-3555)
+Client-initiated Renegotiation must be disabled, due to Denial of Service vulnerability.
+Implementation Java above 6.22 handle renegotiation properly. For lower version please upgrade JRE (if not possible, due to legacy code, please 
+apply Oracle/JVM fixes with cautions).
+Test procedure The  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It supports https://testssl.sh/
+HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap. An automaticly updated  is docker image of testssl.sh
+available to avoid openssl compilation and ease testing of intranet or internel servers.
+Use testssl.sh with --renegotiation option. here a good outcome
+Testing for Renegotiation vulnerabilities
+Secure Renegotiation (CVE-2009-3555): not vulnerable (OK)
+Secure Client-Initiated Renegotiation: , timed outlikely not vulnerable (OK)
+Reference https://tools.ietf.org/html/rfc5746
+http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2009-3555
+https://docs.oracle.com/javase/8/docs/technotes/guides/security/jsse/JSSERefGuide.html#tlsRenegotiation
+--- page 5 ---
+Disable TLS Compression 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_COMP
+ID SEC_CRYPT_TLS_COMP Criticity: HIGH
+Title Disable compression
+Requirement Disable compression in  and SPDYSSL/TLS
+Motivation Compression Ratio Info-leak Made Easy (CRIME) is an exploit against the data compression scheme used by the TLS and SPDY 
+protocols. The exploit allows an adversary to recover some data (Ex: http headers) from HTTPS communication. The most 
+common attacks are used against  cookie can be subsequently used for session hijacking user authentication cookies. A stolen
+attacks.
+Implementation Most TLS implementation now disable compression by default. Note that HTTP/2 the successor of SPDY uses different 
+compression algorithm and is considered safe.
+Test procedure The https://testssl.sh/ tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It supports 
+HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated docker image of testssl.sh is available to avoid openssl compilation and ease testing of intranet or internel 
+servers.
+Reference https://blog.qualys.com/ssllabs/2012/09/14/crime-information-leakage-attack-against-ssltls
+https://nvd.nist.gov/vuln/detail/CVE-2012-4929
+ CipherSuites order shall be defined by the server
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_ORDER
+ID SEC_CRYPT_TLS_ORDER Criticity: HIGH
+Title CipherSuites order shall be defined by the server
+Requirement The TLS server shall define the CipherSuites order
+Motivation This is to avoid attacks like POODLE where client can downgrade the encryption.
+Implementation Typically, a TLS server can specify the CipherSuites order using a flag. This ensures that the server's cipher preferences are 
+The method or the flag for doing so is not standardized,  followed instead of the client's. that is, it depends on the application server.
+For examples:
+Server Flag or Method for the server to define the CipherSuites order
+Apache SSLHonorCipherOrder on
+Nginx ssl_prefer_server_ciphers On
+Tomcat useCipherSuitesOrder="true"
+honorCipherOrder="true"
+Pure Java SSLParameters.setUseCipherSuitesOrder(true)
+Test procedure The  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It supports https://testssl.sh/
+HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or internel docker image of testssl.sh
+servers.
+Reference https://www.owasp.org/index.php/Transport_Layer_Protection_Cheat_Sheet#Server_Protocol_and_Cipher_Configuration
+ Use Authenticated Encryption cipher suites
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_TLS_AE Criticity: MEDIUM
+--- page 6 ---
+Title Use Authenticated Encryption cipher suites
+Recommendation Prefer the use of Authenticated Encryption  or Authenticated Encryption with Associated Data (AEAD) cipher suites, e.g. (AE)
+GCM ( providing encryption + authentication) instead of CBC (only encryption)
+Motivation Cipher suite with authenticated encryption provides higher level of security and they provide simpler interface that reduce 
+implementation issues while using the encryption.
+Using AEAD cipher suites ensures the authenticity as well as confidentiality and integrity of the data. There are several AEAD 
+cipher suites but most commonly used is AES-GCM
+Implementation Support at least cipher suite AES-GCM and have its priority higher over AES-CBC.
+Test procedure The https://testssl.sh/ tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It 
+supports HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or docker image of testssl.sh
+internel servers.
+Reference https://www.owasp.org/index.php/Transport_Layer_Protection_Cheat_Sheet#Rule_-
+_Only_Support_Strong_Cryptographic_Ciphers
+SSL/TLS Deployment Best Practices from   Qualys SSL Labs
+ Use cipher suites with strong key exchange
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_TLS_KEYEX Criticity: MEDIUM
+Title Use cipher suites with strong key exchange
+Recommendation Always use Diffie-Hellman parameters at least the same strength as your RSA/EC key size
+The recommended key length for  s 2048.DHE cipher suites with RSA i
+The recommended key length for   is 224ECDHE
+See general requirement on key length .here
+Motivation 2048 bit is highly recommended as the minimum bar for DHE, because of a risk due to key pre-computation of keys up to 1024 
+bits. (See .)D. Adrian's paper
+Implementation DHE key size is configured on server  only. Setting DHE key length that is not supported by clients will cause error in the size
+later stage of TLS handshake and the connection will be broken.
+Java 8 defaults DHE key length to 1024, which can be increased to 2048 by a param -Djdk.tls.
+ephemeralDHKeySize=2048.
+OpenSSL:  in up-to-date versions; strong 2048 DHE key is used by default
+Windows (.NET) uses DHE 1024 key size after 2015
+Note: The 2048 bit DHE configuration is viable only for newer systems. Many existing systems and platforms will break with this 
+configuration if they do not support it. Unfortunately negotiation of DHE is not part of TLS handshake and setting an unsupported 
+value will result in connection failure.
+Test procedure The  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It https://testssl.sh/
+supports HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or docker image of testssl.sh
+internel servers.
+Reference https://www.owasp.org/index.php/Transport_Layer_Protection_Cheat_Sheet#Rule_-
+_Only_Support_Strong_Cryptographic_Ciphers
+SSL/TLS Deployment Best Practices from   Qualys SSL Labs
+David Adrian, etc. " "Imperfect Forward Secrecy: How Diffie-Hellman Fails in Practice
+ Use Perfect Forward Secrecy
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  SEC_CRYPT_TLS_PFS
+--- page 7 ---
+ID SEC_CRYPT_TLS_PFS Criticity: MEDIUM
+Title Use perfect forward secrecy
+Recommendation Use . This key exchange(s) uses ephemeral keys and have forward secrecy cipher suites with DHE or ECDHE key exchange
+property.
+Motivation Perfect forward secrecy property ensures security of past communications. For each connection a new DH key pair is generated 
+for key exchange. The public part is signed by the certificate and send to other side. A session key is based on the shared secret 
+exchanged during key exchange . This key is ephemeral which means it exists in memory and is used only for one TLS session. 
+The session key cannot be recreated again because the DH private key used for its creation existed only locally in memory 
+during the handshake and is discarded afterwards.
+The discovery or theft of the certificate's private key by the attacker does not allow him to decrypt past messages because he is 
+not able to recreate the session key. 
+Implementation Using static key for DH breaks the forward secrecy because the previous session keys can be reconstructed if the attacked has 
+recorded the handshake. The session key is still ephemeral (single-use) but the forward secrecy property is lost.
+Test procedure The  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It https://testssl.sh/
+supports HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or docker image of testssl.sh
+internel servers.
+Reference https://scotthelme.co.uk/perfect-forward-secrecy/
+https://security.stackexchange.com/questions/33233/ecdh-and-forward-secrecy
+Make TLS Configuration Medium-Term Compliant 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_TLS_CONFIG Criticity: MEDIUM
+Title Make TLS Configuration Medium-Term Compliant
+Recommendation To ensure compatibility in a , the following configuration should be supportedMedium Term
+TLS version 1.2 should be used.
+Server Name Indication (SNI) should be supported
+At least TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256 cipher suite should be enabled
+Motivation Configuration of TLS changes with time and that can lead to application being unreachable or insecure when in use for medium 
+or long time.
+To make applications inter-operable between solutions in the medium term time frame and to make a best effort for a TLS 
+configuration that is "future proof"
+Implementation
+Test procedure The  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It https://testssl.sh/
+supports HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or docker image of testssl.sh
+internel servers.
+Reference https://security.googleblog.com/2015/09/disabling-sslv3-and-rc4.html
+https://tools.ietf.org/html/draft-gutmann-tls-lts-08
+https://en.wikipedia.org/wiki/Server_Name_Indication
+Cryptographic key lifetime
+We define the cryptographic key lifetime as the following, which is used in several places in this set of requirements.
+Date Cryptographic key lifetime
+n/a Transient
+now-2020 Short term
+--- page 8 ---
+1.  
+a.  
+b.  
+c.  
+a.  
+b.  
+c.  
+2.  
+a.  
+b.  
+c.  
+d.  
+e.  
+f.  
+2021-2030 Medium term
+> 2030 Long term
+Reference: https://www.keylength.com/en/5/
+References
+Cryptography
+Cryptography Basics (A few “Keys” to understand rules and recommendations on cryptographic primitives and protocols), from Gemalto 
+Security Labs, November 2015
+Recommendation for Key Management, Part 1: General, from NIST Special Publication 800-57 Part 1 Revision 4, January 2016 
+Guidelines on Cryptographic Algorithms Usage and Key Management (EPC342-08 v6.0), from the European Payments Council , 
+December 2016
+Project Wycheproof tests crypto libraries against known attacks, from Google
+, SafeCurves: choosing safe curves for elliptic-curve cryptographyby Daniel J. Bernstein, University of Illinois at Chicago, USA, and 
+Technische Universiteit Eindhoven, Netherlands; and Tanja Lange, Technische Universiteit Eindhoven, Netherlands.
+" ", SOG-IS Crypto Working Group, v1.0, May 2016.SOG-IS Crypto Evaluation Scheme Agreed Cryptographic Mechanisms
+SSL/TLS
+SSL/TLS Deployment Best Practices from   ( )Qualys SSL Labsmust-read
+Transport Layer Protection Cheat Sheet from OWASP ( )must-read
+Migrating from SSL and Early TLS from PCI Security Standards Council, April 2015
+Date Change for Migrating from SSL and Early TLS, from Payment Card Industry Security Standards Council (PCI SSC)
+Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, from NIST SP 800-52 v1, April 
+2014
+Security / Server Side TLS, Mozilla wiki
+TLS/SSL Checker
+Tool Recommendation
+testssl.shThe  tool (based on OpenSSL) should be used to test the TLS/SSL configuration of the remote server. It https://testssl.sh/
+supports HTTPS and any protocol supporting STARTTLS like smtp, pop3, ldap.
+An automaticly updated  is available to avoid openssl compilation and ease testing of intranet or internel docker image of testssl.sh
+servers.
+openssl or 
+nmap
+OpenSSL or Nmap are recommended for expert people since the outcome could be complexe to interpret. Here a .guideline
+https://www.ssllabs.
+com/ssltest/
+ Do not use any online TLS/SSL checker (like ). We do not have information on how data https://www.ssllabs.com/ssltest/
+submitted are used and managed. 

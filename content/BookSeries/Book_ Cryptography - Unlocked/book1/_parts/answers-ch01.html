@@ -1,0 +1,24 @@
+<section id="ch01"><h2>Chapter 1 · The Secret Behind Every Secret</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Decode <code>DSZQUP JT FWFSZXIFSF</code>.</b>
+    <p><i>Hint:</i> the note was written with “the letter after”, so read each letter as the one <em>before</em> it: D becomes C, S becomes R.</p>
+    <p><i>Solution:</i> <b>CRYPTO IS EVERYWHERE.</b> Notice how quickly you cracked it once you knew the trick. That is the weakness <a href="ch02.html">Chapter 2</a> explores: a trick this simple has only 25 possible versions, so a patient snooper can try them all.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Who can read the Lagos-to-Toronto message?</b>
+    <p><i>Hint:</i> count every machine that holds the message, not only the two people talking.</p>
+    <p><i>Solution:</i> Without encryption, all six stops could read it: both phones, the home router, both internet providers and the messaging server (plus anyone who has broken into any of them). With end-to-end encryption, only the two phones can read it; the four stops in the middle carry scrambled text. Two caveats earn full marks: anyone who gets into either phone can still read it, and the middle stops can still see <em>that</em> a message passed, roughly when, and between whom, even without its words.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>The gift, the box and two padlocks.</b>
+    <p><i>Hint:</i> the box can make more than one trip, and it can carry two padlocks at once.</p>
+    <p><i>Solution:</i> (1) You lock the box with your padlock and send it. (2) Your friend can’t open it, so they add their own padlock and send it back. (3) You remove your padlock, leaving only theirs, and send it again. (4) Your friend opens their own padlock. On every trip the box was locked, and no key ever travelled. This puzzle captures the question at the heart of <a href="ch05.html">Chapter 5</a>: how can two people who never met protect a secret without first sharing one? Real systems answer it with mathematics rather than padlocks (the padlock idea itself is Shamir’s three-pass protocol), and the padlock version has its own weakness: a dishonest courier could add <em>their</em> padlock in step 2 and pretend to be your friend. Spotting that trick puts you ahead of many first-time designers.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>Locked diary or private language?</b> Against a sibling, both work for a while, but a small lock can be picked or the key found in a drawer, while a private language needs real effort to crack. Against a burglar who steals the diary, the lock is nearly useless because they have unlimited time and tools; only the private language still protects the meaning, at least until someone patiently cracks it (<a href="ch02.html">Chapter 2</a> shows how). The lesson: protection that travels with the information (like encryption) survives theft, while protection around it (like a lock or a wall) only delays.</li>
+  <li><b>If every message were encrypted, which harms remain?</b> Reading by outsiders becomes very hard. But encryption on its own doesn’t prove who wrote a message, so faking remains possible, and depending on how it is done, changes may go unnoticed. Insiders, stolen devices and people tricked into revealing secrets also remain. That is why <a href="ch10.html">Chapter 10</a> insists encryption alone is not enough.</li>
+</ol>
+
+<h3>Think like a cryptographer</h3>
+<p>Both challenges in this chapter (the surprise party and the hotel safe) have their full reasoning revealed in the chapter itself. The shared lesson: always name <em>who</em> you are protecting a secret from, and count everyone you are forced to trust along the way.</p>
+</section>

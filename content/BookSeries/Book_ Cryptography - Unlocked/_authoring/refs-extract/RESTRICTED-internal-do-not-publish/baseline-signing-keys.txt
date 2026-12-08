@@ -1,0 +1,161 @@
+--- page 1 ---
+Signing crypto key Security Guidelines
+Private Key protection in Signing
+Private Keys Protection (Storage)
+Access Control for Signing Key (Cryptographic Module)
+Backup of Signing Key
+One Signing key for many products should be avoided
+Signing Key Rotation
+Private Key protection in Signing
+Private Keys Protection (Storage)  
+Category Software Integrity Guidelines Relates to Baseline requirement: SEC_INTEGRITY_SIG_KEY_PROTECTION
+ID SEC_INTEGRITY_SIG_KEY_PROTECTION Criticity: HIGH
+Title Material or means required to protect the signature key.
+Requirement Key management (creation, revocation, renewal or key compromised) and key lifecycle must follow the key management process - not yet defined.
+Keys must be maintained within a cryptographic module while keys are being actively used. Integrity protection shall be provided for all keying material.
+Artefact's
+Logical 
+security 
+level
+Physical 
+zone
+Signing environment access 
+requirement
+Minimal log's retention 
+period
+(standards may increase 
+these values depending on 
+your context)
+Protection of a 
+signing key 
+(cryptographic 
+module)
+Backup 
+of a 
+signing 
+key
+Certificate validity
+(Refer to:  and NIST
+Cryptography 
+)General Guidelines 
+1 NZ+ Username/password 90 days SSM (i.e. JCEKS) SSM (i.e. 
+JCEKS)
+1-3 years
+2 SZ Username/password
+Manual access: 2FA
+Automatic access (including CI
+/CD) : mutual TLS and signature 
+check automation
+1 year HSM HSM 1-3 years
+3 HSZ Username/password
+Manual access: 2FA / 
+segregation of duties
+Automatic access (including CI
+/CD) : mutual TLS and signature 
+check automation
+1 year HSM HSM 1-3  years
+An artifact classification requires to follow security level ranking as any other project's resource. You can refer to:
+Data Classification Tool
+Digital Banking Security Level Ranking
+Mobile Classification policy and security levels
+Security level study of PSE R&D
+Access password to signing key's storage must be protected with the alignment .Outbound Password Management Guidelines
+Motivation Except Thales, nobody can be able to issue a valid signature, because the keys are used for Source authentication, Integrity authentication, Support non-repudiation.
+Implementation The keys used for the signature have to stay confidential and not modifiable. Its definition, modification can be only done by accredited key custodians.
+Audit 
+procedure
+Is key management and key lifecycle defined? A regular key update avoids to use a compromised key during a long time without knowing the key was compromised. 
+The key lifecycle must follow the key management process - .key management process is under creation
+Are keys protected in a cryptographic module?
+Does any change management (e.g. key renewal, update of a weak crypto algorithm) can be done in a reasonable timeframe?
+Do you have a data classification (in terms of confidentiality, integrity and availability) of your artefacts?
+Reference https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-57pt1r4.pdf (see chapters 6 and B3.1)
+https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-57p2.pdf
+SEC_INTEGRITY_SIGNING_KEY_BACKUP
+SEC_INTEGRITY_SIGNING_KEY_HIERARCHY
+Access Control for Signing Key (Cryptographic Module) 
+--- page 2 ---
+1.  
+2.  
+1.  
+2.  
+3.  
+4.  
+Category Software Integrity Guidelines Relates to Baseline requirement: SEC_INTEGRITY_ACL_SIGNING_KEY
+ID SEC_INTEGRITY_ACL_SIGNING_KEY Criticity: HIGH
+Title Access Control for Signing Key
+Requirement Regulate the logical access to the private key preventing the illegitimate and unauthorized utilization of it.
+In this requirement we don’t take into account the access-control related to the maintenance & administration of HW/SW elements 
+present in the signature environment.
+Motivation Define for the private key an appropriate access control policy is fundamental to deliver a trusted signing environment.
+Implementation The key used for the signature has to stay confidential and not modifiable. Access to the key must be granted only to a limited 
+number of people and adapted based on the sensitivity of the artifact to be signed.
+A key used to sign an artifact has to keep (at least) at the same security level of the sensitivity of the artifact itself. For accessing to 
+the signing environment in terms of access control policy please refer to the table , Protection of the signing key requirements
+column "Singing environment access requirement". 
+Attention! This requirement doesn’t consider as “access-list” the network access (routing & firewall rules) to reach the signature 
+environment from any corporate VLAN or nomad connection.
+Each group/team/vertical must establish a process which defines how to grant to a specific account the suitable access to the 
+signature environment. The same entity has also to maintain a consolidated list of accesses granted per used and, on regularly 
+basis, check the consistency of such list.
+Test procedure
+An account with no access to the signature system tries to sign an artifact identifying him/her self in the signing environment;
+An account that has access granted only for signing "low" artifacts tries to sign an artifact using an 2FA mechanism;
+An account that has access granted only for signing "medium" artifacts tries to sign an artifact using an Dual Control 
+mechanism; 
+Reference
+Backup of Signing Key 
+Category Software Integrity Guidelines Relates to Baseline requirement: SEC_INTEGRITY_SIGNING_KEY_BACKUP
+ID SEC_INTEGRITY_SIGNING_KEY_BACKUP Criticity: HIGH
+Title Maintain secure backup of code signing key
+Requirement Private key used for code signing is core part of signing infrastructure. To achieve the availability, it is important to implement 
+recovery control which maintains the confidentiality as well.
+The backup of signing keys is stored in a secure cryptographic module.
+The backup cryptographic module is accessible only on 'need to know' basis.
+Motivation The backup of private key store in a cryptographic module can be used to recover the services from any disruption.
+Implementation
+Establish procedures for backup of signing keys
+Identify users who should have to backup the signing keys
+Establish procedures to ensure restoration of backuped signing  keys.
+Backuped signing keys and original signing keys must be protected with equivalent security measures
+Test procedure NA
+Reference SEC_INTEGRITY_SIG_KEY_PROTECTION
+One Signing key for many products should be avoided 
+Category Software Integrity Guidelines Relates to Baseline requirement: ## Not a baseline ##
+ID SEC_INTEGRITY_SIGNING_KEY_HIERARCHY Criticity: HIGH
+--- page 3 ---
+Title Provide signing key hierarchy
+Requirement A private key used for code signing is part of signing infrastructure. The signing key infrastructure shall avoid reusing the same key 
+for multiple diversified artifacts (products) at large scale and bring logical distribution of signing keys per domain. The domain could 
+be defined at business or engineering tiers according to the level of depth the infrastructure is required.
+Motivation Hierarchical distribution of signing keys minimizes the impact of private key disclosure or breach. Either intentional or unintentional 
+key compromise within hierarchy (i.e. PKI infrastructure) affects only selected domain / unit / collection of products in comparison 
+to flat / single signing key approach that would affect much larger scale.
+Note that trust Digicert as certificate authority to issue signing certificate may lead to a risk as any entity may be able to create a 
+signing certificate issued by Digicert (and these certificates would be trusted during basic signature verification)
+Implementation
+We recommend to use the PKI hierarchy with intermediate certification authorities assigned to business lines (BL)
+It is mandatory to create a specific signing certificates per BL
+We recommend to have more granularity in the signing keys (e.g. per solution, per product, per customer, per release). It 
+is up to product management to identify the risk and to take the decision accordingly (to avoid a huge impact if 
+one key is compromised)
+Products must be signed with the relevant dedicated private key
+Test procedure Validate that the products / artifacts within selected portfolio are signed by different private keys accordingly to the domains or risk 
+distribution and assessment.
+Reference SEC_INTEGRITY_SIGNING_KEY_ROTATION
+SEC_CRYPTO_CERT_PRD
+Signing Key Rotation 
+Category Software Integrity Guidelines Relates to Baseline requirement: SEC_INTEGRITY_SIGNING_KEY_ROTATION
+ID SEC_INTEGRITY_SIGNING_KEY_ROTATION Criticity: MEDIUM
+Title Establish key rotation policy
+Requirement Establish / Provide key rotation feature / policy during artifact signing process to avoid long-lasting private keys. The key rotation 
+period shall be set accordingly to the hierarchical level of the private key.
+Motivation In case it takes X months (as an example about cryptoperiod you can refer to:  ) of computation https://www.keylength.com/en/4/
+(expected value given a threat model) to crack a signing key, and the rotation policy is every X1 months with the revocation of the 
+old signing key, then by the time an attacker has cracked the key, any new signatures produced by the attacker will either be
+rejected by clients because of key expiry, or
+back-dated to before the key revocation (which should also raise warning in clients).
+Implementation N/A
+Test procedure Validate that there is well defined and established key rotation policy or feature within artifact signing system. Make sure that the 
+policy is linked with signing key expiration policy as well.
+Reference SEC_CRYPTO_CERT_PRD

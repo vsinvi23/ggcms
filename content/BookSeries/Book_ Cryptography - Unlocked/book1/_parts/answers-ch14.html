@@ -1,0 +1,30 @@
+<section id="ch14"><h2>Chapter 14 · Cryptography Under the Microscope: Myths, Mistakes and Misconceptions</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><b>Easy: Name the tool.</b>
+    <p><i>Hint:</i> ask who can get the original back, and whether a key is involved.</p>
+    <p><i>Solution:</i> (a) Encoding: the photo becomes letters for transport, and anyone can turn it back. (b) Hashing: the site stores a fingerprint and compares the fingerprint of whatever you type at login. (c) Encryption: reversible, but only with the key. (d) Encoding: "TUVFVCBBVCA2" is the Base64 form of "MEET AT 6" (Figure 14.4), readable by anyone with a free decoder.</p></li>
+  <li><b>Medium: The weakest link.</b>
+    <p><i>Hint:</i> count the passwords first, then convert to bits with log<sub>2</sub>.</p>
+    <p><i>Solution:</i> 8 random digits give 10<sup>8</sup> = 100,000,000 passwords. log<sub>2</sub>10<sup>8</sup> ≈ 26.6 bits, so S<sub>eff</sub> = min(128, 128, 26.6) ≈ 26.6 bits. At one million guesses per second, trying all of them takes 10<sup>8</sup> ÷ 10<sup>6</sup> = 100 seconds, and on average the right one turns up after about 50 seconds. The 128-bit key is irrelevant. Fixes: a long passphrase, and a deliberately slow password-to-key step so each guess costs far more time.</p></li>
+  <li><b>Challenging: Un-anonymise the list.</b>
+    <p><i>Hint:</i> the first digit has 4 choices and each of the other nine has 10.</p>
+    <p><i>Solution:</i> 4 × 10<sup>9</sup> = 4 billion possible numbers. At a billion hashes per second, hashing them all takes about 4 seconds (in practice minutes, with storage and matching). The "anonymised" list is fully reversible, just like the New York taxi data.</p>
+    <p><i>A three-line threat model:</i> We protect customers' identities and phone numbers. The attacker is anyone who obtains the published file (marketers, scammers, stalkers) and can hash every possible number. Failure means spam, fraud calls, or someone tracking a person's deliveries.</p>
+    <p><i>A better design:</i> do not publish phone numbers in any form. Give each customer a random identifier that has no link to the number, and keep the mapping private. If records must be linkable across datasets, use a keyed hash whose secret key stays inside the company (Volume 2 explains keyed hashes). Publish aggregates where possible, and remove rare combinations (for example, one delivery to a remote village) that could identify someone anyway.</p></li>
+</ol>
+
+<h3>Logical thinking questions: short answers</h3>
+<ol>
+  <li>Without the green seal, every red arrow in Figure 14.3 becomes unnecessary: anyone on the café Wi-Fi, at the internet provider or at the service could simply read or change messages in bulk. Cryptography forces attackers to work at the ends, one device or one account at a time, which is far harder, costlier and easier to detect. Being bypassable under some conditions is very different from being useless.</li>
+  <li>"Fully encrypted" usually means encrypted at rest and in transit. Two assumptions it probably never wrote down: that nobody authorised (an administrator, an application account) would ever be impersonated, since the system decrypts for authorised users; and that the keys are stored separately from the data and from the people who could steal both. Others: that backups and exports are protected the same way, and that no device that displays the data is compromised.</li>
+  <li>"Unbroken for 30 years" is good evidence when the method is public and has been attacked hard and openly by many experts during those years, as with published standards. It is weak evidence when the method was secret, obscure or never seriously studied, like the Great Cipher, which was "unbroken" mainly because nobody capable tried. It also says nothing about future computers or about how a particular product implements the method.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges are revealed in full in the chapter. A note on challenge 1: a <i>salt</i> (Chapter 8) would not rescue the survey. Each salt is stored beside its hash, so the manager simply includes it when hashing her twelve staff numbers. Salt stops one pre-computed table from cracking many records at once; it does not make a small set of possible inputs any larger.</p>
+
+<h3>Optional Python: the question at the end</h3>
+<p>The same reasoning applies to the hashed PIN: with a salt stored next to it, the attacker still tries all 10,000 PINs, now including the salt. Salting helps when many records are attacked together, not when the input itself is easy to guess. Six-digit codes give 1,000,000 guesses, still only a second or two of work.</p>
+</section>

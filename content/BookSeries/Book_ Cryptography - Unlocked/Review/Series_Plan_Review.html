@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Series Plan Review</title>
+<meta name="description" content="Editorial review of the five-volume plan for Cryptography: Unlocked, with a chapter-by-chapter look at Volume 1, a topic ownership matrix for Volumes 2 to 5, and a decision list for the authors.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../book1/assets/book.css">
+<link rel="stylesheet" href="../book1/assets/unlocked.css">
+<style>
+  .src{display:inline-block;font:600 .68rem var(--font-ui);letter-spacing:.02em;padding:.08rem .42rem;border-radius:4px;background:var(--surface-2);color:var(--ink-3);border:1px solid var(--line);white-space:nowrap;vertical-align:middle}
+  .v{display:inline-block;font:800 .64rem var(--font-ui);letter-spacing:.07em;text-transform:uppercase;padding:.14rem .45rem;border-radius:4px;white-space:nowrap}
+  .v.ok{background:var(--ok-soft);color:var(--ok)}
+  .v.fix{background:var(--warn-soft);color:var(--warn)}
+  .v.bad{background:var(--bad-soft);color:var(--bad)}
+  table.own td{text-align:center;font-weight:700;font-size:.8rem;white-space:nowrap}
+  table.own td:first-child,table.own th:first-child{text-align:left;font-weight:600;white-space:normal}
+  table.own td.O{background:var(--accent-soft);color:var(--accent)}
+  table.own td.N{background:var(--ok-soft);color:var(--ok)}
+  table.own td.X{background:var(--bad-soft);color:var(--bad)}
+  table.own td.R{background:var(--math-soft);color:var(--math)}
+  ol.decisions>li{margin:.9rem 0;padding-left:.2rem}
+  ol.decisions>li>strong:first-child{font-family:var(--font-ui)}
+  ol.decisions .rec{display:block;margin-top:.25rem;font-size:.95rem}
+  ol.decisions .rec::before{content:"Our recommendation: ";font:700 .78rem var(--font-ui);text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
+  .verdict-box{border-radius:16px;padding:1.2rem 1.4rem;margin:1.2rem 0;background:linear-gradient(135deg,var(--navy) 0%,var(--navy-2) 100%);color:#eef2fb;border:1px solid rgba(232,178,58,.35)}
+  .verdict-box p{color:#dfe6f5}
+  .verdict-box strong{color:var(--vol-2)}
+  .sumline{font:700 .95rem var(--font-ui)}
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" type="button" aria-label="Contents">☰</button>
+  <a class="brand" href="../book1/index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="../book1/index.html">Volume 1 · The Foundations</a>
+    <a href="Series_Plan_Review.html" class="active">Series plan review</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+<aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+<main>
+
+<section class="hero">
+  <div class="kicker">Editorial review · series plan</div>
+  <h1>Review of the five-volume plan for Cryptography: Unlocked</h1>
+  <p class="subtitle">An acquisitions-editor read of the planning workbook: the positioning, the editorial framework and scorecard, Volume 1 chapter by chapter, the topic split across Volumes 2 to 5, the brand and cover, and the production work nobody has budgeted for yet. It ends with a numbered list of decisions for the authors.</p>
+  <div class="meta">
+    <span class="pill">Reviewed: 11 spec sheets + 2 images</span>
+    <span class="pill">Status: plan stage, no manuscript reviewed here</span>
+    <span class="pill">December 2026</span>
+  </div>
+</section>
+
+<div class="callout note"><span class="ct">How to read the citations</span>
+<p>Every claim about the plan points to the sheet it comes from, as <span class="src">Sheet · row</span>. Row numbers are the spreadsheet row labels in the HTML exports in <code>Specification and details/</code>. "Vol. 1 · r17", for example, is row 17 of <code>Vol. 1.html</code> (Chapter 10). The two images are <code>resources/image_2115895505_2.jpg</code> (the title card) and <code>resources/image_2115895505_3.jpg</code> (the Volume 1 cover).</p></div>
+
+<!-- ============================================================ -->
+<h2 id="verdict">1. Executive verdict</h2>
+
+<div class="verdict-box">
+<p class="sumline"><strong>Verdict: worth backing, with revisions before writing begins.</strong></p>
+<p>This is a serious plan. Most series proposals we see have a title, a tagline and a list of chapter names. This one has a stated editorial philosophy, a chapter blueprint, a weighted review scorecard and, unusually, a list of what Volume 1 will leave out. The structure is sound. The problems are all fixable at plan stage and much more expensive to fix once 270 pages are drafted: one chapter title contradicts its own contents, Volume 1 leans on a concept before it teaches it, two essential engineering topics are missing from Volume 2, the scorecard can't fail a chapter that gets the cryptography wrong, and the brand appears in three spellings and with three taglines.</p>
+</div>
+
+<h3>What the plan gets right</h3>
+<div class="grid">
+  <div class="card"><h4>Discipline about scope</h4><p>The "What NOT to include" sheet is the best page in the workbook. It names the topics (AES, RSA, SHA-256, HMAC, PKI internals, PQC), says which volume owns each, and says how Volume 1 should touch it <span class="src">Vol.1 - What NOT · r7–r17</span>. Its closing line, that readers must not feel they "read a diluted version of Volume 2", is the right test <span class="src">r20</span>.</p></div>
+  <div class="card"><h4>A real learning arc inside Volume 1</h4><p>Discover → Understand → Explore → Experience → Question &amp; Apply <span class="src">Vol. 1 · r8, r10, r14, r18, r20</span> moves from curiosity to vocabulary to mechanism to recognition to critique. That is a sound order for adult beginners.</p></div>
+  <div class="card"><h4>An honest-evidence rule</h4><p>The plan asks, three separate times, for documented incidents to be kept apart from hypothetical scenarios <span class="src">Why_This_Book · r13</span> <span class="src">Vol. 1 · r20, r56</span>. Few technical books do this consistently. It will matter in Volume 3.</p></div>
+  <div class="card"><h4>A signature device</h4><p>"Think Like a Cryptographer" (pose the problem before the answer) <span class="src">Why_This_Book · r2</span> is a good hook and a genuine teaching method. It is also distinctive enough to carry the brand across five volumes.</p></div>
+</div>
+
+<h3>The five most important changes</h3>
+<ol>
+  <li><strong>Repair Volume 1's structure before drafting.</strong> Rename Chapter 10 (four objectives under a "three pillars" title, and the CIA triad's "availability" is missing); add a short bits primer before Chapter 4; rename Part III, which is mostly not mathematics; re-scope Chapter 14 so it stops repeating myths that other chapters already have to bust. <a href="#vol1">Section 4</a>.</li>
+  <li><strong>Budget the pages nobody counted.</strong> The 270-page arithmetic adds up exactly, but it includes no answers section, no part openers and no prelims. A realistic printed extent is about 300 pages unless roughly 12 pages come out of the chapters. <a href="#vol1">Section 4</a>.</li>
+  <li><strong>Make the scorecard able to fail a chapter.</strong> Add hard gates (technical error, unsourced "documented" incident, scope breach), a written rule for "not applicable", and the three criteria the scorecard is missing: voice and originality, consistency, and scope discipline. <a href="#scorecard">Section 3</a>.</li>
+  <li><strong>Close the Volume 2 gaps and publish an ownership matrix.</strong> Volume 2 has no modes of operation or authenticated encryption and no password hashing. Key lifecycle, threat modelling, enclaves and crypto-agility each appear in two volumes with no owner. <a href="#vol25">Section 5</a>.</li>
+  <li><strong>Lock the brand now.</strong> Choose one spelling of the series name and one tagline per level, and fix the cover against the authors' own Cover_Design rules: no author names, no volume subtitle, no reader level. <a href="#brand">Section 6</a>.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="positioning">2. Positioning and market</h2>
+
+<h3>Is "beginner to research" a coherent arc?</h3>
+<p>It is coherent as a map of the field. It is not coherent as one reader's journey, and the marketing should not pretend otherwise. The audience changes in every volume:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Volume</th><th>Stated reader</th><th>Plan length</th><th>Chapters</th><th>Pages per chapter</th></tr></thead>
+<tbody>
+<tr><td>1 · The Foundations</td><td>Laypeople, students, non-technical professionals, beginners <span class="src">Vol. 1 · r6</span></td><td>260–280 (target 270)</td><td>15</td><td>12–18 (set per chapter)</td></tr>
+<tr><td>2 · The Engineering</td><td>Developers, CS students, engineers <span class="src">Vol. 2 · r5–r6</span></td><td>350–400</td><td>18</td><td>~19–22</td></tr>
+<tr><td>3 · The Battlefield</td><td>Security engineers, pen-testers, cryptographers, researchers <span class="src">Vol. 3 · r5–r6</span></td><td>350–425</td><td>18</td><td>~19–24</td></tr>
+<tr><td>4 · The Architecture</td><td>Security and solution architects, DevSecOps <span class="src">Vol. 4 · r5–r6</span></td><td>400–475</td><td>20</td><td>~20–24</td></tr>
+<tr><td>5 · The Frontier</td><td>Advanced engineers, researchers, PhD scholars, technology leaders <span class="src">Vol. 5 · r5–r6</span></td><td>400–475</td><td>20</td><td>~20–24</td></tr>
+<tr><td><strong>Series</strong></td><td></td><td><strong>1,760–2,055</strong> (midpoint ≈1,910)</td><td><strong>91</strong></td><td></td></tr>
+</tbody></table></div>
+
+<p>The brief we were given puts the series at "about 1,800–2,100 pages". The sheets actually add up to 1,760–2,055. The difference is small, but quote the real range to a publisher. Once the missing answers sections, part openers and prelims are added to every volume (see <a href="#vol1">Section 4</a>), the realistic series extent is close to <strong>2,000 printed pages</strong>.</p>
+
+<p>The real readers of each volume are different people. A retired bank manager who loves Volume 1 is unlikely to work through Python and Java exercises in Volume 2. A penetration tester buying Volume 3 will not start with Caesar. Three consequences follow:</p>
+<ul>
+  <li><strong>Every volume must stand alone.</strong> Volumes 2 to 5 each need a short "before you start" chapter or appendix that gives the prerequisites in a few pages and points back to the earlier volume for depth. The plan says knowledge builds chapter on chapter <span class="src">Why_This_Book · r17</span>. That should also hold between volumes, without making buyers own them all.</li>
+  <li><strong>Sell the series as five doors, not five steps.</strong> A one-page "Which volume is for you?" guide, organised by role, belongs at the end of Volume 1 and on the resource site.</li>
+  <li><strong>The jump from Volume 1 to Volume 2 is a cliff.</strong> Volume 1 is no-code-first with optional Python <span class="src">Vol. 1 · r45, r5</span>. Volume 2 opens with number theory and finite fields <span class="src">Vol. 2 · r7–r10</span>. Volume 1's Chapter 15 lab and closing section should bridge this explicitly, for example with one optional "your first ten lines of Python" exercise.</li>
+</ul>
+
+<h3>Order of Volumes 3 and 4</h3>
+<p>Volume 3 includes "Replay and downgrade attacks" and "Protocol security analysis" <span class="src">Vol. 3 · r14, r17</span>. Volume 4 is where TLS 1.2/1.3, OAuth and messaging protocols are taught <span class="src">Vol. 4 · r7, r11, r14</span>. Readers who follow the numbering will meet protocol attacks before the protocols. There are two ways to handle it: either have Volume 3 attack small, self-contained teaching protocols and save the real-protocol case studies for Volume 4, or swap the two volumes. We prefer the first option. "Battlefield before Architecture" is a good story, and architects arguably need to have seen the attacks first.</p>
+
+<h3>Competitive differentiation</h3>
+<p>The pedagogical principles (analogies, diagrams, real-world examples, exercises) are good practice, but they are not unique. The shelf includes Simon Singh's <em>The Code Book</em> for lay readers, Paar, Pelzl and Güneysu's <em>Understanding Cryptography</em> (2nd ed., 2024) for students, Aumasson's <em>Serious Cryptography</em> (2nd ed., 2024) and Wong's <em>Real-World Cryptography</em> (2021) for engineers, Ristić's <em>Bulletproof TLS and PKI</em> for practitioners (it is in your <code>ref books</code> folder), and Boneh and Shoup's free graduate text at the top. What none of them offers:</p>
+<ul>
+  <li><strong>One series, one notation and one cast from first principles to research.</strong> That only counts as an advantage if consistency is actually enforced (see the scorecard gap in <a href="#scorecard">Section 3</a>).</li>
+  <li><strong>Payments and identity examples from outside the US and Europe</strong>: UPI, ATM and bank flows, digital identity <span class="src">Why_This_Book · r9</span> <span class="src">Vol. 1 · r18</span>. This is a real gap in the market. Lean into it, while keeping the plan's own instruction to use examples from several countries <span class="src">Vol. 1 · r18</span>, because the stated market is global <span class="src">Vol. 1 · r5</span>.</li>
+  <li><strong>Interview and industry questions</strong> <span class="src">Vol. 1 · r58</span>. These are differentiating for Volumes 2 to 4. For Volume 1 they need re-framing (see below).</li>
+  <li><strong>A maintained online resource layer</strong> through QR codes <span class="src">Vol. 1 · r57</span>. This is valuable only if someone keeps it running (see <a href="#production">Section 7</a>).</li>
+</ul>
+
+<h3>Interview questions for a lay reader</h3>
+<p>"Interview and Industry Questions" are mandatory in every chapter of Volume 1 <span class="src">Vol. 1 · r58</span> and appear on the cover as one of eight selling points. The primary reader of Volume 1 is a general reader <span class="src">Vol. 1 · r5</span>, and interview questions tell that reader the book is for someone else. Keep the feature, but call it something like <em>"At Work"</em> or <em>"Talk Like a Professional"</em>: one or two questions per chapter, aimed at the secondary audience (students and professionals new to security), with reasoning-style answers as the plan already asks. Take it off the front cover. Use the full interview-question format from Volume 2 onward, where it is a strong selling point.</p>
+
+<!-- ============================================================ -->
+<h2 id="scorecard">3. Editorial philosophy and the review scorecard</h2>
+
+<h3>The twelve principles</h3>
+<p>The principles are well chosen. Each has a "how it should work" line and an example <span class="src">Why_This_Book · r6–r18</span>. Two housekeeping problems first:</p>
+<ul>
+  <li>The sheet lists twelve numbered principles, but "Practical exercises: end chapters with exercises and labs" <span class="src">r12</span> has no principle of its own; it is folded into 05 and 12. Meanwhile "Think Like a Cryptographer" sits in the header <span class="src">r2</span> rather than among the twelve. Readers and reviewers will count them, so either make the signature challenge Principle 0 or give it a number.</li>
+  <li>"Explain like I'm 10" <span class="src">r6</span> works as an internal instruction. Printed as a box label in a book for adults, it risks sounding patronising. Keep the method and give the box a neutral name such as <em>In Plain Words</em> or <em>Simply Put</em>.</li>
+</ul>
+
+<h3>Is the framework enforceable?</h3>
+<p>Partly. The scorecard has eleven parameters <span class="src">Chapter_Structure · r7–r17</span>, and the weights do sum to 100 (10 + 15 + 10 + 10 + 10 + 10 + 10 + 5 + 5 + 5 + 10). They map onto the principles like this:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Principle <span class="src">Why_This_Book</span></th><th>Scorecard parameter <span class="src">Chapter_Structure</span></th><th>Weight</th><th>Comment</th></tr></thead>
+<tbody>
+<tr><td>Think Like a Cryptographer (r2)</td><td>None</td><td>0</td><td><span class="v bad">Unscored</span> The brand's signature device, listed first on the cover, carries no weight.</td></tr>
+<tr><td>01 Explain Simply, Think Deeply</td><td>Simplicity and conceptual clarity</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>02 Visual-First</td><td>Visual explanations</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>03 Mathematics Without Fear</td><td>Technical and mathematical correctness</td><td>15</td><td><span class="v fix">Half-mapped</span> Correctness is not the same as accessibility. The "intuition, notation, equation, worked example" order is never checked.</td></tr>
+<tr><td>04 Real-World Connections</td><td>Real-world relevance</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>05 Learn by Doing</td><td>Practical exercises</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>06 Attacker and Defender</td><td>Security perspective</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>07 Industry-Grade Case Studies</td><td>Industry case studies</td><td>5</td><td><span class="v fix">Weak</span> Provenance (documented or hypothetical) is not checked.</td></tr>
+<tr><td>08 Research Corner + 09 Standards</td><td>Research and references</td><td>5</td><td><span class="v fix">Merged</span> Two principles share 5 points. That is fine for Volume 1 and far too little for Volume 5.</td></tr>
+<tr><td>10 Misconceptions</td><td>Misconceptions and limitations</td><td>5</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>11 Progressive Building</td><td>Progressive learning</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+<tr><td>12 Chapter-End System</td><td>Chapter-end learning system</td><td>10</td><td><span class="v ok">Mapped</span></td></tr>
+</tbody></table></div>
+
+<h3>Gaps in the scorecard</h3>
+<ul>
+  <li><strong>No way to fail a chapter for being wrong.</strong> Correctness is worth 15 points. A chapter with one serious technical error can still score 85 ("Good; minor improvements required" <span class="src">r25</span>). In a cryptography book, a wrong claim about what a hash or signature guarantees is not a minor issue. Correctness has to be a gate, not a weight.</li>
+  <li><strong>No voice or originality criterion.</strong> Nothing checks whether the chapter sounds like these three authors, avoids padding, and offers explanations and examples of its own rather than restating Wikipedia or a competitor's framing.</li>
+  <li><strong>No consistency criterion.</strong> Terminology, notation, the Alice/Bob/Eve cast <span class="src">Vol. 1 · r10</span>, cross-references and box styles must match across 91 chapters and five volumes. A series lives or dies on this, and nothing scores it.</li>
+  <li><strong>No scope-discipline criterion.</strong> The "What NOT to include" sheet is a hard rule with no enforcement point. Without one, writers drift into the next volume's territory.</li>
+  <li><strong>No accessibility check.</strong> Diagram alt text, information that is not carried by colour alone, and reading level for Volume 1. The European Accessibility Act has applied to e-books sold in the EU since June 2025, so a global English-language release needs this anyway.</li>
+  <li><strong>Unclear pass line.</strong> "PASS Criteria" sits only beside the 90–100 band <span class="src">r24</span>. Does an 85 go forward to editing with fixes, or back to the author? Say which.</li>
+  <li><strong>No reviewer rule.</strong> Who scores, how many reviewers, and what happens when two reviewers disagree by more than ten points. For Volume 1, one of the reviewers should be a real non-technical reader.</li>
+</ul>
+
+<h3>How "mark appropriately" should work</h3>
+<p>The note that not every chapter needs code or a research paper <span class="src">r29</span> is right, but as written it lets every reviewer decide what counts. We suggest three mechanisms:</p>
+<ol>
+  <li><strong>Named N/A-able parameters only.</strong> Only Practical exercises, Industry case studies, Research and references, and the Mathematical Corner may be marked N/A, and only with a one-line reason. Correctness, clarity, security perspective, progressive learning and the chapter-end system can never be N/A.</li>
+  <li><strong>Renormalise, with a cap.</strong> Score = points earned ÷ points applicable × 100. At most 15 points may be N/A in any chapter, so a chapter cannot pass by declaring its weak areas irrelevant.</li>
+  <li><strong>Volume weight profiles.</strong> Set the weights per volume once, rather than arguing them chapter by chapter. Volume 1 should weight simplicity and visuals more and research less; Volume 5 the reverse.</li>
+</ol>
+
+<h3>A revised scorecard (still sums to 100)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Current</th><th>Proposed (Vol. 1 profile)</th><th>Proposed (Vol. 5 profile)</th></tr></thead>
+<tbody>
+<tr><td>Simplicity and conceptual clarity</td><td>10</td><td>12</td><td>6</td></tr>
+<tr><td>Technical and mathematical correctness <em>(plus gate)</em></td><td>15</td><td>15</td><td>18</td></tr>
+<tr><td>Visual explanations</td><td>10</td><td>9</td><td>6</td></tr>
+<tr><td>Real-world relevance</td><td>10</td><td>8</td><td>6</td></tr>
+<tr><td>Progressive learning (incl. maths order: intuition, notation, equation, example)</td><td>10</td><td>9</td><td>8</td></tr>
+<tr><td>Security perspective</td><td>10</td><td>8</td><td>8</td></tr>
+<tr><td>Think Like a Cryptographer + practical exercises</td><td>10</td><td>10</td><td>8</td></tr>
+<tr><td>Case studies and provenance</td><td>5</td><td>5</td><td>4</td></tr>
+<tr><td>Research, standards and references</td><td>5</td><td>3</td><td>15</td></tr>
+<tr><td>Misconceptions and limitations</td><td>5</td><td>5</td><td>4</td></tr>
+<tr><td>Chapter-end learning system</td><td>10</td><td>6</td><td>7</td></tr>
+<tr><td><strong>New:</strong> voice and originality</td><td>—</td><td>5</td><td>5</td></tr>
+<tr><td><strong>New:</strong> consistency and scope discipline</td><td>—</td><td>5</td><td>5</td></tr>
+<tr class="total"><td>Total</td><td>100</td><td>100</td><td>100</td></tr>
+</tbody></table></div>
+<div class="callout warn"><span class="ct">Gates: a chapter fails regardless of score if</span>
+<p>(1) any key technical claim is wrong; (2) any incident presented as documented lacks a traceable source; (3) the chapter teaches material the "What NOT to include" sheet assigns to a later volume; (4) any figure lacks alt text or relies on colour alone. Accessibility is a checklist, not a score.</p></div>
+
+<h3>The chapter blueprint is denser than the page budget</h3>
+<p>Volume 1 asks every chapter to carry twelve blueprint sections <span class="src">Vol. 1 · r32–r43</span> plus up to eight "mandatory features" <span class="src">r54–r61</span>. Chapter 1 has 12 pages <span class="src">r8</span>, which works out at one page per blueprint section with nothing left for the features. Worse, the chapter end asks for four separate question streams:</p>
+<ul>
+  <li>Knowledge Check: basic, intermediate, advanced <span class="src">r42</span></li>
+  <li>Chapter-End Puzzles: easy, medium, challenging <span class="src">r55</span></li>
+  <li>Interview and Industry Questions <span class="src">r58</span></li>
+  <li>Logical-thinking questions <span class="src">Why_This_Book · r18</span></li>
+</ul>
+<p><strong>Recommendation:</strong> split the blueprint into a <em>core</em> that every chapter must have (Hook, Plain explanation, Concept, Visual, Security Perspective, Summary, Check-and-Challenge) and <em>flexible</em> sections used where they earn their space (Mathematical Corner, Real-World Connection, Think Like a Cryptographer as an inline box, Practical Corner, Research and Further Reading). Merge the four question streams into one "Check and Challenge" section with three tiers and one "At Work" question.</p>
+
+<!-- ============================================================ -->
+<h2 id="vol1">4. Volume 1, chapter by chapter</h2>
+
+<h3>Page arithmetic</h3>
+<p>The allocations in <span class="src">Vol. 1 · r6–r25</span> add up to exactly the 270-page target, inside the 260–280 range <span class="src">r5</span>:</p>
+<div class="table-wrap"><table class="alloc">
+<thead><tr><th>Item</th><th>Part</th><th>Pages</th></tr></thead>
+<tbody>
+<tr><td>Preface and introduction</td><td>Front</td><td class="pp">6</td></tr>
+<tr><td>How to use this book</td><td>Front</td><td class="pp">3</td></tr>
+<tr><td>Ch 1 · The Secret Behind Every Secret</td><td>I</td><td class="pp">12</td></tr>
+<tr><td>Ch 2 · From Caesar to Enigma</td><td>I</td><td class="pp">14</td></tr>
+<tr><td>Ch 3 · The Language of Secrets</td><td>II</td><td class="pp">16</td></tr>
+<tr><td>Ch 4 · The Power of the Key</td><td>II</td><td class="pp">16</td></tr>
+<tr><td>Ch 5 · One Key or Two?</td><td>II</td><td class="pp">18</td></tr>
+<tr><td>Ch 6 · The Unpredictable Secret</td><td>II</td><td class="pp">18</td></tr>
+<tr><td>Ch 7 · Numbers, Patterns and the Magic of Mathematics</td><td>III</td><td class="pp">18</td></tr>
+<tr><td>Ch 8 · Digital Fingerprints</td><td>III</td><td class="pp">16</td></tr>
+<tr><td>Ch 9 · The Digital Signature</td><td>III</td><td class="pp">18</td></tr>
+<tr><td>Ch 10 · The Three Pillars of Digital Trust</td><td>III</td><td class="pp">18</td></tr>
+<tr><td>Ch 11 · Invisible Guardians</td><td>IV</td><td class="pp">18</td></tr>
+<tr><td>Ch 12 · Behind the Padlock</td><td>IV</td><td class="pp">18</td></tr>
+<tr><td>Ch 13 · When Secrets Are Exposed</td><td>V</td><td class="pp">16</td></tr>
+<tr><td>Ch 14 · Cryptography Under the Microscope</td><td>V</td><td class="pp">16</td></tr>
+<tr><td>Ch 15 · Your First Cryptography Lab</td><td>V</td><td class="pp">14</td></tr>
+<tr><td>Glossary and key terminology</td><td>Back</td><td class="pp">5</td></tr>
+<tr><td>References and further reading</td><td>Back</td><td class="pp">5</td></tr>
+<tr><td>Index and closing section</td><td>Back</td><td class="pp">5</td></tr>
+</tbody></table></div>
+<p>By part: Part I 26, Part II 68, Part III 70, Part IV 36, Part V 46 (chapters 246), plus 9 front and 15 back. The arithmetic is right. What it leaves out is the problem:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Not in the 270</th><th>Why it is needed</th><th>Typical extent</th></tr></thead>
+<tbody>
+<tr><td>Answers and hints section</td><td>Required: "solutions or hints in a separate answer section" <span class="src">Vol. 1 · r55</span>; interview answers "should explain the reasoning" <span class="src">r58</span></td><td>12–16 pp</td></tr>
+<tr><td>Prelims: half-title, title, copyright, dedication, contents</td><td>Every printed book</td><td>6–8 pp (often roman-numbered)</td></tr>
+<tr><td>Acknowledgements, about the authors</td><td>Three authors to introduce</td><td>2–3 pp</td></tr>
+<tr><td>Five part openers</td><td>Five parts with their own goals <span class="src">r8, r10, r14, r18, r20</span></td><td>5–10 pp</td></tr>
+<tr><td>A real index</td><td>A 270-page technical book needs 6–10 index pages; 5 pages are shared with the closing section and PQC teaser <span class="src">r25</span>, <span class="src">What NOT · r17</span></td><td>+3–5 pp</td></tr>
+</tbody></table></div>
+<p><strong>Realistic printed extent: about 300 pages.</strong> Either accept a 290–300 target, or fund the answers section from the chapters. We suggest taking 12 pages from the places where the plan is most generous: Ch 6 18→16 (Volume 2 owns the detail), Ch 9 18→16, Ch 10 18→14 (it is a synthesis chapter; see below) and Ch 14 16→12 (see re-scoping below). That keeps 270 pages of arabic-numbered text plus roman prelims.</p>
+
+<h3>Chapter-by-chapter notes</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Ch</th><th>pp</th><th>Status</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>Front</td><td>9</td><td><span class="v fix">Adjust</span></td><td>"How to use this book" should include the "which volume is for you" route map and the box legend (what each icon means). Prelims are missing, see above.</td></tr>
+<tr><td>1</td><td>12</td><td><span class="v ok">Sound</span></td><td>Good opening question <span class="src">r8</span>. Introduces "confidentiality", so define it here in a way that Chapter 10 can build on rather than redefine. At 12 pages, Mathematical Corner and Research should be N/A.</td></tr>
+<tr><td>2</td><td>14</td><td><span class="v fix">Adjust</span></td><td>The bullets jump from substitution/transposition to Enigma <span class="src">r9</span>. The missing bridge is <strong>frequency analysis</strong> (why simple substitution falls) and the <strong>polyalphabetic cipher</strong> (the idea Enigma mechanises). Without them, Enigma arrives with no reason to exist. Add both; consider a one-paragraph one-time pad story. Fourteen pages from Caesar to Bletchley is tight, so hold the chapter to four or five stories.</td></tr>
+<tr><td>3</td><td>16</td><td><span class="v ok">Sound</span></td><td>Vocabulary chapter <span class="src">r10</span>. Introduces Alice, Bob and Eve, so fix the cast for the whole series here.</td></tr>
+<tr><td>4</td><td>16</td><td><span class="v bad">Reorder</span></td><td>"Key length and key space" <span class="src">r11</span> needs bits and powers of two, which Chapter 7 teaches four chapters later <span class="src">r14</span>. Add a two-page "What is a bit?" primer here (a bit as one yes/no choice; each extra bit doubles the possibilities). The writing note "distinguish the role of an algorithm from the role of a key" is <strong>Kerckhoffs's principle</strong>: name it, because readers will meet the name everywhere.</td></tr>
+<tr><td>5</td><td>18</td><td><span class="v ok">Sound</span></td><td>Asymmetric intuition arrives before Chapter 7's primes. That is fine with a padlock analogy and a forward reference. Make the <strong>key distribution problem</strong> explicit; it is the reason the second "world" exists. "Why real systems combine both" <span class="src">r12</span> is hybrid encryption, and should be named.</td></tr>
+<tr><td>6</td><td>18</td><td><span class="v fix">Trim</span></td><td>Entropy "measured in bits" depends on the Chapter 4 primer. The writing note sends detail to Volume 2 <span class="src">r13</span>, which leaves 18 pages for a conceptual topic. 16 is enough.</td></tr>
+<tr><td>7</td><td>18</td><td><span class="v fix">Adjust</span></td><td>Keep binary <em>arithmetic</em> here and move the basic idea of a bit to Ch 4. Clock arithmetic should call back to Caesar (shift-by-3 is addition mod 26), which is a gift for the narrative. Primes and the "easy one way, hard the other" intuition should finish the chapter, because Chapters 8 and 9 rely on it.</td></tr>
+<tr><td>8</td><td>16</td><td><span class="v fix">Adjust</span></td><td><strong>Collisions</strong> and collision resistance are not in the bullets <span class="src">r15</span> but are the property that makes hashes useful for signatures, and the one Chapter 14's myths depend on. Add them. "Password storage concepts" overlaps Ch 11 ("Passwords and authentication") and Ch 13 ("Weak passwords"). Assign: Ch 8 owns <em>why we hash and salt</em>, Ch 11 owns <em>how you log in</em>, Ch 13 owns <em>how it goes wrong</em>.</td></tr>
+<tr><td>9</td><td>18</td><td><span class="v fix">Adjust</span></td><td>"Digital signatures versus electronic signatures" <span class="src">r16</span> is a legal distinction that varies by jurisdiction. For a global market, show at least the EU (eIDAS), the US (ESIGN) and India (IT Act 2000), and avoid legal advice. "Who owns this public key?" must be raised here and answered in Ch 12.</td></tr>
+<tr><td>10</td><td>18</td><td><span class="v bad">Retitle</span></td><td>See the detailed note below. Also: the "why encryption alone is not enough" argument <span class="src">r17</span> needs the idea of a <strong>message authentication code</strong> (a keyed check value). The What-NOT sheet allows HMAC "only if necessary" <span class="src">What NOT · r11</span>. It is necessary here, at concept level and without the name HMAC.</td></tr>
+<tr><td>11</td><td>18</td><td><span class="v fix">Adjust</span></td><td>UPI is central <span class="src">r18</span>. Pair it with at least one non-Indian payment system and card EMV so global readers are not lost. <strong>Passkeys</strong> are missing from "Passwords and authentication", and by 2027 they are an everyday experience. Add the in-transit / at-rest / end-to-end distinction for cloud storage. Ordering: WhatsApp, UPI, banking and cloud all ride on TLS, which Ch 12 introduces. Consider swapping Chapters 11 and 12 so the padlock comes first.</td></tr>
+<tr><td>12</td><td>18</td><td><span class="v ok">Sound</span></td><td>Matches the What-NOT treatment of TLS and PKI <span class="src">What NOT · r14–r15</span>. Certificate authorities and the chain of trust must be explained conceptually even though PKI architecture is out of scope.</td></tr>
+<tr><td>13</td><td>16</td><td><span class="v ok">Sound</span></td><td>The algorithm-versus-implementation distinction <span class="src">r20</span> is one of the most valuable ideas in the book. Padding oracles are to be "briefly foreshadowed" <span class="src">What NOT · r13</span>. For lay readers, a timing or power side-channel story foreshadows Volume 3 better than padding oracles do, because it can be explained without block-cipher internals.</td></tr>
+<tr><td>14</td><td>16</td><td><span class="v bad">Re-scope</span></td><td>Principle 10 already requires every chapter to challenge a misconception <span class="src">Why_This_Book · r16</span>, and four of the six bullets <span class="src">r21</span> are already owned elsewhere: key length (Ch 4), hashing vs encryption (Ch 8), HTTPS (Ch 12), compromised encrypted data (Ch 13). Re-scope Ch 14 to cross-cutting myths no single chapter owns: "a secret algorithm is safer" (Kerckhoffs again), "encrypted means anonymous" (metadata), "quantum computers can already break everything", "the padlock means the site is honest", "deleting means gone". Move the PQC teaser here from the 5-page closing section <span class="src">What NOT · r17</span>.</td></tr>
+<tr><td>15</td><td>14</td><td><span class="v ok">Sound</span></td><td>A good capstone <span class="src">r22</span>. It must not need code. Its answers are the biggest single item in the missing answers section. End it with the route map to Volumes 2 to 5.</td></tr>
+<tr><td>Back</td><td>15</td><td><span class="v fix">Adjust</span></td><td>The glossary should be generated from a series-wide term list (shared with Volumes 2 to 5). Five pages of references is enough for Volume 1 if detailed links live on the resource site.</td></tr>
+</tbody></table></div>
+
+<h3 id="ch10" class="toc" data-toc="Chapter 10 title mismatch">Chapter 10: title and content do not agree</h3>
+<p>The chapter is called "The <em>Three</em> Pillars of Digital Trust" but lists <em>four</em> objectives: confidentiality, integrity, authentication and non-repudiation <span class="src">Vol. 1 · r17</span>. The writing note asks to "keep the CIA triad distinct from authentication and non-repudiation". The CIA triad is confidentiality, integrity and <strong>availability</strong>, and availability is not listed at all. As planned, a reader who already knows the triad will think the book got it wrong, and a reader who doesn't will learn the wrong three.</p>
+<p>Availability belongs in the chapter for a reason that suits Volume 1 well: it is the objective cryptography supports least and can actively damage. Lose the key and the data is unavailable. Ransomware is cryptography turned against availability. That is exactly the "cryptography does not guarantee all of them by itself" point the writing note wants.</p>
+<p><strong>Recommendation:</strong> retitle to something like <em>"Beyond Secrecy: What Cryptography Can and Cannot Promise"</em> or <em>"The Pillars of Digital Trust"</em> (no number). Present the CIA triad correctly, then add authentication and non-repudiation as the two further properties cryptography is often used for, and show which mechanism (encryption, hash, MAC, signature) serves which property. Since Chapters 8 and 9 already use "integrity" and "authenticity", Chapter 10 is a synthesis, which is another reason it can be shorter.</p>
+
+<h3 id="part3" class="toc" data-toc="Part III naming">Part III is not mostly mathematics</h3>
+<p>Part III is "The Mathematics Behind the Magic" <span class="src">Vol. 1 · r14</span>, but only Chapter 7 is mathematical. Chapter 8 (hashing) and Chapter 9 (signatures) carry explicit notes keeping algorithm-level maths out <span class="src">r15, r16</span>, and Chapter 10 is conceptual. A reader who skips Part III because of its name will miss hashing and signatures. Rename it for what it holds, for example <em>"Explore: The Building Blocks of Trust"</em>, and let Chapter 7 keep its maths-friendly title.</p>
+
+<h3>Ordering dependencies at a glance</h3>
+<ul>
+  <li><strong>Bits:</strong> used in Ch 4 and Ch 6, taught in Ch 7. Fix: primer in Ch 4.</li>
+  <li><strong>TLS:</strong> used implicitly in Ch 11 (UPI, banking, cloud), taught in Ch 12. Fix: swap, or a forward reference.</li>
+  <li><strong>Integrity and authenticity:</strong> used in Ch 8 and Ch 9, formally framed in Ch 10. Acceptable if Ch 10 is billed as the synthesis.</li>
+  <li><strong>One-way functions:</strong> in Ch 7 ("intuition behind mathematical security") and again in Ch 8 <span class="src">r14, r15</span>. Ch 7 introduces, Ch 8 applies; do not teach it twice.</li>
+  <li><strong>Hash before signature:</strong> correct order (Ch 8 before Ch 9).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="vol25">5. Volumes 2 to 5: gaps, overlaps and ownership</h2>
+<p>The Volume 2 to 5 sheets are topic lists rather than chapter plans: 13, 14, 14 and 16 topics for 18, 18, 20 and 20 chapters <span class="src">Vol. 2 · r7–r19</span> <span class="src">Vol. 3 · r7–r20</span> <span class="src">Vol. 4 · r7–r20</span> <span class="src">Vol. 5 · r7–r22</span>. That slack is useful: most of the gaps below fit without raising page counts.</p>
+
+<h3>Volume 2 · The Engineering</h3>
+<ul>
+  <li><span class="v bad">Gap</span> <strong>Modes of operation and authenticated encryption (AEAD).</strong> The list goes from "AES, DES and ChaCha20" to RSA <span class="src">r11–r12</span>. A developer who learns AES without CBC/CTR/GCM, ChaCha20-Poly1305, nonce rules and why ECB is wrong has learned the part that rarely goes wrong and missed the part that does. This is the most important addition in the series.</li>
+  <li><span class="v bad">Gap</span> <strong>Password hashing:</strong> Argon2id (RFC 9106), scrypt, bcrypt, PBKDF2. "HMAC, HKDF and key derivation" <span class="src">r14</span> invites the classic mistake of deriving keys from passwords with HKDF or a bare SHA-256. Give password hashing its own section and explain why it is a different problem.</li>
+  <li><span class="v fix">Gap</span> <strong>Constant-time and side-channel-aware coding basics:</strong> comparing MACs safely, secret-dependent branches. Volume 3 attacks timing <span class="src">Vol. 3 · r12</span>, so Volume 2 should teach developers not to create the problem.</li>
+  <li><span class="v fix">Gap</span> <strong>Formats and encodings:</strong> ASN.1/DER/PEM, PKCS#8, JWK. Developers spend more time on these than on algorithms, and Volume 4's X.509 chapter <span class="src">Vol. 4 · r9</span> will assume them.</li>
+  <li><span class="v fix">Gap</span> <strong>RSA padding</strong> (OAEP, PSS) under "RSA" and "Digital signatures" <span class="src">r12, r15</span>.</li>
+  <li><span class="v fix">Gap</span> <strong>Post-quantum at API level.</strong> Hybrid X25519 + ML-KEM key exchange is already the default in major browsers. A 2027 engineering volume that never mentions ML-KEM will date on publication. Teach use through libraries here; leave the lattice mathematics to Volume 5.</li>
+  <li><span class="v ok">Note</span> DES <span class="src">r11</span> should be framed as history and as a lesson in key length, not as an algorithm to implement.</li>
+</ul>
+
+<h3>Volume 3 · The Battlefield</h3>
+<ul>
+  <li><span class="v bad">Gap</span> <strong>Attacks on hash functions:</strong> the birthday bound, real collisions (MD5, SHA-1's 2017 "SHAttered" collision), length-extension. Nothing in <span class="src">r7–r20</span> covers them.</li>
+  <li><span class="v bad">Gap</span> <strong>Nonce and randomness misuse in signatures and AEAD:</strong> ECDSA nonce reuse, GCM nonce reuse. Partly under "weak randomness" <span class="src">r15</span>; name them explicitly, because they are the most-exploited class.</li>
+  <li><span class="v fix">Gap</span> <strong>Token and JOSE attacks:</strong> JWT <code>alg: none</code>, algorithm/key confusion, RFC 8725 best practice. These are among the most common real-world crypto bugs pen-testers meet.</li>
+  <li><span class="v fix">Gap</span> <strong>Fault attacks</strong> alongside side channels <span class="src">r11–r12</span>, and <strong>implementation attacks on PQC</strong> (timing leaks have already been found in deployed ML-KEM/Kyber code).</li>
+  <li><span class="v fix">Gap</span> <strong>Ethics, law and responsible disclosure.</strong> "Controlled demonstrations" <span class="src">r5</span> need a chapter on lab safety, legal limits and disclosure before the first attack lab. Publishers will ask for it.</li>
+  <li><span class="v fix">Trim</span> "Classical cipher analysis" <span class="src">r9</span> is Volume 1 material (frequency analysis) and of little use to pen-testers. Keep it as a short historical warm-up at most.</li>
+  <li><span class="v fix">Audience</span> "Cryptographers and cybersecurity researchers" <span class="src">r6</span> overlaps Volume 5's audience. Volume 3's core reader is the practitioner. Say so.</li>
+</ul>
+
+<h3>Volume 4 · The Architecture</h3>
+<ul>
+  <li><span class="v bad">Gap</span> <strong>FIDO2/WebAuthn and passkeys:</strong> the largest shift in authentication architecture in a decade, absent from <span class="src">r7–r20</span>.</li>
+  <li><span class="v bad">Gap</span> <strong>A post-quantum migration programme:</strong> cryptographic inventory, a cryptographic bill of materials, prioritisation and deadlines. NIST's draft IR 8547 (November 2024) proposes deprecating quantum-vulnerable public-key algorithms after 2030 and disallowing them after 2035. That puts migration in the hands of architects now, not in a research volume.</li>
+  <li><span class="v fix">Gap</span> <strong>SSH</strong> and <strong>secure email</strong> (S/MIME, OpenPGP, now RFC 9580). Both are everyday enterprise cryptography.</li>
+  <li><span class="v fix">Gap</span> <strong>Messaging depth.</strong> "End-to-end encrypted messaging" <span class="src">r14</span> should name the Signal protocol (X3DH/PQXDH, Double Ratchet) and MLS (RFC 9420) for group messaging.</li>
+  <li><span class="v fix">Gap</span> <strong>Code signing and software supply chain</strong> (including Sigstore-style transparency) and <strong>Certificate Transparency</strong>. Also the move to short-lived TLS certificates: the CA/Browser Forum has voted to bring maximum validity down to 47 days by 2029, which changes the "Certificate Lifecycle Management" chapter <span class="src">r8</span>.</li>
+  <li><span class="v fix">Gap</span> <strong>Data-at-rest architecture</strong> (disk, database/TDE, tokenisation) and <strong>secrets management</strong>, between "Cloud cryptography and KMS" <span class="src">r16</span> and "financial systems" <span class="src">r19</span>.</li>
+  <li><span class="v fix">Gap</span> <strong>Telecommunications.</strong> Telecom is named as a case-study industry <span class="src">Why_This_Book · r13</span>, but no volume covers mobile-network cryptography (SIM authentication, 4G/5G AKA). Either add a Volume 4 chapter or drop telecom from the promise.</li>
+</ul>
+
+<h3>Volume 5 · The Frontier</h3>
+<ul>
+  <li><span class="v fix">Gap</span> <strong>The rest of the PQC line-up:</strong> FN-DSA (Falcon, being standardised as FIPS 206) and HQC (selected by NIST in March 2025 as a backup KEM), next to ML-KEM, ML-DSA and SLH-DSA <span class="src">r17–r18</span>. Expect this list to change during writing. Plan a pre-press currency check.</li>
+  <li><span class="v fix">Gap</span> <strong>Threshold cryptography</strong> (threshold signatures, distributed key generation). It sits between MPC <span class="src">r11</span> and real deployments such as wallets and CAs.</li>
+  <li><span class="v fix">Gap</span> <strong>Anonymous credentials and selective disclosure</strong> (e.g., BBS signatures), which digital identity wallets now depend on. This links Volume 1's "digital identity" thread to the frontier.</li>
+  <li><span class="v fix">Decide</span> <strong>Quantum key distribution.</strong> "Quantum computing and cryptographic implications" <span class="src">r14</span> will raise it whether or not the book does. Take a stated position. Several national agencies (UK NCSC, US NSA) have published guidance that does not endorse QKD as a substitute for post-quantum cryptography.</li>
+</ul>
+
+<h3>Overlaps that need an owner</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Topic</th><th>Where it appears</th><th>Proposed split</th></tr></thead>
+<tbody>
+<tr><td>Key lifecycle</td><td>Vol 2 "Secure key storage, rotation and lifecycle management" <span class="src">Vol. 2 · r19</span>; Vol 4 HSM/PKCS#11, KMS, governance <span class="src">Vol. 4 · r10, r16, r20</span>; Vol 3 key-management failures <span class="src">Vol. 3 · r15</span></td><td>Vol 2 owns key handling <em>in application code</em> (where keys live, envelope encryption from the caller's side, rotation in code). Vol 4 owns <em>organisational</em> key management (KMS/HSM design, ceremonies, policy, NIST SP 800-57). Vol 3 attacks both.</td></tr>
+<tr><td>Threat modelling</td><td>Vol 3 "Threat modelling and cryptographic risk assessment" <span class="src">Vol. 3 · r18</span>; implied throughout Vol 4 architecture</td><td>Vol 3 owns the method. Vol 4 applies it to reference architectures and points back rather than re-teaching it.</td></tr>
+<tr><td>Enclaves and hardware trust</td><td>Vol 5 "Secure enclaves and confidential computing" <span class="src">Vol. 5 · r13</span>; Vol 4 "Secure boot and hardware roots of trust" <span class="src">Vol. 4 · r18</span></td><td>Confidential computing is now an off-the-shelf cloud product (AMD SEV-SNP, Intel TDX, Arm CCA), so Vol 4 owns architecture and use. Vol 5 owns attestation theory and research directions. Note that Intel SGX is deprecated on client CPUs, so avoid building the chapter around it.</td></tr>
+<tr><td>Crypto-agility and PQC migration</td><td>Vol 5 "Crypto-agility and migration strategies", "Hybrid architectures" <span class="src">Vol. 5 · r19–r20</span></td><td>Vol 4 owns the migration programme and deadlines. Vol 5 owns hybrid constructions and their security arguments. Vol 2 teaches agile API design (algorithm identifiers, versioned formats).</td></tr>
+<tr><td>Verification</td><td>Vol 3 "Testing, auditing and verification" <span class="src">Vol. 3 · r20</span>; Vol 5 "Formal verification and provable security" <span class="src">Vol. 5 · r21</span></td><td>Vol 3: testing, fuzzing, audits, misuse detection. Vol 5: formal methods and proofs.</td></tr>
+<tr><td>Blockchain and ZK</td><td>Vol 4 "Blockchain and cryptocurrency cryptography" <span class="src">Vol. 4 · r15</span>; Vol 5 ZKP, zk-SNARKs/STARKs <span class="src">Vol. 5 · r9–r10</span></td><td>Vol 4: signatures, hashing and key custody in deployed chains. Vol 5: proof systems. Vol 4 should not teach SNARKs.</td></tr>
+<tr><td>Elliptic curves</td><td>Vol 2 "RSA, Diffie-Hellman and ECC" <span class="src">Vol. 2 · r12</span>; Vol 5 "Advanced elliptic curve cryptography", "Pairing-based" <span class="src">Vol. 5 · r7–r8</span></td><td>Clean split already. Vol 5 should state its Vol 2 prerequisites.</td></tr>
+<tr><td>Randomness</td><td>Vol 1 Ch 6; Vol 2 <span class="src">Vol. 2 · r9</span>; Vol 3 <span class="src">Vol. 3 · r15</span></td><td>Intentional layering (concept, engineering, failure). Fine if the glossary definition is shared.</td></tr>
+</tbody></table></div>
+
+<h3 id="matrix" class="toc" data-toc="Ownership matrix">Proposed topic ownership matrix</h3>
+<p>One owner per topic. Other volumes may introduce, apply or attack it, and must cross-reference the owner rather than re-teach.</p>
+<p class="small muted">Legend: <strong>O</strong> owner (full treatment) · <strong>I</strong> introduce (concept only) · <strong>A</strong> apply (uses it, points to owner) · <strong>X</strong> attack · <strong>R</strong> research depth · <strong>+</strong> proposed addition (not in the current sheets) · — not covered</p>
+<div class="table-wrap"><table class="own">
+<thead><tr><th>Topic</th><th>Vol 1</th><th>Vol 2</th><th>Vol 3</th><th>Vol 4</th><th>Vol 5</th></tr></thead>
+<tbody>
+<tr><td>Classical ciphers, frequency analysis</td><td class="O">O</td><td>—</td><td>A</td><td>—</td><td>—</td></tr>
+<tr><td>Randomness and entropy</td><td>I</td><td class="O">O</td><td class="X">X</td><td>—</td><td>—</td></tr>
+<tr><td>Symmetric ciphers (AES, ChaCha20)</td><td>I</td><td class="O">O</td><td class="X">X</td><td>A</td><td>—</td></tr>
+<tr><td>Modes of operation and AEAD</td><td>—</td><td class="N">O+</td><td class="X">X</td><td>A</td><td>—</td></tr>
+<tr><td>Hash functions</td><td>I</td><td class="O">O</td><td class="X">X+</td><td>A</td><td class="R">R</td></tr>
+<tr><td>MACs and HMAC</td><td>I</td><td class="O">O</td><td class="X">X</td><td>A</td><td>—</td></tr>
+<tr><td>Password hashing and KDFs</td><td>I</td><td class="N">O+</td><td class="X">X</td><td>A</td><td>—</td></tr>
+<tr><td>Constant-time coding</td><td>—</td><td class="N">O+</td><td class="X">X</td><td>—</td><td>—</td></tr>
+<tr><td>Formats (ASN.1, PEM, JWK)</td><td>—</td><td class="N">O+</td><td>—</td><td>A</td><td>—</td></tr>
+<tr><td>RSA, DH, ECC</td><td>I</td><td class="O">O</td><td class="X">X</td><td>A</td><td class="R">R</td></tr>
+<tr><td>Digital signatures</td><td>I</td><td class="O">O</td><td class="X">X</td><td>A</td><td class="R">R</td></tr>
+<tr><td>Application key handling</td><td>I</td><td class="O">O</td><td class="X">X</td><td>A</td><td>—</td></tr>
+<tr><td>Enterprise key management (KMS, HSM)</td><td>—</td><td>—</td><td class="X">X</td><td class="O">O</td><td>—</td></tr>
+<tr><td>PKI, X.509, ACME, CT</td><td>I</td><td>—</td><td class="X">X</td><td class="O">O</td><td>—</td></tr>
+<tr><td>TLS</td><td>I</td><td>—</td><td class="X">X</td><td class="O">O</td><td>A</td></tr>
+<tr><td>Tokens: OAuth, OIDC, JWT/JOSE</td><td>I</td><td>—</td><td class="X">X+</td><td class="O">O</td><td>—</td></tr>
+<tr><td>Passkeys, FIDO2/WebAuthn</td><td>I+</td><td>—</td><td>—</td><td class="N">O+</td><td>—</td></tr>
+<tr><td>SSH, secure email</td><td>—</td><td>—</td><td>—</td><td class="N">O+</td><td>—</td></tr>
+<tr><td>E2EE messaging (Signal, MLS)</td><td>I</td><td>—</td><td class="X">X</td><td class="O">O</td><td class="R">R</td></tr>
+<tr><td>Side channels and fault attacks</td><td>I</td><td>A</td><td class="O">O</td><td>A</td><td>—</td></tr>
+<tr><td>Threat modelling</td><td>I</td><td>—</td><td class="O">O</td><td>A</td><td>—</td></tr>
+<tr><td>Ethics and responsible disclosure</td><td>—</td><td>—</td><td class="N">O+</td><td>—</td><td>—</td></tr>
+<tr><td>Secure boot, hardware roots of trust</td><td>—</td><td>—</td><td class="X">X</td><td class="O">O</td><td>—</td></tr>
+<tr><td>Confidential computing, enclaves</td><td>—</td><td>—</td><td class="X">X</td><td class="O">O</td><td class="R">R</td></tr>
+<tr><td>Testing, auditing</td><td>—</td><td>A</td><td class="O">O</td><td>—</td><td>—</td></tr>
+<tr><td>Formal verification, provable security</td><td>—</td><td>—</td><td>A</td><td>—</td><td class="O">O</td></tr>
+<tr><td>Blockchain cryptography</td><td>—</td><td>—</td><td>—</td><td class="O">O</td><td class="R">R</td></tr>
+<tr><td>ZK, MPC, FHE, threshold</td><td>—</td><td>—</td><td>—</td><td>—</td><td class="O">O</td></tr>
+<tr><td>Post-quantum algorithms</td><td>I</td><td>A+</td><td>X+</td><td>A</td><td class="O">O</td></tr>
+<tr><td>Crypto-agility, PQC migration programme</td><td>—</td><td>A+</td><td>—</td><td class="N">O+</td><td class="R">R</td></tr>
+<tr><td>Mobile-network cryptography</td><td>—</td><td>—</td><td>—</td><td class="N">O+</td><td>—</td></tr>
+</tbody></table></div>
+
+<!-- ============================================================ -->
+<h2 id="brand">6. Naming, cover and brand consistency</h2>
+
+<h3>The name is spelled three ways</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Form</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td><strong>Cryptography: Unlocked</strong> (colon)</td><td><span class="src">Series_Name_Tagline · r5</span> <span class="src">Vol. 1 · r4</span> and every Vol. 2–5 header row</td></tr>
+<tr><td><strong>Cryptography - Unlocked</strong> (hyphen)</td><td><span class="src">Vol. 1 · r5</span> publication specifications; <span class="src">Vol. 1 · r29</span> "The Cryptography - Unlocked Chapter Blueprint"; <span class="src">Why_This_Book · r2</span></td></tr>
+<tr><td><strong>Cryptography – Unlocked</strong> (dash), stacked</td><td>Volume 1 cover <span class="src">image_…_3.jpg</span></td></tr>
+<tr><td>CRYPTOGRAPHY / UNLOCKED (no punctuation)</td><td>Title card <span class="src">image_…_2.jpg</span></td></tr>
+</tbody></table></div>
+<p>This matters beyond style. ISBN agencies, library catalogues and retailer metadata will record whatever the series is registered as, and three forms make the volumes harder to find together. <strong>Use "Cryptography: Unlocked" in all text and metadata.</strong> The logo may stack the two words without punctuation, which is a design choice. A dash should not appear anywhere.</p>
+
+<h3>Three taglines are competing</h3>
+<ul>
+  <li>Series tagline: <em>From First Principles to the Future of Digital Security</em> <span class="src">Series_Name_Tagline · r5</span>. On the Volume 1 cover.</li>
+  <li>Volume 1 subtitle: <em>From Secret Codes to Digital Trust</em> <span class="src">Vol. 1 · r5</span>. On the title card, <strong>not on the cover</strong>.</li>
+  <li>Title-card line: <em>A Beginner's Journey into the World of Cryptography</em> <span class="src">image_…_2.jpg</span>. Not in any sheet.</li>
+</ul>
+<p>Set a hierarchy. Series tagline: back cover, series page and website. Volume subtitle: front cover under the volume title. "A Beginner's Journey" is good copy and solves a cover rule (see rule 5 below), so shorten it to a level badge rather than a third tagline. Also: the sheets call the volume "<em>The</em> Foundations" <span class="src">Vol. 1 · r5</span>, the title card says "THE FOUNDATIONS", and the cover says "Foundations". Pick one; we suggest keeping "The", as all five volume names follow that pattern.</p>
+<p>Volume subtitles also differ in kind. Volume 1's is a narrative line ("From Secret Codes to Digital Trust"); Volumes 2 to 5 use descriptive lists ("Mathematics, Algorithms and Implementation", "Cryptanalysis, Attacks and Defence"). Either style works, but the five spines will sit side by side, so choose one.</p>
+
+<h3>The Volume 1 cover against the authors' own rules</h3>
+<div class="cover-wrap">
+  <img src="../Specification%20and%20details/resources/image_2115895505_3.jpg" alt="Current Volume 1 cover: dark navy background, 'Cryptography – Unlocked' in large silver and gold type with a padlock replacing the O, a gold 'Foundations' banner, the series tagline, a glowing circuit padlock over a cipher wheel and parchment, a list of eight features down the right side, and a band of five words along the bottom.">
+  <div>
+    <div class="table-wrap"><table>
+    <thead><tr><th>Rule <span class="src">Cover_Design</span></th><th>Status</th></tr></thead>
+    <tbody>
+    <tr><td>r4 Common typography, recognisable logo</td><td><span class="v ok">Promising</span> The padlock-for-O in "Unlocked" is a strong, ownable mark. It needs a template before Volume 2 is designed.</td></tr>
+    <tr><td>r5 Distinct colour per volume</td><td><span class="v fix">Undecided</span> Volume 1 is navy and gold. No palette for 2 to 5 is recorded in the spec.</td></tr>
+    <tr><td>r6 Distinctive cryptographic visual</td><td><span class="v ok">Met</span> The padlock, scroll and cipher wheel suit Volume 1, though the image is busy.</td></tr>
+    <tr><td>r7 Volume number prominent</td><td><span class="v ok">Met</span> The "VOL. 1" ribbon.</td></tr>
+    <tr><td>r8 Intended reader or level</td><td><span class="v bad">Not met</span> There is no level indicator anywhere.</td></tr>
+    <tr><td>r9 Title, subtitle, authors legible at thumbnail</td><td><span class="v bad">Not met</span> No author names; the subtitle is missing (the series tagline sits in its place).</td></tr>
+    </tbody></table></div>
+  </div>
+</div>
+<p>Other cover issues:</p>
+<ul>
+  <li>The top line reads "CRYPTOGRAPHY SERIES", a generic label rather than the series name. Replace it with the logo, or remove it, since the title already carries the name.</li>
+  <li>The eight-item feature list on the right is unreadable at thumbnail size and makes the cover look like a brochure. It belongs on the back cover. It also advertises "Interview &amp; Industry Questions" to a lay buyer (see <a href="#positioning">Section 2</a>).</li>
+  <li>The bottom band, "Concepts | Mathematics | Applications | Security | Outlook", matches neither the five part names (Discover, Understand, Explore, Experience, Question &amp; Apply) nor the part titles. Either align it or drop it.</li>
+  <li>The formula <code>a<sup>b</sup> mod n</code> is modular exponentiation, the core of RSA, which the What-NOT sheet places in Volume 2 <span class="src">What NOT · r8, r10</span>. On a beginners' cover it promises maths the book deliberately does not deliver. <code>C = E<sub>K</sub>(M)</code> is fine.</li>
+  <li>If the artwork was produced with an image-generation tool, as the style suggests, check the publisher's policy and the rights position before print. Under current US Copyright Office guidance, purely machine-generated imagery is not protected, which matters for a brand asset you will reuse five times. Also check the lettering on the cipher wheel and platform for garbled glyphs at print resolution.</li>
+</ul>
+<p><strong>Proposed front-cover hierarchy:</strong> logo (Cryptography: Unlocked) → "Volume 1 · The Foundations" → "From Secret Codes to Digital Trust" → level badge ("For beginners · no maths or coding background needed") → three author names → one visual. Test it at 120 px wide.</p>
+
+<!-- ============================================================ -->
+<h2 id="production">7. Production practicalities</h2>
+
+<h3>QR codes and the resource site</h3>
+<p>QR codes appear "throughout the book" and link to demonstrations, visualisations, videos, extra exercises and the "book's online resources" <span class="src">Vol. 1 · r57</span>. That is a second product, and it has no owner, budget or page in the plan. Before the first QR code is printed:</p>
+<ul>
+  <li><strong>A domain the authors control,</strong> not a personal blog or a platform URL that can change.</li>
+  <li><strong>A redirect layer.</strong> Print short, stable paths (for example <code>/v1/ch03/1</code>) that redirect to the current target, so a dead video or moved page can be fixed without reprinting.</li>
+  <li><strong>A named maintainer and a commitment period.</strong> At least the life of the edition (five years or more), with a link check every quarter.</li>
+  <li><strong>Printed fallback.</strong> Print the short URL under every code for readers who cannot or will not scan, and use plain links in the e-book, where QR codes are awkward.</li>
+  <li><strong>Privacy.</strong> No tracking on the redirect without a stated policy. That matters for a book about privacy.</li>
+  <li><strong>Content budget.</strong> Videos and interactive demonstrations take real production time. Decide how many QR targets per chapter you can actually build (we suggest no more than two in Volume 1).</li>
+</ul>
+
+<h3>The answers section</h3>
+<p>Required <span class="src">Vol. 1 · r55, r58</span>, unbudgeted (see <a href="#vol1">Section 4</a>). Decide where answers live: full answers in print (12–16 pages), or hints in print with full worked answers on the resource site. If the site is the answer, the site becomes part of the book and must meet the same accuracy standard.</p>
+
+<h3>Programming languages across volumes</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Source</th><th>What it says</th></tr></thead>
+<tbody>
+<tr><td><span class="src">Why_This_Book · r10</span></td><td>"Python and Java, with other languages where relevant"</td></tr>
+<tr><td><span class="src">Vol. 1 · r5, r45, r59</span></td><td>Optional Python demonstrations; no-code-first</td></tr>
+<tr><td><span class="src">Vol. 2 · r17–r18</span></td><td>OpenSSL and Java Cryptography Architecture; Python and Java exercises</td></tr>
+<tr><td>Vol. 3–5</td><td>Not stated</td></tr>
+</tbody></table></div>
+<p>These do not contradict each other, but they are not a policy yet. Timing and cache attacks (Volume 3) are hard to show honestly in Python or Java; they usually need C. Volume 5 will want SageMath for the mathematics and real ZK/FHE toolchains. Volume 4 is mostly configuration and infrastructure. We suggest: <strong>Python as the common thread in every volume; Java in Volumes 2 and 4 (enterprise readers); C where Volume 3 needs it; SageMath and library-specific code in Volume 5.</strong> Also decide: a public companion repository with a licence, pinned library versions, automated tests so code in print actually runs, and a visible label on every listing saying whether it is <em>teaching code</em> or a <em>production pattern</em>.</p>
+
+<h3>References policy</h3>
+<p>"Accurate and traceable" <span class="src">Why_This_Book · r15</span> is the right standard. Make it concrete: one citation style for all five volumes; standards cited with number, version and date (FIPS 203 (August 2024), RFC 8446); DOIs for papers; access dates and archived copies for web sources; primary sources over blog summaries. Keep the full bibliography on the resource site and print a curated list (Volume 1's five pages <span class="src">r24</span> are enough for that).</p>
+
+<h3>Fact-checking</h3>
+<p>Five volumes on a moving subject need a named fact-checker who is not the chapter's author. Keep a claim log (claim, source, checker, date). Give every incident two independent sources and a CVE number where one exists. Hedge counts unless sourced. Have statements about law (Chapter 9's signatures, payments regulation) read by someone with jurisdiction knowledge. Do a currency pass before each volume goes to press: PQC standards, certificate lifetimes and NIST IR 8547 will all move during the writing of Volumes 4 and 5.</p>
+
+<h3>Documented-versus-hypothetical policy</h3>
+<p>The plan asks for the distinction three times <span class="src">Why_This_Book · r13</span> <span class="src">Vol. 1 · r20, r56</span> but never says how. Proposed rules:</p>
+<ol>
+  <li>Every case study carries a visible badge: <em>Documented</em> or <em>Hypothetical</em>.</li>
+  <li>Documented cases include a source line (publisher, date, CVE or report number).</li>
+  <li><strong>Hypothetical scenarios never use a real organisation's name.</strong> An invented breach at a named bank or telecom operator is a legal risk, not just an accuracy one.</li>
+  <li>Composite or illustrative people are disclosed as such in "How to use this book".</li>
+  <li>Quotations are real and attributed, or clearly the authors' own.</li>
+</ol>
+
+<h3>Schedule realism</h3>
+<p>About 2,000 printed pages from three authors is several years of work, and the fast-moving volumes (4 and 5) are the ones scheduled last. Commit firmly to Volumes 1 and 2. Keep the Volume 3 to 5 sheets as living plans to revisit after Volume 1 ships, and write the Volume 5 PQC chapters as late as possible.</p>
+
+<!-- ============================================================ -->
+<h2 id="decisions">8. Decision list for the authors</h2>
+<p>Numbered so they can be answered in one reply. The first eight should be settled before Volume 1 drafting continues.</p>
+<ol class="decisions">
+  <li><strong>Series name punctuation.</strong> <span class="rec">"Cryptography: Unlocked" everywhere in text and metadata; a stacked logo without punctuation is allowed; no dash anywhere.</span></li>
+  <li><strong>Tagline hierarchy.</strong> <span class="rec">Series tagline on the back cover and series page; "From Secret Codes to Digital Trust" on the Volume 1 front cover; "A Beginner's Journey…" becomes a short level badge; keep "The Foundations" with the article.</span></li>
+  <li><strong>Chapter 10 title and content.</strong> <span class="rec">Retitle (e.g., "Beyond Secrecy: What Cryptography Can and Cannot Promise"); present C-I-A correctly with availability, then authentication and non-repudiation; introduce the MAC concept here; cut to 14 pages.</span></li>
+  <li><strong>Bits before Chapter 4.</strong> <span class="rec">Two-page "What is a bit?" primer in Chapter 4; Chapter 7 keeps binary arithmetic, clocks and primes. Name Kerckhoffs's principle in Chapter 4.</span></li>
+  <li><strong>Part III name.</strong> <span class="rec">"Explore: The Building Blocks of Trust" or similar; drop "Mathematics" from the part title.</span></li>
+  <li><strong>Chapter 14 scope.</strong> <span class="rec">Cross-cutting myths only (secret algorithms, metadata, quantum, padlock honesty, deletion), cut to 12 pages, and host the PQC teaser.</span></li>
+  <li><strong>Page budget.</strong> <span class="rec">Keep 270 pages of main text by taking 12 pages from Ch 6, 9, 10 and 14 to fund a 12-page answers and hints section; prelims in roman numerals; budget five part openers; expand the index.</span></li>
+  <li><strong>Chapter blueprint.</strong> <span class="rec">Core plus flexible sections; merge the four question streams into one tiered "Check and Challenge" section with a single "At Work" question; rename the "Explain like I'm 10" box.</span></li>
+  <li><strong>Chapter 2 bridge.</strong> <span class="rec">Add frequency analysis and the polyalphabetic cipher between substitution and Enigma.</span></li>
+  <li><strong>Chapters 11 and 12 order.</strong> <span class="rec">Swap them so the padlock comes before UPI, banking and cloud; add passkeys and a non-Indian payment example.</span></li>
+  <li><strong>Interview questions in Volume 1.</strong> <span class="rec">Re-frame as one or two "At Work" questions per chapter; remove from the front cover; full interview sections from Volume 2 on.</span></li>
+  <li><strong>Scorecard.</strong> <span class="rec">Adopt the gates, the N/A rule with a 15-point cap, per-volume weight profiles, the two new criteria (voice/originality, consistency/scope), an explicit pass line, and two reviewers per chapter (one a lay reader for Volume 1).</span></li>
+  <li><strong>Volume 2 additions.</strong> <span class="rec">Modes and AEAD, password hashing, constant-time basics, formats and encodings, RSA padding, PQC at API level.</span></li>
+  <li><strong>Volume 3 additions and audience.</strong> <span class="rec">Hash attacks, nonce misuse, JWT/JOSE attacks, fault attacks, PQC implementation attacks, an ethics and disclosure chapter; shrink classical cipher analysis; teach protocol attacks on self-contained teaching protocols; state the practitioner as the core reader.</span></li>
+  <li><strong>Volume 4 additions.</strong> <span class="rec">Passkeys/FIDO2, the PQC migration programme, SSH, secure email, Signal/MLS depth, code signing and CT, data-at-rest and secrets management, and either mobile-network cryptography or drop telecom from the case-study promise.</span></li>
+  <li><strong>Volume 5 additions.</strong> <span class="rec">FN-DSA and HQC, threshold cryptography, anonymous credentials, and a stated position on QKD; schedule a pre-press currency check.</span></li>
+  <li><strong>Ownership matrix.</strong> <span class="rec">Adopt the matrix in Section 5 as a series-level rule; owners teach, everyone else cross-references.</span></li>
+  <li><strong>Code policy.</strong> <span class="rec">Python throughout; Java in Volumes 2 and 4; C in Volume 3; SageMath and specialist toolchains in Volume 5; public tested repository; "teaching code" vs "production pattern" labels.</span></li>
+  <li><strong>Resource site.</strong> <span class="rec">Own domain, redirect layer, named maintainer, five-year commitment, printed short URLs, no tracking without a policy, at most two QR targets per chapter in Volume 1.</span></li>
+  <li><strong>References, fact-checking and case studies.</strong> <span class="rec">One citation style; named fact-checker with a claim log; Documented/Hypothetical badges; no real organisation names in hypotheticals; currency pass before each print run.</span></li>
+  <li><strong>Cover.</strong> <span class="rec">Add authors, the volume subtitle and a level badge; move the feature list to the back; align or drop the bottom band; replace <code>a<sup>b</sup> mod n</code>; record a five-colour volume palette and a cover template now; confirm rights to the artwork.</span></li>
+  <li><strong>Series positioning and release.</strong> <span class="rec">Market as five doors, by role; give every volume a stand-alone on-ramp; commit to Volumes 1 and 2, and revisit the plans for 3 to 5 after Volume 1 ships.</span></li>
+</ol>
+
+<div class="footer">Review of the planning workbook in <code>Specification and details/</code> (Series_Name_Tagline, Why_This_Book_Is_Different, Chapter_Structure_and_Review_Scorecard, Vol. 1 to Vol. 5, Vol.1 - What NOT to include, Cover_Design) and the two images in <code>resources/</code>. External facts (NIST, IETF, CA/Browser Forum, comparable titles) are cited as of December 2026 and should be re-checked before any of them goes into print.</div>
+</main>
+</div>
+<script src="../book1/assets/book.js"></script>
+</body>
+</html>

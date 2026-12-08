@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 1 — The Secret Behind Every Secret</title>
+<meta name="description" content="Why people keep secrets, what happens when information reaches the wrong hands, and why cryptography quietly protects daily life.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part I · Chapter 1</div>
+  <h1>The Secret Behind Every Secret</h1>
+  <span class="part-tag">Part I · Discover · The World of Secrets</span>
+  <p class="epigraph">“Three may keep a secret, if two of them are dead.” Benjamin Franklin, <i>Poor Richard’s Almanack</i>, 1735</p>
+  <div class="opener-meta"><span>About 20 minutes reading</span><span>12 pages</span><span>One small formula</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="50" y="90" width="100" height="80" rx="12" fill="none" stroke-width="8"/>
+    <path d="M70 90 V62 a30 30 0 0 1 60 0 V90" fill="none" stroke-width="8"/>
+    <circle cx="100" cy="122" r="10"/>
+    <rect x="96" y="126" width="8" height="24" rx="3"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul><li>Nothing but curiosity.</li><li>Optional: skim <a href="how-to-use.html">How to use this book</a> to learn the boxes and icons.</li></ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>why people have always kept secrets</li>
+    <li>what goes wrong when information reaches the wrong people</li>
+    <li>how privacy, confidentiality and trust differ</li>
+    <li>what cryptography is, in one sentence</li>
+    <li>where it already guards your day</li></ul></div>
+  <div><h4>New words</h4><ul><li>secret</li><li>privacy</li><li>confidentiality</li><li>trust</li><li>cryptography</li></ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="everyone-reads">A Tuesday with no secrets</h2></div>
+  <p class="big-q">What if everyone could read your private messages?</p>
+  <p>Not hackers in hoodies. Everyone. Your neighbour, your boss, your ex, and the company that sold you your phone.</p>
+  <p>Let’s run the experiment for a single Tuesday. At 7:10 in Chennai, Meera, who is seventy-three, pays the milkman by scanning a QR code with her phone. Today the amount, her bank and the four digits she typed are visible to anyone who cares to look. By lunchtime someone has tried those digits on her account.</p>
+  <p>In Lagos, Tunde texts his sister that he failed one exam and is scared to tell their father. His father reads it before she does. In Toronto, Claire, a night-shift nurse, opens a patient’s chart; the patient’s employer opens it too, and by Friday the patient’s promised promotion has gone to someone else. In São Paulo, Rafael’s bakery receives a payment, and a rival down the street reads his whole price list and every supplier he uses.</p>
+  <p>By evening, reading is no longer the worst of it. Anyone who can see Meera’s payment can copy it and send it again. Anyone who can read Tunde’s messages can write one that looks exactly like his, and his sister would have no way to tell.</p>
+  <p>Nobody in this story did anything wrong. They paid, worried, healed and traded, as people do every day. What vanished was a quiet promise they never had to think about: that what they said to one person would stay with that person.</p>
+  <p>That promise is older than writing, and it is fragile. In the real world it is kept, most of the time, by a branch of mathematics that almost nobody sees. This chapter is about why it has to exist.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="notes-in-class">Passing notes in class</h2></div>
+  <div class="eli10"><span class="bt">Explain like I’m 10</span>
+    <p>You want to tell your best friend something on the other side of the classroom. You can’t walk over, so you fold a note and pass it along the row. Three classmates hold it on the way.</p>
+    <p>Any one of them can unfold it. Most won’t, but once someone has read it, you can’t make them un-read it.</p>
+    <p>So you and your friend agree on a trick beforehand: you’ll write every letter as the letter after it, so “HI” becomes “IJ”. Now the note can travel through every hand in the room. The nosy kid in the middle sees nonsense. Your friend knows the trick and reads it in a second.</p>
+    <p>You can’t always control <em>who carries</em> your message. You can control <em>who understands</em> it, and this whole book grows from that one playground move.</p>
+  </div>
+  <figure class="fig art" id="fig-1-1">
+    <svg viewBox="0 0 660 300" role="img" aria-labelledby="fig11-t">
+      <title id="fig11-t">A note passed between five children, readable in the top row and scrambled in the bottom row</title>
+      <text x="16" y="24" class="i-text">A plain note: every hand can read it</text>
+      <g>
+        <circle cx="60" cy="62" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="40" y="80" width="40" height="46" rx="12" class="i-sky"/>
+        <circle cx="185" cy="62" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="165" y="80" width="40" height="46" rx="12" class="i-mint"/>
+        <circle cx="330" cy="62" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="310" y="80" width="40" height="46" rx="12" class="i-rose"/>
+        <circle cx="325" cy="60" r="2.5" class="i-ink"/><circle cx="336" cy="60" r="2.5" class="i-ink"/>
+        <circle cx="455" cy="62" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="435" y="80" width="40" height="46" rx="12" class="i-violet"/>
+        <circle cx="590" cy="62" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="570" y="80" width="40" height="46" rx="12" class="i-leaf"/>
+        <path d="M86 104 H158 M152 98 l6 6 -6 6 M211 104 H303 M297 98 l6 6 -6 6 M356 104 H428 M422 98 l6 6 -6 6 M481 104 H563 M557 98 l6 6 -6 6" class="i-line thin"/>
+        <rect x="110" y="88" width="26" height="18" rx="2" class="i-paper" stroke="currentColor" stroke-width="1"/>
+        <text x="123" y="101" text-anchor="middle" class="i-text sm">HI</text>
+        <rect x="340" y="14" width="112" height="24" rx="12" class="i-paper" stroke="currentColor" stroke-width="1"/>
+        <text x="396" y="30" text-anchor="middle" class="i-text sm">I can read it!</text>
+        <text x="60" y="146" text-anchor="middle" class="i-text sm">You</text>
+        <text x="590" y="146" text-anchor="middle" class="i-text sm">Your friend</text>
+      </g>
+      <text x="16" y="176" class="i-text">Your shared trick: same hands, no meaning</text>
+      <g>
+        <circle cx="60" cy="214" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="40" y="232" width="40" height="46" rx="12" class="i-sky"/>
+        <circle cx="185" cy="214" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="165" y="232" width="40" height="46" rx="12" class="i-mint"/>
+        <circle cx="330" cy="214" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="310" y="232" width="40" height="46" rx="12" class="i-rose"/>
+        <circle cx="325" cy="212" r="2.5" class="i-ink"/><circle cx="336" cy="212" r="2.5" class="i-ink"/>
+        <circle cx="455" cy="214" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="435" y="232" width="40" height="46" rx="12" class="i-violet"/>
+        <circle cx="590" cy="214" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+        <rect x="570" y="232" width="40" height="46" rx="12" class="i-leaf"/>
+        <path d="M86 256 H158 M152 250 l6 6 -6 6 M211 256 H303 M297 250 l6 6 -6 6 M356 256 H428 M422 250 l6 6 -6 6 M481 256 H563 M557 250 l6 6 -6 6" class="i-line thin"/>
+        <rect x="110" y="240" width="26" height="18" rx="2" class="i-sun" stroke="currentColor" stroke-width="1"/>
+        <text x="123" y="253" text-anchor="middle" class="i-text sm">IJ</text>
+        <rect x="340" y="158" width="112" height="24" rx="12" class="i-paper" stroke="currentColor" stroke-width="1"/>
+        <text x="396" y="174" text-anchor="middle" class="i-text sm">IJ? Nonsense.</text>
+        <rect x="540" y="158" width="80" height="24" rx="12" class="i-paper" stroke="currentColor" stroke-width="1"/>
+        <text x="580" y="174" text-anchor="middle" class="i-text sm">“HI”!</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 1.1</span> Same route, different outcome. The note travels through the same five pairs of hands (yours, three classmates’ and your friend’s) in both rows; only the bottom one keeps its meaning to itself.</figcaption>
+  </figure>
+  <p class="fig-discussion">The route didn’t change, and the classmate in the middle still has eyes on the note. Protection comes from a shared trick that only the two ends know. Real cryptography swaps the childish trick for serious mathematics, but the shape of the idea is the same.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="why-secrets">Why secrets exist, and who guards them</h2></div>
+
+  <h3 id="humans-keep-secrets" class="toc">Why humans need secrets</h3>
+  <p>A <dfn>secret</dfn> is information you deliberately keep from some people while sharing it with others you choose, or with nobody at all. Notice the word <em>choose</em>. A secret isn’t information nobody knows; it’s information whose audience somebody decided.</p>
+  <p>People have always needed that choice. A family guards its pickle recipe, a doctor and patient keep a diagnosis between them, and a child hides a birthday present. Some secrets protect money or safety; many simply protect dignity, the freedom to make mistakes or grieve without an audience.</p>
+
+  <h3 id="privacy-confidentiality-trust" class="toc">Privacy, confidentiality and trust</h3>
+  <p><dfn>Privacy</dfn> is your ability, and in many countries your legal right, to decide who learns what about you. The United Nations wrote it into the Universal Declaration of Human Rights in 1948, Europe’s GDPR sets detailed rules for personal data, and in 2017 the Supreme Court of India recognised it as a fundamental right. Privacy belongs to <em>people</em>.</p>
+  <p><dfn>Confidentiality</dfn> belongs to <em>information</em>. It’s the property that a piece of information is seen only by those allowed to see it. Your medical record is confidential when only your care team can open it. Privacy is the goal; confidentiality is one of the protections that delivers it.</p>
+  <p><dfn>Trust</dfn> is your willingness to rely on someone or something you can’t fully check. You trust the bank clerk not to photograph your passbook and the postal service not to steam open your letters. Trust is necessary, but every person you must trust is one more place a secret can leak.</p>
+
+  <h3 id="wrong-hands" class="toc">When information falls into the wrong hands</h3>
+  <p>Leaked information hurts in three distinct ways. Someone can <strong>read</strong> it, and learn your salary, your illness or your PIN. Someone can <strong>change</strong> it, so “pay 500” becomes “pay 5,000”. Someone can <strong>fake</strong> it, sending a message that looks like it came from you or your bank. Hold on to those three; cryptography is organised around them. Professionals call the three protections confidentiality (no reading), integrity (no undetected changes) and authenticity (no fakes); Chapters 8 to 10 treat them properly.</p>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p>In 1586 Mary, Queen of Scots, was a prisoner in England. Her letters to supporters plotting to free her, and to kill Queen Elizabeth I, were smuggled in and out of her prison inside beer barrels and written in cipher. She believed the cipher made them safe.</p>
+    <p>It didn’t. The courier was working for Elizabeth’s spymaster, Francis Walsingham, and every letter was copied before delivery. The code-breaker Thomas Phelippes read them. Historians record that he even added a forged postscript to one of Mary’s letters, asking the plotters to name their companions. Read, then faked. Mary was tried in October 1586 and executed in February 1587, condemned largely by her own deciphered words.</p>
+    <p>Her mistake was trusting a protection that only <em>felt</em> strong. <a href="ch02.html">Chapter 2</a> shows how such ciphers were broken.</p>
+  </div>
+
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Mary’s cipher, symbol by symbol.</b> A visual walk through the cipher alphabet used in the Babington letters, with the forged postscript shown side by side with the original.</p></div></div>
+
+  <h3 id="what-is-cryptography" class="toc">So what is cryptography?</h3>
+  <p>The word comes from Greek: <i>kryptós</i>, hidden, and <i>graphein</i>, to write. Hidden writing. That was the job for thousands of years. Today the job is bigger, so here is our working definition:</p>
+  <p><dfn>Cryptography</dfn> is the science of protecting information with mathematics, so that the wrong people can’t read it, and can’t change or fake it without being caught, even when it travels through places you don’t control.</p>
+  <p>That last clause matters most. You can’t guard every cable and server your messages cross, so cryptography doesn’t try. It makes the message carry its own protection. And because so much of life now runs through such routes, cryptography is everywhere: in your phone, your bank card, your car key and the padlock in your browser.</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="seeing-it">Seeing where secrets travel</h2></div>
+
+  <figure class="fig" id="fig-1-2">
+    <div class="layer-toggles" data-target="c01-route" data-exclusive>
+      <button data-layer="plain">Without protection</button>
+      <button data-layer="locked">With end-to-end encryption</button>
+    </div>
+    <svg id="c01-route" viewBox="0 0 760 250" role="img" aria-labelledby="fig12-t">
+      <title id="fig12-t">A chat message passes through six stops from your phone to your friend’s phone</title>
+      <defs>
+        <marker id="c01-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c01-arr-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <rect x="10" y="100" width="108" height="50" rx="8" class="d-box hl"/>
+      <text x="64" y="130" text-anchor="middle" class="d-text">Your phone</text>
+      <rect x="136" y="100" width="108" height="50" rx="8" class="d-box"/>
+      <text x="190" y="130" text-anchor="middle" class="d-text">Wi-Fi router</text>
+      <rect x="262" y="100" width="108" height="50" rx="8" class="d-box"/>
+      <text x="316" y="122" text-anchor="middle" class="d-text">Internet</text>
+      <text x="316" y="138" text-anchor="middle" class="d-text">provider</text>
+      <rect x="388" y="100" width="108" height="50" rx="8" class="d-box store"/>
+      <text x="442" y="122" text-anchor="middle" class="d-text">Messaging</text>
+      <text x="442" y="138" text-anchor="middle" class="d-text">servers</text>
+      <rect x="514" y="100" width="108" height="50" rx="8" class="d-box"/>
+      <text x="568" y="122" text-anchor="middle" class="d-text">Friend’s</text>
+      <text x="568" y="138" text-anchor="middle" class="d-text">provider</text>
+      <rect x="640" y="100" width="108" height="50" rx="8" class="d-box hl"/>
+      <text x="694" y="122" text-anchor="middle" class="d-text">Friend’s</text>
+      <text x="694" y="138" text-anchor="middle" class="d-text">phone</text>
+      <path d="M118 125 H134 M244 125 H260 M370 125 H386 M496 125 H512 M622 125 H638" class="d-flow" marker-end="url(#c01-arr)"/>
+      <text x="16" y="28" class="d-label">Message: “Failed one exam. Don’t tell Dad.”</text>
+      <g class="layer" data-layer="plain">
+        <text x="190" y="88" text-anchor="middle" class="d-attack-text">can read it</text>
+        <text x="316" y="88" text-anchor="middle" class="d-attack-text">can read it</text>
+        <text x="442" y="88" text-anchor="middle" class="d-attack-text">can read it</text>
+        <text x="568" y="88" text-anchor="middle" class="d-attack-text">can read it</text>
+        <path d="M136 172 H622" class="d-attack"/>
+        <text x="379" y="196" text-anchor="middle" class="d-attack-text">Four stops between the two phones can read every word</text>
+      </g>
+      <g class="layer" data-layer="locked">
+        <text x="190" y="88" text-anchor="middle" class="d-small">sees gibberish</text>
+        <text x="316" y="88" text-anchor="middle" class="d-small">sees gibberish</text>
+        <text x="442" y="88" text-anchor="middle" class="d-small">sees gibberish</text>
+        <text x="568" y="88" text-anchor="middle" class="d-small">sees gibberish</text>
+        <path d="M64 152 V188 H694 V156" class="d-okflow" marker-end="url(#c01-arr-ok)"/>
+        <text x="379" y="212" text-anchor="middle" class="d-ok-text">Scrambled on your phone, unscrambled only on your friend’s</text>
+        <text x="379" y="232" text-anchor="middle" class="d-small">The stops still carry the message. They just can’t understand it.</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 1.2</span> Who handles a chat message. Switch between the two views: the route is identical; only the number of people who can read it changes.</figcaption>
+  </figure>
+  <p class="fig-discussion">Tunde’s message crosses at least four machines between the two phones, each a classmate who could unfold the note. With <em>end-to-end encryption</em>, where the message is scrambled on your phone and only your friend’s phone holds the secret to unscramble it (<a href="ch03.html">Chapter 3</a>), the number of places that can read it drops from six to two. Encryption that stops at the company’s servers would leave them able to read it. The middle stops still see that a message passed, when, and between whom; hiding the words doesn’t hide the conversation.</p>
+
+  <figure class="fig" id="fig-1-3">
+    <svg viewBox="0 0 720 250" role="img" aria-labelledby="fig13-t">
+      <title id="fig13-t">Three ways a message can go wrong: it is read, changed or faked</title>
+      <defs>
+        <marker id="c01-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c01-arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <rect x="10" y="10" width="220" height="230" rx="12" class="d-zone"/>
+      <rect x="250" y="10" width="220" height="230" rx="12" class="d-zone"/>
+      <rect x="490" y="10" width="220" height="230" rx="12" class="d-zone"/>
+      <text x="120" y="34" text-anchor="middle" class="d-label">1 · Someone reads it</text>
+      <text x="360" y="34" text-anchor="middle" class="d-label">2 · Someone changes it</text>
+      <text x="600" y="34" text-anchor="middle" class="d-label">3 · Someone fakes it</text>
+
+      <rect x="25" y="56" width="66" height="34" rx="6" class="d-box"/><text x="58" y="78" text-anchor="middle" class="d-text">You</text>
+      <rect x="149" y="56" width="66" height="34" rx="6" class="d-box"/><text x="182" y="78" text-anchor="middle" class="d-text">Friend</text>
+      <path d="M91 73 H147" class="d-flow" marker-end="url(#c01-arr2)"/>
+      <circle cx="120" cy="134" r="16" class="i-rose"/>
+      <path d="M120 118 V80" class="d-attack" stroke-dasharray="4 3"/>
+      <text x="120" y="170" text-anchor="middle" class="d-small">copies “meet at 6”</text>
+      <text x="120" y="200" text-anchor="middle" class="d-attack-text">Lost: confidentiality</text>
+      <text x="120" y="222" text-anchor="middle" class="d-ok-text">Fix: hide the meaning</text>
+
+      <rect x="265" y="56" width="66" height="34" rx="6" class="d-box"/><text x="298" y="78" text-anchor="middle" class="d-text">You</text>
+      <rect x="389" y="56" width="66" height="34" rx="6" class="d-box"/><text x="422" y="78" text-anchor="middle" class="d-text">Bank</text>
+      <path d="M331 73 H345 M375 73 H387" class="d-flow"/>
+      <path d="M375 73 H387" class="d-attack" marker-end="url(#c01-arr-bad)"/>
+      <circle cx="360" cy="73" r="14" class="i-coral"/>
+      <text x="360" y="120" text-anchor="middle" class="d-small">sent: “pay 500”</text>
+      <text x="360" y="140" text-anchor="middle" class="d-attack-text">arrives: “pay 5,000”</text>
+      <text x="360" y="200" text-anchor="middle" class="d-attack-text">Lost: integrity</text>
+      <text x="360" y="222" text-anchor="middle" class="d-ok-text">Fix: detect any change</text>
+
+      <rect x="505" y="56" width="66" height="34" rx="6" class="d-box bad" stroke-dasharray="4 3"/><text x="538" y="78" text-anchor="middle" class="d-text">“Bank”</text>
+      <rect x="629" y="56" width="66" height="34" rx="6" class="d-box"/><text x="662" y="78" text-anchor="middle" class="d-text">You</text>
+      <path d="M571 73 H627" class="d-attack" marker-end="url(#c01-arr-bad)"/>
+      <circle cx="538" cy="134" r="16" class="i-coral"/>
+      <path d="M538 118 V92" class="d-attack" stroke-dasharray="4 3"/>
+      <text x="600" y="170" text-anchor="middle" class="d-small">“Confirm your PIN here”</text>
+      <text x="600" y="200" text-anchor="middle" class="d-attack-text">Lost: authenticity</text>
+      <text x="600" y="222" text-anchor="middle" class="d-ok-text">Fix: prove the sender</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 1.3</span> Read, changed, faked. Each harm breaks a different promise and needs a different cryptographic fix.</figcaption>
+  </figure>
+  <p class="fig-discussion">Panel 1 is the harm everyone pictures. Panels 2 and 3 are sneakier: nothing secret needs to leak to alter a payment or invent a message. Hiding a message does nothing against a fake one, so later chapters add tools for spotting changes (<a href="ch08.html">Chapter 8</a>) and proving who sent something (<a href="ch09.html">Chapter 9</a>).</p>
+
+  <figure class="fig art" id="fig-1-4">
+    <svg viewBox="0 0 760 230" role="img" aria-labelledby="fig14-t">
+      <title id="fig14-t">Six everyday moments protected by cryptography, from morning to night</title>
+      <path d="M30 150 H730" class="i-line"/>
+      <g>
+        <rect x="45" y="40" width="44" height="76" rx="8" class="i-sky"/>
+        <rect x="51" y="50" width="32" height="50" rx="3" class="i-paper"/>
+        <rect x="59" y="74" width="16" height="13" rx="2" class="i-ink"/>
+        <path d="M62 74 V69 a5 5 0 0 1 10 0 V74" class="i-line thin"/>
+        <circle cx="67" cy="150" r="7" class="i-sky"/>
+        <text x="67" y="178" text-anchor="middle" class="i-text sm">07:00</text>
+        <text x="67" y="196" text-anchor="middle" class="i-text sm">Unlock phone</text>
+        <text x="67" y="214" text-anchor="middle" class="d-small">stored data</text>
+      </g>
+      <g>
+        <rect x="170" y="48" width="60" height="60" rx="6" class="i-sun"/>
+        <rect x="180" y="58" width="14" height="14" class="i-ink"/><rect x="206" y="58" width="14" height="14" class="i-ink"/>
+        <rect x="180" y="84" width="14" height="14" class="i-ink"/><rect x="200" y="78" width="8" height="8" class="i-ink"/><rect x="212" y="90" width="8" height="8" class="i-ink"/>
+        <circle cx="200" cy="150" r="7" class="i-sun"/>
+        <text x="200" y="178" text-anchor="middle" class="i-text sm">08:15</text>
+        <text x="200" y="196" text-anchor="middle" class="i-text sm">Pay for tea</text>
+        <text x="200" y="214" text-anchor="middle" class="d-small">payment</text>
+      </g>
+      <g>
+        <path d="M298 50 h64 a10 10 0 0 1 10 10 v34 a10 10 0 0 1 -10 10 h-40 l-14 14 v-14 h-10 a10 10 0 0 1 -10 -10 v-34 a10 10 0 0 1 10 -10 z" class="i-leaf"/>
+        <path d="M304 68 H360 M304 84 H344" class="i-line"/>
+        <circle cx="330" cy="150" r="7" class="i-leaf"/>
+        <text x="330" y="178" text-anchor="middle" class="i-text sm">10:30</text>
+        <text x="330" y="196" text-anchor="middle" class="i-text sm">Send a chat</text>
+        <text x="330" y="214" text-anchor="middle" class="d-small">chat</text>
+      </g>
+      <g>
+        <rect x="420" y="56" width="84" height="54" rx="7" class="i-coral"/>
+        <rect x="432" y="70" width="18" height="14" rx="2" class="i-sun"/>
+        <path d="M432 98 H490" class="i-line thin"/>
+        <circle cx="462" cy="150" r="7" class="i-coral"/>
+        <text x="462" y="178" text-anchor="middle" class="i-text sm">13:00</text>
+        <text x="462" y="196" text-anchor="middle" class="i-text sm">Tap a card</text>
+        <text x="462" y="214" text-anchor="middle" class="d-small">card</text>
+      </g>
+      <g>
+        <rect x="550" y="46" width="88" height="66" rx="6" class="i-violet"/>
+        <rect x="556" y="58" width="76" height="48" rx="3" class="i-paper"/>
+        <rect x="586" y="76" width="16" height="13" rx="2" class="i-ink"/>
+        <path d="M589 76 V71 a5 5 0 0 1 10 0 V76" class="i-line thin"/>
+        <circle cx="594" cy="150" r="7" class="i-violet"/>
+        <text x="594" y="178" text-anchor="middle" class="i-text sm">18:45</text>
+        <text x="594" y="196" text-anchor="middle" class="i-text sm">Shop online</text>
+        <text x="594" y="214" text-anchor="middle" class="d-small">web page</text>
+      </g>
+      <g>
+        <rect x="672" y="86" width="56" height="26" rx="6" class="i-mint"/>
+        <path d="M684 74 a22 22 0 0 1 32 0 M690 80 a12 12 0 0 1 20 0" class="i-line"/>
+        <circle cx="700" cy="150" r="7" class="i-mint"/>
+        <text x="700" y="178" text-anchor="middle" class="i-text sm">22:00</text>
+        <text x="700" y="196" text-anchor="middle" class="i-text sm">Home Wi-Fi</text>
+        <text x="700" y="214" text-anchor="middle" class="d-small">air link</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 1.4</span> A day of invisible cryptography. Six ordinary moments, each depending on hidden mathematics.</figcaption>
+  </figure>
+  <p class="fig-discussion">None of these moments shows you any cryptography. Your phone’s passcode unlocks storage that is kept scrambled; the tea payment is tied to your phone and your PIN; the card tap carries a one-time proof that the card is genuine; the chat, the shop and the Wi-Fi all scramble what crosses the air. <a href="ch11.html">Chapter 11</a> opens each of these boxes.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="one-number">The one number worth remembering</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p>This chapter needs almost no maths, but one idea starts here: a secret’s strength can be <em>measured</em>. Think of Meera’s four-digit UPI PIN. A thief who doesn’t know it has to guess, and her bank locks the PIN after a few wrong tries.</p>
+    <div class="eq">P = t ÷ N</div>
+    <dl class="vars">
+      <dt>P</dt><dd>the chance a guesser gets in before being locked out</dd>
+      <dt>t</dt><dd>the number of tries allowed</dd>
+      <dt>N</dt><dd>the number of possible secrets, all equally likely</dd>
+    </dl>
+    <p><b>Worked example.</b> Four digits give 0000 to 9999, so N = 10,000. With t = 3, P = 3 ÷ 10,000 = 0.0003, or 0.03%: about one chance in 3,333. Six digits make N = 1,000,000 and shrink the chance a hundredfold.</p>
+    <p>The catch hides in “equally likely”. People pick 1234, birthdays and years far more often than chance predicts (see Further reading), so a thief tries those first and the real odds are much worse. <a href="ch04.html">Chapter 4</a> turns counting possibilities into the idea of key strength, and <a href="ch06.html">Chapter 6</a> explains why only randomly chosen secrets live up to their numbers.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="secrets-at-work">Secrets at work around the world</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <ul>
+      <li><b>Messaging, worldwide.</b> In 2016 WhatsApp switched on end-to-end encryption for all users (messages scrambled on the sender’s phone and unscrambled only on the recipient’s; <a href="ch11.html">Chapter 11</a>), using the Signal Protocol, so its own servers carry messages they can’t read. Cryptography contributes <em>confidentiality</em>.</li>
+      <li><b>Instant payments, India and Brazil.</b> India’s UPI, launched in 2016 and run by NPCI (National Payments Corporation of India), binds your account to your phone and asks for a UPI PIN; the instructions passing between app, bank and NPCI are encrypted and checked. Brazil’s central bank launched Pix in 2020, also built on cryptographic protection. Cryptography contributes confidentiality and <em>proof that the payment came from you</em>.</li>
+      <li><b>Chip cards, almost everywhere.</b> An EMV chip card produces a fresh one-time code for every purchase, so data copied from one payment can’t simply be replayed. Cryptography contributes <em>authenticity</em>.</li>
+      <li><b>The web.</b> Most pages loaded in major browsers now arrive over HTTPS, the padlock. Cryptography keeps the page private and helps prove you reached the real site (<a href="ch12.html">Chapter 12</a>).</li>
+      <li><b>National identity, Estonia.</b> Since 2002 Estonian ID cards have carried keys for legally valid digital signatures. Cryptography contributes <em>proof of who signed</em> (<a href="ch09.html">Chapter 9</a>).</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="wrong-hands-view">Attackers, defenders and the wrong hands</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p><b>The attacker’s view.</b> Your information needn’t be interesting to be stolen, only useful. A password opens other accounts; an address makes a scam convincing.</p>
+    <p><b>The defender’s view.</b> Assume copies will sometimes escape, from a lost laptop, a breached server or a curious insider. The aim is to make the stolen copy worthless, and that is where cryptography earns its keep.</p>
+
+    <div class="callout warn"><span class="ct">Misconception: “I have nothing to hide”</span>
+      <p>Everyone hides something: a PIN, a medical result, the door code. And cryptography isn’t only about hiding; it also exposes altered payments and strangers writing in your name. Privacy scholar Daniel Solove wrote a whole paper on why “nothing to hide” misunderstands privacy.</p>
+    </div>
+
+    <div class="case documented"><span class="case-badge">Documented incident</span>
+      <p><b>LinkedIn, 2012.</b> Millions of LinkedIn password records were posted online. They were stored as one-way fingerprints of each password, but without the extra random ingredient that forces attackers to crack each one separately, so many were soon cracked (<a href="ch08.html">Chapter 8</a> tells the full story). Because many people reuse passwords, the leak unlocked doors far beyond LinkedIn.</p>
+      <p class="case-src">Sources: LinkedIn official blog, statements on member passwords (June 2012) and “Protecting Our Members” (May 2016); Troy Hunt, “Observations and thoughts on the LinkedIn data breach”, troyhunt.com (May 2016).</p>
+    </div>
+
+    <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+      <p><b>The bakery laptop.</b> Someone steals Rafael’s laptop from his car in São Paulo. On it: names, phone numbers and order histories of 900 customers. Unprotected, the list can be sold or used for convincing scams. If the disk was encrypted, a feature built into modern laptops, and the laptop was shut down with a good password, the thief owns a laptop and nothing else.</p>
+    </div>
+
+    <p><b>A limit to remember.</b> Cryptography protects information, not judgement. If a caller talks Meera into reading out the one-time code her bank just sent, the mathematics worked perfectly and she still loses money. <a href="ch13.html">Chapter 13</a> looks at how human mistakes defeat good cryptography.</p>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-cryptographer">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The surprise party.</b> Your family chat group is end-to-end encrypted. You want to plan Grandpa’s surprise 80th birthday in it. Grandpa is in the group. Is the surprise safe?</p>
+    <p><i>Hint:</i> ask who the encryption keeps out, and who it lets in.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>No. Encryption keeps outsiders out: the internet provider, the messaging company, a thief on the network. Grandpa is an insider, a member the system is designed to let read. Confidentiality always means “secret <em>from whom</em>?” Name the person you’re hiding from first, then pick the protection. Here the fix isn’t mathematics at all: make a new group without Grandpa.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The hotel safe.</b> Your hotel room safe opens with a four-digit code you choose. The manager has a master code that opens every safe in the building. Is your passport confidential?</p>
+    <p><i>Hint:</i> list everyone who could open the door, not just everyone who knows your code.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Only as confidential as the manager, and anyone they share the master code with, is honest. You chose a secret, yet you still depend on people you can’t check, and that gap is where secrets leak.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="try-it">Practical corner: map your own secrets</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <p><b>Paper and pencil, ten minutes.</b> Draw three circles labelled <i>Only me</i>, <i>People I choose</i> and <i>Anyone</i>. Write twelve facts about yourself, from your shoe size to your bank PIN, and place each in a circle. Then, beside every fact in the first two circles, write who could harm you with it and how: read, change or fake. You have just made your first threat list, which is how many security reviews begin.</p>
+    <div data-widget="sorter" data-title="Who should be able to see this?" data-cats='["Only me","People I choose","Anyone"]' data-items='[["Your card or UPI PIN","Only me","No genuine bank, shop or relative ever needs your PIN."],["A one-time passcode (OTP) sent to your phone","Only me","An OTP proves you are you. Anyone asking for it wants to act as you."],["Your blood test result","People I choose","Your doctor needs it; your employer usually doesn’t."],["Your home address","People I choose","The delivery rider needs it; a stranger online doesn’t."],["Your favourite football team","Anyone","Fine to share, but a poor choice for a security question."],["Your email password","Only me","Not even the email provider’s support staff should ask for it."],["Your exam result before it is announced","People I choose","You decide when, and with whom, to share it."]]'></div>
+    <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Printable secrets map.</b> A worksheet version of the three-circle activity, with a family edition for discussing online safety with children.</p></div></div>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import random, secrets
+
+TRIES = 3          # banks and cards typically lock after three wrong PINs
+ROUNDS = 200_000
+FAVOURITES = ["1234", "1111", "0000", "1212", "7777",   # a simplified list of popular PINs,
+              "2000", "4444", "2222", "1004", "2580"]   # loosely after DataGenetics (2012)
+
+def random_pin():          # every PIN equally likely
+    return f"{secrets.randbelow(10_000):04d}"
+
+def human_pin():           # simplified: always picks a popular PIN
+    return random.choice(FAVOURITES)
+
+def thief_wins(pin):       # the thief tries the top three favourites
+    return pin in FAVOURITES[:TRIES]
+
+for name, make in [("random PIN", random_pin), ("popular PIN", human_pin)]:
+    wins = sum(thief_wins(make()) for _ in range(ROUNDS))
+    print(f"{name:12}: thief succeeds {100 * wins / ROUNDS:.2f}% of the time")
+</code></pre>
+      <p>Expect about 0.03% for the random PIN and about 30% for the simplified “popular” chooser. The mathematics is identical; only the way the secret was chosen changed.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>A secret is defined by its audience: someone chose who may know it.</li>
+      <li>Privacy belongs to people, confidentiality to information, and trust is the reliance we place on others we can’t fully check.</li>
+      <li>Information in the wrong hands can be read, changed or faked, and each harm needs a different fix.</li>
+      <li>Cryptography protects information with mathematics, so the message is safe even when the route isn’t.</li>
+      <li>Its gift is fewer people to trust: ideally, only the people you meant to share with.</li>
+      <li>It can’t fix human judgement; a secret you hand over willingly is no longer protected.</li>
+    </ul>
+    <h3 id="quick-revision">Quick revision</h3>
+    <ul>
+      <li>What makes information a secret? → Someone chose who may know it.</li>
+      <li>Privacy or confidentiality: which belongs to people? → Privacy.</li>
+      <li>Three harms of leaked information? → Read, changed, faked.</li>
+      <li>What does “kryptós” mean? → Hidden.</li>
+      <li>Does encryption protect you from a member of your own group? → No; it keeps outsiders out.</li>
+      <li>Why do people’s PIN choices weaken them? → Humans favour predictable numbers.</li>
+    </ul>
+    <h3 id="terms">Terminology</h3>
+    <dl class="terms">
+      <dt>Secret</dt><dd>Information deliberately kept from some people and shared only with those you choose.</dd>
+      <dt>Privacy</dt><dd>A person’s ability, and often legal right, to decide who learns what about them.</dd>
+      <dt>Confidentiality</dt><dd>The property that information is seen only by those allowed to see it.</dd>
+      <dt>Trust</dt><dd>Willingness to rely on someone or something you can’t fully check.</dd>
+      <dt>Cryptography</dt><dd>The science of protecting information with mathematics so it can’t be read by the wrong people, or changed or faked without detection.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="knowledge-check">Knowledge check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>Cryptography can’t guard every cable a message crosses. What does it do instead?</p>
+      <div class="opts"><button class="opt" data-opt="a">Picks a safer route</button><button class="opt" data-opt="b">Hides the cables</button><button class="opt" data-opt="c">Protects the message itself</button><button class="opt" data-opt="d">Blocks all other users</button></div>
+      <p class="explain">The message carries its own protection, so the route no longer has to be trusted.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier basic">Basic</span>Which of these belongs to a person rather than to a piece of information?</p>
+      <div class="opts"><button class="opt" data-opt="a">Privacy</button><button class="opt" data-opt="b">Confidentiality</button><button class="opt" data-opt="c">A sealed letter</button><button class="opt" data-opt="d">A password file</button></div>
+      <p class="explain">Privacy is a person’s right to decide; confidentiality is a property of information.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>An attacker changes “pay 500” to “pay 5,000” without reading anything else. Which promise broke?</p>
+      <div class="opts"><button class="opt" data-opt="a">Confidentiality</button><button class="opt" data-opt="b">Privacy</button><button class="opt" data-opt="c">Trust</button><button class="opt" data-opt="d">Integrity</button></div>
+      <p class="explain">Changing a message breaks integrity, even if no secret leaks.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>Why does end-to-end encryption reduce how many parties you must trust?</p>
+      <div class="opts"><button class="opt" data-opt="a">It makes the route shorter</button><button class="opt" data-opt="b">Only the two ends can read it</button><button class="opt" data-opt="c">It deletes messages quickly</button><button class="opt" data-opt="d">It hides who you talk to</button></div>
+      <p class="explain">The middle machines still carry the message; they just can’t understand it.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>A four-digit PIN allows three tries. Why is the real risk higher than 3 in 10,000?</p>
+      <div class="opts"><button class="opt" data-opt="a">People choose predictable PINs</button><button class="opt" data-opt="b">There are fewer than 10,000 PINs</button><button class="opt" data-opt="c">Cards allow unlimited tries</button><button class="opt" data-opt="d">Thieves can see the chip</button></div>
+      <p class="explain">The formula assumes every PIN is equally likely. Human choices aren’t.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier advanced">Advanced</span>With end-to-end encryption, what can the messaging server still learn?</p>
+      <div class="opts"><button class="opt" data-opt="a">The words of each message</button><button class="opt" data-opt="b">Your phone’s unlock code</button><button class="opt" data-opt="c">Who talked to whom, and when</button><button class="opt" data-opt="d">Nothing at all</button></div>
+      <p class="explain">Encryption hides the words, not the conversation. The server still sees who, when and how often.</p></div>
+  </div>
+
+  <h3 id="logical-thinking">Logical thinking questions</h3>
+  <ol>
+    <li>A diary with a lock and a diary written in a language only you know: which protects better against a sibling, and which against a burglar who steals it? Why?</li>
+    <li>If every message in the world were encrypted, which of the three harms (read, changed, faked) would still be possible?</li>
+  </ol>
+
+  <div class="puzzles">
+    <h3 id="puzzles">Chapter-end puzzles and challenges</h3>
+    <ol>
+      <li><span class="diff easy">Easy</span>Decode this classroom note, written with the “letter after” trick: <code>DSZQUP JT FWFSZXIFSF</code>.</li>
+      <li><span class="diff medium">Medium</span>A message from Lagos to Toronto passes through a phone, a home router, two internet providers, a messaging server and another phone. List who can read it without encryption, and who can with end-to-end encryption.</li>
+      <li><span class="diff challenging">Challenging</span>You must send a gift in a box through a courier who opens anything unlocked. You and your friend each own a padlock with its only key. Keys can’t travel. How does the gift arrive safely?</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch01">Hints and solutions</a>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>In one sentence each, distinguish privacy from confidentiality.</dt>
+      <dd><details><summary>Our answer</summary>Privacy is a person’s right to control information about themselves; confidentiality is the property that information reaches only authorised eyes. A company can keep data confidential from outsiders yet still violate privacy by sharing it with an advertiser the user never approved.</details></dd>
+      <dt>A manager says: “Our data isn’t secret, so we don’t need cryptography.” How do you reply?</dt>
+      <dd><details><summary>Our answer</summary>Ask what happens if the data is changed or faked. Payroll files and software updates may not be secret, yet tampering with them causes real harm. Cryptography also lets you detect changes and fakes.</details></dd>
+      <dt>Why do security teams assume data will sometimes leak?</dt>
+      <dd><details><summary>Our answer</summary>Laptops get lost, servers get breached and insiders make mistakes. Planning for that leads you to protect the data itself, so a stolen copy is useless, rather than relying only on walls around it.</details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Secret</span></div><div class="back"><span>Information whose audience someone chose.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Privacy</span></div><div class="back"><span>A person’s right to decide who learns what about them.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Confidentiality</span></div><div class="back"><span>Information seen only by those allowed to see it.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Trust</span></div><div class="back"><span>Relying on someone you can’t fully check.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Cryptography</span></div><div class="back"><span>Protecting information with mathematics: hiding it, and catching changes and fakes.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Read, changed, faked</span></div><div class="back"><span>The three harms of information in the wrong hands.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>Researchers have long noticed a “privacy paradox”: people say they value privacy, then share freely online. Susan Barnes described it in 2006; in 2021 Daniel Solove argued the paradox is a myth, because sharing one thing doesn’t mean people stop caring about the rest. Cryptography matters here because it can make the private option the default, as WhatsApp did in 2016.</p>
+  </div>
+  <ul class="sources">
+    <li>Samuel D. Warren and Louis D. Brandeis, “The Right to Privacy”, <i>Harvard Law Review</i> 4(5), 1890.</li>
+    <li>United Nations, <i>Universal Declaration of Human Rights</i>, Article 12, 1948.</li>
+    <li>Regulation (EU) 2016/679, General Data Protection Regulation (GDPR).</li>
+    <li>Supreme Court of India, <i>Justice K. S. Puttaswamy (Retd.) v. Union of India</i>, 2017.</li>
+    <li>Daniel J. Solove, “‘I’ve Got Nothing to Hide’ and Other Misunderstandings of Privacy”, <i>San Diego Law Review</i> 44, 2007.</li>
+    <li>Susan B. Barnes, “A privacy paradox: Social networking in the United States”, <i>First Monday</i> 11(9), 2006.</li>
+    <li>Daniel J. Solove, “The Myth of the Privacy Paradox”, <i>George Washington Law Review</i> 89, 2021.</li>
+    <li>Joseph Bonneau, Sören Preibusch and Ross Anderson, “A birthday present every eleven wallets? The security of customer-chosen banking PINs”, <i>Financial Cryptography and Data Security</i>, 2012.</li>
+    <li>Nick Berry, “PIN analysis”, DataGenetics, 2012.</li>
+    <li>Simon Singh, <i>The Code Book</i>, 1999 (Mary, Queen of Scots and the Babington plot).</li>
+    <li>WhatsApp, <i>WhatsApp Encryption Overview</i> (technical white paper).</li>
+    <li>National Payments Corporation of India (NPCI), Unified Payments Interface (UPI) product overview.</li>
+    <li>Banco Central do Brasil, Pix: official overview and regulation.</li>
+    <li>e-Estonia and the Estonian Information System Authority (RIA), ID-card and digital signature documentation.</li>
+    <li>EMVCo, EMV Integrated Circuit Card Specifications, Book 2: Security and Key Management.</li>
+    <li>Google, Transparency Report: HTTPS encryption on the web.</li>
+    <li>LinkedIn official blog, statements on member passwords, June 2012 and May 2016.</li>
+    <li>Troy Hunt, “Observations and thoughts on the LinkedIn data breach”, troyhunt.com, May 2016.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="how-to-use.html"><small>Previous</small>How to use this book</a><a class="next" href="ch02.html"><small>Next</small>Ch 2 · From Caesar to Enigma</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

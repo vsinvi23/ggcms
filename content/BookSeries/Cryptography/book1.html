@@ -34,17 +34,17 @@
   <h1>Cryptography for Modern Developers</h1>
   <p class="subtitle">A working engineer's guide to choosing, combining, implementing and testing cryptography in real applications. Across fourteen chapters the reader follows NexaSphere through its first year as a scale-up — finding the classic mistakes in a fast-grown monolith (ECB tokens, unsalted SHA-256 passwords, static IVs, disabled certificate checks, hand-rolled JWT verification) and replacing them with AEAD, Argon2id, Ed25519, TLS 1.3, sound token design and a test discipline that keeps the fixes fixed.</p>
   <div class="meta">
-    <span class="pill">≈ 152 pages</span>
+    <span class="pill">≈ 152 pp planned · ≈ 796 pp drafted</span>
     <span class="pill">Level: intermediate developer</span>
     <span class="pill">Python · Go · Rust (C/libsodium notes)</span>
     <span class="pill">Prerequisites: none in series — first book</span>
     <span class="pill">Story arc: Year 0 → 1 “Building it right”</span>
-    <span class="pill">14 chapters · 16 labs · 13 CADRs</span>
+    <span class="pill">14 chapters · 17 labs · 17 CADRs · 138 figures</span>
   </div>
 </section>
 
 <div class="callout author"><span class="ct">How to read this page</span>
-<p>This is the <b>phase-1 blueprint</b> for Book 1: chapter-level design, page budget, scenarios, laboratories, figures, decision records and dependencies, plus one fully drafted sample walkthrough (<a href="#sample">§ Sample walkthrough</a>) that demonstrates the manuscript voice and the nine-stage teaching model. Manuscript development begins only after the decisions in the <a href="#approval">approval gate</a> are signed off. NexaSphere, its products, its people and every incident described here are <b>fictional</b>; the standards, libraries and historical incidents cited are real.</p>
+<p>This is the Book 1 <b>blueprint</b>: chapter-level design, page budget, laboratories, figures, decision records and dependencies, plus an early drafted sample walkthrough (<a href="#sample">§ Sample walkthrough</a>). It was written before the manuscript and has since been synced to it. Lab IDs, CADR IDs, figure numbers and titles below are generated from the chapters in <code>book1/</code>, which are the authority. Learning objectives, section outlines and scenarios reflect the original plan and may differ in detail from the chapters; where they differ, the chapters win. The twelve decisions that were open at the time of the review are recorded, with the defaults applied, in the <a href="#approval">author decisions</a> section. NexaSphere, its products, its people and every incident described here are <b>fictional</b>; the standards, libraries and historical incidents cited are real.</p>
 </div>
 
 <h2 id="positioning">Unique positioning</h2>
@@ -62,8 +62,8 @@
 <ol>
   <li>Classify a cryptographic defect into one of seven failure classes and name the chapter-level fix (Ch 1).</li>
   <li>Produce a lifecycle-aware threat model and a written CADR for a feature that handles sensitive data (Ch 2).</li>
-  <li>Generate keys, nonces and tokens only from the operating-system CSPRNG, derive purpose-separated subkeys with HKDF, and explain nonce-collision bounds (Ch 3).</li>
-  <li>Encrypt application data with AES-256-GCM or (X)ChaCha20-Poly1305 behind a versioned ciphertext format that supports key rotation and uses associated data for binding (Ch 5).</li>
+  <li>Generate keys, nonces and tokens only from the operating-system CSPRNG, derive purpose-separated subkeys with HKDF, and explain nonce-collision bounds (Ch 3–4).</li>
+  <li>Encrypt application data with AES-256-GCM or (X)ChaCha20-Poly1305 behind a versioned ciphertext format that supports key rotation and uses associated data for binding (Ch 5, 12–13).</li>
   <li>Store passwords with tuned Argon2id, migrate legacy hashes without a forced reset, and integrate passkeys (Ch 8).</li>
   <li>Configure TLS 1.3 clients and servers in three languages without ever disabling certificate validation, and verify the result with tooling (Ch 9–10).</li>
   <li>Choose between opaque and self-contained tokens and verify JWS/JWT with an algorithm allow-list, correct key resolution and claim checks (Ch 11).</li>
@@ -241,7 +241,7 @@
   <div class="card persona"><span class="av">PR</span><div><b>Priya Raman</b> — Principal Security Architect. Leads the Year-0 review, writes the CADRs, and owns the “building it right” programme.</div></div>
   <div class="card persona"><span class="av">KS</span><div><b>Kabir Sethi</b> — Junior developer on identity-svc, mentored by Priya. The reader’s point of view in the manuscript: Kabir asks the questions a newcomer asks, ships the fixes, and by Chapter 14 reviews other people’s crypto code.</div></div>
   <div class="card persona"><span class="av">MO</span><div><b>Marcus Ohene</b> — Backend lead (payments/orders). Owns payments-svc and its PSP client; the reluctant author of finding A3.</div></div>
-  <div class="card persona"><span class="av">LK</span><div><b>Lena Kowalski</b> — AppSec engineer. Builds the first CryptoRange replicas and demonstrates each finding safely before it is fixed.</div></div>
+  <div class="card persona"><span class="av">LK</span><div><b>Lena Kowalski</b> — In-house penetration tester (AppSec). Builds the first CryptoRange replicas and demonstrates each finding safely before it is fixed.</div></div>
   <div class="card persona"><span class="av">AT</span><div><b>Aiko Tanaka</b> — Mobile lead. Moves NexaGo to passkeys and removes the API key from the app binary.</div></div>
   <div class="card persona"><span class="av">NP</span><div><b>Nadia Petrova</b> — Data platform lead. Discovers the readable backups and drives field-level encryption.</div></div>
   <div class="card persona"><span class="av">TR</span><div><b>Tomás Reyes</b> — B2B integration architect. Fixes partner webhooks, JWT verification and partner file exchange.</div></div>
@@ -268,34 +268,34 @@
 </div>
 
 <h2 id="allocation">Page allocation</h2>
-<p>Target length ≈150 pages. Chapter 5 (AEAD) receives the largest budget because Books 2–5 depend on it most heavily; Chapters 8, 9 and 11 follow because they close the highest-impact Year-0 findings.</p>
+<p>The plan targeted ≈150 pages. The manuscript is far longer than planned, and the right-hand column shows by how much.</p>
 <div class="table-wrap">
 <table class="alloc">
-<thead><tr><th>Ch</th><th>Title</th><th>Pages</th></tr></thead>
+<thead><tr><th>Ch</th><th>Title</th><th>Planned pages</th><th>Manuscript, estimated pages</th></tr></thead>
 <tbody>
-<tr><td>FM</td><td>Front matter — preface, how to use the labs, meet NexaSphere</td><td class="pp">5</td></tr>
-<tr><td>1</td><td><a href="book1/ch01.html">Why Developers Get Cryptography Wrong</a></td><td class="pp">8</td></tr>
-<tr><td>2</td><td><a href="book1/ch02.html">Threat Modeling for Cryptographic Decisions &amp; the Data Lifecycle</a></td><td class="pp">10</td></tr>
-<tr><td>3</td><td><a href="book1/ch03.html">Randomness, Keys and Nonces</a></td><td class="pp">9</td></tr>
-<tr><td>4</td><td><a href="book1/ch04.html">Hashing, MACs and Integrity</a></td><td class="pp">10</td></tr>
-<tr><td>5</td><td><a href="book1/ch05.html">Symmetric Encryption and AEAD</a></td><td class="pp">13</td></tr>
-<tr><td>6</td><td><a href="book1/ch06.html">Key Exchange and Public-Key Encryption</a></td><td class="pp">9</td></tr>
-<tr><td>7</td><td><a href="book1/ch07.html">Digital Signatures</a></td><td class="pp">10</td></tr>
-<tr><td>8</td><td><a href="book1/ch08.html">Password Storage and Identity Protection</a></td><td class="pp">11</td></tr>
-<tr><td>9</td><td><a href="book1/ch09.html">TLS 1.3 and HTTPS for Developers</a></td><td class="pp">11</td></tr>
-<tr><td>10</td><td><a href="book1/ch10.html">Certificates and PKI Essentials</a></td><td class="pp">8</td></tr>
-<tr><td>11</td><td><a href="book1/ch11.html">Tokens, JOSE/JWT and Secure API Authentication</a></td><td class="pp">11</td></tr>
-<tr><td>12</td><td><a href="book1/ch12.html">Application-Layer and Field-Level Encryption</a></td><td class="pp">8</td></tr>
-<tr><td>13</td><td><a href="book1/ch13.html">Choosing and Using Cryptographic Libraries</a></td><td class="pp">8</td></tr>
-<tr><td>14</td><td><a href="book1/ch14.html">Testing and Reviewing Cryptographic Code</a></td><td class="pp">9</td></tr>
-<tr><td>A</td><td><a href="book1/appendix-a.html">Appendix A — Algorithm selection quick reference</a></td><td class="pp">3</td></tr>
-<tr><td>B</td><td><a href="book1/appendix-b.html">Appendix B — Optional mathematics</a></td><td class="pp">4</td></tr>
-<tr><td>C</td><td><a href="book1/appendix-c.html">Appendix C — Lab setup (CryptoRange, toolchains)</a></td><td class="pp">2</td></tr>
-<tr><td>BM</td><td>Glossary and index</td><td class="pp">3</td></tr>
+<tr><td>FM</td><td>Front matter — preface, how to use the labs, meet NexaSphere</td><td class="pp">5</td><td class="pp">in the index page</td></tr>
+<tr><td>1</td><td><a href="book1/ch01.html">Why Developers Get Cryptography Wrong</a></td><td class="pp">8</td><td class="pp">≈ 44</td></tr>
+<tr><td>2</td><td><a href="book1/ch02.html">Threat Modeling for Cryptographic Decisions and the Data Lifecycle</a></td><td class="pp">10</td><td class="pp">≈ 43</td></tr>
+<tr><td>3</td><td><a href="book1/ch03.html">Randomness, Keys and Nonces</a></td><td class="pp">9</td><td class="pp">≈ 42</td></tr>
+<tr><td>4</td><td><a href="book1/ch04.html">Hashing, MACs and Integrity</a></td><td class="pp">10</td><td class="pp">≈ 53</td></tr>
+<tr><td>5</td><td><a href="book1/ch05.html">Symmetric Encryption and AEAD</a></td><td class="pp">13</td><td class="pp">≈ 47</td></tr>
+<tr><td>6</td><td><a href="book1/ch06.html">Key Exchange and Public-Key Encryption</a></td><td class="pp">9</td><td class="pp">≈ 46</td></tr>
+<tr><td>7</td><td><a href="book1/ch07.html">Digital Signatures</a></td><td class="pp">10</td><td class="pp">≈ 47</td></tr>
+<tr><td>8</td><td><a href="book1/ch08.html">Password Storage and Identity Protection</a></td><td class="pp">11</td><td class="pp">≈ 48</td></tr>
+<tr><td>9</td><td><a href="book1/ch09.html">TLS 1.3 and HTTPS for Developers</a></td><td class="pp">11</td><td class="pp">≈ 42</td></tr>
+<tr><td>10</td><td><a href="book1/ch10.html">Certificates and PKI Essentials</a></td><td class="pp">8</td><td class="pp">≈ 52</td></tr>
+<tr><td>11</td><td><a href="book1/ch11.html">Tokens, JOSE/JWT and Secure API Authentication</a></td><td class="pp">11</td><td class="pp">≈ 51</td></tr>
+<tr><td>12</td><td><a href="book1/ch12.html">Application-Layer and Field-Level Encryption</a></td><td class="pp">8</td><td class="pp">≈ 51</td></tr>
+<tr><td>13</td><td><a href="book1/ch13.html">Choosing and Using Cryptographic Libraries</a></td><td class="pp">8</td><td class="pp">≈ 52</td></tr>
+<tr><td>14</td><td><a href="book1/ch14.html">Testing and Reviewing Cryptographic Code</a></td><td class="pp">9</td><td class="pp">≈ 57</td></tr>
+<tr><td>A</td><td><a href="book1/appendix-a.html">Appendix A — Algorithm Selection Quick Reference</a></td><td class="pp">3</td><td class="pp">≈ 35</td></tr>
+<tr><td>B</td><td><a href="book1/appendix-b.html">Appendix B — The Friendly Mathematics</a></td><td class="pp">4</td><td class="pp">≈ 36</td></tr>
+<tr><td>C</td><td><a href="book1/appendix-c.html">Appendix C — Your Lab: Setting Up the NexaSphere Practice Environment</a></td><td class="pp">2</td><td class="pp">≈ 42</td></tr>
+<tr><td>BM</td><td>Glossary and index</td><td class="pp">3</td><td class="pp">not yet written</td></tr>
 </tbody>
 </table>
 </div>
-<p class="small muted">Chapters total 135 pages; front matter, appendices and back matter add 17, for 152 in all. Chapter and appendix titles link to the manuscript drafts in <code>book1/</code>, which are being written in parallel and may not exist yet.</p>
+<p class="small muted">Planned: chapters 135 pages, front matter, appendices and back matter 17 more, 152 in all. Estimated from the manuscript: counting prose at 380 words a page, code at 45 lines a page and 0.4 of a page per figure, the 14 chapters come to ≈ 675 pages and the three appendices to ≈ 113, about 796 with the planned front and back matter. That is roughly five times the plan. The estimate is a conversion from word counts, not a typeset count, but even a generous margin leaves the 145 to 155 page target out of reach without cutting, splitting the book or moving the long lab listings online. Author decision 9 accepted longer chapters; it did not decide how much longer. See the open items in the fix-pass report.</p>
 
 <h2 id="chapters">Chapter-by-chapter blueprint</h2>
 <p>Each chapter follows the same internal rhythm: a NexaSphere scenario that creates the need, the concepts and primitives, correct implementations in Python, Go and Rust, a laboratory, and a decision record. Filter by lifecycle stage or expand all chapters to review the complete plan.</p>
@@ -319,7 +319,7 @@
 <div class="part-label">Part I — Foundations</div>
 
 <details class="chapter" data-lc="creation transmission storage processing">
-  <summary><span class="ch-num">1</span><span class="ch-title">Why Developers Get Cryptography Wrong<small>The Year-0 review: eight findings, seven failure classes, one programme</small></span><span class="ch-pp">8 pp</span></summary>
+  <summary><span class="ch-num">1</span><span class="ch-title">Why Developers Get Cryptography Wrong<small>The Year-0 review: eight findings, seven failure classes, one programme</small></span><span class="ch-pp">≈ 44 pp</span></summary>
   <div class="ch-body">
     <p>The opening chapter sets the book’s stance: cryptographic failures in applications are rarely broken algorithms and almost always broken <em>assemblies</em> — the wrong primitive, the right primitive misconfigured, keys and nonces mishandled, validation skipped, or a design that cannot be migrated. It introduces NexaSphere, Kabir’s first week on identity-svc, and a failure taxonomy the reader will use for the rest of the series. <a href="book1/ch01.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -341,17 +341,22 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The Year-0 crypto review.”</b> After a near-miss in which a customer received someone else’s order confirmation, Grace Liu commissions a two-week review of <code>nexashop-core</code> and the new Go services. Priya, Lena and Kabir find: F-01 AES-ECB remember-me tokens; F-02 AES-CBC cart cookies with a constant IV and no MAC; F-03 unsalted SHA-256 password hashes; F-04 reset codes from a non-cryptographic PRNG; F-05 certificate verification disabled in the PSP client; F-06 hand-rolled JWT verification that trusts <code>alg</code>; F-07 an AES key committed in <code>config.yaml</code>; F-08 webhook signatures compared with <code>==</code>. The output is a prioritised roadmap rather than a blame list.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-01 · Crypto bug hunt</b> — Audit. Python and Go. NexaSphere CryptoRange replica of <code>nexashop-core</code> (Docker Compose) plus Semgrep. Success: identify at least six of the eight seeded defects, classify each with the taxonomy, and write a one-paragraph remediation per finding that cites the chapter.</p>
+    <p><b>LAB-B1-01 · Break and fix the order link</b> — Attack + Defend. Python (Go and Rust as stretch goals). Python virtualenv plus one server file, printed in the chapter. Goal: Reproduce the ECB cut-and-paste against a replica of the Year-0 order-link service, detect it from outputs alone, then replace it with opaque tokens and prove the attack fails.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 1.1</b> — taxonomy tree: seven failure classes with representative defects.</li>
-      <li><b>Fig 1.2</b> — flow: anatomy of a crypto bug from requirement to incident.</li>
-      <li><b>Fig 1.3</b> — architecture heat-map: Year-0 crypto debt overlaid on Figure 0.1.</li>
+      <li><b>Fig 1.1</b> — The postcard, the box and the key.</li>
+      <li><b>Fig 1.2</b> — A very short history of hidden writing.</li>
+      <li><b>Fig 1.3</b> — Three ways to make data look like noise.</li>
+      <li><b>Fig 1.4</b> — Five wishes for a parcel.</li>
+      <li><b>Fig 1.5</b> — The same picture encrypted three ways.</li>
+      <li><b>Fig 1.6</b> — Anatomy of the cut-and-paste.</li>
+      <li><b>Fig 1.7</b> — Priya’s taxonomy of crypto failures.</li>
+      <li><b>Fig 1.8</b> — The attacker ladder.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Short “spot the defect” snippets in Python and Go (ECB via a low-level API, <code>random.randint</code> for codes, <code>InsecureSkipVerify: true</code>, string equality on MACs), plus Java’s <code>Cipher.getInstance("AES")</code> silently selecting ECB as a cross-language warning. A first Semgrep rule in YAML.</p>
     <h4>CADR</h4>
-    <p>None decided; introduces the CADR template used throughout the series.</p>
+    <p>CADR-B1-01 — Contain the ECB order-link flaw and replace self-describing links with opaque tokens (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>OWASP Top 10:2021 A02 Cryptographic Failures; OWASP ASVS 5.0 V11 Cryptography; MITRE CWE-327, CWE-330, CWE-916, CWE-295, CWE-347; ISO/IEC 27001:2022 Annex A 8.24 (Use of cryptography).</p>
     <p><span class="lc creation">Creation</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span> <span class="lc storage">Storage</span></p>
@@ -359,7 +364,7 @@
 </details>
 
 <details class="chapter" data-lc="creation transmission processing storage sharing backup deletion migration">
-  <summary><span class="ch-num">2</span><span class="ch-title">Threat Modeling for Cryptographic Decisions &amp; the Data Lifecycle<small>From assets and attackers to the right primitive — and writing it down</small></span><span class="ch-pp">10 pp</span></summary>
+  <summary><span class="ch-num">2</span><span class="ch-title">Threat Modeling for Cryptographic Decisions &amp; the Data Lifecycle<small>From assets and attackers to the right primitive — and writing it down</small></span><span class="ch-pp">≈ 43 pp</span></summary>
   <div class="ch-body">
     <p>Choosing a primitive before stating the threat is how teams end up encrypting what needed integrity, or hashing what needed a key. This chapter gives developers a compact procedure — asset, property, attacker, lifecycle stage, control, primitive — and the eight-stage lifecycle used by every book in the series. It ends with the reader’s first CADR. <a href="book1/ch02.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -383,18 +388,22 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“One-click checkout.”</b> Marcus proposes storing card numbers, encrypted, to enable one-click purchases. Priya and Kabir run the lifecycle model: storage, backup and deletion obligations, and PCI DSS scope, make encryption the expensive answer. The decision is to use the PSP’s tokenisation and never hold the PAN (deepened in Book 3 Ch 9). The deliverables are a DFD, a threat list and a draft CADR.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-02 · Threat-model the checkout flow</b> — Audit / design. Language-neutral (OWASP Threat Dragon or paper; optional threat-model-as-code in YAML). Success: DFD with at least three trust boundaries; lifecycle table completed; at least ten threats, each mapped to a control or an explicitly accepted risk; one CADR draft.</p>
+    <p><b>LAB-B1-02 · Threat-model the checkout flow and turn it into tests</b> — Audit + Build. Python (Go or Rust optional). Any workstation with Python and pytest; attacks nothing, so no CryptoRange. Goal: Produce a threat register for the order-link flow and the carrier webhook flow, make the CI linter pass, and write the first negative tests that prove two requirements.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 2.1</b> — cycle: the eight-stage data lifecycle with guiding questions.</li>
-      <li><b>Fig 2.2</b> — DFD with trust boundaries: NexaShop checkout.</li>
-      <li><b>Fig 2.3</b> — decision tree: threat → control → primitive.</li>
-      <li><b>Fig 2.4</b> — ladder: attacker capabilities from passive observer to offline cracker.</li>
+      <li><b>Fig 2.1</b> — Four questions on a long wall.</li>
+      <li><b>Fig 2.2</b> — The life of one parcel order.</li>
+      <li><b>Fig 2.3</b> — One order, five trust boundaries.</li>
+      <li><b>Fig 2.4</b> — The NexaSphere adversary deck.</li>
+      <li><b>Fig 2.5</b> — The Thursday incident as a STRIDE chain.</li>
+      <li><b>Fig 2.6</b> — The requirement ladder.</li>
+      <li><b>Fig 2.7</b> — Four meanings of “encrypted”.</li>
+      <li><b>Fig 2.8</b> — Crypto-shredding.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Minimal code: a YAML threat-model-as-code fragment and the CADR template as Markdown. The engineering artefact is the diagram plus the decision record.</p>
     <h4>CADR</h4>
-    <p>Template only (worked example on checkout; the decision itself is deferred to Book 3’s PCI chapter).</p>
+    <p>CADR-B1-02 — Threat model first: a register gate for every cryptographic change (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>Microsoft STRIDE; OWASP Threat Modeling Cheat Sheet; NIST SP 800-57 Part 1 Rev. 5 (protection requirements and cryptoperiods, introduced); ISO/IEC 27001:2022 A 8.24; PCI DSS v4.0.1 (scope, introduced only).</p>
     <p><span class="lc creation">Creation</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span> <span class="lc storage">Storage</span> <span class="lc sharing">Sharing</span> <span class="lc backup">Backup</span> <span class="lc deletion">Deletion</span> <span class="lc migration">Migration</span></p>
@@ -402,7 +411,7 @@
 </details>
 
 <details class="chapter" data-lc="creation storage">
-  <summary><span class="ch-num">3</span><span class="ch-title">Randomness, Keys and Nonces<small>Where every secret begins — and the guessable reset code</small></span><span class="ch-pp">9 pp</span></summary>
+  <summary><span class="ch-num">3</span><span class="ch-title">Randomness, Keys and Nonces<small>Where every secret begins — and the guessable reset code</small></span><span class="ch-pp">≈ 42 pp</span></summary>
   <div class="ch-body">
     <p>Every guarantee in this book rests on unpredictable keys and unique nonces. The chapter teaches one rule — use the operating system’s CSPRNG through the language’s blessed API — and then the subtler engineering: uniqueness versus unpredictability, nonce strategies and their collision bounds, purpose separation with HKDF, and the difference between an identifier and a secret. <a href="book1/ch03.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -426,18 +435,20 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The guessable reset code.”</b> <code>nexashop-core</code> emailed six-digit reset codes drawn from Python’s <code>random</code> module, with no attempt limit; orders-svc used <code>math/rand</code> to generate idempotency keys that doubled as capability tokens in a “view order” link. Kabir replaces both with CSPRNG output (256-bit URL-safe tokens), adds rate limiting, and — prompted by Priya — derives per-purpose subkeys with HKDF instead of reusing one Vault secret for three jobs.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-03 · CSPRNG hygiene and nonce collisions</b> — Build. Python, Go, Rust. Local toolchains plus Semgrep. Success: a Semgrep rule flags every non-CSPRNG use in the replica; a simulator shows empirical collision rates for 24- and 32-bit random nonces matching the birthday estimate within tolerance; HKDF subkeys pass RFC 5869 test vectors.</p>
+    <p><b>LAB-B1-03 · Break and fix the promo generator</b> — Attack + Defend + Build. Python (Go or Rust port). Python 3.11 or newer and short files printed in the chapter. Goal: Recover a time-seeded promo batch from one known code, replace the generator with a CSPRNG version and prove the same search finds nothing; then measure collisions against the birthday estimate and load a key the safe way.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 3.1</b> — block diagram: entropy sources → kernel DRBG → <code>getrandom</code> → language APIs.</li>
-      <li><b>Fig 3.2</b> — hierarchy: one service’s keys (master → HKDF subkeys per purpose).</li>
-      <li><b>Fig 3.3</b> — comparison chart: random vs counter vs derived nonces with collision bounds.</li>
-      <li><b>Fig 3.4</b> — block diagram: HKDF extract-and-expand.</li>
+      <li><b>Fig 3.1</b> — The drum and the music box.</li>
+      <li><b>Fig 3.2</b> — The WINTER40 attack path.</li>
+      <li><b>Fig 3.3</b> — The randomness pipeline.</li>
+      <li><b>Fig 3.4</b> — Four random values, four different jobs.</li>
+      <li><b>Fig 3.5</b> — The birthday curve.</li>
+      <li><b>Fig 3.6</b> — Copying a machine copies its future.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Python <code>secrets.token_urlsafe</code>, <code>os.urandom</code>, pyca <code>HKDF</code>; Go <code>crypto/rand</code> (including <code>rand.Text</code> from Go 1.24) and <code>crypto/hkdf</code> (standard library since Go 1.24; <code>golang.org/x/crypto/hkdf</code> for older toolchains); Rust <code>getrandom</code>, <code>rand::rngs::OsRng</code>, <code>hkdf</code> crate.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-03 — Randomness and key-generation policy.</p>
+    <p>CADR-B1-03 — One blessed source: randomness, token and nonce policy (Accepted). CADR-B1-15 — Service key custody and secret hygiene (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>NIST SP 800-90A Rev. 1, SP 800-90B, SP 800-90C; SP 800-133 Rev. 2 (key generation); SP 800-38D §8 (IV uniqueness); RFC 4086; RFC 5869; SP 800-108 Rev. 1; RFC 9562.</p>
     <p><span class="lc creation">Creation</span> <span class="lc storage">Storage</span></p>
@@ -450,7 +461,7 @@
 <div class="part-label">Part II — Primitives in Practice</div>
 
 <details class="chapter" data-lc="processing transmission storage">
-  <summary><span class="ch-num">4</span><span class="ch-title">Hashing, MACs and Integrity<small>Integrity is not authenticity — the spoofed partner webhook</small></span><span class="ch-pp">10 pp</span></summary>
+  <summary><span class="ch-num">4</span><span class="ch-title">Hashing, MACs and Integrity<small>Integrity is not authenticity — the spoofed partner webhook</small></span><span class="ch-pp">≈ 53 pp</span></summary>
   <div class="ch-body">
     <p>Hashes are the most used and most misused primitive in application code. This chapter separates what a hash guarantees from what developers assume it guarantees, introduces MACs as the tool for authenticity with a shared key, and builds a production-grade webhook verification scheme with replay protection and constant-time comparison. <a href="book1/ch04.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -474,18 +485,25 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The spoofed carrier callback.”</b> NexaPartner Hub accepted carrier status callbacks “signed” with <code>SHA-256(secret ‖ body)</code> and compared with string equality. In CryptoRange, Lena appends a forged <code>status=delivered</code> parameter via length extension. Tomás moves to HMAC-SHA-256 over <code>timestamp.body</code>, a five-minute replay window, per-partner secrets with two concurrently valid versions for rotation, and constant-time comparison.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-04 · Signed partner webhooks</b> — Build / Defend. Python and Go (Rust optional). CryptoRange partner-callback replica. Success: length-extended and replayed callbacks are rejected; secret rotation completes without dropped callbacks; tests cover tampered body, stale timestamp and unknown key ID.</p>
+    <p><b>LAB-B1-04 · Signed partner webhooks: forge it, then fix it</b> — Attack + Build. Python, Go, Rust. Your own machine on 127.0.0.1; Appendix C runs the same service as b1-04-webhook. Goal: Reproduce the unkeyed-checksum and secret-prefix forgeries, then build a receiver that rejects tampering, stale messages and replays, survives a provider retry, and prove it with tests.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 4.1</b> — concept map: hash properties and the use cases that rely on each.</li>
-      <li><b>Fig 4.2</b> — block diagram: length extension on Merkle–Damgård vs the HMAC construction.</li>
-      <li><b>Fig 4.3</b> — sequence: webhook signing and verification between a carrier and NexaPartner Hub.</li>
-      <li><b>Fig 4.4</b> — chart (conceptual): early-exit vs constant-time comparison timing.</li>
+      <li><b>Fig 4.1</b> — The fingerprint machine.</li>
+      <li><b>Fig 4.2</b> — Three different questions.</li>
+      <li><b>Fig 4.3</b> — The Kestrel webhook path.</li>
+      <li><b>Fig 4.4</b> — Merkle–Damgård chaining in SHA-256.</li>
+      <li><b>Fig 4.5</b> — The sponge.</li>
+      <li><b>Fig 4.6</b> — Anatomy of the forgery.</li>
+      <li><b>Fig 4.7</b> — HMAC's two passes.</li>
+      <li><b>Fig 4.8</b> — The redesigned Kestrel webhook.</li>
+      <li><b>Fig 4.9</b> — The race nobody should win.</li>
+      <li><b>Fig 4.10</b> — HKDF in one picture.</li>
+      <li><b>Fig 4.11</b> — Kabir's decision tree.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Python <code>hashlib</code>, <code>hmac</code>; Go <code>crypto/sha256</code>, <code>crypto/hmac</code>; Rust <code>sha2</code>, <code>hmac</code> (<code>Mac::verify_slice</code>). Interactive SHA-256 avalanche widget.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-05 — Partner webhook authentication with HMAC-SHA-256 and replay protection.</p>
+    <p>CADR-B1-04 — Partner webhook integrity: HMAC-SHA256 with key IDs, timestamps and replay protection (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>FIPS 180-4; FIPS 202; FIPS 198-1; RFC 2104; NIST SP 800-107 Rev. 1; SP 800-185; RFC 7693; Stevens et al., “The first collision for full SHA-1” (CRYPTO 2017).</p>
     <p><span class="lc processing">Processing</span> <span class="lc transmission">Transmission</span> <span class="lc storage">Storage</span></p>
@@ -493,7 +511,7 @@
 </details>
 
 <details class="chapter" data-lc="storage transmission processing migration">
-  <summary><span class="ch-num">5</span><span class="ch-title">Symmetric Encryption and AEAD<small>Tokens that could be rearranged — the series’ most-cited chapter</small></span><span class="ch-pp">13 pp</span></summary>
+  <summary><span class="ch-num">5</span><span class="ch-title">Symmetric Encryption and AEAD<small>Tokens that could be rearranged — the series’ most-cited chapter</small></span><span class="ch-pp">≈ 47 pp</span></summary>
   <div class="ch-body">
     <p>The central chapter of Book 1. It explains why confidentiality without integrity fails in practice (ECB pattern leakage, CBC malleability), establishes authenticated encryption with associated data as the default, and turns AES-GCM and (X)ChaCha20-Poly1305 into a reusable, versioned, rotatable ciphertext format. The sample walkthrough on this page is drawn from this chapter. <a href="book1/ch05.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -518,20 +536,24 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“Tokens that could be rearranged”</b> (fully drafted below). identity-svc’s remember-me tokens are AES-ECB encryptions of a delimited string under a key in <code>config.yaml</code>; cart cookies use AES-CBC with a constant IV and no MAC. Kabir notices that two of his own tokens share their first two ciphertext blocks. In CryptoRange, Lena reorders blocks to promote her test account to <code>admin</code>. Priya’s redesign: opaque random tokens wherever the server can hold state, AES-256-GCM sealed tokens with purpose-binding AAD where it cannot, keys moved to Vault with a key ID in every token.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-05 · Breaking ECB and static-IV tokens</b> — Attack (CryptoRange only). Python. Success: demonstrate block cut-and-paste on the replica token and prefix leakage on the CBC cookie; write the detection signal. <b>LAB-B1-06 · AEAD token sealer with rotation</b> — Build. Python, Go, Rust. Success: tamper, AAD-swap and expired-token tests fail closed; a second key ID is introduced and the first retired with no user-visible logout; Wycheproof AES-GCM vectors pass.</p>
+    <p><b>LAB-B1-05 · Rebuild the order-link token</b> — Build + Attack + Defend. Python (Go or Rust port). pip install cryptography; stand-in services on 127.0.0.1. Goal: Replace the ECB token (and Kabir’s readable HMAC prototype) with the v2 AES-256-GCM token, prove the splice and bit-flip attacks fail, and see nonce reuse break a deliberately faulty build.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 5.1</b> — illustration: ECB pattern leakage on structured records (repeated blocks highlighted).</li>
-      <li><b>Fig 5.2</b> — block diagram: the AES-GCM encryption process (signature diagram, drawn below).</li>
-      <li><b>Fig 5.3</b> — format diagram: a versioned ciphertext with key ID, nonce and tag.</li>
-      <li><b>Fig 5.4</b> — attack diagram: nonce reuse cancels the keystream and exposes the GHASH key.</li>
-      <li><b>Fig 5.5</b> — block diagram: ECB cut-and-paste on the remember-me token (sample walkthrough, drawn below).</li>
-      <li><b>Fig 5.6</b> — format diagram: sealed token v1 (sample walkthrough, drawn below).</li>
+      <li><b>Fig 5.1</b> — The symmetric picture.</li>
+      <li><b>Fig 5.2</b> — The codebook leak, drawn as a parcel.</li>
+      <li><b>Fig 5.3</b> — The Chapter 1 splice, replayed.</li>
+      <li><b>Fig 5.4</b> — Two ways to scramble.</li>
+      <li><b>Fig 5.5</b> — Three classic modes.</li>
+      <li><b>Fig 5.6</b> — Malleability.</li>
+      <li><b>Fig 5.7</b> — AEAD as a courier envelope.</li>
+      <li><b>Fig 5.8</b> — AES-GCM on one board.</li>
+      <li><b>Fig 5.9</b> — Four ways to get a unique nonce, drawn to scale in bytes.</li>
+      <li><b>Fig 5.10</b> — The v2 token layout.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>pyca <code>cryptography</code> <code>AESGCM</code> and <code>ChaCha20Poly1305</code>; Go <code>crypto/aes</code> + <code>crypto/cipher</code> (<code>NewGCM</code>; <code>NewGCMWithRandomNonce</code> on Go 1.24+) and <code>golang.org/x/crypto/chacha20poly1305</code> (<code>NewX</code>); Rust <code>aes-gcm</code> 0.10 and <code>chacha20poly1305</code> (<code>XChaCha20Poly1305</code>); libsodium <code>crypto_aead_xchacha20poly1305_ietf_*</code> for C. Interactive nonce-reuse widget.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-01 — Default AEAD for application data (full text below). CADR-B1-04 — Session, reset and remember-me tokens.</p>
+    <p>CADR-B1-05 — Order-link token v2: AES-256-GCM with versioned header bound as associated data (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>FIPS 197; NIST SP 800-38A; SP 800-38D; RFC 5116; RFC 8439; RFC 8452; XChaCha20 as specified in an IRTF CFRG Internet-Draft (draft-irtf-cfrg-xchacha; not an RFC at time of writing); Wycheproof AES-GCM test vectors.</p>
     <p><span class="lc storage">Storage</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span> <span class="lc migration">Migration</span></p>
@@ -542,7 +564,7 @@
 </details>
 
 <details class="chapter" data-lc="transmission sharing">
-  <summary><span class="ch-num">6</span><span class="ch-title">Key Exchange and Public-Key Encryption<small>Encrypting to someone you have never shared a secret with</small></span><span class="ch-pp">9 pp</span></summary>
+  <summary><span class="ch-num">6</span><span class="ch-title">Key Exchange and Public-Key Encryption<small>Encrypting to someone you have never shared a secret with</small></span><span class="ch-pp">≈ 46 pp</span></summary>
   <div class="ch-body">
     <p>Developers rarely call Diffie–Hellman directly, but they depend on it in every TLS connection and increasingly in application-level encryption to a public key. The chapter builds intuition for key agreement, shows why raw RSA encryption is a trap, and recommends HPKE as the modern interface for “encrypt to a recipient’s public key”. <a href="book1/ch06.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -566,18 +588,23 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“Settlement files for a partner bank.”</b> Daily payout files go to a partner bank as password-protected ZIP archives, with the password sent in a second email. Tomás replaces this with HPKE base mode — DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-256-GCM — encrypting to the bank’s published public key, with file name and business date bound as AAD and an Ed25519 signature for origin (Chapter 7). Transport stays on SFTP; confidentiality no longer depends on it.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-07 · HPKE sealed settlement export</b> — Build. Rust (<code>hpke</code> crate) and Python. Local. Success: both implementations pass RFC 9180 test vectors and interoperate; tampered ciphertext or AAD is rejected; the recipient private key is never written to disk unencrypted.</p>
+    <p><b>LAB-B1-06 · Seal a manifest, then break an unauthenticated exchange</b> — Build + Attack (local). Python, Go, Rust. Appendix C practice environment; two local processes on 127.0.0.1. Goal: Build the HPKE manifest sealer and an RSA-OAEP fallback, interoperate across two languages, then reproduce Lena’s man-in-the-middle against an unauthenticated X25519 exchange and fix it with key pinning.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 6.1</b> — sequence: X25519 key agreement, with and without authentication.</li>
-      <li><b>Fig 6.2</b> — block diagram: HPKE base-mode seal and open.</li>
-      <li><b>Fig 6.3</b> — block diagram: RSA-OAEP encoding versus raw RSA.</li>
-      <li><b>Fig 6.4</b> — timeline: ephemeral vs static keys and forward secrecy.</li>
+      <li><b>Fig 6.1</b> — Growing a secret in public.</li>
+      <li><b>Fig 6.2</b> — Public-key encryption as open padlocks.</li>
+      <li><b>Fig 6.3</b> — X25519 key agreement between NexaPartner Hub and Kestrel Freight.</li>
+      <li><b>Fig 6.4</b> — Turning a Diffie-Hellman output into usable keys.</li>
+      <li><b>Fig 6.5</b> — Forward secrecy on a timeline.</li>
+      <li><b>Fig 6.6</b> — The size argument against "encrypt the file with RSA".</li>
+      <li><b>Fig 6.7</b> — HPKE base mode as used for Kestrel manifests.</li>
+      <li><b>Fig 6.8</b> — Where the keys live for the Kestrel integration.</li>
+      <li><b>Fig 6.9</b> — The gap Lena found.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>pyca <code>X25519PrivateKey</code>, <code>HKDF</code>, RSA-OAEP (<code>padding.OAEP</code> with <code>MGF1(hashes.SHA256())</code>); Go <code>crypto/ecdh</code>; Rust <code>x25519-dalek</code> and <code>hpke</code>. Library HPKE support is surveyed with an explicit “check your toolchain version” note.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-06 — Public-key encryption for partner file exchange: HPKE.</p>
+    <p>CADR-B1-06 — Confidentiality for partner manifests at rest and in transit (Accepted; hybrid post-quantum HPKE is Proposed).</p>
     <h4>Standards &amp; references</h4>
     <p>RFC 7748; NIST SP 800-56A Rev. 3; SP 800-56C Rev. 2; RFC 8017; RFC 9180; FIPS 203; NIST SP 800-227 (KEM recommendations).</p>
     <p><span class="lc transmission">Transmission</span> <span class="lc sharing">Sharing</span></p>
@@ -588,7 +615,7 @@
 </details>
 
 <details class="chapter" data-lc="creation sharing transmission">
-  <summary><span class="ch-num">7</span><span class="ch-title">Digital Signatures<small>Who shipped this build? Proving origin without sharing a secret</small></span><span class="ch-pp">10 pp</span></summary>
+  <summary><span class="ch-num">7</span><span class="ch-title">Digital Signatures<small>Who shipped this build? Proving origin without sharing a secret</small></span><span class="ch-pp">≈ 47 pp</span></summary>
   <div class="ch-body">
     <p>Signatures let anyone verify origin and integrity without being able to forge. The chapter makes Ed25519 the default, explains when ECDSA P-256 or RSA-PSS is required, and spends deliberate time on the engineering hazards: what exactly is signed, canonicalisation, domain separation and key custody. <a href="book1/ch07.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -612,18 +639,21 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“Who shipped this build?”</b> Diego finds that a hotfix reached production from a developer laptop, and nothing in the pipeline could have told the difference. He and Kabir introduce an Ed25519-signed release manifest: CI computes artefact digests, Vault’s transit engine signs the manifest without exporting the key, and the deploy job refuses anything unsigned or modified.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-08 · Signed release manifests</b> — Build. Go, Rust (<code>ed25519-dalek</code>), Python. Local Vault dev server. Success: modified or unsigned manifests are rejected; verification uses a pinned public key; RFC 8032 test vectors pass; the private key never appears on disk or in CI logs.</p>
+    <p><b>LAB-B1-07 · Sign the refund stream</b> — Build + Defend (stretch: Attack). Python (Go or Rust port). Appendix C virtualenv; a file stands in for the NexaStream topic. Goal: Replace the shared-HMAC refund events with Ed25519-signed events, prove every check rejects what it should, and show that a leaked verifier configuration no longer lets anyone forge an approval.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 7.1</b> — flow: sign/verify, and what each party must trust.</li>
-      <li><b>Fig 7.2</b> — matrix: Ed25519 vs ECDSA P-256 vs RSA-PSS (size, speed, nonce risk, FIPS, HSM support).</li>
-      <li><b>Fig 7.3</b> — pipeline: signed release manifest for <code>nexashop-core</code>.</li>
-      <li><b>Fig 7.4</b> — illustration: two JSON encodings, one meaning, two different signatures.</li>
+      <li><b>Fig 7.1</b> — One ring, many readers.</li>
+      <li><b>Fig 7.2</b> — Same stream, two trust shapes.</li>
+      <li><b>Fig 7.3</b> — Postcard with a seal, or locked box.</li>
+      <li><b>Fig 7.4</b> — Sign once, verify anywhere.</li>
+      <li><b>Fig 7.5</b> — The refund signing path.</li>
+      <li><b>Fig 7.6</b> — Sign at build, verify at deploy.</li>
+      <li><b>Fig 7.7</b> — From two labels to the private key.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>pyca <code>Ed25519PrivateKey</code> / <code>Ed25519PublicKey.verify</code>; Go <code>crypto/ed25519</code>; Rust <code>ed25519-dalek</code> 2.x (<code>SigningKey</code>, <code>VerifyingKey::verify_strict</code>); Vault transit API calls in Bash.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-07 — Default signature algorithm: Ed25519, with ECDSA P-256 where constrained.</p>
+    <p>CADR-B1-07 — Default signature algorithm Ed25519 (ECDSA P-256 where an HSM or FIPS profile requires): refund approvals, internal command events and partner manifests, keys in NexaKMS (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>FIPS 186-5; RFC 8032; RFC 6979; RFC 8017 (RSA-PSS); NIST SP 800-186; HashiCorp Vault transit secrets engine documentation.</p>
     <p><span class="lc creation">Creation</span> <span class="lc sharing">Sharing</span> <span class="lc transmission">Transmission</span></p>
@@ -631,7 +661,7 @@
 </details>
 
 <details class="chapter" data-lc="storage creation migration">
-  <summary><span class="ch-num">8</span><span class="ch-title">Password Storage and Identity Protection<small>The backup bucket, the unsalted hashes, and the road to passkeys</small></span><span class="ch-pp">11 pp</span></summary>
+  <summary><span class="ch-num">8</span><span class="ch-title">Password Storage and Identity Protection<small>The backup bucket, the unsalted hashes, and the road to passkeys</small></span><span class="ch-pp">≈ 48 pp</span></summary>
   <div class="ch-body">
     <p>Password storage is where a single design decision determines the cost of a breach. The chapter explains the offline attacker’s economics, makes Argon2id the default with defensible parameters, shows how to migrate a live user base off a fast hash without forcing resets, and then removes the shared secret altogether with passkeys. <a href="book1/ch08.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -656,18 +686,23 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The readable backup.”</b> Nadia finds that nightly PostgreSQL dumps in S3 are readable by a broad analytics role — and that the <code>users</code> table stores unsalted SHA-256 password hashes. Priya leads the response: Argon2id with RFC 9106 second-recommendation parameters, every legacy hash wrapped in a single batch job, the hash sealed under a pepper key held in Vault, and rehash-on-login to plain Argon2id. Aiko adds passkeys to NexaGo through NexaID so that an increasing share of customers have no password to steal.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-09 · Argon2id migration</b> — Build / Defend. Python (<code>argon2-cffi</code>), Go (<code>golang.org/x/crypto/argon2</code>), Rust (<code>argon2</code>). CryptoRange replica with a seeded legacy user table. Success: no SHA-256 hashes remain after the wrap job; first login converts to plain Argon2id; verification latency is within the agreed budget; a cracking benchmark (authorised, on the replica) shows the cost difference qualitatively. <b>LAB-B1-10 · Passkey sign-in prototype</b> — Build. TypeScript front end with a Python or Go relying party. Success: registration and authentication ceremonies verified server-side with origin and RP ID checks.</p>
+    <p><b>LAB-B1-08 · Crack, fix, migrate, go passwordless</b> — Attack + Build + Defend. Python (Go or Rust port). Python 3.11+, SQLite and a browser virtual authenticator; synthetic data only. Goal: Feel the speed gap between a fast and a slow hash, implement Argon2id with a KMS-applied pepper and rehash-on-login, and register a passkey against a local relying party.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 8.1</b> — chart (qualitative): offline attack cost for fast vs memory-hard hashes.</li>
-      <li><b>Fig 8.2</b> — pipeline: password hashing with pepper and rehash-on-login (signature diagram, drawn below).</li>
-      <li><b>Fig 8.3</b> — state machine: legacy → wrapped → native Argon2id → passkey-only.</li>
-      <li><b>Fig 8.4</b> — sequence: WebAuthn registration and authentication ceremonies.</li>
+      <li><b>Fig 8.1</b> — The guessing machine.</li>
+      <li><b>Fig 8.2</b> — The NexaShop login path.</li>
+      <li><b>Fig 8.3</b> — Salt in one picture.</li>
+      <li><b>Fig 8.4</b> — Why memory-hardness hurts attackers.</li>
+      <li><b>Fig 8.5</b> — Argon2id end to end.</li>
+      <li><b>Fig 8.6</b> — Anatomy of a PHC string.</li>
+      <li><b>Fig 8.7</b> — Transparent rehash-on-login.</li>
+      <li><b>Fig 8.8</b> — A key that knows its door.</li>
+      <li><b>Fig 8.9</b> — WebAuthn in two ceremonies.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p><code>argon2-cffi</code> <code>PasswordHasher</code> (<code>hash</code>, <code>verify</code>, <code>check_needs_rehash</code>); Go <code>argon2.IDKey</code> with a PHC encoder and constant-time comparison; Rust <code>argon2</code> 0.5 (<code>Argon2::new</code>, <code>Params</code>, <code>PasswordHasher</code>/<code>PasswordVerifier</code>); a WebAuthn relying-party library survey.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-02 — Password storage: Argon2id with sealed hashes and rehash-on-login (full text below).</p>
+    <p>CADR-B1-08 — Customer credential storage and passwordless roadmap for NexaID (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>RFC 9106; NIST SP 800-63B (and the SP 800-63-4 revision); SP 800-132; RFC 7914 (scrypt); OWASP Password Storage Cheat Sheet; W3C WebAuthn Level 2 (Level 3 in progress at time of writing); FIDO2 / CTAP; Biryukov, Dinu and Khovratovich, “Argon2” (IEEE EuroS&amp;P 2016).</p>
     <p><span class="lc storage">Storage</span> <span class="lc creation">Creation</span> <span class="lc migration">Migration</span></p>
@@ -680,7 +715,7 @@
 <div class="part-label">Part III — Protocols for Applications</div>
 
 <details class="chapter" data-lc="transmission">
-  <summary><span class="ch-num">9</span><span class="ch-title">TLS 1.3 and HTTPS for Developers<small>verify=False in the payment path — and the configuration that replaces it</small></span><span class="ch-pp">11 pp</span></summary>
+  <summary><span class="ch-num">9</span><span class="ch-title">TLS 1.3 and HTTPS for Developers<small>verify=False in the payment path — and the configuration that replaces it</small></span><span class="ch-pp">≈ 42 pp</span></summary>
   <div class="ch-body">
     <p>TLS is the cryptography most developers use most often and configure least deliberately. This chapter explains what TLS 1.3 guarantees, walks through the handshake and key schedule at the depth needed to debug it, and gives tested client and server configurations in Python, Go and Rust — with particular attention to the certificate-validation shortcuts that keep reappearing in production. <a href="book1/ch09.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -704,18 +739,23 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“verify=False in the payment path.”</b> During a staging incident, payments-svc’s PSP client was given <code>InsecureSkipVerify: true</code> to work around an internal proxy, and the change shipped. In CryptoRange, Lena places an intercepting proxy between the replica service and a mock PSP and reads authorisation requests in clear. Marcus and Kabir remove the bypass, trust the PSP’s issuing CA through a dedicated root pool rather than leaf pinning, add a Semgrep rule and a negative integration test that must fail on a wrong-host certificate.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-11 · TLS client hardening</b> — Attack + Defend. Go, Python, Rust. CryptoRange network with an intercepting proxy (e.g. mitmproxy) and a private test CA. Success: the attack works only against the vulnerable build; the fixed build fails closed on wrong host, expired certificate and untrusted issuer; <code>testssl.sh</code> against the edge replica shows only TLS 1.2/1.3 with AEAD suites.</p>
+    <p><b>LAB-B1-09 · A verified TLS 1.3 client, a server, and a proxy that fails</b> — Build + Defend (interception step: Attack). Python, Go, Rust (at least two). CryptoRange-lite profile ch09 (b1-09-edge and mitm). Goal: Stand up a TLS 1.3 server with a certificate from your own lab CA, connect with clients that verify properly, prove with a negative test that they reject an untrusted certificate, and watch an intercepting proxy fail against them.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 9.1</b> — sequence: the TLS 1.3 full handshake (signature diagram, drawn below).</li>
-      <li><b>Fig 9.2</b> — tree: the TLS 1.3 key schedule (HKDF-Extract/Expand-Label).</li>
-      <li><b>Fig 9.3</b> — DFD: where TLS terminates at NexaSphere in Year 0, and what is left unprotected.</li>
-      <li><b>Fig 9.4</b> — matrix: secure client configuration across Python, Go, Rust and curl.</li>
+      <li><b>Fig 9.1</b> — Postcard and envelope.</li>
+      <li><b>Fig 9.2</b> — The handshake as a short story.</li>
+      <li><b>Fig 9.3</b> — Where the envelopes open.</li>
+      <li><b>Fig 9.4</b> — The TLS 1.3 full handshake (RFC 8446 §2).</li>
+      <li><b>Fig 9.5</b> — Round trips before the first HTTP byte.</li>
+      <li><b>Fig 9.6</b> — What a client checks before trusting the server.</li>
+      <li><b>Fig 9.7</b> — Lena's CryptoRange demo.</li>
+      <li><b>Fig 9.8</b> — The TLS 1.3 key schedule.</li>
+      <li><b>Fig 9.9</b> — Sealing one record.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Python <code>ssl.create_default_context()</code>, <code>httpx</code> with a custom CA bundle; Go <code>tls.Config{MinVersion: tls.VersionTLS12, RootCAs: pool}</code>; Rust <code>rustls::ClientConfig</code> with <code>webpki-roots</code> or a custom <code>RootCertStore</code>; <code>openssl s_client</code> and <code>testssl.sh</code> for verification.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-08 — TLS baseline for NexaSphere clients and servers.</p>
+    <p>CADR-B1-09 — Transport security policy for NexaSphere services (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>RFC 8446; RFC 9325 (BCP 195); RFC 8996; RFC 6797; NIST SP 800-52 Rev. 2; Georgiev et al., “The Most Dangerous Code in the World” (ACM CCS 2012).</p>
     <p><span class="lc transmission">Transmission</span></p>
@@ -726,7 +766,7 @@
 </details>
 
 <details class="chapter" data-lc="transmission sharing">
-  <summary><span class="ch-num">10</span><span class="ch-title">Certificates and PKI Essentials<small>The certificate that expired on a Sunday</small></span><span class="ch-pp">8 pp</span></summary>
+  <summary><span class="ch-num">10</span><span class="ch-title">Certificates and PKI Essentials<small>The certificate that expired on a Sunday</small></span><span class="ch-pp">≈ 52 pp</span></summary>
   <div class="ch-body">
     <p>Certificates bind names to keys; PKI is the machinery that makes those bindings trustworthy and replaceable. The chapter gives developers just enough PKI to validate correctly, automate issuance and renewal, and avoid the outages and bypasses that manual certificate handling invites. Enterprise PKI design is Book 3’s job. <a href="book1/ch10.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -749,18 +789,22 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The certificate that expired on a Sunday.”</b> The NexaGo API certificate expired over a weekend because renewal lived in someone’s calendar. Internally, services use self-signed certificates and therefore skip verification. Diego introduces ACME for the public edge and a small internal ACME CA as a Year-0 stopgap with 72-hour certificates, explicitly marked for replacement by NexaSphere Root CA G1 in Book 3.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-12 · Private CA and ACME</b> — Build. Bash, Go. Local containers with an open-source ACME-capable CA (e.g. smallstep <code>step-ca</code>). Success: services obtain and renew short-lived certificates automatically; clients validate against the private root only; an expired or wrong-name certificate is rejected; CT monitoring alert demonstrated for a public test domain.</p>
+    <p><b>LAB-B1-10 · Private CA, broken chains and ACME automation</b> — Build + Attack + Defend. Python, Go, Bash (Rust optional). CryptoRange-lite profiles ch09 and ch10, with step-ca. Goal: Create a two-tier PKI, serve a certificate from it, reproduce both Black Friday failures and five more, watch a client refuse an intercepted connection, and run an expiry monitor.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 10.1</b> — annotated structure: X.509 v3 certificate anatomy.</li>
-      <li><b>Fig 10.2</b> — flow: chain building and path validation.</li>
-      <li><b>Fig 10.3</b> — comparison: CRL vs OCSP vs stapling vs short-lived certificates.</li>
-      <li><b>Fig 10.4</b> — sequence: ACME order with HTTP-01 and DNS-01 challenges.</li>
+      <li><b>Fig 10.1</b> — The passport model.</li>
+      <li><b>Fig 10.2</b> — Three certificates, two signatures.</li>
+      <li><b>Fig 10.3</b> — An X.509 v3 certificate.</li>
+      <li><b>Fig 10.4</b> — Building and validating a path.</li>
+      <li><b>Fig 10.5</b> — Four answers to "has this certificate been withdrawn?".</li>
+      <li><b>Fig 10.6</b> — Certificate Transparency.</li>
+      <li><b>Fig 10.7</b> — The certificate lifecycle as a wheel.</li>
+      <li><b>Fig 10.8</b> — An ACME dns-01 issuance for <code>api.nexashop.example</code>, as cert-manager runs it after Black Friday.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>pyca <code>x509</code> loading and inspection; Go <code>crypto/x509</code> <code>Verify</code> with <code>VerifyOptions</code>; <code>openssl x509 -text</code>; ACME client configuration (YAML) and certificate reload without restart.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-09 — Internal certificates via ACME with short lifetimes (Year-0 stopgap; superseded by Book 3 PKI design).</p>
+    <p>CADR-B1-10 — Automated certificate lifecycle for NexaEdge and internal services (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>RFC 5280; RFC 9525; RFC 6960; RFC 6962; RFC 9162; RFC 8555; CA/Browser Forum Baseline Requirements.</p>
     <p><span class="lc transmission">Transmission</span> <span class="lc sharing">Sharing</span></p>
@@ -768,7 +812,7 @@
 </details>
 
 <details class="chapter" data-lc="transmission sharing processing">
-  <summary><span class="ch-num">11</span><span class="ch-title">Tokens, JOSE/JWT and Secure API Authentication<small>The partner API that trusted the header</small></span><span class="ch-pp">11 pp</span></summary>
+  <summary><span class="ch-num">11</span><span class="ch-title">Tokens, JOSE/JWT and Secure API Authentication<small>The partner API that trusted the header</small></span><span class="ch-pp">≈ 51 pp</span></summary>
   <div class="ch-body">
     <p>Tokens carry identity and authority across every API boundary. The chapter starts with the question teams skip — should this token be opaque or self-contained? — then builds a JWT verification pipeline that cannot be talked into the wrong algorithm or key, and closes with OAuth 2.x and cookie-session practices current at time of writing. <a href="book1/ch11.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -782,7 +826,7 @@
     </ul>
     <h4>Section outline</h4>
     <ol>
-      <li><b>11.1 Opaque vs self-contained</b> — a decision framework (links to CADR-B1-04).</li>
+      <li><b>11.1 Opaque vs self-contained</b> — a decision framework (CADR-B1-11).</li>
       <li><b>11.2 JWS and JWT structure</b> — RFC 7515 and 7519; header, payload, signature; base64url.</li>
       <li><b>11.3 A safe verification pipeline</b> — allow-list first, then key, then signature, then claims; clock skew.</li>
       <li><b>11.4 JWKS and key rotation</b> — caching, <code>kid</code> handling, and never fetching keys from URLs inside the token.</li>
@@ -793,18 +837,22 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The partner API that trusted the header.”</b> partner-integration-svc verified partner JWTs with forty lines of hand-written code that read <code>alg</code> from the token header and accepted <code>none</code>; all partners shared one HS256 secret. In CryptoRange, Lena submits an unsigned token naming another partner. Tomás replaces the verifier with a maintained library configured for EdDSA and ES256 only, per-partner keys published through a JWKS endpoint, audience checks per API, and 10-minute access tokens issued by NexaID.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-13 · JWT verification hardening</b> — Attack / Defend. Python (<code>PyJWT</code>), Go (<code>github.com/golang-jwt/jwt/v5</code>), Rust (<code>jsonwebtoken</code>). CryptoRange partner API replica. Success: <code>alg:none</code>, algorithm-confusion and wrong-audience tokens are rejected; a JWKS key rotation completes without failed requests; tests pin the allow-list.</p>
+    <p><b>LAB-B1-11 · Break the verifier, then build the one you ship</b> — Attack + Build + Defend. Python (PyJWT). Local services on 127.0.0.1 (ports 8111 to 8113). Goal: Reproduce the three flaws in Kabir’s verifier, replace it with a library-based verifier, prove with negative tests that every flaw is closed, then rotate the signing key without a single 401 for a valid token.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 11.1</b> — annotated structure: JWS compact serialisation.</li>
-      <li><b>Fig 11.2</b> — pipeline: token verification order (allow-list → key → signature → claims).</li>
-      <li><b>Fig 11.3</b> — decision matrix: opaque vs self-contained tokens.</li>
-      <li><b>Fig 11.4</b> — sequence: OAuth 2.x authorization code + PKCE for NexaGo.</li>
+      <li><b>Fig 11.1</b> — The wristband is a token.</li>
+      <li><b>Fig 11.2</b> — Opaque versus self-contained tokens.</li>
+      <li><b>Fig 11.3</b> — Anatomy of a JWS.</li>
+      <li><b>Fig 11.4</b> — JWE in five segments.</li>
+      <li><b>Fig 11.5</b> — Algorithm confusion in one picture.</li>
+      <li><b>Fig 11.6</b> — Token flows at NexaSphere.</li>
+      <li><b>Fig 11.7</b> — The verification pipeline.</li>
+      <li><b>Fig 11.8</b> — A JWKS rotation timeline.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Verification code in three languages with explicit algorithm lists; JWKS caching with bounded refresh; cookie configuration examples. A deliberately wrong hand-rolled verifier appears only inside a <code>.callout.edu</code> block.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-10 — API token format and verification policy (with CADR-B1-04 for session and reset tokens).</p>
+    <p>CADR-B1-11 — API token format and verification for NexaSphere services (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>RFC 7515, 7516, 7517, 7518, 7519; RFC 8725 (JWT BCP); RFC 6749; RFC 7636; RFC 9068; RFC 9700; RFC 6265 (cookies); OWASP Session Management Cheat Sheet; OWASP ASVS 5.0 V9 (Self-contained Tokens).</p>
     <p><span class="lc transmission">Transmission</span> <span class="lc sharing">Sharing</span> <span class="lc processing">Processing</span></p>
@@ -812,7 +860,7 @@
 </details>
 
 <details class="chapter" data-lc="storage processing backup deletion">
-  <summary><span class="ch-num">12</span><span class="ch-title">Application-Layer and Field-Level Encryption<small>Customer data that survives dumps, exports and deletion requests</small></span><span class="ch-pp">8 pp</span></summary>
+  <summary><span class="ch-num">12</span><span class="ch-title">Application-Layer and Field-Level Encryption<small>Customer data that survives dumps, exports and deletion requests</small></span><span class="ch-pp">≈ 51 pp</span></summary>
   <div class="ch-body">
     <p>Disk and database encryption protect against stolen media; they do nothing against a leaked dump or an over-privileged query. This chapter places encryption at the application layer for the fields that matter, binds ciphertexts to their context with AAD, supports equality search without deterministic encryption, and uses per-customer keys to make deletion cryptographic. <a href="book1/ch12.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -835,18 +883,22 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“Addresses everywhere.”</b> Following the backup finding, Nadia maps where customer phone numbers, addresses and dates of birth flow: PostgreSQL, nightly dumps, the analytics export and support tooling. With Priya and Kabir she encrypts those columns in identity-svc and orders-svc using per-customer data keys wrapped by a Vault transit key, adds an HMAC blind index for phone lookup, and implements account deletion as key destruction plus row deletion.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-14 · Field-level encryption with blind index</b> — Build. Python and Go. PostgreSQL + Vault dev containers. Success: dumps contain no plaintext PII; swapping ciphertexts between rows fails decryption; phone lookup works via blind index; deleting a customer’s key renders their backup rows unreadable.</p>
+    <p><b>LAB-B1-12 · Field-level encryption for the customer profile</b> — Build + Attack. Python, Go or Rust. CryptoRange-lite profile ch12: Postgres 16 and an emulated KMS. Goal: Protect date_of_birth and phone with per-customer envelope-encrypted DEKs, add a blind index for phone lookups, prove that the row swap fails, then rotate a key, practise a key-backup restore and crypto-shred one customer.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 12.1</b> — layered diagram: encryption placement and the attacker each layer stops.</li>
-      <li><b>Fig 12.2</b> — block diagram: field encryption with AAD = table ‖ column ‖ row ID ‖ version.</li>
-      <li><b>Fig 12.3</b> — block diagram: keyed blind index for equality search.</li>
-      <li><b>Fig 12.4</b> — lifecycle: crypto-shredding with per-customer data keys.</li>
+      <li><b>Fig 12.1</b> — The hotel and the room safe.</li>
+      <li><b>Fig 12.2</b> — NexaShop customer data after the change.</li>
+      <li><b>Fig 12.3</b> — Anatomy of an encrypted field.</li>
+      <li><b>Fig 12.4</b> — Envelope encryption as a picture.</li>
+      <li><b>Fig 12.5</b> — Envelope encryption, write and read.</li>
+      <li><b>Fig 12.6</b> — Finding a customer by phone number without storing it in the clear.</li>
+      <li><b>Fig 12.7</b> — Three tools for one problem.</li>
+      <li><b>Fig 12.8</b> — The customer-PII key hierarchy.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>Reuses the sealer from Chapter 5 with field-specific AAD; HMAC-SHA-256 blind index; Vault transit <code>encrypt</code>/<code>decrypt</code>/<code>datakey</code> calls; PostgreSQL schema migration scripts.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-11 — Field-level encryption for customer PII.</p>
+    <p>CADR-B1-12 — Field-level encryption for NexaShop customer PII (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>NIST SP 800-38D; SP 800-57 Part 1 Rev. 5; OWASP Cryptographic Storage Cheat Sheet; Regulation (EU) 2016/679 (GDPR) Art. 17 and 32; India Digital Personal Data Protection Act 2023 (introduced; detail in Book 3).</p>
     <p><span class="lc storage">Storage</span> <span class="lc processing">Processing</span> <span class="lc backup">Backup</span> <span class="lc deletion">Deletion</span></p>
@@ -856,7 +908,7 @@
 <div class="part-label">Part IV — Engineering Discipline</div>
 
 <details class="chapter" data-lc="processing migration">
-  <summary><span class="ch-num">13</span><span class="ch-title">Choosing and Using Cryptographic Libraries<small>Five teams, five crypto stacks — and one internal API</small></span><span class="ch-pp">8 pp</span></summary>
+  <summary><span class="ch-num">13</span><span class="ch-title">Choosing and Using Cryptographic Libraries<small>Five teams, five crypto stacks — and one internal API</small></span><span class="ch-pp">≈ 52 pp</span></summary>
   <div class="ch-body">
     <p>Most crypto bugs are introduced at the API boundary. This chapter teaches readers to evaluate libraries on maintenance, misuse resistance, audit history, constant-time claims and FIPS status, surveys the maintained options per language, and wraps them behind a small internal interface — the first step toward the crypto-provider architecture of Book 5. <a href="book1/ch13.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -874,22 +926,26 @@
       <li><b>13.4 Rust</b> — RustCrypto crates, <code>ring</code>, <code>aws-lc-rs</code>, <code>rustls</code> and provider selection.</li>
       <li><b>13.5 C and the platform</b> — libsodium, OpenSSL 3.x providers, OS keystores.</li>
       <li><b>13.6 Evaluating a library</b> — a scorecard: maintenance, audits, CVE handling, constant-time claims, FIPS, licence.</li>
-      <li><b>13.7 An internal crypto API</b> — <code>nexacrypto</code> as a seam for review, testing and future migration.</li>
+      <li><b>13.7 An internal crypto API</b> — <code>nexacrypt</code> as a seam for review, testing and future migration.</li>
     </ol>
     <h4>NexaSphere scenario</h4>
-    <p><b>“Five teams, five crypto stacks.”</b> orders-svc copied an AES helper from a gist; the NexaGo web view ships an unmaintained JavaScript crypto library; identity-svc calls pyca hazmat primitives directly. Priya publishes an approved-library list and Kabir builds <code>nexacrypto</code> in Python, Go and Rust, exposing six operations with versioned outputs and nothing else.</p>
+    <p><b>“Five teams, five crypto stacks.”</b> orders-svc copied an AES helper from a gist; the NexaGo web view ships an unmaintained JavaScript crypto library; identity-svc calls pyca hazmat primitives directly. Priya publishes an approved-library list and Kabir builds <code>nexacrypt</code> in Python, Go and Rust, exposing six operations with versioned outputs and nothing else.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-15 · Library selection review</b> — Audit. Python, Go, Rust. Local. Success: completed scorecard for at least six libraries; SBOM extract showing every crypto dependency; migration plan from ad-hoc helpers to <code>nexacrypto</code> with tests.</p>
+    <p><b>LAB-B1-13 · Audit and replace a forum helper</b> — Audit + Build. Python, Go (Rust optional). Local, no containers, fake data only. Goal: Find every crypto call in a small sample repository, classify each as Keep, Wrap or Replace, replace the broken helper with an interoperating nexacrypt envelope in Python and Go, and make the service refuse to start without its key.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 13.1</b> — pyramid: library abstraction levels from misuse-resistant to hazmat.</li>
-      <li><b>Fig 13.2</b> — scorecard matrix: library evaluation criteria.</li>
-      <li><b>Fig 13.3</b> — block diagram: application → internal crypto API → library → FIPS module boundary.</li>
+      <li><b>Fig 13.1</b> — The workshop.</li>
+      <li><b>Fig 13.2</b> — Plugs that only fit one way.</li>
+      <li><b>Fig 13.3</b> — The five layers of a cryptographic stack.</li>
+      <li><b>Fig 13.4</b> — Where the names lead.</li>
+      <li><b>Fig 13.5</b> — Approved recipe, validated kitchen.</li>
+      <li><b>Fig 13.6</b> — The nexacrypt v1 envelope.</li>
+      <li><b>Fig 13.7</b> — A decision path for choosing a library.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
-    <p>The <code>nexacrypto</code> interface in three languages; examples contrasting Fernet/Tink-style APIs with raw primitives; dependency inventory commands.</p>
+    <p>The <code>nexacrypt</code> interface in three languages; examples contrasting Fernet/Tink-style APIs with raw primitives; dependency inventory commands.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-12 — Approved cryptographic libraries and the internal crypto API.</p>
+    <p>CADR-B1-13 — Standard libraries behind the nexacrypt provider interface (Accepted). CADR-B1-17 — Key custody for the audited crypto wrappers (Proposed).</p>
     <h4>Standards &amp; references</h4>
     <p>FIPS 140-3; NIST CMVP; OWASP Cryptographic Storage Cheat Sheet; pyca/cryptography, Go, RustCrypto, rustls, aws-lc-rs, libsodium and Google Tink documentation; Acar et al., “Comparing the Usability of Cryptographic APIs” (IEEE S&amp;P 2017).</p>
     <p><span class="lc processing">Processing</span> <span class="lc migration">Migration</span></p>
@@ -897,7 +953,7 @@
 </details>
 
 <details class="chapter" data-lc="processing migration">
-  <summary><span class="ch-num">14</span><span class="ch-title">Testing and Reviewing Cryptographic Code<small>The static IV that tried to come back</small></span><span class="ch-pp">9 pp</span></summary>
+  <summary><span class="ch-num">14</span><span class="ch-title">Testing and Reviewing Cryptographic Code<small>The static IV that tried to come back</small></span><span class="ch-pp">≈ 57 pp</span></summary>
   <div class="ch-body">
     <p>Crypto bugs pass ordinary tests because wrong cryptography still round-trips. This chapter assembles a test discipline that catches them — known-answer tests, Wycheproof edge cases, property tests for tamper and binding, fuzzing for parsers, static rules for misuse — and a review checklist tied to CADRs. It closes NexaSphere’s Year 1. <a href="book1/ch14.html">Manuscript draft →</a></p>
     <h4>Learning objectives</h4>
@@ -921,17 +977,21 @@
     <h4>NexaSphere scenario</h4>
     <p><b>“The static IV that tried to come back.”</b> Six months after the fixes, a new export job in analytics-svc encrypts files with a fixed nonce “for reproducible builds”. The CI gate catches it twice: a Semgrep rule on constant nonces and a property test asserting nonce uniqueness across 10,000 seals. Kabir, now reviewing other teams’ crypto changes, leads the Year-1 retrospective that closes the book.</p>
     <h4>Laboratory</h4>
-    <p><b>LAB-B1-16 · Crypto test harness</b> — Build. Python, Go, Rust. Local + CI (GitHub Actions or equivalent). Success: Wycheproof AES-GCM and Ed25519 suites pass; property tests detect a seeded fixed-nonce regression; a fuzz target runs for a fixed budget without crashes; Semgrep gate blocks the seeded misuse.</p>
+    <p><b>LAB-B1-14 · Break the green build</b> — Audit + Build. Go, plus Python or Rust. Local, no containers; Go 1.25 or newer. Goal: Take a deliberately flawed Go copy of nexacrypt whose round-trip tests all pass, climb the test ladder until each planted defect is caught, fix the code, and add one CI gate.</p>
     <h4>Figures</h4>
     <ul>
-      <li><b>Fig 14.1</b> — pyramid: test layers for crypto code.</li>
-      <li><b>Fig 14.2</b> — flow: CADR-driven crypto code review.</li>
-      <li><b>Fig 14.3</b> — pipeline: CI with crypto lint, vectors, property and fuzz gates.</li>
+      <li><b>Fig 14.1</b> — The key-from-the-box test.</li>
+      <li><b>Fig 14.2</b> — The ladder of crypto tests.</li>
+      <li><b>Fig 14.3</b> — Anatomy of a nexacrypt v2 envelope.</li>
+      <li><b>Fig 14.4</b> — The coverage-guided fuzzing loop.</li>
+      <li><b>Fig 14.5</b> — The nexacrypt CI gates.</li>
+      <li><b>Fig 14.6</b> — Five questions before the diff.</li>
+      <li><b>Fig 14.7</b> — Operation Glass Lantern.</li>
     </ul>
     <h4>Code &amp; engineering</h4>
     <p>pytest + Hypothesis; Go tests, fuzz targets and <code>testing/quick</code>; Rust <code>proptest</code> and <code>cargo-fuzz</code>; Semgrep YAML rules; Wycheproof JSON loaders.</p>
     <h4>CADR</h4>
-    <p>CADR-B1-13 — Cryptographic test gates in CI.</p>
+    <p>CADR-B1-14 — Mandatory test ladder and review gates for cryptographic code (Accepted).</p>
     <h4>Standards &amp; references</h4>
     <p>NIST Cryptographic Algorithm Validation Program (CAVP) test vectors; Project Wycheproof (C2SP); OWASP ASVS 5.0 V11; MITRE CWE; Semgrep and CodeQL documentation.</p>
     <p><span class="lc processing">Processing</span> <span class="lc migration">Migration</span></p>
@@ -942,114 +1002,195 @@
 
 <h3 id="appendices" class="toc">Appendices</h3>
 <div class="grid">
-  <div class="card"><h4><a href="book1/appendix-a.html">A · Algorithm selection quick reference</a> <span class="muted small">3 pp</span></h4><p>One-page tables: default, acceptable and avoid choices for hashing, MACs, AEAD, key agreement, signatures, password hashing, TLS and tokens, with FIPS notes. <span class="tag rec">Author recommendation</span></p></div>
-  <div class="card"><h4><a href="book1/appendix-b.html">B · Optional mathematics</a> <span class="muted small">4 pp</span></h4><p>Modular arithmetic, groups and the discrete-logarithm problem, elliptic-curve intuition, GF(2<sup>128</sup>) and GHASH, birthday bounds. Figures B.1 (GHASH) and B.2 (point addition).</p></div>
-  <div class="card"><h4><a href="book1/appendix-c.html">C · Lab setup</a> <span class="muted small">2 pp</span></h4><p>CryptoRange Docker Compose bundle, toolchains (Python 3.12+, Go 1.24+, current stable Rust), Vault dev server, Semgrep, and the authorised-use rules for every attack lab.</p></div>
+  <div class="card"><h4><a href="book1/appendix-a.html">A · Algorithm Selection Quick Reference</a> <span class="muted small">≈ 35 pp</span></h4><p>One card for your team: default, acceptable and avoid choices for hashing, MACs, AEAD, key agreement, signatures, password hashing, TLS and tokens, with FIPS and constrained-device overlays. Figures A.1 to A.7; Practice exercise A. CADR-B1-15 is cited for key custody.</p></div>
+  <div class="card"><h4><a href="book1/appendix-b.html">B · The Friendly Mathematics</a> <span class="muted small">≈ 36 pp</span></h4><p>Modular arithmetic, groups and the discrete-logarithm problem, elliptic-curve intuition, GF(2<sup>128</sup>) and GHASH, birthday bounds. Figures B.1 to B.9; LAB-B1-B.</p></div>
+  <div class="card"><h4><a href="book1/appendix-c.html">C · Your Lab: Setting Up the NexaSphere Practice Environment</a> <span class="muted small">≈ 42 pp</span></h4><p>The CryptoRange-lite Docker Compose bundle, toolchains, readiness check (LAB-B1-00), and the authorised-use rules for every attack lab. Figures C.1 to C.7; CADR-B1-16 (isolation model for the practice range).</p></div>
 </div>
 
 
 <h2 id="labs">Laboratory catalogue</h2>
-<p>Sixteen laboratories, one or two per chapter. Build labs produce code that is reused later in the book (the Chapter 5 sealer becomes the Chapter 12 field encryptor and part of the Chapter 13 internal API). Attack labs exist only to make a defense concrete and always run against NexaSphere CryptoRange replicas.</p>
+<p>Seventeen lab exercises: LAB-B1-01 to LAB-B1-14, one per chapter, plus LAB-B1-00 (range set-up, Appendix C), Practice exercise A (Appendix A) and LAB-B1-B (Appendix B). The companion lab repository is forthcoming, so each lab prints the files it needs in its own chapter or in Appendix C; the lab IDs and titles below are the ones printed in those chapters. Attack labs exist only to make a defense concrete and always run against code and services on the reader’s own machine.</p>
 <div class="callout danger"><span class="ct">Authorized lab use only</span>
-<p>Every Attack lab (LAB-B1-05, -11, -13, and the attack steps of -04 and -09) runs exclusively inside <b>NexaSphere CryptoRange</b>: isolated, containerised replicas of deliberately vulnerable fictional services, started from the Appendix C bundle on the reader’s own machine. The labs describe mechanisms and defensive lessons; they do not target real systems, and readers must not run the techniques against systems they do not own or have written permission to test.</p>
+<p>Every lab with an attack step (LAB-B1-01, -03 to -06, -08 to -13, and the stretch step of -07) runs only against code you start yourself or against <b>CryptoRange-lite</b>: isolated, containerised replicas of deliberately vulnerable fictional services, started from the Appendix C bundle on the reader’s own machine and bound to 127.0.0.1. The labs describe mechanisms and defensive lessons; they do not target real systems, and readers must not run the techniques against systems they do not own or have written permission to test.</p>
 </div>
 <div class="table-wrap">
 <table>
 <thead><tr><th>Lab ID</th><th>Title</th><th>Type</th><th>Languages</th><th>Environment</th><th>Ch</th></tr></thead>
 <tbody>
-<tr><td>LAB-B1-01</td><td>Crypto bug hunt in nexashop-core</td><td>Audit</td><td>Python, Go</td><td>CryptoRange monolith replica + Semgrep</td><td>1</td></tr>
-<tr><td>LAB-B1-02</td><td>Threat-model the checkout flow</td><td>Audit / design</td><td>YAML (optional)</td><td>OWASP Threat Dragon or paper</td><td>2</td></tr>
-<tr><td>LAB-B1-03</td><td>CSPRNG hygiene and nonce collisions</td><td>Build</td><td>Python, Go, Rust</td><td>Local toolchains + Semgrep</td><td>3</td></tr>
-<tr><td>LAB-B1-04</td><td>Signed partner webhooks</td><td>Build / Defend</td><td>Python, Go</td><td>CryptoRange partner-callback replica</td><td>4</td></tr>
-<tr><td>LAB-B1-05</td><td>Breaking ECB and static-IV tokens</td><td>Attack</td><td>Python</td><td>CryptoRange identity-svc replica</td><td>5</td></tr>
-<tr><td>LAB-B1-06</td><td>AEAD token sealer with key rotation</td><td>Build</td><td>Python, Go, Rust</td><td>Local + Vault dev server</td><td>5</td></tr>
-<tr><td>LAB-B1-07</td><td>HPKE sealed settlement export</td><td>Build</td><td>Rust, Python</td><td>Local</td><td>6</td></tr>
-<tr><td>LAB-B1-08</td><td>Ed25519 signed release manifests</td><td>Build</td><td>Go, Rust, Python</td><td>Local + Vault transit</td><td>7</td></tr>
-<tr><td>LAB-B1-09</td><td>Argon2id migration with rehash-on-login</td><td>Build / Defend</td><td>Python, Go, Rust</td><td>CryptoRange user-table replica</td><td>8</td></tr>
-<tr><td>LAB-B1-10</td><td>Passkey sign-in prototype</td><td>Build</td><td>TypeScript + Python or Go</td><td>Local browser + relying party</td><td>8</td></tr>
-<tr><td>LAB-B1-11</td><td>TLS client hardening</td><td>Attack + Defend</td><td>Go, Python, Rust</td><td>CryptoRange network, intercepting proxy, private CA</td><td>9</td></tr>
-<tr><td>LAB-B1-12</td><td>Private CA and ACME automation</td><td>Build</td><td>Bash, Go</td><td>Local containers (ACME-capable CA)</td><td>10</td></tr>
-<tr><td>LAB-B1-13</td><td>JWT verification hardening</td><td>Attack / Defend</td><td>Python, Go, Rust</td><td>CryptoRange partner API replica</td><td>11</td></tr>
-<tr><td>LAB-B1-14</td><td>Field-level encryption with blind index</td><td>Build</td><td>Python, Go</td><td>PostgreSQL + Vault containers</td><td>12</td></tr>
-<tr><td>LAB-B1-15</td><td>Library selection review</td><td>Audit</td><td>Python, Go, Rust</td><td>Local + SBOM tooling</td><td>13</td></tr>
-<tr><td>LAB-B1-16</td><td>Crypto test harness (vectors, properties, fuzzing, lint)</td><td>Build</td><td>Python, Go, Rust</td><td>Local + CI</td><td>14</td></tr>
+<tr><td>LAB-B1-00</td><td>Range bring-up and readiness check</td><td>Setup + Verify</td><td>Docker, Python, Go, Rust</td><td>CryptoRange-lite compose file, printed in the appendix</td><td>C</td></tr>
+<tr><td>LAB-B1-01</td><td>Break and fix the order link</td><td>Attack + Defend</td><td>Python (Go and Rust as stretch goals)</td><td>Python virtualenv plus one server file, printed in the chapter</td><td>1</td></tr>
+<tr><td>LAB-B1-02</td><td>Threat-model the checkout flow and turn it into tests</td><td>Audit + Build</td><td>Python (Go or Rust optional)</td><td>Any workstation with Python and pytest; attacks nothing, so no CryptoRange</td><td>2</td></tr>
+<tr><td>LAB-B1-03</td><td>Break and fix the promo generator</td><td>Attack + Defend + Build</td><td>Python (Go or Rust port)</td><td>Python 3.11 or newer and short files printed in the chapter</td><td>3</td></tr>
+<tr><td>LAB-B1-04</td><td>Signed partner webhooks: forge it, then fix it</td><td>Attack + Build</td><td>Python, Go, Rust</td><td>Your own machine on 127.0.0.1; Appendix C runs the same service as b1-04-webhook</td><td>4</td></tr>
+<tr><td>LAB-B1-05</td><td>Rebuild the order-link token</td><td>Build + Attack + Defend</td><td>Python (Go or Rust port)</td><td>pip install cryptography; stand-in services on 127.0.0.1</td><td>5</td></tr>
+<tr><td>LAB-B1-06</td><td>Seal a manifest, then break an unauthenticated exchange</td><td>Build + Attack (local)</td><td>Python, Go, Rust</td><td>Appendix C practice environment; two local processes on 127.0.0.1</td><td>6</td></tr>
+<tr><td>LAB-B1-07</td><td>Sign the refund stream</td><td>Build + Defend (stretch: Attack)</td><td>Python (Go or Rust port)</td><td>Appendix C virtualenv; a file stands in for the NexaStream topic</td><td>7</td></tr>
+<tr><td>LAB-B1-08</td><td>Crack, fix, migrate, go passwordless</td><td>Attack + Build + Defend</td><td>Python (Go or Rust port)</td><td>Python 3.11+, SQLite and a browser virtual authenticator; synthetic data only</td><td>8</td></tr>
+<tr><td>LAB-B1-09</td><td>A verified TLS 1.3 client, a server, and a proxy that fails</td><td>Build + Defend (interception step: Attack)</td><td>Python, Go, Rust (at least two)</td><td>CryptoRange-lite profile ch09 (b1-09-edge and mitm)</td><td>9</td></tr>
+<tr><td>LAB-B1-10</td><td>Private CA, broken chains and ACME automation</td><td>Build + Attack + Defend</td><td>Python, Go, Bash (Rust optional)</td><td>CryptoRange-lite profiles ch09 and ch10, with step-ca</td><td>10</td></tr>
+<tr><td>LAB-B1-11</td><td>Break the verifier, then build the one you ship</td><td>Attack + Build + Defend</td><td>Python (PyJWT)</td><td>Local services on 127.0.0.1 (ports 8111 to 8113)</td><td>11</td></tr>
+<tr><td>LAB-B1-12</td><td>Field-level encryption for the customer profile</td><td>Build + Attack</td><td>Python, Go or Rust</td><td>CryptoRange-lite profile ch12: Postgres 16 and an emulated KMS</td><td>12</td></tr>
+<tr><td>LAB-B1-13</td><td>Audit and replace a forum helper</td><td>Audit + Build</td><td>Python, Go (Rust optional)</td><td>Local, no containers, fake data only</td><td>13</td></tr>
+<tr><td>LAB-B1-14</td><td>Break the green build</td><td>Audit + Build</td><td>Go, plus Python or Rust</td><td>Local, no containers; Go 1.25 or newer</td><td>14</td></tr>
+<tr><td>Practice exercise A</td><td>Make the card your own</td><td>Audit + Build</td><td>Python, Go or Rust; Semgrep</td><td>Your own repository, or an Appendix C service</td><td>A</td></tr>
+<tr><td>LAB-B1-B</td><td>Maths by hand, verified by machine</td><td>Build + Explore</td><td>Pencil, Python, Go or Rust</td><td>Your own laptop; no CryptoRange</td><td>B</td></tr>
 </tbody>
 </table>
 </div>
 
 <h2 id="figures">Figure plan</h2>
-<p>Fifty-nine planned figures: three or four per chapter, two more in Chapter 5 for the sample walkthrough, the NexaSphere overview and three appendix figures. All are original vector drawings using the series diagram system so they render correctly in print, light and dark themes. Figures marked ★ are fully drawn on this page.</p>
+<p>The manuscript contains 138 figures: 115 in Chapters 1 to 14 and 23 in the appendices. Figure 0.1 appears only on this page. Numbers and titles are the manuscript’s own, and the last column is the start of each figure’s caption. All are original vector drawings using the series diagram system, so they render correctly in print, light and dark themes. The four diagrams drawn further down this page are early previews (P1 to P5) of figures that the chapters number differently.</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th>Fig</th><th>Title</th><th>Type</th><th>Technical purpose</th></tr></thead>
+<thead><tr><th>Fig</th><th>Title</th><th>Ch</th><th>What it shows</th></tr></thead>
 <tbody>
-<tr><td>0.1 ★</td><td>NexaSphere at Year 0</td><td>Architecture, layered</td><td>Orient the reader; locate keys, trust boundaries and the six weaknesses.</td></tr>
-<tr><td>1.1</td><td>Seven failure classes</td><td>Taxonomy tree</td><td>Shared vocabulary for classifying crypto defects.</td></tr>
-<tr><td>1.2</td><td>Anatomy of a crypto bug</td><td>Flow</td><td>Show how a requirement becomes an incident through small decisions.</td></tr>
-<tr><td>1.3</td><td>Year-0 crypto debt map</td><td>Heat-map over architecture</td><td>Prioritise the eight findings by exposure and impact.</td></tr>
-<tr><td>2.1</td><td>The eight-stage data lifecycle</td><td>Cycle</td><td>Series-wide lifecycle model with guiding questions.</td></tr>
-<tr><td>2.2</td><td>NexaShop checkout DFD</td><td>DFD with trust boundaries</td><td>Place controls on boundary crossings.</td></tr>
-<tr><td>2.3</td><td>Threat → control → primitive</td><td>Decision tree</td><td>Prevent primitive-first design.</td></tr>
-<tr><td>2.4</td><td>Attacker capability ladder</td><td>Ladder</td><td>Make attacker models concrete for developers.</td></tr>
-<tr><td>3.1</td><td>From entropy to API</td><td>Block diagram</td><td>Show why the OS CSPRNG is the only source to call.</td></tr>
-<tr><td>3.2</td><td>One service’s key hierarchy</td><td>Hierarchy</td><td>Purpose separation with HKDF subkeys.</td></tr>
-<tr><td>3.3</td><td>Nonce strategies and bounds</td><td>Comparison chart</td><td>Random vs counter vs derived nonces and their limits.</td></tr>
-<tr><td>3.4</td><td>HKDF extract-and-expand</td><td>Block diagram</td><td>How one secret becomes many independent keys.</td></tr>
-<tr><td>4.1</td><td>Hash properties and their uses</td><td>Concept map</td><td>Match resistance properties to engineering needs.</td></tr>
-<tr><td>4.2</td><td>Length extension vs HMAC</td><td>Block diagram</td><td>Explain why keyed-hash constructions matter.</td></tr>
-<tr><td>4.3</td><td>Signed webhook exchange</td><td>Sequence</td><td>Timestamp, signature and replay-window verification.</td></tr>
-<tr><td>4.4</td><td>Early-exit vs constant-time compare</td><td>Chart (conceptual)</td><td>Visualise the timing signal that <code>==</code> leaks.</td></tr>
-<tr><td>5.1</td><td>ECB leaks structure</td><td>Illustration</td><td>Repeated plaintext blocks become repeated ciphertext blocks.</td></tr>
-<tr><td>5.2 ★</td><td>AES-GCM encryption process</td><td>Block diagram, layered</td><td>Where key, nonce, AAD and tag enter; why nonce reuse is fatal.</td></tr>
-<tr><td>5.3</td><td>A versioned ciphertext format</td><td>Format diagram</td><td>Version, key ID, nonce, ciphertext, tag; rotation support.</td></tr>
-<tr><td>5.4</td><td>Nonce reuse consequences</td><td>Attack diagram</td><td>Keystream cancellation and GHASH key recovery.</td></tr>
-<tr><td>5.5 ★</td><td>ECB cut-and-paste on the remember-me token</td><td>Block diagram</td><td>Sample walkthrough: how block substitution changes the role field.</td></tr>
-<tr><td>5.6 ★</td><td>Sealed token v1</td><td>Format diagram</td><td>Sample walkthrough: what is transmitted, what is bound, what is secret.</td></tr>
-<tr><td>6.1</td><td>X25519 key agreement</td><td>Sequence</td><td>DH with and without authentication; the MITM gap.</td></tr>
-<tr><td>6.2</td><td>HPKE base mode</td><td>Block diagram</td><td>Encapsulation, key schedule and AEAD in RFC 9180.</td></tr>
-<tr><td>6.3</td><td>RSA-OAEP vs raw RSA</td><td>Block diagram</td><td>Why padding is part of the algorithm.</td></tr>
-<tr><td>6.4</td><td>Forward secrecy over time</td><td>Timeline</td><td>What a future key compromise exposes.</td></tr>
-<tr><td>7.1</td><td>Sign and verify</td><td>Flow</td><td>What a signature proves and what each party trusts.</td></tr>
-<tr><td>7.2</td><td>Signature algorithm matrix</td><td>Comparison matrix</td><td>Ed25519 vs ECDSA P-256 vs RSA-PSS trade-offs.</td></tr>
-<tr><td>7.3</td><td>Signed release manifest pipeline</td><td>Pipeline</td><td>Digest, sign in key service, verify at deploy.</td></tr>
-<tr><td>7.4</td><td>Same meaning, different bytes</td><td>Illustration</td><td>Canonicalisation hazards in signed JSON.</td></tr>
-<tr><td>8.1</td><td>Offline attack economics</td><td>Chart (qualitative)</td><td>Fast vs memory-hard hashing cost to an attacker.</td></tr>
-<tr><td>8.2 ★</td><td>Password hashing pipeline</td><td>Pipeline, layered</td><td>Registration, login, sealing with pepper, rehash-on-login.</td></tr>
-<tr><td>8.3</td><td>Hash migration states</td><td>State machine</td><td>Legacy → wrapped → native → passkey-only.</td></tr>
-<tr><td>8.4</td><td>WebAuthn ceremonies</td><td>Sequence</td><td>Registration and authentication with origin binding.</td></tr>
-<tr><td>9.1 ★</td><td>TLS 1.3 full handshake</td><td>Sequence, layered</td><td>Messages, key derivation points, client checks, bypass risk.</td></tr>
-<tr><td>9.2</td><td>TLS 1.3 key schedule</td><td>Derivation tree</td><td>HKDF-Extract/Expand-Label from ECDHE to traffic keys.</td></tr>
-<tr><td>9.3</td><td>Where TLS terminates</td><td>DFD</td><td>Year-0 termination at NexaEdge and the plaintext interior.</td></tr>
-<tr><td>9.4</td><td>Client configuration matrix</td><td>Matrix</td><td>Secure settings across Python, Go, Rust and curl.</td></tr>
-<tr><td>10.1</td><td>X.509 anatomy</td><td>Annotated structure</td><td>Fields that matter for validation.</td></tr>
-<tr><td>10.2</td><td>Chain building and validation</td><td>Flow</td><td>RFC 5280 path validation plus name checks.</td></tr>
-<tr><td>10.3</td><td>Revocation options compared</td><td>Comparison</td><td>CRL, OCSP, stapling and short-lived certificates.</td></tr>
-<tr><td>10.4</td><td>ACME order flow</td><td>Sequence</td><td>HTTP-01 and DNS-01 challenges and renewal.</td></tr>
-<tr><td>11.1</td><td>JWS compact serialisation</td><td>Annotated structure</td><td>Exactly which bytes are signed.</td></tr>
-<tr><td>11.2</td><td>Token verification pipeline</td><td>Pipeline</td><td>Allow-list → key → signature → claims.</td></tr>
-<tr><td>11.3</td><td>Opaque vs self-contained tokens</td><td>Decision matrix</td><td>Revocation, size, privacy and latency criteria.</td></tr>
-<tr><td>11.4</td><td>Authorization code + PKCE</td><td>Sequence</td><td>NexaGo sign-in through NexaID.</td></tr>
-<tr><td>12.1</td><td>Where to encrypt</td><td>Layered diagram</td><td>Disk, database, application, client vs attacker.</td></tr>
-<tr><td>12.2</td><td>Field encryption with AAD</td><td>Block diagram</td><td>Binding ciphertext to table, column, row and version.</td></tr>
-<tr><td>12.3</td><td>Keyed blind index</td><td>Block diagram</td><td>Equality search and its leakage.</td></tr>
-<tr><td>12.4</td><td>Crypto-shredding</td><td>Lifecycle</td><td>Deletion by destroying per-customer keys.</td></tr>
-<tr><td>13.1</td><td>Library abstraction pyramid</td><td>Pyramid</td><td>Choose the highest safe level of API.</td></tr>
-<tr><td>13.2</td><td>Library evaluation scorecard</td><td>Matrix</td><td>Maintenance, audits, constant-time claims, FIPS, licence.</td></tr>
-<tr><td>13.3</td><td>Internal crypto API boundary</td><td>Block diagram</td><td>Application → nexacrypto → library → FIPS module.</td></tr>
-<tr><td>14.1</td><td>Test layers for crypto code</td><td>Pyramid</td><td>KATs, Wycheproof, properties, fuzzing, review.</td></tr>
-<tr><td>14.2</td><td>CADR-driven review</td><td>Flow</td><td>Reviewing a change against its decision record.</td></tr>
-<tr><td>14.3</td><td>CI crypto gates</td><td>Pipeline</td><td>Lint, vectors, property and fuzz stages.</td></tr>
-<tr><td>A.1</td><td>Algorithm selection flowchart</td><td>Flowchart</td><td>From requirement to default algorithm.</td></tr>
-<tr><td>B.1</td><td>GHASH in GF(2<sup>128</sup>)</td><td>Math illustration</td><td>Polynomial evaluation intuition for GCM.</td></tr>
-<tr><td>B.2</td><td>Elliptic-curve point addition</td><td>Math illustration</td><td>Chord-and-tangent intuition for ECDH and signatures.</td></tr>
+<tr><td>0.1 ★</td><td>NexaSphere at Year 0</td><td>Blueprint only</td><td>Orients the reader on this page; locates keys, trust boundaries and the Year-0 weaknesses. Not a manuscript figure.</td></tr>
+<tr><td>1.1</td><td>The postcard, the box and the key</td><td>1</td><td>The algorithm is the box design and can be public. The key is small, random and private, and protecting it is most of the job.</td></tr>
+<tr><td>1.2</td><td>A very short history of hidden writing</td><td>1</td><td>The algorithms got dramatically stronger; the ways people misuse them stayed remarkably familiar.</td></tr>
+<tr><td>1.3</td><td>Three ways to make data look like noise</td><td>1</td><td>Only one of them involves a secret, and only that one can protect confidentiality.</td></tr>
+<tr><td>1.4</td><td>Five wishes for a parcel</td><td>1</td><td>Four are cryptographic goals with specific tools; the fifth, availability, is something cryptography can damage but cannot guarantee.</td></tr>
+<tr><td>1.5</td><td>The same picture encrypted three ways</td><td>1</td><td>Left: a parcel drawn on a grid where each cell is one 16-byte block. Middle: ECB maps equal blocks to equal ciphertext, so the shape survives.</td></tr>
+<tr><td>1.6</td><td>Anatomy of the cut-and-paste</td><td>1</td><td>Toggle the layers to see the plaintext under each block, the attacker’s three moves, and the two checks that would each have stopped the attack.</td></tr>
+<tr><td>1.7</td><td>Priya’s taxonomy of crypto failures</td><td>1</td><td>Hover a circle for its definition. The ringed families all contributed to the order-link bug.</td></tr>
+<tr><td>1.8</td><td>The attacker ladder</td><td>1</td><td>Hover each rung. A web endpoint that encrypts user input and decrypts user-supplied tokens hands every visitor the top rungs for free.</td></tr>
+<tr><td>2.1</td><td>Four questions on a long wall</td><td>2</td><td>Priya’s board for the Saturday session: one printed order in the middle, the four threat-modeling questions on sticky notes above it.</td></tr>
+<tr><td>2.2</td><td>The life of one parcel order</td><td>2</td><td>Eight stations, one loop: the order is created, travels, is processed, rests, is shared, is copied, should be deleted, and may be migrated into a new format before it is.</td></tr>
+<tr><td>2.3</td><td>One order, five trust boundaries</td><td>2</td><td>The NexaShop checkout as a data-flow diagram. Toggle the layers to see where trust changes, where keys live, and where each attacker persona enters.</td></tr>
+<tr><td>2.4</td><td>The NexaSphere adversary deck</td><td>2</td><td>Six original personas, each defined by capability: what it can see, what it can change, what it holds, and how long it can wait.</td></tr>
+<tr><td>2.5</td><td>The Thursday incident as a STRIDE chain</td><td>2</td><td>Tampering enabled disclosure, which amounted to elevation of privilege. Repudiation joined in afterwards, when nobody could tell how many tokens had been forged.</td></tr>
+<tr><td>2.6</td><td>The requirement ladder</td><td>2</td><td>Each threat climbs six rungs before it is closed; the mechanism is only the fourth.</td></tr>
+<tr><td>2.7</td><td>Four meanings of “encrypted”</td><td>2</td><td>Each layer defeats only the attackers who encounter its ciphertext without its key. Toggle the layers to see where each attack stops, or doesn’t.</td></tr>
+<tr><td>2.8</td><td>Crypto-shredding</td><td>2</td><td>Six copies of one customer’s Restricted fields, all encrypted under one key. Deleting six copies is a project; destroying one key is an operation.</td></tr>
+<tr><td>3.1</td><td>The drum and the music box</td><td>3</td><td>Both produce numbers that look random; only one produces numbers nobody can predict.</td></tr>
+<tr><td>3.2</td><td>The WINTER40 attack path</td><td>3</td><td>Switch between the attacker's seed search and the redesigned flow.</td></tr>
+<tr><td>3.3</td><td>The randomness pipeline</td><td>3</td><td>Physical noise is mixed and conditioned by the kernel, which runs the CSPRNG that every correct language API draws from. Hover the boxes for detail.</td></tr>
+<tr><td>3.4</td><td>Four random values, four different jobs</td><td>3</td><td>Only the key is secret; the other three are public but each has its own non-negotiable rule.</td></tr>
+<tr><td>3.5</td><td>The birthday curve</td><td>3</td><td>Each extra 32 bits of value size pushes the cliff 2<sup>16</sup> times further out (16 steps right on the log axis).</td></tr>
+<tr><td>3.6</td><td>Copying a machine copies its future</td><td>3</td><td>Switch between the cloned-state failure and the fix.</td></tr>
+<tr><td>4.1</td><td>The fingerprint machine</td><td>4</td><td>Any input, from two bytes to four gigabytes, becomes a 32-byte SHA-256 digest. The first digest is the real SHA-256 of "hi"; the other two are illustrative.</td></tr>
+<tr><td>4.2</td><td>Three different questions</td><td>4</td><td>Preimage and second-preimage attacks aim at a target someone else chose; a collision attacker chooses both documents, which is why collisions fall first.</td></tr>
+<tr><td>4.3</td><td>The Kestrel webhook path</td><td>4</td><td>Every hop is protected by TLS, and the forgery still sails through, because the relay sits inside the encrypted pipes and the hash check needs no secret.</td></tr>
+<tr><td>4.4</td><td>Merkle–Damgård chaining in SHA-256</td><td>4</td><td>Toggle the attacker layer to see why publishing the full final state lets anyone continue the chain without knowing what came before.</td></tr>
+<tr><td>4.5</td><td>The sponge</td><td>4</td><td>Input is XORed into the rate and mixed by a permutation; output is read from the rate. The hidden capacity is what blocks length extension and sets the security level.</td></tr>
+<tr><td>4.6</td><td>Anatomy of the forgery</td><td>4</td><td>The secret is still secret. It just was not needed, because the published tag was the full internal state of the hash at the end of the original input.</td></tr>
+<tr><td>4.7</td><td>HMAC's two passes</td><td>4</td><td>The key enters both, with different constants, and the outer hash wraps the inner digest so no usable internal state is ever exposed.</td></tr>
+<tr><td>4.8</td><td>The redesigned Kestrel webhook</td><td>4</td><td>The tag is created at the true source and checked at the true destination, so everything in between, relay included, becomes an untrusted courier.</td></tr>
+<tr><td>4.9</td><td>The race nobody should win</td><td>4</td><td>An early-exit comparison runs longer the more leading bytes are right, which turns one impossible guess into many small easy ones.</td></tr>
+<tr><td>4.10</td><td>HKDF in one picture</td><td>4</td><td>Extract once to get a clean pseudorandom key, then expand with a distinct label per purpose.</td></tr>
+<tr><td>4.11</td><td>Kabir's decision tree</td><td>4</td><td>Start from the property you need, not from the algorithm you happen to know.</td></tr>
+<tr><td>5.1</td><td>The symmetric picture</td><td>5</td><td>One secret, two copies. Whoever holds a copy can lock and unlock; everyone in between sees only the box.</td></tr>
+<tr><td>5.2</td><td>The codebook leak, drawn as a parcel</td><td>5</td><td>An original take on the famous &ldquo;ECB picture&rdquo; idea: encrypting each block on its own keeps every repetition, so structure shows through the ciphertext.</td></tr>
+<tr><td>5.3</td><td>The Chapter 1 splice, replayed</td><td>5</td><td>Toggle &ldquo;Show the attacker&rdquo; to see customer 4219's order link carry the middle block of a guest tracking link for order 881275.</td></tr>
+<tr><td>5.4</td><td>Two ways to scramble</td><td>5</td><td>A block cipher stamps fixed 16-byte chunks; a stream cipher prints a one-off ribbon of random-looking bytes and XORs it onto the message.</td></tr>
+<tr><td>5.5</td><td>Three classic modes</td><td>5</td><td>ECB repeats; CBC chains; CTR streams. None of the three detects tampering by itself.</td></tr>
+<tr><td>5.6</td><td>Malleability</td><td>5</td><td>In a stream mode one flipped bit edits one plaintext bit; in CBC it edits the next block and garbles the current one.</td></tr>
+<tr><td>5.7</td><td>AEAD as a courier envelope</td><td>5</td><td>The label (associated data) is public but sealed in; the tag is the tamper strip; the nonce must be fresh for every envelope.</td></tr>
+<tr><td>5.8</td><td>AES-GCM on one board</td><td>5</td><td>Counter-mode encryption on the right, GHASH authentication along the bottom. Toggle the layers to follow the key material, the tag path, and what nonce reuse breaks.</td></tr>
+<tr><td>5.9</td><td>Four ways to get a unique nonce, drawn to scale in bytes</td><td>5</td><td>The XChaCha20 nonce is twice as long, which is what buys it a free pass on volume.</td></tr>
+<tr><td>5.10</td><td>The v2 token layout</td><td>5</td><td>A public header (version and key ID), a fresh nonce, the ciphertext and a full tag, with the header and a purpose label bound in as associated data.</td></tr>
+<tr><td>6.1</td><td>Growing a secret in public</td><td>6</td><td>Each side mixes a private colour into a shared public one, swaps the mixtures, and adds its private colour again.</td></tr>
+<tr><td>6.2</td><td>Public-key encryption as open padlocks</td><td>6</td><td>Anyone can close one; only the holder of the private key can open it. The padlocks can be photocopied and handed out freely, which is the whole point.</td></tr>
+<tr><td>6.3</td><td>X25519 key agreement between NexaPartner Hub and Kestrel Freight</td><td>6</td><td>Toggle "Show the attacker" to see why an unauthenticated exchange gives no protection against an active attacker, and "Show the fix" for the authentication step that closes the hole.</td></tr>
+<tr><td>6.4</td><td>Turning a Diffie-Hellman output into usable keys</td><td>6</td><td>Extract makes it uniform; Expand, with distinct info labels, produces independent keys bound to the protocol, version and both public keys.</td></tr>
+<tr><td>6.5</td><td>Forward secrecy on a timeline</td><td>6</td><td>With static key transport a single key theft decrypts the archive.</td></tr>
+<tr><td>6.6</td><td>The size argument against "encrypt the file with RSA"</td><td>6</td><td>Chunking turns one design decision into tens of thousands of unauthenticated, independent ciphertexts.</td></tr>
+<tr><td>6.7</td><td>HPKE base mode as used for Kestrel manifests</td><td>6</td><td>Encap creates an ephemeral X25519 key pair and a shared secret; the key schedule turns it into an AEAD key and base nonce bound to <code>info</code>; the AEAD seals the manifest.</td></tr>
+<tr><td>6.8</td><td>Where the keys live for the Kestrel integration</td><td>6</td><td>NexaSphere only ever holds Kestrel's public keys, verified out of band and stored with an approver; Kestrel's private keys stay with Kestrel.</td></tr>
+<tr><td>6.9</td><td>The gap Lena found</td><td>6</td><td>Public-key encryption makes both boxes equally valid, because anyone can obtain the open padlock. Telling them apart needs a seal only the sender can make.</td></tr>
+<tr><td>7.1</td><td>One ring, many readers</td><td>7</td><td>The owner presses the seal with a design only they hold; anybody can compare the impression with the public reference card, and nobody can make a new seal from the card.</td></tr>
+<tr><td>7.2</td><td>Same stream, two trust shapes</td><td>7</td><td>Toggle the layers to see where the secret lives and where forgeries can come from. On the left, seven copies of one secret; on the right, one signing key and six harmless public keys.</td></tr>
+<tr><td>7.3</td><td>Postcard with a seal, or locked box</td><td>7</td><td>A signature is a seal on a postcard: public, tamper-evident, from one author. Public-key encryption is a locked box: private, but it says nothing about who packed it.</td></tr>
+<tr><td>7.4</td><td>Sign once, verify anywhere</td><td>7</td><td>The signer combines the message with its private key; each verifier combines the received message and signature with a public key it already trusts, and gets a single yes or no.</td></tr>
+<tr><td>7.5</td><td>The refund signing path</td><td>7</td><td>Toggle the layers: the key layer shows where trust comes from, the attack layer shows which check stops each attempt.</td></tr>
+<tr><td>7.6</td><td>Sign at build, verify at deploy</td><td>7</td><td>Once artifacts are signed, the registry between the two trust boundaries becomes untrusted storage: an attacker who can push to it still cannot produce a signature the deployer accepts.</td></tr>
+<tr><td>7.7</td><td>From two labels to the private key</td><td>7</td><td>A repeated <code>r</code> is visible to anyone holding two signatures; two lines of modular arithmetic then recover <code>k</code> and the key.</td></tr>
+<tr><td>8.1</td><td>The guessing machine</td><td>8</td><td>An attacker with a stolen table never reverses a hash; they make guesses cheaply and in bulk, and identical locks (unsalted equal passwords) fall together.</td></tr>
+<tr><td>8.2</td><td>The NexaShop login path</td><td>8</td><td>Switch between the two layers: the attacker path shows the offline route (a table copy) and the online route (credential stuffing);</td></tr>
+<tr><td>8.3</td><td>Salt in one picture</td><td>8</td><td>Asha and Ravi chose the same password; with a per-password random salt their stored fingerprints no longer match, and no precomputed table covers either one.</td></tr>
+<tr><td>8.4</td><td>Why memory-hardness hurts attackers</td><td>8</td><td>A fast hash keeps every core busy; a memory-hard hash makes the number of parallel guesses depend on memory, the one resource the attacker cannot cheaply multiply.</td></tr>
+<tr><td>8.5</td><td>Argon2id end to end</td><td>8</td><td>Inputs are condensed into H<sub>0</sub>, memory is filled lane by lane, the addressing mode switches halfway through the first pass, and the final blocks are folded into the tag.</td></tr>
+<tr><td>8.6</td><td>Anatomy of a PHC string</td><td>8</td><td>Algorithm, version, parameters, salt and tag travel together, so the verifier never has to guess how a hash was made.</td></tr>
+<tr><td>8.7</td><td>Transparent rehash-on-login</td><td>8</td><td>A scheme column routes each row to the right verifier; any successful login whose hash is not on the current scheme, parameters or pepper version is upgraded on the spot.</td></tr>
+<tr><td>8.8</td><td>A key that knows its door</td><td>8</td><td>A passkey is scoped to the site that created it, so a look-alike domain gets nothing to replay, however convincing the page looks.</td></tr>
+<tr><td>8.9</td><td>WebAuthn in two ceremonies</td><td>8</td><td>Registration stores a public key; authentication proves possession of the matching private key by signing a fresh challenge that the browser has bound to the real origin.</td></tr>
+<tr><td>9.1</td><td>Postcard and envelope</td><td>9</td><td>HTTP exposes every byte to each hop on the path; HTTPS seals the bytes and, just as importantly, checks the identity of whoever receives them.</td></tr>
+<tr><td>9.2</td><td>The handshake as a short story</td><td>9</td><td>Mix paint in public, show a passport, sign a note about the conversation, then speak privately. Every full TLS 1.3 handshake does these four things, in this order;</td></tr>
+<tr><td>9.3</td><td>Where the envelopes open</td><td>9</td><td>Each arrow is its own TLS connection with its own keys; between connections, inside a process, data is plaintext.</td></tr>
+<tr><td>9.4</td><td>The TLS 1.3 full handshake (RFC 8446 §2)</td><td>9</td><td>Braces mark messages protected with handshake keys; square brackets mark application-key protection. Toggle mutual TLS to see the two extra client messages.</td></tr>
+<tr><td>9.5</td><td>Round trips before the first HTTP byte</td><td>9</td><td>TLS 1.3 saves one round trip on every new connection; 0-RTT saves another on resumption, at the price of replay risk.</td></tr>
+<tr><td>9.6</td><td>What a client checks before trusting the server</td><td>9</td><td>Toggle the red layer to see why "the handshake still succeeds" is no comfort when verification is off.</td></tr>
+<tr><td>9.7</td><td>Lena's CryptoRange demo</td><td>9</td><td>With verification skipped, the client completes two "valid" TLS 1.3 handshakes and the proxy reads and edits everything; with the fix, the handshake fails at the first check.</td></tr>
+<tr><td>9.8</td><td>The TLS 1.3 key schedule</td><td>9</td><td>Three HKDF-Extract steps form the spine; every leaf has its own label and, where shown, a transcript hash. Hover or tap the secrets for the exact formulas.</td></tr>
+<tr><td>9.9</td><td>Sealing one record</td><td>9</td><td>The header is authenticated but readable; the true content type hides inside the ciphertext; the nonce is never transmitted because both sides compute it from the IV and a counter.</td></tr>
+<tr><td>10.1</td><td>The passport model</td><td>10</td><td>An authority you already trust vouches for a binding between a name and a key; the officer checks the voucher, not the traveller's word.</td></tr>
+<tr><td>10.2</td><td>Three certificates, two signatures</td><td>10</td><td>The root signs the intermediate once and goes back in the safe; the intermediate does the daily signing; leaves are what servers present.</td></tr>
+<tr><td>10.3</td><td>An X.509 v3 certificate</td><td>10</td><td>The CA signs the DER encoding of the TBSCertificate; everything a relying party relies on lives inside those signed bytes. Hover, focus or tap the boxes for notes.</td></tr>
+<tr><td>10.4</td><td>Building and validating a path</td><td>10</td><td>The server's certificates are untrusted input; only the trust anchor and the intended hostname come from the client's side of the boundary.</td></tr>
+<tr><td>10.5</td><td>Four answers to "has this certificate been withdrawn?"</td><td>10</td><td>Moving down the figure, the client asks fewer questions at connection time, until the bottom lane, where the question disappears because the certificate expires before revocation would have…</td></tr>
+<tr><td>10.6</td><td>Certificate Transparency</td><td>10</td><td>Logs make issuance public; browsers demand proof of logging; monitors turn public issuance into an alarm for the domain owner.</td></tr>
+<tr><td>10.7</td><td>The certificate lifecycle as a wheel</td><td>10</td><td>Black Friday broke at "renew", where the process depended on one person and an inbox. Automation replaces that link and, just as important, raises its hand when it fails.</td></tr>
+<tr><td>10.8</td><td>An ACME dns-01 issuance for <code>api.nexashop.example</code>, as cert-manager runs it after Black Friday</td><td>10</td><td>Dashed amber arrows are requests signed with the ACME account key; the CA proves domain control by reading DNS, then signs the CSR.</td></tr>
+<tr><td>11.1</td><td>The wristband is a token</td><td>11</td><td>The gate checks identity once; every guard after that checks only the band, its hologram, its dates and its festival.</td></tr>
+<tr><td>11.2</td><td>Opaque versus self-contained tokens</td><td>11</td><td>A cloakroom ticket needs the rack; a passport carries its own proof and its own data.</td></tr>
+<tr><td>11.3</td><td>Anatomy of a JWS</td><td>11</td><td>The header and payload are merely encoded; the signature covers their exact bytes; the verifier supplies the algorithm and key.</td></tr>
+<tr><td>11.4</td><td>JWE in five segments</td><td>11</td><td>A fresh content encryption key encrypts the claims with AEAD; the key itself is wrapped for the recipient.</td></tr>
+<tr><td>11.5</td><td>Algorithm confusion in one picture</td><td>11</td><td>The public key was only ever meant to check signatures; the confused verifier used it as the secret of a MAC.</td></tr>
+<tr><td>11.6</td><td>Token flows at NexaSphere</td><td>11</td><td>NexaID mints, NexaKMS signs, NexaEdge and every service verify against a cached JWKS; the attack layer shows the three paths Lena used against partner-reports.</td></tr>
+<tr><td>11.7</td><td>The verification pipeline</td><td>11</td><td>Each stage has a single rejection rail; each of Lena's tokens falls off at a different stage.</td></tr>
+<tr><td>11.8</td><td>A JWKS rotation timeline</td><td>11</td><td>New keys are published before they sign; old keys stay published after they stop signing, for at least the longest token lifetime.</td></tr>
+<tr><td>12.1</td><td>The hotel and the room safe</td><td>12</td><td>Storage encryption stops the person who carries the building away; field-level encryption still holds against people who are allowed inside.</td></tr>
+<tr><td>12.2</td><td>NexaShop customer data after the change</td><td>12</td><td>Plaintext lives only inside the three services that need it; every copy at rest carries ciphertext or a derived value.</td></tr>
+<tr><td>12.3</td><td>Anatomy of an encrypted field</td><td>12</td><td>The top row is what the database stores; the bottom row is the context that must match at decryption time.</td></tr>
+<tr><td>12.4</td><td>Envelope encryption as a picture</td><td>12</td><td>The data and the sealed small key live together; the big key that opens the seal never leaves the vault.</td></tr>
+<tr><td>12.5</td><td>Envelope encryption, write and read</td><td>12</td><td>Only small DEKs cross to the key service; field data never leaves identity-svc unencrypted.</td></tr>
+<tr><td>12.6</td><td>Finding a customer by phone number without storing it in the clear</td><td>12</td><td>The index narrows the search; decryption inside identity-svc confirms the match.</td></tr>
+<tr><td>12.7</td><td>Three tools for one problem</td><td>12</td><td>Encryption keeps a scrambled value with you, a blind index lets you match without reading, tokenization replaces the value with a ticket that only a vault can redeem.</td></tr>
+<tr><td>12.8</td><td>The customer-PII key hierarchy</td><td>12</td><td>Each customer has one DEK per purpose (identity, contact, payment).</td></tr>
+<tr><td>13.1</td><td>The workshop</td><td>13</td><td>Safe, high-level operations sit on the open shelf; raw primitives live behind a labelled, locked drawer that experts open on purpose.</td></tr>
+<tr><td>13.2</td><td>Plugs that only fit one way</td><td>13</td><td>A raw API hands you six wires; a misuse-resistant API hands you a plug shaped so it cannot go in upside down.</td></tr>
+<tr><td>13.3</td><td>The five layers of a cryptographic stack</td><td>13</td><td>Application code should cross "the door" into constructions or protocols, never straight into primitives.</td></tr>
+<tr><td>13.4</td><td>Where the names lead</td><td>13</td><td>Recommended libraries per language (top) and the engines underneath (bottom). Toggle "FIPS 140-3 paths" to see which engines have validated builds;</td></tr>
+<tr><td>13.5</td><td>Approved recipe, validated kitchen</td><td>13</td><td>An approved algorithm is a recipe on an allowed list; a validated module is one inspected kitchen, at one address, on one date.</td></tr>
+<tr><td>13.6</td><td>The nexacrypt v1 envelope</td><td>13</td><td>The header names version, algorithm and key; it is not secret, but it is authenticated, together with a caller-supplied context that is never stored.</td></tr>
+<tr><td>13.7</td><td>A decision path for choosing a library</td><td>13</td><td>Every branch ends in the same place: behind the provider interface, pinned, and recorded with its engine.</td></tr>
+<tr><td>14.1</td><td>The key-from-the-box test</td><td>14</td><td>A lock that opens with its own key can still open with a hairpin; only a test that tries the hairpin will tell you.</td></tr>
+<tr><td>14.2</td><td>The ladder of crypto tests</td><td>14</td><td>Each rung brings in a new source of truth; the right-hand column shows a nexacrypt bug of the kind each rung is built to catch. Five of these seven were hiding in #2187.</td></tr>
+<tr><td>14.3</td><td>Anatomy of a nexacrypt v2 envelope</td><td>14</td><td>Toggle the layers to see which bytes the GCM tag covers and where the negative tests aim their hairpins.</td></tr>
+<tr><td>14.4</td><td>The coverage-guided fuzzing loop</td><td>14</td><td>Inputs that reach new code go back into the corpus; inputs that crash become permanent regression tests.</td></tr>
+<tr><td>14.5</td><td>The nexacrypt CI gates</td><td>14</td><td>Toggle the layers to see which gate would now catch each #2187 defect, and which slower jobs run nightly.</td></tr>
+<tr><td>14.6</td><td>Five questions before the diff</td><td>14</td><td>Priya's review opener, now in Kabir's handwriting, on the Kaveri whiteboard.</td></tr>
+<tr><td>14.7</td><td>Operation Glass Lantern</td><td>14</td><td>Every service is a pane of glass; Lena's job in Book 2 is to find the cracked one before anyone else does.</td></tr>
+<tr><td>A.1</td><td>The card</td><td>A</td><td>Three colours answer the only two questions a developer has at the keyboard: can I use this, and do I owe anyone an explanation?</td></tr>
+<tr><td>A.2</td><td>The goal shelf</td><td>A</td><td>Eight goals, eight families. Each family has a green default in the tables that follow; the algorithm name is the last decision, not the first.</td></tr>
+<tr><td>A.3</td><td>The master decision tree</td><td>A</td><td>Name the goal, follow one branch to the green default, then switch on the overlay that applies to your system: a FIPS 140-3 boundary, the post-quantum outlook, or the red list a reviewer…</td></tr>
+<tr><td>A.4</td><td>Choosing an AEAD</td><td>A</td><td>The object decides first (sectors, keys, or data). For data, nonce management decides the family; hardware and FIPS decide the member.</td></tr>
+<tr><td>A.5</td><td>The two public-key jars</td><td>A</td><td>Left: end up with a shared symmetric key, then hand the data to an AEAD. Right: produce something anyone with the public key can check.</td></tr>
+<tr><td>A.6</td><td>The security-strength ladder, after NIST SP 800-57 Part 1 Rev. 5</td><td>A</td><td>Each row lists sizes that cost an attacker roughly the same classical work. Toggle the quantum layer to see which columns survive a large quantum computer.</td></tr>
+<tr><td>A.7</td><td>The deprecation calendar</td><td>A</td><td>Above the line: NIST and IETF milestones, including the NIST IR 8547 dates (final since October 2026).</td></tr>
+<tr><td>B.1</td><td>The napkin clock</td><td>B</td><td>Adding on a clock throws away whole laps and keeps the remainder. That single habit is modular arithmetic.</td></tr>
+<tr><td>B.2</td><td>Powers of 3 and powers of 2 modulo 17</td><td>B</td><td>—</td></tr>
+<tr><td>B.3</td><td>The one-way street</td><td>B</td><td>Going forward (base and exponent to result) is a short, direct drive. Coming back (result to exponent) is a maze with no signposts.</td></tr>
+<tr><td>B.4</td><td>Toy Diffie-Hellman with <i>p</i> = 17, <i>g</i> = 3</td><td>B</td><td>Both sides reach 13 because (3<sup>12</sup>)<sup>7</sup> and (3<sup>7</sup>)<sup>12</sup> are both 3<sup>84</sup>. Toggle the eavesdropper to see what someone at the next table learns.</td></tr>
+<tr><td>B.5</td><td>Chord-and-tangent addition on an elliptic curve</td><td>B</td><td>—</td></tr>
+<tr><td>B.6</td><td>The same rule on a prime clock</td><td>B</td><td>—</td></tr>
+<tr><td>B.7</td><td>GHASH as a Horner chain</td><td>B</td><td>—</td></tr>
+<tr><td>B.8</td><td>The birthday party</td><td>B</td><td>Twenty-three guests already make a shared birthday more likely than not, because what matters is the number of <em>pairs</em>, which grows with the square of the crowd.</td></tr>
+<tr><td>B.9</td><td>Equal security, very unequal key sizes, drawn to one linear scale</td><td>B</td><td>The RSA gap widens with each level because the number field sieve gets relatively better as numbers grow.</td></tr>
+<tr><td>C.1</td><td>The workbench</td><td>C</td><td>Your toolchains are labelled drawers, each with its own lockfile; CryptoRange-lite is the fenced bin of practice pieces you are allowed to break.</td></tr>
+<tr><td>C.2</td><td>The practice environment as a stack</td><td>C</td><td>Switch between the isolation walls, which show what each layer separates, and the leaks, which show what each wall does not stop.</td></tr>
+<tr><td>C.3</td><td>The sandpit</td><td>C</td><td>The range has a fence with no gap toward the internet and exactly one gate, which opens only toward your own machine's loopback address.</td></tr>
+<tr><td>C.4</td><td>Four supply lines into your lab, and the checkpoint on each</td><td>C</td><td>Every checkpoint is a hash comparison against a value recorded earlier.</td></tr>
+<tr><td>C.5</td><td>CryptoRange-lite</td><td>C</td><td>Toggle the published ports, the key flows between services, and the two paths the design blocks: the café network reaching in, and a range service reaching out.</td></tr>
+<tr><td>C.6</td><td>The lab loop</td><td>C</td><td>Every chapter lab follows the same six stations, and the dashed return path is the "reset often" rule made visible.</td></tr>
+<tr><td>C.7</td><td>Green before red</td><td>C</td><td>A range you built, verified and can rebuild is the price of admission to the red-team engagement that opens Book 2.</td></tr>
 </tbody>
 </table>
 </div>
 
 <h2 id="diagrams">Signature diagrams (preview)</h2>
-<p>Three of the book’s signature figures, drawn to final specification. Each is original, uses only the series diagram classes, and carries hover explanations.</p>
+<p>Three early drafts of signature figures, kept as previews. Each is original, uses only the series diagram classes, and carries hover explanations. In the manuscript they are redrawn and numbered Figure 5.8 (AES-GCM on one board), Figure 9.4 (the TLS 1.3 full handshake) and Figures 8.5 and 8.7 (Argon2id end to end; transparent rehash-on-login). They are numbered P1 to P3 here so they do not clash with the chapters.</p>
 
-<h3 id="fig-aead" class="toc">Figure 5.2 — AES-GCM encryption process</h3>
+<h3 id="fig-aead" class="toc">Preview P1 — AES-GCM encryption process</h3>
 <div class="layer-toggles" data-target="svg-b1-gcm">
   <button data-layer="keys">Key usage</button>
   <button data-layer="nonce">Nonce rules</button>
@@ -1140,11 +1281,11 @@
     <rect class="d-box bad" x="246" y="186" width="188" height="68" rx="10" fill-opacity="0"/>
   </g>
 </svg>
-<figcaption><span class="fig-num">Figure 5.2</span> AES-GCM encryption. One key serves three roles (hash subkey, keystream, tag mask); the nonce selects both the keystream and the tag mask. Toggle “If the nonce repeats” to see the two consequences of reuse.</figcaption>
+<figcaption><span class="fig-num">Preview P1</span> AES-GCM encryption. One key serves three roles (hash subkey, keystream, tag mask); the nonce selects both the keystream and the tag mask. Toggle “If the nonce repeats” to see the two consequences of reuse.</figcaption>
 </figure>
 <p class="fig-discussion">The diagram is designed to answer the three questions developers ask in code review. <em>Why must the nonce be unique?</em> Because N alone determines the keystream and the tag mask; repeat it and the XOR of two ciphertexts equals the XOR of their plaintexts, while two tags under the same mask let an attacker solve for H. <em>Is AAD encrypted?</em> No — it enters only GHASH, so it is authenticated and must be reconstructed by the receiver from context. <em>Why verify before decrypting?</em> Because the tag covers C; releasing plaintext from an unverified ciphertext turns the decryptor into an oracle. Chapter 5 pairs the figure with the interactive nonce-reuse widget in the knowledge check.</p>
 
-<h3 id="fig-tls" class="toc">Figure 9.1 — TLS 1.3 full handshake</h3>
+<h3 id="fig-tls" class="toc">Preview P2 — TLS 1.3 full handshake</h3>
 <div class="layer-toggles" data-target="svg-b1-tls">
   <button data-layer="keys">Key derivation</button>
   <button data-layer="checks">Client checks</button>
@@ -1217,11 +1358,11 @@
     <text class="d-attack-text" x="775" y="340">is accepted → MITM</text>
   </g>
 </svg>
-<figcaption><span class="fig-num">Figure 9.1</span> The TLS 1.3 full handshake as seen from NexaGo. Toggle the layers to see where traffic keys are derived, which checks the client performs, and what disabling validation removes.</figcaption>
+<figcaption><span class="fig-num">Preview P2</span> The TLS 1.3 full handshake as seen from NexaGo. Toggle the layers to see where traffic keys are derived, which checks the client performs, and what disabling validation removes.</figcaption>
 </figure>
 <p class="fig-discussion">Two details drive the chapter. First, everything after ServerHello is encrypted, but encryption to an unauthenticated peer is worthless: the confidentiality of the session rests entirely on the three client checks on the left. Second, the CertificateVerify signature and both Finished MACs are computed over the transcript, so a downgrade or a tampered message changes every derived key. The “Validation disabled” layer shows why <code>InsecureSkipVerify</code> or <code>verify=False</code> is not a minor weakening — the handshake still succeeds, still looks encrypted, and still hands the session to whoever answered.</p>
 
-<h3 id="fig-pwd" class="toc">Figure 8.2 — Password hashing pipeline</h3>
+<h3 id="fig-pwd" class="toc">Preview P3 — Password hashing pipeline</h3>
 <div class="layer-toggles" data-target="svg-b1-pwd">
   <button data-layer="keys">Pepper key</button>
   <button data-layer="migration">Upgrade &amp; migration</button>
@@ -1294,123 +1435,41 @@
     <text class="d-small" x="520" y="360" text-anchor="middle">legacy rows: Argon2id(SHA-256(pw)) wrapper verified once, then replaced by native Argon2id</text>
   </g>
 </svg>
-<figcaption><span class="fig-num">Figure 8.2</span> Password storage at NexaSphere after Chapter 8. Registration hashes with Argon2id and seals the PHC string under a Vault-held pepper key; login unseals, verifies in constant time and upgrades outdated hashes opportunistically.</figcaption>
+<figcaption><span class="fig-num">Preview P3</span> Password storage at NexaSphere after Chapter 8. Registration hashes with Argon2id and seals the PHC string under a Vault-held pepper key; login unseals, verifies in constant time and upgrades outdated hashes opportunistically.</figcaption>
 </figure>
 <p class="fig-discussion">The design separates three secrets with three different lifetimes: the per-user salt (public, stored in the PHC string), the Argon2id parameters (public, raised over time), and the pepper key (secret, in Vault, rotatable). Sealing the PHC string rather than pre-hashing with HMAC means a pepper rotation can re-seal every row in a batch job without anyone logging in — the trade-off Chapter 8 weighs against the simpler HMAC pre-hash approach. The migration layer shows the one-time path for legacy SHA-256 rows; Book 2 Ch 10 explains why the wrapper should not be left in place indefinitely.</p>
 
 <h2 id="cadrs">Cryptographic Architecture Decision Records</h2>
-<p>Thirteen CADRs record Book 1’s decisions. Each follows the series template; most are written by Priya, with the deciding engineer named as co-author. “Accepted” CADRs are NexaSphere’s Year-1 baseline; “Proposed” ones are deliberately provisional and are revisited in Book 3.</p>
+<p>Seventeen CADRs record Book 1’s decisions: CADR-B1-01 to -14 in order, one per chapter, plus CADR-B1-15 (service key custody and secret hygiene, in Chapter 3), CADR-B1-16 (isolation model for the practice range, in Appendix C) and CADR-B1-17 (key custody for the audited crypto wrappers, in Chapter 13). Each follows the series template and is printed in full in its chapter, which is the authority for its wording. Sixteen are Accepted. CADR-B1-17 is Proposed until the first rehearsed emergency key rotation, and CADR-B1-06 is Accepted for HPKE and RSA-OAEP while hybrid post-quantum HPKE stays Proposed.</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th>ID</th><th>Decision</th><th>Ch</th><th>Status</th><th>Revisited in</th></tr></thead>
+<thead><tr><th>ID</th><th>Decision</th><th>Ch</th><th>Status</th><th>Owner</th><th>Review</th></tr></thead>
 <tbody>
-<tr><td>CADR-B1-01</td><td>Default AEAD for application data: AES-256-GCM, versioned format, XChaCha20-Poly1305 for high-volume random nonces</td><td>5</td><td>Accepted</td><td>B3 Ch 3 (envelope), B5 Ch 5 (format agility)</td></tr>
-<tr><td>CADR-B1-02</td><td>Password storage: Argon2id, sealed under a Vault pepper key, rehash-on-login</td><td>8</td><td>Accepted</td><td>B2 Ch 10, B3 Ch 9</td></tr>
-<tr><td>CADR-B1-03</td><td>Randomness and key generation: OS CSPRNG only; HKDF purpose separation</td><td>3</td><td>Accepted</td><td>B2 Ch 11</td></tr>
-<tr><td>CADR-B1-04</td><td>Session, reset and remember-me tokens: opaque by default, AEAD-sealed when stateless</td><td>5, 11</td><td>Accepted</td><td>B4 Ch 4</td></tr>
-<tr><td>CADR-B1-05</td><td>Partner webhook authentication: HMAC-SHA-256, timestamp, replay window, dual secrets</td><td>4</td><td>Accepted</td><td>B3 Ch 10</td></tr>
-<tr><td>CADR-B1-06</td><td>Public-key encryption for partner file exchange: HPKE base mode + Ed25519 origin signature</td><td>6</td><td>Proposed</td><td>B3 Ch 10</td></tr>
-<tr><td>CADR-B1-07</td><td>Default signature algorithm: Ed25519; ECDSA P-256 where HSM or FIPS profile requires</td><td>7</td><td>Accepted</td><td>B4 Ch 10/12, B5 Ch 7</td></tr>
-<tr><td>CADR-B1-08</td><td>TLS baseline: 1.3 preferred, 1.2 ECDHE+AEAD minimum, no validation bypass in any environment</td><td>9</td><td>Accepted</td><td>B4 Ch 2/3, B5 Ch 8</td></tr>
-<tr><td>CADR-B1-09</td><td>Internal certificates via ACME with 72-hour lifetimes (Year-0 stopgap)</td><td>10</td><td>Proposed</td><td>B3 Ch 5 (superseded)</td></tr>
-<tr><td>CADR-B1-10</td><td>API tokens: JWS with EdDSA/ES256 allow-list, JWKS rotation, 10-minute access tokens</td><td>11</td><td>Accepted</td><td>B2 Ch 6, B4 Ch 4</td></tr>
-<tr><td>CADR-B1-11</td><td>Field-level encryption for customer PII with per-customer data keys and blind indexes</td><td>12</td><td>Proposed</td><td>B3 Ch 7/8, B4 Ch 6</td></tr>
-<tr><td>CADR-B1-12</td><td>Approved crypto libraries and the internal <code>nexacrypto</code> API</td><td>13</td><td>Accepted</td><td>B5 Ch 4</td></tr>
-<tr><td>CADR-B1-13</td><td>Cryptographic test gates in CI</td><td>14</td><td>Accepted</td><td>B2 Ch 13</td></tr>
+<tr><td>CADR-B1-01</td><td>Contain the ECB order-link flaw and replace self-describing links with opaque tokens</td><td>1</td><td>Accepted</td><td>Marcus Ohene (reviewer Priya Raman)</td><td>Month 3, or when a feature wants a self-contained link</td></tr>
+<tr><td>CADR-B1-02</td><td>Threat model first: a register gate for every cryptographic change</td><td>2</td><td>Accepted</td><td>Priya Raman</td><td>Month 12, or at the first re-run trigger</td></tr>
+<tr><td>CADR-B1-03</td><td>One blessed source: randomness, token and nonce policy</td><td>3</td><td>Accepted</td><td>Priya Raman</td><td>Month 6, and when the Chapter 5 AEAD wrapper ships</td></tr>
+<tr><td>CADR-B1-04</td><td>Partner webhook integrity: HMAC-SHA256 with key IDs, timestamps and replay protection</td><td>4</td><td>Accepted</td><td>Priya Raman (implemented by Tomás Reyes and Kabir Sethi)</td><td>Month 6, or at once on any suspected key exposure</td></tr>
+<tr><td>CADR-B1-05</td><td>Order-link token v2: AES-256-GCM with versioned header bound as associated data</td><td>5</td><td>Accepted</td><td>Priya Raman (implemented by Kabir Sethi with Marcus Ohene)</td><td>Month 6, or at the first key rotation</td></tr>
+<tr><td>CADR-B1-06</td><td>Confidentiality for partner manifests at rest and in transit</td><td>6</td><td>Accepted; hybrid post-quantum HPKE is Proposed</td><td>Priya Raman (implemented by Kabir Sethi with Tomás Reyes)</td><td>Month 6, or when a hybrid ML-KEM HPKE KEM is published as an RFC</td></tr>
+<tr><td>CADR-B1-07</td><td>Default signature algorithm Ed25519 (ECDSA P-256 where an HSM or FIPS profile requires): refund approvals, internal command events and partner manifests, keys in NexaKMS</td><td>7</td><td>Accepted</td><td>Marcus Ohene (approved by Priya Raman)</td><td>Month 8, or if NexaKMS Ed25519 support or NIST post-quantum guidance changes</td></tr>
+<tr><td>CADR-B1-08</td><td>Customer credential storage and passwordless roadmap for NexaID</td><td>8</td><td>Accepted</td><td>Priya Raman (implemented by Kabir Sethi and Marcus Ohene)</td><td>Month 14, or if OWASP or NIST guidance changes</td></tr>
+<tr><td>CADR-B1-09</td><td>Transport security policy for NexaSphere services</td><td>9</td><td>Accepted</td><td>Diego Alvarez (reviewed by Priya Raman)</td><td>The next quarterly interception drill, or when TLS 1.2 can leave the public edge</td></tr>
+<tr><td>CADR-B1-10</td><td>Automated certificate lifecycle for NexaEdge and internal services</td><td>10</td><td>Accepted</td><td>Priya Raman</td><td>Month 9, or when the public maximum certificate lifetime next changes</td></tr>
+<tr><td>CADR-B1-11</td><td>API token format and verification for NexaSphere services</td><td>11</td><td>Accepted</td><td>Priya Raman</td><td>The first quarterly key-rotation drill</td></tr>
+<tr><td>CADR-B1-12</td><td>Field-level encryption for NexaShop customer PII</td><td>12</td><td>Accepted</td><td>Priya Raman (approved by Grace Liu)</td><td>Twelve months after go-live, at the first KEK rotation</td></tr>
+<tr><td>CADR-B1-13</td><td>Standard libraries behind the nexacrypt provider interface</td><td>13</td><td>Accepted</td><td>Priya Raman (implementation lead Kabir Sethi)</td><td>Two quarters later, or when the FIPS module version changes</td></tr>
+<tr><td>CADR-B1-14</td><td>Mandatory test ladder and review gates for cryptographic code</td><td>14</td><td>Accepted</td><td>Kabir Sethi (reviewed by Priya Raman, approved by Grace Liu)</td><td>Two quarters later, or after the first real key-compromise response</td></tr>
+<tr><td>CADR-B1-15</td><td>Service key custody and secret hygiene</td><td>3</td><td>Accepted</td><td>Diego Alvarez (with Priya Raman)</td><td>Month 6</td></tr>
+<tr><td>CADR-B1-16</td><td>Isolation model for the Book 1 practice range (CryptoRange-lite)</td><td>C</td><td>Accepted</td><td>Lena Kowalski (with Diego Alvarez)</td><td>When Docker changes published-port behaviour, or before Book 2 uses the full CryptoRange</td></tr>
+<tr><td>CADR-B1-17</td><td>Key custody for the audited crypto wrappers</td><td>13</td><td>Proposed</td><td>Priya Raman (implementation Kabir Sethi, Diego Alvarez)</td><td>After the first rehearsed emergency key rotation, then yearly</td></tr>
 </tbody>
 </table>
 </div>
-
-<div class="cadr" id="cadr-b1-01">
-  <div class="cadr-head"><span class="id">CADR-B1-01</span><span class="title">Default AEAD for application data</span><span class="status">Accepted</span></div>
-  <dl>
-    <dt>Problem</dt>
-    <dd>NexaSphere services encrypt application data (tokens, cookies, exported files, selected database fields) with at least four ad-hoc schemes: AES-ECB, AES-CBC with a constant IV and no MAC, a copied AES-CTR helper, and Fernet in one service. None carries a key identifier, so no key has ever been rotated. Two schemes provide no integrity at all (findings F-01, F-02).</dd>
-    <dt>Requirements</dt>
-    <dd><ul>
-      <li>Confidentiality and integrity for every ciphertext; tampering detected before any plaintext is used.</li>
-      <li>Binding of ciphertext to its context (purpose, record, tenant) so ciphertexts cannot be moved between uses.</li>
-      <li>Key rotation without downtime or bulk re-encryption on the critical path.</li>
-      <li>Available in maintained libraries for Python, Go and Rust; FIPS 140-3-approved algorithm available for future regulated workloads.</li>
-      <li>Encodable as a compact string for cookies and URLs, and as bytes for storage.</li>
-    </ul></dd>
-    <dt>Threat model</dt>
-    <dd>Attackers who can read and modify ciphertexts in transit or at rest (customers manipulating their own tokens, anyone with database or backup read access), including chosen-plaintext capability through normal product features. Out of scope: an attacker who can read process memory or the key service itself (Book 3), and side channels on the host (Book 2 Ch 5).</dd>
-    <dt>Options considered</dt>
-    <dd><ul>
-      <li><b>AES-256-GCM, random 96-bit nonce</b> — ubiquitous, hardware-accelerated, FIPS-approved; catastrophic on nonce reuse; per-key limit of 2<sup>32</sup> random-nonce encryptions.</li>
-      <li><b>ChaCha20-Poly1305 (RFC 8439)</b> — fast without AES hardware; same 96-bit nonce constraints; not FIPS-approved.</li>
-      <li><b>XChaCha20-Poly1305</b> — 192-bit nonce makes random nonces safe at any realistic volume; not an RFC and not FIPS-approved; missing from pyca <code>cryptography</code> (available via libsodium/PyNaCl).</li>
-      <li><b>AES-256-GCM-SIV (RFC 8452)</b> — nonce-misuse resistant; less widely available; reveals equality of repeated (nonce, plaintext) pairs under misuse.</li>
-      <li><b>Encrypt-then-MAC (AES-CBC + HMAC)</b> — sound if built correctly, but two keys and two algorithms to get right; rejected as a default.</li>
-    </ul></dd>
-    <dt>Security trade-offs</dt>
-    <dd>GCM concentrates risk in one place — nonce uniqueness — which a library-level random nonce and a per-key usage budget can manage. The 2<sup>32</sup> limit is generous for tokens and fields at NexaSphere’s Year-1 scale, but not for high-volume event encryption, which is why XChaCha20-Poly1305 is the named alternative. AEAD hides content but not length; fields whose length is itself sensitive need padding at the application layer.</dd>
-    <dt>Chosen architecture</dt>
-    <dd><span class="tag rec">Author recommendation</span> AES-256-GCM with a fresh 96-bit nonce from the OS CSPRNG for each encryption, 128-bit tags, and a versioned envelope <code>v1 ‖ key_id ‖ nonce ‖ ciphertext ‖ tag</code>. AAD always includes the purpose string, the key ID and the format version, plus the record identifier for stored data. Keys are 256-bit, held in Vault, and rotated at least annually or after 2<sup>30</sup> encryptions per key, whichever comes first. XChaCha20-Poly1305 with the same envelope (<code>v1x</code>) is approved for producers that may exceed the GCM budget.</dd>
-    <dt>Implementation approach</dt>
-    <dd>Exposed only through <code>nexacrypto.seal(purpose, plaintext, context)</code> / <code>open(...)</code> (CADR-B1-12) in Python (pyca <code>AESGCM</code>), Go (<code>crypto/cipher.NewGCM</code>) and Rust (<code>aes-gcm</code>). Decryptors accept every key ID in the active key set; encryptors use only the current one. A per-key counter in the service’s metrics enforces the budget and pages before it is reached. Raw cipher constructors are banned outside <code>nexacrypto</code> by a Semgrep rule.</dd>
-    <dt>Validation criteria</dt>
-    <dd><ul>
-      <li>Wycheproof AES-GCM vectors pass in all three implementations; cross-language interoperability test passes.</li>
-      <li>Property tests: any single-bit change to nonce, ciphertext, tag or AAD causes rejection; 10,000 seals produce 10,000 distinct nonces.</li>
-      <li>Rotation drill: introduce a new key ID, retire the old one after the maximum token lifetime, with zero decryption failures for valid data.</li>
-      <li>No occurrence of ECB, constant IV/nonce or unauthenticated CBC/CTR in the codebase (static gate).</li>
-    </ul></dd>
-    <dt>Status</dt>
-    <dd>Accepted, Year 1 Q1. Owner: Priya Raman; co-author: Kabir Sethi. Review: annually, or when Book 5’s format-agility work (CADR in B5 Ch 5) supersedes the envelope.</dd>
-    <dt>Lifecycle stages</dt>
-    <dd><span class="lc storage">Storage</span> <span class="lc transmission">Transmission</span> <span class="lc processing">Processing</span> <span class="lc migration">Migration</span></dd>
-  </dl>
-</div>
-
-<div class="cadr" id="cadr-b1-02">
-  <div class="cadr-head"><span class="id">CADR-B1-02</span><span class="title">Password storage: Argon2id, sealed hashes and rehash-on-login</span><span class="status">Accepted</span></div>
-  <dl>
-    <dt>Problem</dt>
-    <dd>Customer passwords are stored as unsalted SHA-256 digests (finding F-03), and nightly dumps containing them were readable by a broad analytics role. Identical passwords produce identical digests, and a fast hash allows offline guessing at hardware speed. A forced global reset would be costly and would push customers toward weaker, reused passwords.</dd>
-    <dt>Requirements</dt>
-    <dd><ul>
-      <li>Resist offline guessing after a database or backup leak, per user, with a tunable cost.</li>
-      <li>Migrate every existing hash immediately, without requiring user action.</li>
-      <li>Allow parameters and secrets to be upgraded over time.</li>
-      <li>Login latency on identity-svc within the agreed p95 budget under peak load.</li>
-      <li>Leave room for passwordless sign-in (passkeys) to become primary.</li>
-    </ul></dd>
-    <dt>Threat model</dt>
-    <dd>An attacker who obtains the <code>users</code> table or a backup (but not Vault), and performs offline guessing with commodity GPUs or cloud instances. Secondary: online credential stuffing at the login endpoint (rate limiting and breached-password screening, Chapter 8 §8.5). Out of scope: compromise of identity-svc at runtime, which exposes passwords as they are typed regardless of storage.</dd>
-    <dt>Options considered</dt>
-    <dd><ul>
-      <li><b>Argon2id (RFC 9106)</b> — memory-hard, current best practice; RFC 9106 gives two recommended settings (t=1, p=4, m=2 GiB; and t=3, p=4, m=64 MiB); OWASP gives lower minimums (e.g. m=19 MiB, t=2, p=1).</li>
-      <li><b>scrypt</b> — memory-hard, acceptable; parameter coupling is harder to reason about.</li>
-      <li><b>bcrypt</b> — mature but not memory-hard; truncates input at 72 bytes.</li>
-      <li><b>PBKDF2-HMAC-SHA-256 (SP 800-132)</b> — FIPS-approved; not memory-hard; OWASP recommends at least 600,000 iterations. Kept as the fallback for FIPS-only deployments.</li>
-      <li><b>Pepper as HMAC pre-hash</b> vs <b>pepper as AEAD seal of the PHC string</b> — the first is simpler; the second allows pepper rotation without the password.</li>
-    </ul></dd>
-    <dt>Security trade-offs</dt>
-    <dd>Memory cost is the parameter that hurts attackers most and servers most; 64 MiB with p=4 was benchmarked on identity-svc pods at well under the latency budget, while 2 GiB was not viable per request. Sealing adds a dependency on Vault for every login — mitigated by caching unwrapped pepper keys in process memory with a short TTL. Wrapping legacy hashes protects them immediately, but a wrapped hash is only as strong as its inner unsalted SHA-256 against attackers holding leaked SHA-256 corpora (“hash shucking”), so wrappers must be retired, not kept.</dd>
-    <dt>Chosen architecture</dt>
-    <dd><span class="tag rec">Author recommendation</span> Argon2id, t=3, m=64 MiB, p=4, 16-byte salt, 32-byte output, encoded as a PHC string; the PHC string sealed with AES-256-GCM under a Vault pepper key (AAD = user ID ‖ format version) and stored as <code>v1.kid.blob</code>. A one-off job wraps all legacy digests as <code>Argon2id(SHA-256(pw))</code>; first successful login replaces the wrapper with a native hash. Parameters and pepper key IDs are re-evaluated annually; outdated rows are upgraded on login. Passkeys (WebAuthn) are offered to every NexaGo user.</dd>
-    <dt>Implementation approach</dt>
-    <dd><code>nexacrypto.hash_password</code> / <code>verify_password</code> in Python (<code>argon2-cffi</code>), Go (<code>golang.org/x/crypto/argon2</code> + PHC encoder) and Rust (<code>argon2</code> 0.5). Verification is constant-time; failures return a single generic error and identical timing for unknown users (a dummy hash is verified). Login is throttled per account and per source. The wrap job is idempotent and resumable, and logs counts only.</dd>
-    <dt>Validation criteria</dt>
-    <dd><ul>
-      <li>Zero raw SHA-256 digests remain after the wrap job (database assertion in CI against the staging snapshot).</li>
-      <li>RFC 9106 Argon2id test vector passes in each implementation; PHC strings interoperate across languages.</li>
-      <li>p95 login latency within budget at peak load test; memory headroom on pods confirmed.</li>
-      <li>Moving a sealed hash to another user’s row fails verification (AAD binding test).</li>
-      <li>Share of native Argon2id rows and passkey-enabled accounts tracked monthly.</li>
-    </ul></dd>
-    <dt>Status</dt>
-    <dd>Accepted, Year 1 Q1. Owner: Priya Raman; co-authors: Nadia Petrova (migration), Aiko Tanaka (passkeys). Risk acceptance for the interim wrapper signed by Grace Liu with a 12-month expiry.</dd>
-    <dt>Lifecycle stages</dt>
-    <dd><span class="lc creation">Creation</span> <span class="lc storage">Storage</span> <span class="lc backup">Backup</span> <span class="lc migration">Migration</span></dd>
-  </dl>
-</div>
+<p class="small muted">Later books revisit these decisions; the Book 1 hand-offs are listed in <a href="#dependencies">Cross-book dependencies</a>. The two full CADRs that used to sit on this page (default AEAD and password storage) have been retired, because the chapters now carry the full records: <a href="book1/ch05.html">Chapter 5</a> for the AEAD decision and <a href="book1/ch08.html">Chapter 8</a> for password storage.</p>
 
 <h2 id="sample">Sample walkthrough (draft manuscript excerpt)</h2>
 <div class="callout author"><span class="ct">About this excerpt</span>
-<p>Drawn from Chapter 5, §5.1–5.6. It shows the manuscript voice and the nine-stage teaching model at full depth. Approximate length in the book: 9 of the chapter’s 13 pages. The companion labs are LAB-B1-05 (attack, CryptoRange) and LAB-B1-06 (build).</p>
+<p>An early draft, kept to show the manuscript voice and the nine-stage teaching model at full depth. It predates the chapters: the real Chapter 5 rebuilds the order-link token (CADR-B1-05, LAB-B1-05), and the password material below is covered in Chapter 8 (CADR-B1-08). Where this excerpt and the chapters differ, the chapters are authoritative. Its figures are numbered P4 and P5 so they do not clash with the chapters’ numbering.</p>
 </div>
 
 <div class="tabs stepper">
@@ -1488,7 +1547,7 @@ def read_remember_me(token: bytes) -&gt; dict:
 <p>Performed only against the CryptoRange replica with test accounts Lena created. The mechanism is shown so that the defense makes sense; the same technique against a system you do not own or have permission to test is an attack.</p>
 </div>
 <p>ECB encrypts each sixteen-byte block independently under the same key. The ciphertext of block <i>i</i> depends only on the plaintext of block <i>i</i>. That means ciphertext blocks are interchangeable: a block lifted from one token decrypts to the same plaintext when placed in another. The attacker does not need the key, and does not need to break AES; they need only to control what lands in some block, and where block boundaries fall.</p>
-<p>Lena’s test account had the display name <code>Lena Kowalski</code> — thirteen characters, which happens to align the token so that <code>;role=</code> ends exactly at byte 48 and the value <code>customer</code> begins a fresh block (Figure 5.5, top row). She then registered a second test account whose display name began with three filler characters followed by <code>admin</code> and eleven bytes of value <code>0x0B</code>. Those eleven bytes are exactly what PKCS#7 padding looks like for a five-byte final block, and the legacy registration form did not reject control characters. In the second account’s token, block 3 therefore encrypted <code>admin</code> plus valid padding.</p>
+<p>Lena’s test account had the display name <code>Lena Kowalski</code> — thirteen characters, which happens to align the token so that <code>;role=</code> ends exactly at byte 48 and the value <code>customer</code> begins a fresh block (Preview P4, top row). She then registered a second test account whose display name began with three filler characters followed by <code>admin</code> and eleven bytes of value <code>0x0B</code>. Those eleven bytes are exactly what PKCS#7 padding looks like for a five-byte final block, and the legacy registration form did not reject control characters. In the second account’s token, block 3 therefore encrypted <code>admin</code> plus valid padding.</p>
 <p>The forged token is the first three blocks of Lena’s token followed by block 3 of the second token. identity-svc decrypts it, finds valid padding, strips it, and parses <code>uid=1042;exp=1767225600;name=Lena Kowalski;role=admin</code>. NexaEdge, holding the same key, routes the request to the admin console.</p>
 
 <figure class="fig" id="fig-5-5">
@@ -1550,7 +1609,7 @@ def read_remember_me(token: bytes) -&gt; dict:
   <path class="d-attack" d="M690,230 L800,181" marker-end="url(#b1e-atk)"/>
   <text class="d-small" x="480" y="312" text-anchor="middle">Decrypts to uid=1042;exp=1767225600;name=Lena Kowalski;role=admin with valid padding. No key was needed.</text>
 </svg>
-<figcaption><span class="fig-num">Figure 5.5</span> ECB cut-and-paste on the Year-0 remember-me token. Each ciphertext block depends only on its own plaintext block, so blocks from different tokens under the same key can be recombined.</figcaption>
+<figcaption><span class="fig-num">Preview P4</span> ECB cut-and-paste on the Year-0 remember-me token. Each ciphertext block depends only on its own plaintext block, so blocks from different tokens under the same key can be recombined.</figcaption>
 </figure>
 <p class="fig-discussion">The figure is the book’s first demonstration that encryption is not integrity. Nothing about AES was weakened; the failure is entirely in the mode and in the decision to trust decrypted bytes. The same reasoning explains finding A6: with a constant IV, CBC leaks which cart cookies share a prefix, and without a MAC an attacker can flip chosen bits in block <i>i</i> + 1 by flipping bits in ciphertext block <i>i</i>.</p>
 <p>Lena’s detection note for the finding was short: tokens whose ciphertext blocks also appear in other users’ tokens, and any token whose <code>role</code> differs from the database, should be impossible in a sound design. In this one they were neither impossible nor logged.</p>
@@ -1614,10 +1673,10 @@ def read_remember_me(token: bytes) -&gt; dict:
   <path class="d-keyflow" d="M50,150 L50,113" marker-end="url(#b1f-key)"/>
   <path class="d-keyflow" d="M150,150 L150,113" marker-end="url(#b1f-key)"/>
 </svg>
-<figcaption><span class="fig-num">Figure 5.6</span> Sealed token v1. The header fields travel in the clear but are authenticated through the AAD; the claims are encrypted and authenticated; the nonce makes every token unique.</figcaption>
+<figcaption><span class="fig-num">Preview P5</span> Sealed token v1. The header fields travel in the clear but are authenticated through the AAD; the claims are encrypted and authenticated; the nonce makes every token unique.</figcaption>
 </figure>
 <p class="fig-discussion">Three choices in the format do most of the work. The <b>key ID</b> makes rotation routine: encryptors use the newest key, decryptors accept a short list, and an old key is retired once the longest-lived token sealed under it has expired. The <b>purpose string</b> in the AAD gives cryptographic domain separation even if, by mistake, two features share a key. And the <b>version</b> means that when Book 5’s migration work arrives, a <code>v2</code> can coexist with <code>v1</code> without guessing.</p>
-<p>The budget is comfortable: at 96-bit random nonces, NIST SP 800-38D limits each key to 2<sup>32</sup> encryptions, and NexaSphere rotates quarterly — far below that at Year-1 volumes. Were NexaGo to grow to a point where a single key could approach the limit, the approved alternative under CADR-B1-01 is XChaCha20-Poly1305 with the same envelope.</p>
+<p>The budget is comfortable: at 96-bit random nonces, NIST SP 800-38D limits each key to 2<sup>32</sup> encryptions, and NexaSphere rotates quarterly — far below that at Year-1 volumes. Were NexaGo to grow to a point where a single key could approach the limit, the approved alternative under CADR-B1-05 is XChaCha20-Poly1305 with the same envelope.</p>
 </div>
 
 <div class="tab-panel">
@@ -1656,13 +1715,13 @@ def redeem_reset_token(db, token: str) -&gt; int | None:
     )
     return row[0] if row else None             # single use: the row is consumed</code></pre>
 
-<p>The sealed remember-me token is implemented once per language inside <code>nexacrypto</code>. All three versions produce byte-compatible tokens: a Python-sealed token opens in Go and Rust, which the cross-language test in LAB-B1-06 checks.</p>
+<p>The sealed remember-me token is implemented once per language inside <code>nexacrypt</code>. All three versions produce byte-compatible tokens: a Python-sealed token opens in Go and Rust, which the cross-language test in LAB-B1-05 checks.</p>
 <div class="callout prod"><span class="ct">Production guidance</span>
 <p>Keys are loaded from Vault at start-up and refreshed on rotation; they are never logged, never placed in configuration files, and never shared with a system that only needs to <em>verify</em> a different token type. Every failure path returns one generic error. Expiry is checked only after the tag verifies.</p>
 </div>
 <div class="tabs">
 <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
-<div class="tab-panel"><pre><code class="language-python"># nexacrypto/tokens.py — sealed tokens v1 (AES-256-GCM, purpose-bound AAD)
+<div class="tab-panel"><pre><code class="language-python"># nexacrypt/tokens.py — sealed tokens v1 (AES-256-GCM, purpose-bound AAD)
 import base64
 import json
 import os
@@ -1873,10 +1932,10 @@ impl Sealer {
 }</code></pre></div>
 </div>
 
-<p>Passwords shipped in the same release (CADR-B1-02). The listings below show Argon2id hashing and verification with upgrade signalling; sealing the PHC string under the Vault pepper key reuses the sealer above with purpose <code>nexashop:pwhash:v1</code> and the user ID in the AAD.</p>
+<p>Passwords shipped in the same release (CADR-B1-08). The listings below show Argon2id hashing and verification with upgrade signalling; sealing the PHC string under the Vault pepper key reuses the sealer above with purpose <code>nexashop:pwhash:v1</code> and the user ID in the AAD.</p>
 <div class="tabs">
 <div class="tab-buttons"><button>Python</button><button>Go</button><button>Rust</button></div>
-<div class="tab-panel"><pre><code class="language-python"># nexacrypto/passwords.py — Argon2id (CADR-B1-02); sealing with the pepper key omitted
+<div class="tab-panel"><pre><code class="language-python"># nexacrypt/passwords.py — Argon2id (CADR-B1-08); sealing with the pepper key omitted
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 
@@ -1894,7 +1953,7 @@ def verify_password(stored: str, password: str) -&gt; tuple[bool, str | None]:
     except (VerificationError, InvalidHashError):       # VerifyMismatchError is a VerificationError
         return False, None
     return True, (_ph.hash(password) if _ph.check_needs_rehash(stored) else None)</code></pre></div>
-<div class="tab-panel"><pre><code class="language-go">// Package password implements Argon2id with PHC-string encoding (CADR-B1-02).
+<div class="tab-panel"><pre><code class="language-go">// Package password implements Argon2id with PHC-string encoding (CADR-B1-08).
 package password
 
 import (
@@ -1958,7 +2017,7 @@ func Verify(password, encoded string) (ok, needsRehash bool, err error) {
 	ok = subtle.ConstantTimeCompare(got, want) == 1
 	return ok, ok &amp;&amp; (p != Current || len(want) != keyLen), nil
 }</code></pre></div>
-<div class="tab-panel"><pre><code class="language-rust">// src/password.rs — Argon2id (CADR-B1-02)
+<div class="tab-panel"><pre><code class="language-rust">// src/password.rs — Argon2id (CADR-B1-08)
 // Cargo.toml: argon2 = { version = "0.5", features = ["std"] }
 use argon2::{
     password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
@@ -1985,7 +2044,7 @@ pub fn verify_password(password: &amp;str, stored: &amp;str) -&gt; bool {
 }</code></pre></div>
 </div>
 <div class="callout edu"><span class="ct">Educational code — not for production</span>
-<p>The listings omit Vault integration, metrics for the per-key usage budget, structured logging, and the dummy-hash verification that equalises timing for unknown users. The production <code>nexacrypto</code> package adds these; Chapter 13 shows the full interface. Library versions at time of writing: <code>cryptography</code> 44+, <code>argon2-cffi</code> 23+, Go 1.24+, <code>aes-gcm</code> 0.10, <code>argon2</code> 0.5 — check current releases before copying.</p>
+<p>The listings omit Vault integration, metrics for the per-key usage budget, structured logging, and the dummy-hash verification that equalises timing for unknown users. The production <code>nexacrypt</code> package adds these; Chapter 13 shows the full interface. Library versions at time of writing: <code>cryptography</code> 44+, <code>argon2-cffi</code> 23+, Go 1.24+, <code>aes-gcm</code> 0.10, <code>argon2</code> 0.5 — check current releases before copying.</p>
 </div>
 </div>
 
@@ -1993,9 +2052,9 @@ pub fn verify_password(password: &amp;str, stored: &amp;str) -&gt; bool {
 <h3>Validation</h3>
 <p>A redesign is finished when it can be shown to fail in the right ways. Kabir’s pull request was not approved until four kinds of evidence were attached.</p>
 <p><b>1. Behavioural tests.</b> The tests encode the threat model directly: every single-bit change to a token is rejected, a token sealed for one purpose cannot be opened for another, the same claims never produce the same token, old tokens still open during rotation, and expired tokens fail.</p>
-<pre><code class="language-python"># tests/test_tokens.py — run in CI on every change to nexacrypto
+<pre><code class="language-python"># tests/test_tokens.py — run in CI on every change to nexacrypt
 import pytest
-from nexacrypto.tokens import InvalidToken, TokenSealer, b64d, b64e
+from nexacrypt.tokens import InvalidToken, TokenSealer, b64d, b64e
 
 TEST_KEY = bytes(range(32))       # fixed key for tests only — never in application code
 FAR_FUTURE = 4_102_444_800        # 2100-01-01
@@ -2037,21 +2096,21 @@ def test_expired_token_is_rejected(sealer):
         sealer.open(sealer.seal({"uid": 1, "exp": 1}))</code></pre>
 <p><b>2. Standard vectors.</b> The AES-GCM primitives in all three languages are exercised against Project Wycheproof’s AES-GCM test file in CI, which includes edge cases such as modified tags and unusual nonce lengths that round-trip tests never produce. A cross-language test seals in each language and opens in the other two.</p>
 <p><b>3. Re-running the attack.</b> Lena re-ran LAB-B1-05 against the fixed replica. Cut-and-paste now produced “invalid token” for every recombination, because the tag covers the whole ciphertext; tokens from the old format were rejected outright once the migration window closed.</p>
-<p><b>4. A gate that keeps it fixed.</b> A Semgrep rule fails the build if ECB or a constant IV or nonce reappears anywhere outside <code>nexacrypto</code> — which, as Chapter 14 recounts, it later did.</p>
+<p><b>4. A gate that keeps it fixed.</b> A Semgrep rule fails the build if ECB or a constant IV or nonce reappears anywhere outside <code>nexacrypt</code> — which, as Chapter 14 recounts, it later did.</p>
 <pre><code class="language-yaml">rules:
   - id: nexa-no-ecb-or-constant-iv
     languages: [python]
     severity: ERROR
     message: &gt;
-      ECB mode or a constant IV/nonce. Use nexacrypto.TokenSealer or
-      nexacrypto.seal() instead (CADR-B1-01, CADR-B1-04).
+      ECB mode or a constant IV/nonce. Use nexacrypt.TokenSealer or
+      nexacrypt.seal() instead (CADR-B1-01, CADR-B1-05).
     pattern-either:
       - pattern: AES.new($KEY, AES.MODE_ECB, ...)
       - pattern: modes.ECB()
       - pattern: modes.CBC(b"...")
       - pattern: $AEAD.encrypt(b"...", ...)</code></pre>
 <div class="callout ok"><span class="ct">Operational checks after release</span>
-<p>Per-key encryption counters exported as metrics with an alert well below the 2<sup>32</sup> budget · rate of invalid-token responses dashboarded (a spike suggests tampering or a broken client) · quarterly rotation drill with zero valid-token failures · reset URLs absent from logs (log-scrubbing test) · old ECB key destroyed in Vault after the 30-day migration window and the destruction recorded in CADR-B1-04.</p>
+<p>Per-key encryption counters exported as metrics with an alert well below the 2<sup>32</sup> budget · rate of invalid-token responses dashboarded (a spike suggests tampering or a broken client) · quarterly rotation drill with zero valid-token failures · reset URLs absent from logs (log-scrubbing test) · old ECB key destroyed in Vault after the 30-day migration window and the destruction recorded in CADR-B1-05.</p>
 </div>
 <p>When the change merged, Priya asked Kabir what he would check first in someone else’s token code. His answer — <em>“what it has to guarantee, then whether anything on the client is trusted without a tag”</em> — became the first line of the review checklist in Chapter 14.</p>
 </div>
@@ -2060,10 +2119,10 @@ def test_expired_token_is_rejected(sealer):
 <h2 id="projects">Engineering projects &amp; capstone</h2>
 <p>Four cumulative projects turn the labs into maintained code. Each produces artefacts that the next one reuses, and together they become the capstone: NexaSphere’s Year-1 cryptographic baseline.</p>
 <div class="grid">
-  <div class="card"><h4>P1 · nexacrypto starter kit</h4><p class="small muted">Chapters 3, 5, 13 · Python + one of Go/Rust</p><p>A minimal internal crypto library: CSPRNG helpers, HKDF subkeys, versioned AEAD seal/open with key rotation. <b>Deliverables:</b> package, API documentation, Wycheproof-backed tests, cross-language interoperability test.</p></div>
-  <div class="card"><h4>P2 · Identity hardening sprint</h4><p class="small muted">Chapters 5, 8, 11</p><p>Replace legacy tokens and password hashes in the CryptoRange identity-svc replica. <b>Deliverables:</b> opaque reset tokens, sealed remember-me tokens, Argon2id migration job with rehash-on-login, passkey prototype, CADR-B1-02 and -04 adapted to the reader’s own context.</p></div>
+  <div class="card"><h4>P1 · nexacrypt starter kit</h4><p class="small muted">Chapters 3, 5, 13 · Python + one of Go/Rust</p><p>A minimal internal crypto library: CSPRNG helpers, HKDF subkeys, versioned AEAD seal/open with key rotation. <b>Deliverables:</b> package, API documentation, Wycheproof-backed tests, cross-language interoperability test.</p></div>
+  <div class="card"><h4>P2 · Identity hardening sprint</h4><p class="small muted">Chapters 5, 8, 11</p><p>Replace legacy tokens and password hashes in the CryptoRange identity-svc replica. <b>Deliverables:</b> opaque reset tokens, sealed remember-me tokens, Argon2id migration job with rehash-on-login, passkey prototype, CADR-B1-05 and -08 adapted to the reader’s own context.</p></div>
   <div class="card"><h4>P3 · Partner trust pack</h4><p class="small muted">Chapters 4, 6, 7, 11</p><p>Everything a partner integration needs. <b>Deliverables:</b> HMAC-signed webhooks with replay protection, HPKE-encrypted file export with Ed25519 origin signature, JWKS-backed JWT verification with an algorithm allow-list, partner onboarding runbook.</p></div>
-  <div class="card"><h4>P4 · Transport and certificate baseline</h4><p class="small muted">Chapters 9, 10</p><p>TLS configured correctly end to end. <b>Deliverables:</b> server and client configurations in three languages, private CA with ACME renewal, negative tests for wrong host / expired / untrusted, a <code>testssl.sh</code> report attached to CADR-B1-08.</p></div>
+  <div class="card"><h4>P4 · Transport and certificate baseline</h4><p class="small muted">Chapters 9, 10</p><p>TLS configured correctly end to end. <b>Deliverables:</b> server and client configurations in three languages, private CA with ACME renewal, negative tests for wrong host / expired / untrusted, a <code>testssl.sh</code> report attached to CADR-B1-09.</p></div>
 </div>
 
 <h3 id="capstone" class="toc">Capstone — NexaSphere Year-1 crypto baseline</h3>
@@ -2194,8 +2253,8 @@ def test_expired_token_is_rejected(sealer):
 <thead><tr><th>Book 1 source</th><th>Concept handed on</th><th>Builds into</th></tr></thead>
 <tbody>
 <tr><td>Ch 2</td><td>Eight-stage data lifecycle; CADR template</td><td>Every book (lifecycle matrices, CADRs)</td></tr>
-<tr><td>Ch 3</td><td>CSPRNG discipline, nonce bounds, HKDF</td><td>B2 Ch 11 (randomness failures)</td></tr>
-<tr><td>Ch 4</td><td>HMAC, length extension, constant-time verification</td><td>B2 Ch 4 (MAC misuse), B2 Ch 5 (timing side channels)</td></tr>
+<tr><td>Ch 3</td><td>CSPRNG discipline, nonce bounds, service key custody (CADR-B1-15)</td><td>B2 Ch 11 (randomness failures)</td></tr>
+<tr><td>Ch 4</td><td>HMAC, length extension, constant-time verification, HKDF</td><td>B2 Ch 4 (MAC misuse), B2 Ch 5 (timing side channels)</td></tr>
 <tr><td>Ch 5</td><td>AEAD, nonce rules, versioned ciphertext format</td><td>B2 Ch 2–3; B3 Ch 3, Ch 7; B4 Ch 5–6; B5 Ch 5</td></tr>
 <tr><td>Ch 6</td><td>Key agreement, HPKE, forward secrecy, KEM preview</td><td>B4 Ch 8 (E2EE messaging); B5 Ch 6–8 (PQC KEMs, hybrid TLS)</td></tr>
 <tr><td>Ch 7</td><td>Ed25519 default, ECDSA nonce hazard, signing pipelines</td><td>B2 Ch 8; B4 Ch 10, Ch 12; B5 Ch 7, Ch 9</td></tr>
@@ -2269,48 +2328,35 @@ def test_expired_token_is_rejected(sealer):
   <li>D. Lazar, H. Chen, X. Wang, N. Zeldovich, “Why Does Cryptographic Software Fail? A Case Study and Open Problems,” APSys 2014.</li>
   <li>Y. Acar et al., “Comparing the Usability of Cryptographic APIs,” IEEE S&amp;P 2017.</li>
 </ul>
-<h3>Author’s course notes (used for coverage and emphasis; facts re-verified against the standards above)</h3>
-<ul class="small">
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/02-randomness-and-nonces.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/03-symmetric-encryption-and-aead.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/04-hashes-macs-and-kdfs.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/08-common-mistakes-and-hardening.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/10-web-jwt-and-oauth-crypto.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/12-secure-coding-for-crypto-apis.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/06-Cryptography-Engineering/19-developer-crypto-checklist.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Learning/07-PKI-and-Certificates/04-certificate-lifecycle.md</code> and <code>05-tls-deep-dive.md</code></li>
-  <li>Author’s course notes: <code>courseDoc/Cryptography_Engineering_Handbook/INDEX.md</code></li>
-  <li>Author’s course notes: <code>BookSeries/Cryptography/_authoring/refs/Developer-centric_cryptography_bible_request.txt</code> and <code>TLS13_Deep_Technical_Guide.txt</code></li>
-</ul>
-
-<h2 id="approval">Author approval gate</h2>
+<h2 id="approval">Author decisions</h2>
 <div class="approval">
-  <p><b>Decisions needed before manuscript development of Book 1.</b> Each question records the blueprint’s current assumption so that silence can be read as approval.</p>
+  <p><b>Twelve decisions were open after the manuscript review.</b> Rather than hold up the work, the defaults below were applied to the chapters and to this page. They are defaults, not confirmed choices: each can be reversed, and the checklist records which ones you have confirmed.</p>
   <ol>
-    <li><b>Sample walkthrough scope.</b> The excerpt covers tokens in depth and includes Argon2id code because both shipped together. Keep the combined scope, or move all password material to Chapter 8 and shorten the excerpt?</li>
-    <li><b>Argon2id default.</b> The blueprint recommends RFC 9106’s second setting (m=64 MiB, t=3, p=4) and cites OWASP minimums as the floor. Your course notes lead with the OWASP baseline (m=46 MiB, t=1, p=1). Which should the book present as <em>the</em> default?</li>
-    <li><b>Pepper design.</b> CADR-B1-02 chooses encrypt-the-hash (rotatable without the password); the course notes describe an HMAC pre-hash with a pepper version. Confirm the choice, or present both as equals?</li>
-    <li><b>Language set.</b> Python, Go and Rust throughout, with C/libsodium notes. Add short Java/Kotlin sidebars, given how often the <code>Cipher.getInstance("AES")</code> ECB default appears in practice?</li>
-    <li><b>Page budget.</b> 152 pages including back matter. Accept, or trim two pages (e.g. merge glossary into the index) to land exactly on 150?</li>
-    <li><b>Kabir Sethi’s arc.</b> Blueprint assumes Kabir starts as a junior on identity-svc and ends as a crypto reviewer by Chapter 14, appearing in every chapter scenario. Confirm this matches the parallel manuscript in <code>book1/</code>, including pronouns.</li>
-    <li><b>Named third-party tools.</b> Labs name mitmproxy, smallstep <code>step-ca</code>, <code>testssl.sh</code>, Semgrep and OWASP Threat Dragon as examples. Acceptable, or keep tool references generic?</li>
-    <li><b>HPKE lab languages.</b> Because HPKE support varies by library version, LAB-B1-07 pairs Rust with Python. Accept, or wait for wider standard-library support and revisit at manuscript freeze?</li>
+    <li><b>Lab repository.</b> Labelled as a forthcoming companion repository. The vulnerable services stay printed inline, and lab names are consistent between chapters, Appendix C and this page.</li>
+    <li><b>Authority for lab and CADR numbering.</b> The manuscript. The tables on this page are regenerated from it.</li>
+    <li><b>Token history (Chapters 4 and 5).</b> One consistent history, whichever needed the fewest edits.</li>
+    <li><b>Story calendar.</b> Relative weeks instead of real dates.</li>
+    <li><b>“Three companies” anecdotes.</b> Cut, or replaced by one distinct, concrete, fictional anecdote each.</li>
+    <li><b>FIPS.</b> Short and accurate in Book 1; the depth is deferred to Book 3.</li>
+    <li><b>HPKE key held in KMS.</b> Switched to a P-256 key-exchange option, which KMS supports.</li>
+    <li><b>Pepper.</b> KMS wraps the Argon2id output, so it never sees passwords.</li>
+    <li><b>Chapter length.</b> Longer is accepted, and some material moved between chapters. See the page allocation: the growth is far larger than first expected.</li>
+    <li><b>Epigraphs and “Monday” endings.</b> Cut by about half and varied.</li>
+    <li><b>Secret custody.</b> CADR-B1-15 and a short key-compromise runbook added to Book 1.</li>
+    <li><b>Course-note references.</b> Removed from the prose and from the Sources lines. Only public citations stay.</li>
   </ol>
   <ul class="checklist" data-key="b1-approval">
-    <li><label><input type="checkbox"> Chapter list, order and Part structure approved</label></li>
-    <li><label><input type="checkbox"> Page allocation approved (152 pp, or revised)</label></li>
-    <li><label><input type="checkbox"> Learning objectives and section outlines approved for all 14 chapters</label></li>
-    <li><label><input type="checkbox"> NexaSphere Year-0 scenario set and cast (including Kabir Sethi) approved</label></li>
-    <li><label><input type="checkbox"> Laboratory catalogue and CryptoRange safety framing approved</label></li>
-    <li><label><input type="checkbox"> Figure plan (59 figures) and signature diagram style approved</label></li>
-    <li><label><input type="checkbox"> CADR list and the two full CADRs approved</label></li>
-    <li><label><input type="checkbox"> Sample walkthrough voice and depth approved as the manuscript model</label></li>
-    <li><label><input type="checkbox"> Cross-book dependency table consistent with Books 2–5 blueprints</label></li>
-    <li><label><input type="checkbox"> Open questions 1–8 answered</label></li>
+    <li><label><input type="checkbox"> Chapter list, order and Part structure confirmed</label></li>
+    <li><label><input type="checkbox"> Page plan revisited in the light of the manuscript length</label></li>
+    <li><label><input type="checkbox"> Laboratory catalogue and CryptoRange-lite safety framing confirmed</label></li>
+    <li><label><input type="checkbox"> Figure list (138 figures) and signature diagram style confirmed</label></li>
+    <li><label><input type="checkbox"> CADR list (17 records) confirmed</label></li>
+    <li><label><input type="checkbox"> Cross-book dependency table consistent with the Books 2 to 5 blueprints</label></li>
+    <li><label><input type="checkbox"> Decisions 1 to 12 above confirmed or reversed</label></li>
   </ul>
 </div>
 
-    <div class="footer">© 2026 The Author · Cryptography in Practice series · Blueprint v1.0 — pending author approval</div>
+    <div class="footer">© 2026 The Author · Cryptography in Practice series · Blueprint v1.1 — synced to the Book 1 manuscript; author decisions pending confirmation</div>
   </main>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>

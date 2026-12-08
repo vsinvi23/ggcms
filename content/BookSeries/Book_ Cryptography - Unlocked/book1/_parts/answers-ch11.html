@@ -1,0 +1,21 @@
+<section id="ch11"><h2>Chapter 11 · Invisible Guardians: Cryptography in Everyday Life</h2>
+
+<h3>Chapter-end puzzles</h3>
+<ol>
+  <li><p><strong>Easy: PIN versus OTP.</strong> <em>Hint:</em> use P = a ÷ N from the Mathematical Corner.</p>
+    <p><em>Solution:</em> Card A: P = 3 ÷ 10,000 = 0.0003 (0.03%). Login B: P = 5 ÷ 1,000,000 = 0.000005 (0.0005%). Divide: 0.0003 ÷ 0.000005 = 60. Login B is 60 times harder for a random guesser. Remember the two conditions: both codes must be chosen at random, and the attempt counters must not be bypassable. A human-chosen PIN such as 1234 is far weaker than the formula suggests.</p></li>
+  <li><p><strong>Medium: three messages.</strong> <em>Hint:</em> ask, for each one, "what would entering or sharing this code actually authorise?"</p>
+    <p><em>Solution:</em> (i) is a scam. Rule: <em>you never need a PIN to receive money</em>; entering a UPI PIN always approves a payment out of your account. (ii) is genuine: you started a login a moment ago, and the message tells you not to share the code. Type it into the app or site you were using, and nowhere else. (iii) is a scam. Rule: <em>a one-time code is for you to type, never for anyone to hear</em>; a real bank already knows what it sent and has no need to hear it back. If in doubt, hang up and call the number printed on your card.</p></li>
+  <li><p><strong>Challenging: Tunde's stolen phone.</strong> <em>Hint:</em> with end-to-end encryption, the provider holds only ciphertext. Recovery must bring the key back from somewhere the provider cannot reach.</p>
+    <p><em>Solution:</em> If the stolen phone held the only copy of his key, Tunde can download his encrypted backup but cannot decrypt it, and the provider cannot help. That is the price of end-to-end protection. Recovery methods that keep the provider blind include: (1) a <strong>recovery key</strong> printed or written down at setup and stored somewhere safe offline, such as a home safe or with a family member; (2) a <strong>second trusted device</strong>, such as a tablet or laptop, that also holds the key and can approve a new phone; (3) a <strong>recovery contact</strong>, a trusted person whose device holds a sealed share of what is needed to restore access, without being able to read his photos alone. A good design asks Tunde to set up at least one of these <em>before</em> anything goes wrong. A weak answer, such as "the provider keeps a copy of the key just in case", fails the brief: it quietly turns the service back into one where the provider holds a working key.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><p><strong>Offline phone, unreadable server.</strong> The server stores the <em>ciphertext</em> until Arjun's phone comes online, then delivers it. Storing and forwarding does not require reading. Only Arjun's phone holds the key to decrypt, so both statements are true at once: the server held the message all night and could not read a word of it.</p></li>
+  <li><p><strong>Why guard the token vault so heavily?</strong> Because the vault (the system that maps tokens back to real card numbers) concentrates all the value in one place. Tokenization does not make the secret disappear; it moves every secret into one well-guarded room so that thousands of shops do not each have to guard it. Break into a shop and you get worthless tokens. Break into the vault and you get everything. That is why the vault sits with card networks and payment processors under strict controls.</p></li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges in this chapter have their reasoning revealed in the chapter itself (step 8). One extra thought on Challenge 1: the safest designs remove the code entirely. When the bank's own app shows "Pay ₹25,000 to Sunrise Traders?" and you approve with your fingerprint, there is nothing for a scammer to ask you to read out.</p>
+</section>

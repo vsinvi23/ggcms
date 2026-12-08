@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glossary and Key Terminology</title>
+<meta name="description" content="Every term introduced in Cryptography: Unlocked, Volume 1, defined in plain English with a link to the chapter that explains it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+<style>
+.az{display:flex;flex-wrap:wrap;gap:.3rem;margin:1rem 0 1.4rem;font:700 .85rem var(--font-ui)}
+.az a,.az span{display:inline-grid;place-items:center;min-width:2rem;height:2rem;border-radius:8px;border:1px solid var(--line);background:var(--surface);text-decoration:none}
+.az a:hover{background:var(--vol-soft);border-color:var(--vol)}
+.az span{color:var(--ink-3);opacity:.45}
+
+dl.gloss{margin:.4rem 0 1.2rem}
+dl.gloss dt{font:700 1rem var(--font-ui);margin-top:.85rem;scroll-margin-top:80px}
+dl.gloss dt dfn{font-style:normal}
+dl.gloss dd{margin:.15rem 0 0}
+dl.gloss .where{display:block;font:500 .8rem var(--font-ui);color:var(--ink-3);margin-top:.15rem}
+dl.gloss dd.see{font-size:.92rem;color:var(--ink-2)}
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html" class="active">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+<header class="chapter-opener unl">
+  <div class="ch-label">Back matter</div>
+  <h1>Glossary and key terminology</h1>
+  <span class="part-tag">Every new word, in plain English</span>
+  <p class="epigraph">“A word you can explain to a friend is a word you own.” · The authors</p>
+  <div class="opener-meta"><span>130 terms</span><span>5 pages</span><span>Look up, don't read through</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><rect x="45" y="35" width="110" height="140" rx="10" fill="none" stroke-width="10"/><path d="M70 75 H130 M70 105 H130 M70 135 H110" stroke-width="10"/></svg>
+</header>
+
+<h2 id="using-the-glossary">How to use the glossary</h2>
+<p>Every term that a chapter introduces is here, with a short definition in the plainest English we could manage. The link after each definition takes you to the place where the term is first explained properly, so you can read it again in context. Where a word is met briefly in one chapter and treated fully in another, we name both.</p>
+<p>The definitions are written to agree with each other. If two chapters approach an idea from different angles (confidentiality appears in Chapter 1 as a human need and in Chapter 10 as a security objective), the entry gives the meaning that holds in both. Names in <i>italics</i> after “see” point to the entry where a synonym is defined.</p>
+<nav class="az" aria-label="Jump to a letter"><a href="#g-a">A</a><a href="#g-b">B</a><a href="#g-c">C</a><a href="#g-d">D</a><a href="#g-e">E</a><a href="#g-f">F</a><span>G</span><a href="#g-h">H</a><a href="#g-i">I</a><span>J</span><a href="#g-k">K</a><span>L</span><a href="#g-m">M</a><a href="#g-n">N</a><a href="#g-o">O</a><a href="#g-p">P</a><span>Q</span><a href="#g-r">R</a><a href="#g-s">S</a><a href="#g-t">T</a><a href="#g-u">U</a><a href="#g-v">V</a><a href="#g-w">W</a><a href="#g-x">X</a><span>Y</span><span>Z</span></nav>
+
+<h2 id="g-a">A</h2>
+<dl class="gloss">
+  <dt id="t-active-attack"><dfn>Active attack</dfn></dt>
+  <dd>An attack in which the attacker changes, deletes, inserts or replays messages instead of only listening. Compare <a href="#t-eavesdropper">eavesdropper</a>. <span class="where">Introduced in <a href="ch10.html#ch10-mallory">Chapter 10</a>.</span></dd>
+  <dt id="t-algorithm"><dfn>Algorithm (cipher algorithm)</dfn></dt>
+  <dd>The precise, step-by-step method for encrypting and decrypting. It is usually public and the same for everyone; the key is what makes each use different. <span class="where">Introduced in <a href="ch03.html#alg-key">Chapter 3</a>.</span></dd>
+  <dt id="t-algorithm-break"><dfn>Algorithm break</dfn></dt>
+  <dd>A weakness in the mathematics of an algorithm itself, so every correct use of that algorithm is affected. Compare <a href="#t-implementation-exploit">implementation exploit</a>. <span class="where">Introduced in <a href="ch13.html#break-vs-exploit">Chapter 13</a>.</span></dd>
+  <dt id="t-alice-and-bob"><dfn>Alice and Bob</dfn></dt>
+  <dd>Cryptography's traditional names for two people who want to communicate securely: Alice usually sends and Bob receives. <span class="where">Introduced in <a href="ch03.html#cast">Chapter 3</a>.</span></dd>
+  <dt id="t-asymmetric-encryption"><dfn>Asymmetric encryption (public-key encryption)</dfn></dt>
+  <dd>Encryption that uses two linked keys: what one key locks, only the other can unlock. The public key can be shared with anyone; the private key never is. <span class="where">Introduced in <a href="ch05.html#asymmetric">Chapter 5</a>.</span></dd>
+  <dt id="t-authentication"><dfn>Authentication</dfn></dt>
+  <dd>Confirming who you are dealing with right now, or who created a particular message. <span class="where">Introduced in <a href="ch10.html#ch10-auth">Chapter 10</a>.</span></dd>
+  <dt id="t-authenticity"><dfn>Authenticity</dfn></dt>
+  <dd>Assurance that a message really comes from the source it claims to come from. <span class="where">Introduced in <a href="ch09.html#what-it-proves">Chapter 9</a>.</span></dd>
+  <dt id="t-availability"><dfn>Availability</dfn></dt>
+  <dd>Information and systems working when authorised people need them. It comes mainly from engineering and redundancy; cryptography does not provide it, and a lost key can even destroy it. <span class="where">Introduced in <a href="ch10.html#ch10-cia">Chapter 10</a>.</span></dd>
+  <dt id="t-avalanche-effect"><dfn>Avalanche effect</dfn></dt>
+  <dd>Changing even one bit of a hash function's input changes about half of the output bits, unpredictably, so similar inputs get completely different digests. <span class="where">Introduced in <a href="ch08.html#properties">Chapter 8</a>.</span></dd>
+</dl>
+<h2 id="g-b">B</h2>
+<dl class="gloss">
+  <dt id="t-binary"><dfn>Binary</dfn></dt>
+  <dd>Writing numbers with only the digits 0 and 1, where each position is worth double the one to its right. <span class="where">Introduced in <a href="ch07.html#binary">Chapter 7</a>.</span></dd>
+  <dt id="t-bit"><dfn>Bit</dfn></dt>
+  <dd>The smallest unit of information: a single choice between 0 and 1. Binary is explained fully in Chapter 7. <span class="where">Introduced in <a href="ch04.html#what-is-a-key">Chapter 4</a>.</span></dd>
+  <dt id="t-bletchley-park"><dfn>Bletchley Park</dfn></dt>
+  <dd>Britain's Second World War codebreaking centre, where Alan Turing, Gordon Welchman and thousands of colleagues, most of them women, read Enigma messages. <span class="where">Introduced in <a href="ch02.html#enigma">Chapter 2</a>.</span></dd>
+  <dt id="t-bob-see">Bob</dt><dd class="see">See <a href="#t-alice-and-bob"><i>Alice and Bob</i></a>.</dd>
+  <dt id="t-brute-force-attack"><dfn>Brute-force attack</dfn></dt>
+  <dd>Trying every possible key, one after another, until the right one turns up. A long, random key makes this hopeless. <span class="where">Introduced in <a href="ch04.html#key-length-space">Chapter 4</a>.</span></dd>
+  <dt id="t-bug-bounty"><dfn>Bug bounty</dfn></dt>
+  <dd>A programme in which an organisation rewards people for valid, responsibly reported weaknesses in its systems. <span class="where">Introduced in <a href="ch15.html#lab-ethics">Chapter 15</a>.</span></dd>
+  <dt id="t-byte"><dfn>Byte</dfn></dt>
+  <dd>A group of eight bits, able to hold any of 256 different values (0 to 255). <span class="where">Introduced in <a href="ch07.html#binary">Chapter 7</a>.</span></dd>
+</dl>
+<h2 id="g-c">C</h2>
+<dl class="gloss">
+  <dt id="t-ca-see">CA</dt><dd class="see">See <a href="#t-certificate-authority"><i>Certificate authority (CA)</i></a>.</dd>
+  <dt id="t-caesar-cipher"><dfn>Caesar cipher</dfn></dt>
+  <dd>A substitution cipher that moves every letter the same number of places along the alphabet. Suetonius records that Julius Caesar used a shift of three. With only 25 useful shifts, it falls to brute force in minutes. <span class="where">Introduced in <a href="ch02.html#substitution-transposition">Chapter 2</a>.</span></dd>
+  <dt id="t-capture-the-flag"><dfn>Capture the flag (CTF)</dfn></dt>
+  <dd>A legal contest in which players attack puzzles or practice systems built to be broken, to recover hidden “flags”. <span class="where">Introduced in <a href="ch15.html#lab-ethics">Chapter 15</a>.</span></dd>
+  <dt id="t-certificate"><dfn>Certificate</dfn></dt>
+  <dd>A small digital document, signed by a certificate authority, that binds a name such as a website address to a public key, much as a passport binds a name to a face. <span class="where">Introduced in <a href="ch12.html#certificates">Chapter 12</a>; see also <a href="ch09.html#what-it-proves">Chapter 9</a> (first mention).</span></dd>
+  <dt id="t-certificate-authority"><dfn>Certificate authority (CA)</dfn></dt>
+  <dd>An organisation that browsers and devices trust to check who controls a name and to sign certificates vouching for it. <span class="where">Introduced in <a href="ch12.html#certificates">Chapter 12</a>.</span></dd>
+  <dt id="t-chain-of-trust"><dfn>Chain of trust</dfn></dt>
+  <dd>The sequence of signatures linking a website's certificate, through one or more intermediate authorities, back to a root certificate already installed on your device. <span class="where">Introduced in <a href="ch12.html#chain-of-trust">Chapter 12</a>.</span></dd>
+  <dt id="t-check-digit"><dfn>Check digit</dfn></dt>
+  <dd>An extra digit calculated from the other digits of a number, often with modular arithmetic, to catch typing mistakes in numbers such as card numbers and IBANs. It stops accidents, not attackers. <span class="where">Introduced in <a href="ch07.html#real-title">Chapter 7</a>.</span></dd>
+  <dt id="t-cia-triad"><dfn>CIA triad</dfn></dt>
+  <dd>The classic three goals of information security: confidentiality, integrity and availability. Authentication and non-repudiation sit beside it rather than inside it. <span class="where">Introduced in <a href="ch10.html#ch10-cia">Chapter 10</a>.</span></dd>
+  <dt id="t-cipher"><dfn>Cipher</dfn></dt>
+  <dd>A method that hides a message by transforming each letter (or, today, each bit) by a fixed rule controlled by a key, so it can protect any message. Compare <a href="#t-code">code</a>. <span class="where">Introduced in <a href="ch02.html#codes-and-ciphers">Chapter 2</a>; see also <a href="ch03.html#alg-key">Chapter 3</a> (formal definition).</span></dd>
+  <dt id="t-ciphertext"><dfn>Ciphertext</dfn></dt>
+  <dd>Information after encryption: disguised so that it is meaningless to anyone without the key. <span class="where">Introduced in <a href="ch03.html#plain-cipher">Chapter 3</a>.</span></dd>
+  <dt id="t-classical-cryptography"><dfn>Classical cryptography</dfn></dt>
+  <dd>Cryptography up to about the Second World War. It worked on letters, by hand or by machine, and often relied partly on keeping the method secret. <span class="where">Introduced in <a href="ch02.html#classical-to-modern">Chapter 2</a>.</span></dd>
+  <dt id="t-code"><dfn>Code</dfn></dt>
+  <dd>Hiding messages by replacing whole words or phrases with other words, numbers or symbols from a shared codebook. The Navajo Code Talkers of the Second World War used a code, not a cipher. <span class="where">Introduced in <a href="ch02.html#codes-and-ciphers">Chapter 2</a>.</span></dd>
+  <dt id="t-collision"><dfn>Collision</dfn></dt>
+  <dd>Two different inputs that produce the same digest. Collisions must exist, because there are more possible inputs than digests, but a good hash function makes them infeasible to find. <span class="where">Introduced in <a href="ch08.html#properties">Chapter 8</a>.</span></dd>
+  <dt id="t-composite-number"><dfn>Composite number</dfn></dt>
+  <dd>A whole number greater than 1 that is not prime, so it splits into smaller whole-number factors, such as 12 = 3 × 4. <span class="where">Introduced in <a href="ch07.html#primes">Chapter 7</a>.</span></dd>
+  <dt id="t-confidentiality"><dfn>Confidentiality</dfn></dt>
+  <dd>The property that information is seen only by those allowed to see it. Encryption is the main tool cryptography offers for it. <span class="where">Introduced in <a href="ch01.html#privacy-confidentiality-trust">Chapter 1</a>; see also <a href="ch10.html#ch10-conf">Chapter 10</a> (as a security objective).</span></dd>
+  <dt id="t-credential-stuffing"><dfn>Credential stuffing</dfn></dt>
+  <dd>Trying username-and-password pairs leaked from one site on many other sites. It works because people reuse passwords. <span class="where">Introduced in <a href="ch13.html#weak-secrets">Chapter 13</a>.</span></dd>
+  <dt id="t-crib"><dfn>Crib</dfn></dt>
+  <dd>A guessed piece of a hidden message, such as a predictable word in a weather report, that codebreakers use to test possible settings or keys. <span class="where">Introduced in <a href="ch02.html#enigma">Chapter 2</a>.</span></dd>
+  <dt id="t-cryptanalysis"><dfn>Cryptanalysis</dfn></dt>
+  <dd>The study and practice of recovering hidden messages, or the keys behind them, without being given the secret. <span class="where">Introduced in <a href="ch02.html#frequency-analysis">Chapter 2</a>.</span></dd>
+  <dt id="t-cryptogram"><dfn>Cryptogram</dfn></dt>
+  <dd>A short message hidden by letter substitution and offered as a puzzle, like those on newspaper puzzle pages. <span class="where">Introduced in <a href="ch15.html#clues-to-look-for">Chapter 15</a>.</span></dd>
+  <dt id="t-cryptography"><dfn>Cryptography</dfn></dt>
+  <dd>The science of protecting information with mathematics so that it cannot be read, changed or faked by the wrong people, even when it travels through places you do not control. <span class="where">Introduced in <a href="ch01.html#what-is-cryptography">Chapter 1</a>.</span></dd>
+  <dt id="t-ctf-see">CTF</dt><dd class="see">See <a href="#t-capture-the-flag"><i>Capture the flag (CTF)</i></a>.</dd>
+</dl>
+<h2 id="g-d">D</h2>
+<dl class="gloss">
+  <dt id="t-decryption"><dfn>Decryption</dfn></dt>
+  <dd>Using the algorithm and the right key to turn ciphertext back into exactly the original plaintext. <span class="where">Introduced in <a href="ch03.html#enc-dec">Chapter 3</a>.</span></dd>
+  <dt id="t-digest"><dfn>Digest (hash value)</dfn></dt>
+  <dd>The short, fixed-size fingerprint a hash function produces. The same input always gives the same digest. <span class="where">Introduced in <a href="ch08.html#what-hash">Chapter 8</a>.</span></dd>
+  <dt id="t-digital-identity"><dfn>Digital identity</dfn></dt>
+  <dd>The set of credentials that lets computer systems recognise you, and lets others check that claims about you are genuine. <span class="where">Introduced in <a href="ch11.html#identity">Chapter 11</a>.</span></dd>
+  <dt id="t-digital-signature"><dfn>Digital signature</dfn></dt>
+  <dd>A short piece of data calculated from a message and the signer's private key, which anyone holding the matching public key can check. It fits one message only. <span class="where">Introduced in <a href="ch09.html#what-is-a-signature">Chapter 9</a>.</span></dd>
+</dl>
+<h2 id="g-e">E</h2>
+<dl class="gloss">
+  <dt id="t-eavesdropper"><dfn>Eavesdropper</dfn></dt>
+  <dd>Someone who can see messages in transit without being invited, but does not change them. Compare <a href="#t-active-attack">active attack</a>. <span class="where">Introduced in <a href="ch03.html#cast">Chapter 3</a>.</span></dd>
+  <dt id="t-effective-strength"><dfn>Effective strength</dfn></dt>
+  <dd>The real strength of a protection, in bits, set by the weakest step an attacker can target, such as a short PIN that unlocks a long key. <span class="where">Introduced in <a href="ch14.html#myth-longer-key">Chapter 14</a>.</span></dd>
+  <dt id="t-electronic-signature"><dfn>Electronic signature</dfn></dt>
+  <dd>Any electronic sign that a person intends to sign: a typed name, a click on “I agree”, a scanned image or a digital signature. Digital signatures are the cryptographic kind. <span class="where">Introduced in <a href="ch09.html#digital-vs-electronic">Chapter 9</a>.</span></dd>
+  <dt id="t-encoding"><dfn>Encoding</dfn></dt>
+  <dd>Changing data into another format, such as Base64, so that systems can carry it. There is no key and no secrecy: anyone can reverse it. <span class="where">Introduced in <a href="ch03.html#not-encoding">Chapter 3</a>; see also <a href="ch14.html#myth-hashing">Chapter 14</a> (myths about hashing and encoding).</span></dd>
+  <dt id="t-encryption"><dfn>Encryption</dfn></dt>
+  <dd>Using an algorithm and a key to turn plaintext into ciphertext. <span class="where">Introduced in <a href="ch03.html#enc-dec">Chapter 3</a>.</span></dd>
+  <dt id="t-encryption-at-rest"><dfn>Encryption at rest</dfn></dt>
+  <dd>Keeping stored data encrypted so that someone who steals a disk or backup sees only ciphertext. The key question is who holds the key. <span class="where">Introduced in <a href="ch11.html#cloud">Chapter 11</a>.</span></dd>
+  <dt id="t-end-to-end-encryption"><dfn>End-to-end encryption</dfn></dt>
+  <dd>Encryption in which only the communicating devices hold the keys, so every server in between carries ciphertext it cannot read. <span class="where">Introduced in <a href="ch11.html#msg">Chapter 11</a>.</span></dd>
+  <dt id="t-enigma"><dfn>Enigma</dfn></dt>
+  <dd>A German electro-mechanical cipher machine whose substitution changed with every key press. Polish mathematicians broke it first, from 1932; Bletchley Park built on their work. <span class="where">Introduced in <a href="ch02.html#enigma">Chapter 2</a>.</span></dd>
+  <dt id="t-entropy"><dfn>Entropy</dfn></dt>
+  <dd>A measure, in bits, of how much surprise a secret holds. One bit is one fair coin flip, and each extra bit doubles the guesses an attacker needs. <span class="where">Introduced in <a href="ch06.html#entropy">Chapter 6</a>.</span></dd>
+  <dt id="t-eve"><dfn>Eve</dfn></dt>
+  <dd>Cryptography's traditional eavesdropper. She can see and store every ciphertext and knows the algorithm, but does not have the key. <span class="where">Introduced in <a href="ch03.html#cast">Chapter 3</a>.</span></dd>
+</dl>
+<h2 id="g-f">F</h2>
+<dl class="gloss">
+  <dt id="t-factoring"><dfn>Factoring</dfn></dt>
+  <dd>Breaking a number down into the prime numbers that multiply together to make it. <span class="where">Introduced in <a href="ch07.html#primes">Chapter 7</a>.</span></dd>
+  <dt id="t-fixed-length-output"><dfn>Fixed-length output</dfn></dt>
+  <dd>A hash function's digest is always the same size (for example 256 bits for SHA-256), whether the input is one letter or a whole film. <span class="where">Introduced in <a href="ch08.html#what-hash">Chapter 8</a>.</span></dd>
+  <dt id="t-frequency-analysis"><dfn>Frequency analysis</dfn></dt>
+  <dd>Breaking a cipher by counting how often each symbol appears and matching the most common ones to the most common letters of the language. Al-Kindi wrote the earliest known description, in the ninth century. <span class="where">Introduced in <a href="ch02.html#frequency-analysis">Chapter 2</a>.</span></dd>
+  <dt id="t-freshness"><dfn>Freshness</dfn></dt>
+  <dd>Evidence that a message is new rather than a replay, usually from a counter, a timestamp or a random challenge. <span class="where">Introduced in <a href="ch10.html#ch10-oneorder">Chapter 10</a>.</span></dd>
+</dl>
+<h2 id="g-h">H</h2>
+<dl class="gloss">
+  <dt id="t-hard-problem"><dfn>Hard problem</dfn></dt>
+  <dd>A problem with no known fast method of solution despite long, serious study, even though a proposed answer is easy to check. <span class="where">Introduced in <a href="ch07.html#one-way">Chapter 7</a>.</span></dd>
+  <dt id="t-hash-function"><dfn>Hash function</dfn></dt>
+  <dd>A fixed, public recipe, with no key, that turns any amount of data into a short fingerprint of fixed size. <span class="where">Introduced in <a href="ch08.html#what-hash">Chapter 8</a>.</span></dd>
+  <dt id="t-hash-value-see">Hash value</dt><dd class="see">See <a href="#t-digest"><i>Digest (hash value)</i></a>.</dd>
+  <dt id="t-http"><dfn>HTTP</dfn></dt>
+  <dd>The HyperText Transfer Protocol: the rules browsers and web servers use to request and send pages. On its own it travels as readable text that anyone on the path can see or change. <span class="where">Introduced in <a href="ch12.html#http-postcard">Chapter 12</a>.</span></dd>
+  <dt id="t-https"><dfn>HTTPS</dfn></dt>
+  <dd>HTTP carried inside a TLS-protected channel, so that pages and form data are encrypted, checked for tampering and exchanged only with an authenticated website. <span class="where">Introduced in <a href="ch12.html#https-tls">Chapter 12</a>.</span></dd>
+  <dt id="t-human-error"><dfn>Human error</dfn></dt>
+  <dd>An unintended mistake by a person, such as emailing the wrong file or leaving a system open, that weakens security. <span class="where">Introduced in <a href="ch13.html#human-error">Chapter 13</a>.</span></dd>
+  <dt id="t-hybrid-encryption"><dfn>Hybrid encryption</dfn></dt>
+  <dd>Encrypting the data with a fast, freshly made symmetric key, then protecting that small key with the recipient's public key. Most real systems work this way. <span class="where">Introduced in <a href="ch05.html#hybrid">Chapter 5</a>.</span></dd>
+</dl>
+<h2 id="g-i">I</h2>
+<dl class="gloss">
+  <dt id="t-implementation-exploit"><dfn>Implementation exploit</dfn></dt>
+  <dd>An attack that abuses a flaw in one particular product, version or set-up while the underlying algorithm stays sound. <span class="where">Introduced in <a href="ch13.html#break-vs-exploit">Chapter 13</a>.</span></dd>
+  <dt id="t-implementation-weakness"><dfn>Implementation weakness</dfn></dt>
+  <dd>A flaw in the program, chip or device that carries out an algorithm, rather than in the algorithm's mathematics. <span class="where">Introduced in <a href="ch13.html#code-bugs">Chapter 13</a>.</span></dd>
+  <dt id="t-integrity"><dfn>Integrity</dfn></dt>
+  <dd>The property that any change to data, accidental or deliberate, can be detected. <span class="where">Introduced in <a href="ch10.html#ch10-integ">Chapter 10</a>.</span></dd>
+  <dt id="t-integrity-check"><dfn>Integrity check</dfn></dt>
+  <dd>Comparing a fresh fingerprint of data with a fingerprint you already trust, to detect whether the data has changed. <span class="where">Introduced in <a href="ch08.html#two-jobs">Chapter 8</a>.</span></dd>
+</dl>
+<h2 id="g-k">K</h2>
+<dl class="gloss">
+  <dt id="t-kerckhoffss-principle"><dfn>Kerckhoffs's principle</dfn></dt>
+  <dd>A cryptographic system should stay secure even if everything about it except the key is public. Auguste Kerckhoffs set it out in 1883. <span class="where">Introduced in <a href="ch04.html#kerckhoffs">Chapter 4</a>.</span></dd>
+  <dt id="t-key"><dfn>Key</dfn></dt>
+  <dd>The small secret value that tells a public algorithm exactly how to scramble or unscramble a particular message. Same algorithm, different key, different ciphertext. <span class="where">Introduced in <a href="ch04.html#what-is-a-key">Chapter 4</a>; see also <a href="ch03.html#alg-key">Chapter 3</a> (first look).</span></dd>
+  <dt id="t-key-agreement"><dfn>Key agreement</dfn></dt>
+  <dd>A method that lets two parties build the same secret key in public, from exchanged values that are useless to an eavesdropper. <span class="where">Introduced in <a href="ch05.html#asymmetric">Chapter 5</a>.</span></dd>
+  <dt id="t-key-compromise"><dfn>Key compromise</dfn></dt>
+  <dd>A key reaching, or possibly reaching, someone who should not have it. Everything that key protects must then be treated as exposed. <span class="where">Introduced in <a href="ch04.html#security-perspective">Chapter 4</a>.</span></dd>
+  <dt id="t-key-distribution-problem"><dfn>Key distribution problem</dfn></dt>
+  <dd>The difficulty of getting a secret key safely to the right people, and only them, before any encrypted conversation can begin. <span class="where">Introduced in <a href="ch05.html#key-distribution">Chapter 5</a>.</span></dd>
+  <dt id="t-key-length"><dfn>Key length</dfn></dt>
+  <dd>The size of a key, usually measured in bits. <span class="where">Introduced in <a href="ch04.html#key-length-space">Chapter 4</a>.</span></dd>
+  <dt id="t-key-management"><dfn>Key management</dfn></dt>
+  <dd>Looking after a key through its whole life: creating, storing, sharing, using, changing and finally destroying it. <span class="where">Introduced in <a href="ch13.html#key-care">Chapter 13</a>.</span></dd>
+  <dt id="t-key-pair"><dfn>Key pair</dfn></dt>
+  <dd>A public key and a private key generated together so that they work as matching halves. <span class="where">Introduced in <a href="ch05.html#asymmetric">Chapter 5</a>.</span></dd>
+  <dt id="t-key-rotation"><dfn>Key rotation</dfn></dt>
+  <dd>Deliberately retiring a key and replacing it with a fresh one, so that each key protects a limited amount of data for a limited time. <span class="where">Introduced in <a href="ch04.html#visual-breakdown">Chapter 4</a>.</span></dd>
+  <dt id="t-key-space"><dfn>Key space</dfn></dt>
+  <dd>The total number of different keys a given key length allows: 2<sup>n</sup> for an n-bit key. <span class="where">Introduced in <a href="ch04.html#key-length-space">Chapter 4</a>.</span></dd>
+</dl>
+<h2 id="g-m">M</h2>
+<dl class="gloss">
+  <dt id="t-mac-see">MAC</dt><dd class="see">See <a href="#t-message-authentication-code"><i>Message authentication code (MAC)</i></a>.</dd>
+  <dt id="t-mallory"><dfn>Mallory</dfn></dt>
+  <dd>Cryptography's traditional name for an active attacker who can change, block, invent or replay messages. <span class="where">Introduced in <a href="ch10.html#ch10-mallory">Chapter 10</a>.</span></dd>
+  <dt id="t-message-authentication-code"><dfn>Message authentication code (MAC)</dfn></dt>
+  <dd>A short tag computed from a message and a secret key shared by sender and receiver, so that changes and forgeries can be detected. Because both sides hold the key, it cannot prove to an outsider which of them wrote the message. <span class="where">Introduced in <a href="ch10.html#ch10-notenough">Chapter 10</a>.</span></dd>
+  <dt id="t-metadata"><dfn>Metadata</dfn></dt>
+  <dd>Data about data: who contacted whom, when, how often and how much. It usually stays visible even when the content is encrypted. <span class="where">Introduced in <a href="ch03.html#what-leaks">Chapter 3</a>; revisited in <a href="ch14.html#myth-encrypted-data">Chapter 14</a>.</span></dd>
+  <dt id="t-modern-cryptography"><dfn>Modern cryptography</dfn></dt>
+  <dd>Cryptography that works on bits, publishes its methods while keeping only the key secret, and rests on mathematical foundations. <span class="where">Introduced in <a href="ch02.html#classical-to-modern">Chapter 2</a>.</span></dd>
+  <dt id="t-modular-arithmetic"><dfn>Modular arithmetic</dfn></dt>
+  <dd>Clock arithmetic: numbers wrap round after reaching a fixed size, and only the remainder is kept. <span class="where">Introduced in <a href="ch07.html#clock-arithmetic">Chapter 7</a>.</span></dd>
+  <dt id="t-modulus"><dfn>Modulus</dfn></dt>
+  <dd>The size of the clock in modular arithmetic: the number at which counting wraps back to 0 (12 for hours, 7 for weekdays, 26 for letters). <span class="where">Introduced in <a href="ch07.html#clock-arithmetic">Chapter 7</a>.</span></dd>
+  <dt id="t-multi-factor-authentication"><dfn>Multi-factor authentication</dfn></dt>
+  <dd>Logging in with evidence from at least two different categories: something you know, something you have and something you are. <span class="where">Introduced in <a href="ch11.html#auth">Chapter 11</a>.</span></dd>
+</dl>
+<h2 id="g-n">N</h2>
+<dl class="gloss">
+  <dt id="t-non-repudiation"><dfn>Non-repudiation</dfn></dt>
+  <dd>The property that a sender cannot credibly deny a message to a third party, because only they could have produced the evidence, such as a signature from a well-protected private key. It weakens if the key may have been stolen. <span class="where">Introduced in <a href="ch09.html#what-it-proves">Chapter 9</a>; see also <a href="ch10.html#ch10-nonrep">Chapter 10</a> (as a security objective).</span></dd>
+</dl>
+<h2 id="g-o">O</h2>
+<dl class="gloss">
+  <dt id="t-one-time-pad"><dfn>One-time pad</dfn></dt>
+  <dd>A cipher whose key is truly random, as long as the message, kept secret and never reused. Claude Shannon proved that under those conditions it cannot be broken; the Venona project shows what happens when pads are reused. <span class="where">Introduced in <a href="ch02.html#one-time-pad">Chapter 2</a>.</span></dd>
+  <dt id="t-one-way-function"><dfn>One-way function</dfn></dt>
+  <dd>A calculation that is quick in one direction and, in practice, impossible to reverse, such as multiplying two large primes compared with factoring their product. Hash functions are built to be one-way. <span class="where">Introduced in <a href="ch07.html#one-way">Chapter 7</a>; see also <a href="ch08.html#properties">Chapter 8</a> (for hash functions).</span></dd>
+  <dt id="t-otp"><dfn>OTP (one-time password)</dfn></dt>
+  <dd>A short code, usually six digits, valid for one login or transaction and only for a few minutes. Type it in; never read it out to anyone. <span class="where">Introduced in <a href="ch11.html#pay">Chapter 11</a>.</span></dd>
+</dl>
+<h2 id="g-p">P</h2>
+<dl class="gloss">
+  <dt id="t-padding-oracle"><dfn>Padding oracle</dfn></dt>
+  <dd>A system whose different error replies can be questioned again and again until they give away a secret. Volume 3 explains the attack. <span class="where">Introduced in <a href="ch13.html#code-bugs">Chapter 13</a>.</span></dd>
+  <dt id="t-padlock-icon"><dfn>Padlock icon</dfn></dt>
+  <dd>The browser's sign that a page arrived over HTTPS with a certificate that passed its checks. It vouches for the connection and the name, not for the site's honesty. <span class="where">Introduced in <a href="ch12.html#padlock-icon">Chapter 12</a>.</span></dd>
+  <dt id="t-passkey"><dfn>Passkey</dfn></dt>
+  <dd>A key pair your device creates for one website. The site keeps only the public key; to log in, the device signs a fresh challenge, and only for the real site. <span class="where">Introduced in <a href="ch11.html#auth">Chapter 11</a>.</span></dd>
+  <dt id="t-password-storage"><dfn>Password storage</dfn></dt>
+  <dd>Well-built services never keep passwords themselves. They store salted fingerprints made with deliberately slow functions, and check a login by fingerprinting what you typed and comparing the two. <span class="where">Introduced in <a href="ch08.html#limits">Chapter 8</a>.</span></dd>
+  <dt id="t-pattern-word"><dfn>Pattern word</dfn></dt>
+  <dd>A word you can recognise by where its letters repeat, even when every letter is disguised. SECRET has the shape A B C D B E. <span class="where">Introduced in <a href="ch15.html#clues-to-look-for">Chapter 15</a>.</span></dd>
+  <dt id="t-phishing"><dfn>Phishing</dfn></dt>
+  <dd>A message, call or website that pretends to come from someone you trust so that you reveal a secret or do something harmful. <span class="where">Introduced in <a href="ch13.html#human-error">Chapter 13</a>.</span></dd>
+  <dt id="t-pin"><dfn>PIN</dfn></dt>
+  <dd>A personal identification number: a short secret number showing that the person approving an action knows what only the account holder should know. It is safe only because the card or bank limits wrong guesses. <span class="where">Introduced in <a href="ch11.html#pay">Chapter 11</a>.</span></dd>
+  <dt id="t-plaintext"><dfn>Plaintext</dfn></dt>
+  <dd>Information in its readable, usable form (text, a photo, a voice note, a number) before encryption or after decryption. <span class="where">Introduced in <a href="ch03.html#plain-cipher">Chapter 3</a>.</span></dd>
+  <dt id="t-polyalphabetic-cipher"><dfn>Polyalphabetic cipher</dfn></dt>
+  <dd>A cipher that switches between several substitution alphabets, usually chosen by a keyword, so the same letter is hidden differently in different places. Leon Battista Alberti described the idea in the 1460s. <span class="where">Introduced in <a href="ch02.html#polyalphabetic">Chapter 2</a>.</span></dd>
+  <dt id="t-predictable-secret"><dfn>Predictable secret</dfn></dt>
+  <dd>A key, code or password that an attacker can guess or rebuild faster than its length suggests, because it came from a guessable source. <span class="where">Introduced in <a href="ch06.html#weak-strong">Chapter 6</a>.</span></dd>
+  <dt id="t-prime-number"><dfn>Prime number</dfn></dt>
+  <dd>A whole number greater than 1 that divides exactly only by 1 and itself, such as 2, 3, 5, 7 and 13. <span class="where">Introduced in <a href="ch07.html#primes">Chapter 7</a>.</span></dd>
+  <dt id="t-privacy"><dfn>Privacy</dfn></dt>
+  <dd>A person's ability, and in many countries their legal right, to decide who learns what about them. <span class="where">Introduced in <a href="ch01.html#privacy-confidentiality-trust">Chapter 1</a>.</span></dd>
+  <dt id="t-private-key"><dfn>Private key</dfn></dt>
+  <dd>The half of a key pair you never share. It decrypts what was locked with your public key, and it makes your digital signatures. <span class="where">Introduced in <a href="ch05.html#asymmetric">Chapter 5</a>.</span></dd>
+  <dt id="t-pseudo-randomness"><dfn>Pseudo-randomness</dfn></dt>
+  <dd>Numbers that look patternless but come from a fixed recipe and a starting value, the seed, so the same seed always gives the same numbers. <span class="where">Introduced in <a href="ch06.html#true-vs-apparent">Chapter 6</a>.</span></dd>
+  <dt id="t-public-key"><dfn>Public key</dfn></dt>
+  <dd>The half of a key pair you can share with anyone. Others use it to encrypt messages that only you can read, or to check your signatures. <span class="where">Introduced in <a href="ch05.html#asymmetric">Chapter 5</a>.</span></dd>
+  <dt id="t-public-key-encryption-see">Public-key encryption</dt><dd class="see">See <a href="#t-asymmetric-encryption"><i>Asymmetric encryption (public-key encryption)</i></a>.</dd>
+</dl>
+<h2 id="g-r">R</h2>
+<dl class="gloss">
+  <dt id="t-random-number-generator"><dfn>Random number generator (RNG)</dfn></dt>
+  <dd>Any mechanism, physical or mathematical, that produces numbers meant to be unpredictable. For keys, use the operating system's secure generator. <span class="where">Introduced in <a href="ch06.html#true-vs-apparent">Chapter 6</a>.</span></dd>
+  <dt id="t-randomness"><dfn>Randomness</dfn></dt>
+  <dd>Outcomes that cannot be predicted in advance, even by someone who knows everything about how they are produced. <span class="where">Introduced in <a href="ch06.html#true-vs-apparent">Chapter 6</a>.</span></dd>
+  <dt id="t-remainder"><dfn>Remainder</dfn></dt>
+  <dd>What is left over after dividing one whole number by another. In clock arithmetic it is where the hand stops. <span class="where">Introduced in <a href="ch07.html#clock-arithmetic">Chapter 7</a>.</span></dd>
+  <dt id="t-replay"><dfn>Replay</dfn></dt>
+  <dd>Re-sending a recorded, genuine message later to trick the receiver into acting on it again. <span class="where">Introduced in <a href="ch10.html#ch10-mallory">Chapter 10</a>.</span></dd>
+  <dt id="t-responsible-disclosure"><dfn>Responsible disclosure</dfn></dt>
+  <dd>Reporting a security weakness privately to its owner and giving them time to fix it before telling anyone else. Also called coordinated disclosure. <span class="where">Introduced in <a href="ch15.html#lab-ethics">Chapter 15</a>.</span></dd>
+  <dt id="t-rng-see">RNG</dt><dd class="see">See <a href="#t-random-number-generator"><i>Random number generator (RNG)</i></a>.</dd>
+  <dt id="t-rotor"><dfn>Rotor</dfn></dt>
+  <dd>A wired, turning wheel inside a cipher machine such as Enigma. Each rotor acts as a substitution alphabet and steps to a new position as letters are typed. <span class="where">Introduced in <a href="ch02.html#enigma">Chapter 2</a>.</span></dd>
+</dl>
+<h2 id="g-s">S</h2>
+<dl class="gloss">
+  <dt id="t-salt"><dfn>Salt</dfn></dt>
+  <dd>A random, non-secret value, different for every user, mixed into a password before hashing so that identical passwords get different fingerprints. <span class="where">Introduced in <a href="ch08.html#two-jobs">Chapter 8</a>.</span></dd>
+  <dt id="t-scytale"><dfn>Scytale</dfn></dt>
+  <dd>An ancient Spartan rod around which a strip was wound and written on, so that the letters were scrambled when unwound: an early transposition device. Historians still debate exactly how it was used. <span class="where">Introduced in <a href="ch02.html#substitution-transposition">Chapter 2</a>.</span></dd>
+  <dt id="t-secret"><dfn>Secret</dfn></dt>
+  <dd>Information deliberately kept from some people and shared only with those you choose, or with nobody. <span class="where">Introduced in <a href="ch01.html#humans-keep-secrets">Chapter 1</a>.</span></dd>
+  <dt id="t-secret-key"><dfn>Secret key (shared key)</dfn></dt>
+  <dd>The single key that both sides of a symmetric system hold and must keep from everyone else. <span class="where">Introduced in <a href="ch05.html#symmetric">Chapter 5</a>.</span></dd>
+  <dt id="t-security-assumption"><dfn>Security assumption</dfn></dt>
+  <dd>A condition that must stay true for a protection to work, such as the key being random or the device being free of spyware. <span class="where">Introduced in <a href="ch14.html#anatomy-of-a-myth">Chapter 14</a>.</span></dd>
+  <dt id="t-security-objective"><dfn>Security objective</dfn></dt>
+  <dd>A property we want a message, file or system to have, such as staying secret, staying unchanged or coming from the right person. <span class="where">Introduced in <a href="ch10.html#ch10-concept">Chapter 10</a>.</span></dd>
+  <dt id="t-seed"><dfn>Seed</dfn></dt>
+  <dd>The starting value fed into a pseudo-random generator. It decides the entire output: whoever knows the seed knows every number that follows. <span class="where">Introduced in <a href="ch06.html#true-vs-apparent">Chapter 6</a>.</span></dd>
+  <dt id="t-session-key"><dfn>Session key</dfn></dt>
+  <dd>A short-lived symmetric key created for one conversation, message or connection and then thrown away. <span class="where">Introduced in <a href="ch05.html#hybrid">Chapter 5</a>.</span></dd>
+  <dt id="t-shared-key-see">Shared key</dt><dd class="see">See <a href="#t-secret-key"><i>Secret key (shared key)</i></a>.</dd>
+  <dt id="t-side-channel"><dfn>Side channel</dfn></dt>
+  <dd>Information that leaks from how a device behaves while it works, such as its timing, power use or sound. Volume 3 explores it. <span class="where">Introduced in <a href="ch13.html#code-bugs">Chapter 13</a>.</span></dd>
+  <dt id="t-signing"><dfn>Signing</dfn></dt>
+  <dd>Producing a signature for one particular message by sealing that message's fingerprint with a private key. <span class="where">Introduced in <a href="ch09.html#signing">Chapter 9</a>.</span></dd>
+  <dt id="t-snake-oil"><dfn>Snake oil</dfn></dt>
+  <dd>Security products sold with grand claims, such as “unbreakable” or enormous key lengths, instead of checkable facts and independent review. <span class="where">Introduced in <a href="ch14.html#myths-meet-attackers">Chapter 14</a>.</span></dd>
+  <dt id="t-ssl-see">SSL</dt><dd class="see">See <a href="#t-tls"><i>TLS (Transport Layer Security)</i></a>.</dd>
+  <dt id="t-strong-key"><dfn>Strong key</dfn></dt>
+  <dd>A key chosen fairly from the whole key space by an unpredictable source, so that its entropy equals its length. <span class="where">Introduced in <a href="ch06.html#weak-strong">Chapter 6</a>.</span></dd>
+  <dt id="t-substitution-cipher"><dfn>Substitution cipher</dfn></dt>
+  <dd>A cipher that replaces each letter with another letter or symbol while keeping it in the same position. <span class="where">Introduced in <a href="ch02.html#substitution-transposition">Chapter 2</a>.</span></dd>
+  <dt id="t-symmetric-encryption"><dfn>Symmetric encryption</dfn></dt>
+  <dd>Encryption in which the same secret key both encrypts and decrypts, so sender and receiver hold identical copies. <span class="where">Introduced in <a href="ch05.html#symmetric">Chapter 5</a>.</span></dd>
+</dl>
+<h2 id="g-t">T</h2>
+<dl class="gloss">
+  <dt id="t-threat-model"><dfn>Threat model</dfn></dt>
+  <dd>A plain description of what you are protecting, from whom, what they can actually do, and what failure would cost. <span class="where">Introduced in <a href="ch14.html#anatomy-of-a-myth">Chapter 14</a>.</span></dd>
+  <dt id="t-tls"><dfn>TLS (Transport Layer Security)</dfn></dt>
+  <dd>The protocol behind HTTPS. It gives a connection confidentiality, integrity and authentication of the server, and replaced Netscape's older SSL. <span class="where">Introduced in <a href="ch12.html#https-tls">Chapter 12</a>.</span></dd>
+  <dt id="t-tokenization"><dfn>Tokenization</dfn></dt>
+  <dd>Replacing a sensitive value, such as a card number, with a stand-in token that is useless outside the place it was issued for. <span class="where">Introduced in <a href="ch11.html#bank">Chapter 11</a>.</span></dd>
+  <dt id="t-transposition-cipher"><dfn>Transposition cipher</dfn></dt>
+  <dd>A cipher that keeps all the original letters but rearranges their order. <span class="where">Introduced in <a href="ch02.html#substitution-transposition">Chapter 2</a>.</span></dd>
+  <dt id="t-trent"><dfn>Trent</dfn></dt>
+  <dd>Cryptography's traditional name for a trusted third party, such as a certificate authority, whom both sides rely on so that they need not trust each other blindly. <span class="where">Introduced in <a href="ch12.html#certificates">Chapter 12</a>.</span></dd>
+  <dt id="t-trust"><dfn>Trust</dfn></dt>
+  <dd>Willingness to rely on someone or something you cannot fully check. <span class="where">Introduced in <a href="ch01.html#privacy-confidentiality-trust">Chapter 1</a>.</span></dd>
+</dl>
+<h2 id="g-u">U</h2>
+<dl class="gloss">
+  <dt id="t-upi"><dfn>UPI (Unified Payments Interface)</dfn></dt>
+  <dd>India's instant payment system, launched in 2016 and operated by the National Payments Corporation of India (NPCI). Payments are approved with a UPI PIN on a registered phone. <span class="where">Introduced in <a href="ch11.html#pay">Chapter 11</a>.</span></dd>
+</dl>
+<h2 id="g-v">V</h2>
+<dl class="gloss">
+  <dt id="t-verification"><dfn>Verification</dfn></dt>
+  <dd>Checking a signature against the message and the signer's public key. There are only two answers: valid or invalid. <span class="where">Introduced in <a href="ch09.html#verification">Chapter 9</a>.</span></dd>
+  <dt id="t-vigenere-cipher"><dfn>Vigenère cipher</dfn></dt>
+  <dd>The best-known keyword polyalphabetic cipher. Giovan Battista Bellaso published it in 1553; it was later credited to Blaise de Vigenère. Friedrich Kasiski published a general attack in 1863. <span class="where">Introduced in <a href="ch02.html#polyalphabetic">Chapter 2</a>.</span></dd>
+</dl>
+<h2 id="g-w">W</h2>
+<dl class="gloss">
+  <dt id="t-weak-key"><dfn>Weak key</dfn></dt>
+  <dd>A key whose real entropy is far below its length, because it came from a guessable or low-surprise source. <span class="where">Introduced in <a href="ch06.html#weak-strong">Chapter 6</a>.</span></dd>
+  <dt id="t-workflow"><dfn>Workflow (cryptographic)</dfn></dt>
+  <dd>The order of steps in using encryption: who encrypts, where the ciphertext travels or is stored, and who decrypts. Data in transit and data at rest are the two basic patterns. <span class="where">Introduced in <a href="ch03.html#workflows">Chapter 3</a>.</span></dd>
+</dl>
+<h2 id="g-x">X</h2>
+<dl class="gloss">
+  <dt id="t-xor"><dfn>XOR (exclusive or)</dfn></dt>
+  <dd>An operation on two bits that gives 1 if they differ and 0 if they match. XOR-ing with the same key twice gives back the original. <span class="where">Introduced in <a href="ch07.html#binary">Chapter 7</a>.</span></dd>
+</dl>
+<p class="small muted">Looking for a person, an incident or a standard rather than a term? The <a href="closing.html#index">index</a> lists them, and the <a href="references.html">references</a> give the sources.</p>
+
+    <nav class="chapter-nav"><a class="prev" href="ch15.html"><small>Previous</small>Chapter 15 · Your First Cryptography Lab</a><a class="next" href="references.html"><small>Next</small>References and further reading</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

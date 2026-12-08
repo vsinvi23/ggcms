@@ -1,0 +1,25 @@
+<section id="ch13"><h2>Chapter 13 · When Secrets Are Exposed: How Cryptography Fails</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Name the failure family.</b>
+    <p><i>Hint:</i> ask whether the maths, the code, the key’s care, the key’s strength or a person gave way.</p>
+    <p><i>Solution:</i> (a) A Wi-Fi password on the menu and never changed is <b>poor key management</b>: the secret is shared with everyone and never rotated. Also accept “weak password or key” if you explain that a printed, never-changed password is effectively public. (b) An app that prints its secret key in an error message is an <b>implementation weakness</b>. (c) A caller asking for your OTP is <b>phishing</b>, a human-mistake attack. (d) A hash function with buildable collisions is an <b>algorithm break</b>, because every use of that function is affected.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Rank the passwords.</b>
+    <p><i>Hint:</i> attackers try popular passwords first, then common patterns (word + year), then famous phrases, and only then truly random strings.</p>
+    <p><i>Solution:</i> First <code>Password1</code> (near the top of every leaked-password list), then <code>Mumbai2024</code> (a place plus a year, a pattern attackers generate automatically). The trap is <code>correct horse battery staple</code>: four random words would normally be strong, but this exact phrase is famous from a well-known web comic and sits in every guessing list, so it falls almost as fast. It may even fall before <code>Mumbai2024</code>, since an attacker who tries famous phrases early will hit it straight away; accept either order for those two, as long as you explain why. Last is <code>tR7#qL9v!mZ2</code>: twelve symbols that look randomly chosen give about 12 × log₂ 94 ≈ 79 bits, far beyond offline guessing. The lesson: strength comes from how a password was chosen, not how it looks.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Recover the toy key.</b>
+    <p><i>Hint:</i> write both signatures as equations and subtract one from the other; k disappears.</p>
+    <p><i>Solution:</i> 50 = k + 3x and 78 = k + 7x. Subtracting gives 28 = 4x, so <b>x = 7</b>. Then k = 50 − 3 × 7 = <b>29</b>. With x, the attacker can sign anything. Had the device used a fresh k for each signature, each equation would have had its own unknown k, leaving three unknowns and two equations: no unique answer. Real signature schemes are far more complex, but the PS3 failure followed exactly this logic.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>Library bug versus research paper.</b> A bug in a popular library can be exploited right away, against many real systems, often before a fix exists. A paper weakening an algorithm usually describes an attack that is still expensive, gives years of warning and is followed by a planned migration.</li>
+  <li><b>Key on the same server.</b> The encryption still helps against someone who steals only a backup tape or an old disk that holds the data without the key. It does not help against anyone who gets into the running server, because the key is right there, nor against an insider with server access.</li>
+  <li><b>Where to spend.</b> On something else: if staff can be phished, the weakest ring is people. Multi-factor authentication (ideally phishing-resistant, such as passkeys), training, and limiting what any single account can reach will reduce risk far more than a stronger algorithm, which was not the weak point.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both reasonings are revealed in the chapter. In short: reusing the “random” number in a signature hands an attacker two equations with the same two unknowns (the PS3 case), and a promise of “billion-year encryption” answers only the question about the centre ring; ask instead about keys, logins, staff access, updates and leak response.</p>
+</section>

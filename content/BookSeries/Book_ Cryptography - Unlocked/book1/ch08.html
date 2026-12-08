@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 8 — Digital Fingerprints</title>
+<meta name="description" content="Chapter 8 of Cryptography: Unlocked, Volume 1: what hash functions are, why their output has a fixed length, one-way functions, the avalanche effect, hashing versus encryption, and how hashes protect files and passwords.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part III · Chapter 8</div>
+  <h1>Digital Fingerprints: Understanding Hash Functions</h1>
+  <span class="part-tag">Part III · Explore</span>
+  <p class="epigraph">A fingerprint tells you almost nothing about a person, and almost everything about whether it is the same person. Data works the same way.</p>
+  <div class="opener-meta"><span>About 30 minutes</span><span>16 pages</span><span>No equations you can't follow</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <ellipse cx="100" cy="100" rx="80" ry="92" fill="none" stroke-width="4"/>
+    <ellipse cx="100" cy="104" rx="62" ry="72" fill="none" stroke-width="4"/>
+    <ellipse cx="100" cy="108" rx="44" ry="52" fill="none" stroke-width="4"/>
+    <ellipse cx="100" cy="112" rx="26" ry="32" fill="none" stroke-width="4"/>
+    <path d="M100 96 v30" fill="none" stroke-width="4"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Encryption and decryption (<a href="ch03.html">Chapter 3</a>)</li>
+    <li>Keys and brute force (<a href="ch04.html">Chapter 4</a>)</li>
+    <li>Randomness (<a href="ch06.html">Chapter 6</a>)</li>
+    <li>Bits, bytes and "easy one way, hard the other" (<a href="ch07.html">Chapter 7</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>What a hash function does and why its output is always the same size</li>
+    <li>What makes a hash one-way, and why a tiny change causes an avalanche</li>
+    <li>Why hashing is not encryption</li>
+    <li>How hashes catch altered files</li>
+    <li>How websites can check passwords without storing them, and why salt matters</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>hash function, digest</li>
+    <li>fixed-length output, one-way function</li>
+    <li>avalanche effect, collision</li>
+    <li>integrity check, salt</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="hook-title">The Hook: two puzzles, one answer</h2></div>
+  <p class="big-q">Can you check that something is exactly right without keeping a copy of it?</p>
+  <p>Picture Amara, a statistics student in Lagos, at a cybercafé on a humid Tuesday afternoon. The official site for a free data-analysis program is crawling, so she grabs the installer from a faster "mirror" site. Under the official download button sits a line she has never noticed: <em>SHA-256 checksum</em>, followed by sixty-four characters of keyboard confetti.</p>
+  <p>She hesitates. If someone had quietly swapped the installer for one carrying spyware, it would download the same way, show the same friendly logo and install without complaint. The only thing that might give it away is that string of characters, and her paid hour at the café has twenty minutes left.</p>
+  <p>"Ignore that," says the boy at the next computer. "Nobody checks it."</p>
+  <p>Across the Atlantic in Toronto, Daniel, a night-shift nurse, resets the password on his pharmacy app during a three o'clock break, thumbing the new one twice into a cracked phone screen. The help page says, rather proudly, <em>We never store your password.</em> Daniel frowns. If they don't keep it, how will they know he has typed it correctly tomorrow? And if they keep something else instead, what is it, and what could a thief do with it?</p>
+  <p>Amara wants to know whether a 300-megabyte file is exactly what its author published, without the author's copy in front of her. Daniel's pharmacy wants to recognise his password without remembering it.</p>
+  <p>Both puzzles have the same answer, one of the quietest workhorses in cryptography. It has no key and encrypts nothing. It turns any data into a short code that behaves like a fingerprint. By the end of this chapter you will be able to read Amara's confetti, and you will know what Daniel's pharmacy keeps instead of his password.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="eli10-title">Explain Like I'm 10</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>Press your thumb on an ink pad, then on a card. Your little cousin does the same, and so does your very tall uncle. Three people of very different sizes, yet every print fits on the same small card.</p>
+    <p>A fingerprint is tiny compared with a whole person. You could never rebuild your uncle from his print. But if someone finds a thumbprint on the biscuit tin, you can check in seconds whether it matches your cousin's card. You only need the print.</p>
+    <p>Computers have a machine that makes fingerprints for data. Feed it one word, a school essay or a whole film, and out comes a short code of exactly the same size every time. The same input always gives the same code. Nobody can turn the code back into the film.</p>
+    <p>There is one way the machine is stranger than a thumbprint. Think of a fruit smoothie. Add one extra grape and it tastes about the same. In the fingerprint machine, change even one letter of the input and you get a completely different code, as if you had swapped mangoes for spinach.</p>
+  </div>
+
+  <figure class="fig art" id="fig-8-1">
+    <svg viewBox="0 0 760 300" role="img" aria-labelledby="t81">
+      <title id="t81">Three inputs of very different sizes go into one fingerprint machine and come out as three cards of the same size.</title>
+      <defs><marker id="c08-a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="i-ink" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="i-sand" x="40" y="34" width="70" height="44" rx="6"/>
+      <text class="i-text" x="75" y="61" text-anchor="middle">"hi"</text>
+      <rect class="i-sky" x="30" y="104" width="96" height="76" rx="6"/>
+      <path class="i-line thin" d="M44 124 H112 M44 136 H112 M44 148 H100"/>
+      <text class="i-text sm" x="78" y="170" text-anchor="middle">a novel</text>
+      <rect class="i-violet" x="20" y="200" width="120" height="84" rx="8"/>
+      <circle class="i-paper" cx="54" cy="236" r="16"/><circle class="i-paper" cx="104" cy="236" r="16"/>
+      <text class="i-text sm" x="80" y="276" text-anchor="middle">a 2-hour film</text>
+      <path class="i-line" d="M114 56 C190 60 220 110 262 130" marker-end="url(#c08-a1)"/>
+      <path class="i-line" d="M130 142 H262" marker-end="url(#c08-a1)"/>
+      <path class="i-line" d="M144 242 C200 236 226 176 262 156" marker-end="url(#c08-a1)"/>
+      <rect class="i-mint" x="270" y="62" width="200" height="170" rx="26"/>
+      <ellipse class="i-paper" cx="370" cy="136" rx="46" ry="52"/>
+      <ellipse cx="370" cy="138" rx="34" ry="40" class="i-line thin"/>
+      <ellipse cx="370" cy="140" rx="22" ry="27" class="i-line thin"/>
+      <ellipse cx="370" cy="142" rx="10" ry="13" class="i-line thin"/>
+      <text class="i-text" x="370" y="218" text-anchor="middle">hash function</text>
+      <path class="i-line" d="M474 100 C510 90 520 64 548 62" marker-end="url(#c08-a1)"/>
+      <path class="i-line" d="M474 148 H548" marker-end="url(#c08-a1)"/>
+      <path class="i-line" d="M474 196 C510 206 520 232 548 234" marker-end="url(#c08-a1)"/>
+      <rect class="i-sun" x="556" y="40" width="184" height="44" rx="8"/>
+      <text class="i-text sm" x="648" y="67" text-anchor="middle">8f434346 648f6b96…</text>
+      <rect class="i-sun" x="556" y="126" width="184" height="44" rx="8"/>
+      <text class="i-text sm" x="648" y="153" text-anchor="middle">3b7e09d1 c25a44f0…</text>
+      <rect class="i-sun" x="556" y="212" width="184" height="44" rx="8"/>
+      <text class="i-text sm" x="648" y="239" text-anchor="middle">e1904c7a 5d83b2e6…</text>
+      <text class="i-text sm" x="648" y="284" text-anchor="middle">same size, every time</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 8.1</span> The fingerprint machine. Tiny or enormous, every input leaves a print of the same size. The first card shows the real start of the SHA-256 fingerprint of "hi"; the other two are made up for the picture.</figcaption>
+  </figure>
+  <p class="fig-discussion">Notice what the machine lacks: a slot for a key. Anyone who feeds in "hi" gets the very same card. That sameness lets Amara check her download, and it is also why a fingerprint alone cannot tell you who made the file.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="concept-title">Understanding the Concept</h2></div>
+
+  <h3 id="what-hash" class="toc">What a hash function does</h3>
+  <p>A <dfn>hash function</dfn> is a fixed, public recipe that takes any amount of data and produces a short value called its <dfn>hash value</dfn>, or more often its <dfn>digest</dfn>. Because a computer stores everything as bits (<a href="ch07.html">Chapter 7</a>), the input can be a text message, a photo, a contract or a whole phone app.</p>
+  <p>Three plain facts describe every hash function you will meet.</p>
+  <ul>
+    <li><b>Same input, same digest.</b> Hash "hi" in Lagos or Tokyo, today or in ten years, and you get the identical result. No randomness, no key.</li>
+    <li><b>Always the same size.</b> A hash function has a <dfn>fixed-length output</dfn>. SHA-256, a widely used example, always produces 256 bits, usually printed in hexadecimal (a shorthand that writes every 4 bits as one character from 0–9 or a–f). So one letter and a two-hour film both give 64 characters.</li>
+    <li><b>Quick to compute.</b> Your phone can fingerprint a large photo in a blink.</li>
+  </ul>
+
+  <h3 id="properties" class="toc">What makes a hash cryptographic</h3>
+  <p>Programmers also use simple, non-cryptographic hash functions to file records quickly, a bit like shelving library books by the author's initial. A <em>cryptographic</em> hash function must also survive someone actively trying to fool it. That adds three promises.</p>
+  <p><b>It is one-way.</b> A <dfn>one-way function</dfn> is easy to compute forwards and, in practice, impossible to run backwards. You met the idea in <a href="ch07.html">Chapter 7</a>: multiplying two large primes is easy, splitting the answer back into those primes is hard. Given only a digest, there is no known shortcut to an input that produces it. The one general strategy is to guess inputs, hash each one and see whether it matches. Keep that sentence in mind; it decides how passwords should be stored.</p>
+  <p><b>It shows the avalanche effect.</b> The <dfn>avalanche effect</dfn> means that changing even one bit of the input flips about half of the output bits, in a pattern nobody can predict. Similar inputs do not get similar digests. That denies an attacker any "warmer, colder" clues: a near-miss guess looks exactly as wrong as a wild one.</p>
+  <p><b>It resists collisions.</b> A <dfn>collision</dfn> is two different inputs that produce the same digest. Collisions must exist, because there are far more possible inputs than digests (the Mathematical Corner shows why). The promise is that nobody can actually <em>find</em> one. A related promise is that, given a particular file, nobody can craft a different file with the same fingerprint.</p>
+
+  <h3 id="not-encryption" class="toc">Hashing is not encryption</h3>
+  <p>People mix these two up constantly, even in news reports. <a href="ch03.html">Encryption</a> is built to be undone: anyone holding the right <a href="ch04.html">key</a> can turn the ciphertext back into the message, and the ciphertext grows with the message. Hashing has no key and no "un-hash" button, and the digest stays the same size whatever you feed in. Encryption exists to keep things secret. Hashing exists to recognise things and to notice change.</p>
+
+  <figure class="fig" id="fig-8-2">
+    <svg viewBox="0 0 760 290" role="img" aria-labelledby="t82">
+      <title id="t82">Encryption uses a key and can be reversed; hashing uses no key and cannot be reversed.</title>
+      <defs>
+        <marker id="c08-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="c08-a2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead key" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="c08-a2o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead ok" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="c08-a2x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead attack" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+      <rect class="d-zone" x="10" y="10" width="740" height="126" rx="10"/>
+      <text class="d-label" x="24" y="30">Encryption (Chapter 3): two-way, needs a key</text>
+      <rect class="d-box" x="30" y="52" width="150" height="40" rx="8"/>
+      <text class="d-text" x="105" y="77" text-anchor="middle">"Meet at 6"</text>
+      <rect class="d-box" x="300" y="52" width="140" height="40" rx="8"/>
+      <text class="d-text" x="370" y="77" text-anchor="middle">encrypt</text>
+      <rect class="d-box key" x="320" y="100" width="100" height="26" rx="6"/>
+      <text class="d-key-text" x="370" y="118" text-anchor="middle">key</text>
+      <path class="d-keyflow" d="M370 100 V95" marker-end="url(#c08-a2k)"/>
+      <rect class="d-box" x="560" y="52" width="170" height="40" rx="8"/>
+      <text class="d-text" x="645" y="77" text-anchor="middle">ciphertext</text>
+      <path class="d-flow" d="M182 66 H298" marker-end="url(#c08-a2)"/>
+      <path class="d-flow" d="M442 66 H558" marker-end="url(#c08-a2)"/>
+      <path class="d-okflow" d="M600 94 C560 128 230 128 180 94" marker-end="url(#c08-a2o)"/>
+      <text class="d-ok-text" x="250" y="122" text-anchor="middle">decrypt with the key</text>
+      <rect class="d-zone" x="10" y="150" width="740" height="130" rx="10"/>
+      <text class="d-label" x="24" y="170">Hashing (this chapter): one-way, no key</text>
+      <rect class="d-box" x="30" y="190" width="150" height="40" rx="8"/>
+      <text class="d-text" x="105" y="215" text-anchor="middle">"Meet at 6"</text>
+      <rect class="d-box hl" x="300" y="190" width="140" height="40" rx="8"/>
+      <text class="d-text" x="370" y="215" text-anchor="middle">hash function</text>
+      <text class="d-small" x="370" y="246" text-anchor="middle">no key slot</text>
+      <rect class="d-box" x="546" y="190" width="196" height="40" rx="8"/>
+      <text class="d-text" x="644" y="215" text-anchor="middle">digest (fixed size)</text>
+      <path class="d-flow" d="M182 204 H298" marker-end="url(#c08-a2)"/>
+      <path class="d-flow" d="M442 204 H544" marker-end="url(#c08-a2)"/>
+      <path class="d-attack" d="M600 234 C560 266 230 266 180 234" marker-end="url(#c08-a2x)"/>
+      <text class="d-attack-text" x="250" y="272" text-anchor="middle">no way back</text>
+      <path class="d-attack" d="M392 252 l16 16 M408 252 l-16 16"/>
+    </svg>
+    <figcaption><span class="fig-num">Figure 8.2</span> Two machines that look alike from a distance. Encryption has a key and a return road. Hashing has neither, and its output is always the same size.</figcaption>
+  </figure>
+  <p class="fig-discussion">What could an eavesdropper like Eve do with the digest in the bottom lane? She cannot decrypt it; there is nothing to decrypt. But she can hash "Meet at 5", "Meet at 6" and "Meet at 7" herself and see which one matches. When the possible inputs are few, one-way stops meaning safe.</p>
+
+  <h3 id="two-jobs" class="toc">Two everyday jobs</h3>
+  <p><b>Spotting change.</b> An <dfn>integrity check</dfn> compares the fingerprint of the data you have with a fingerprint you already trust. Match, and the data is unchanged, down to the last bit. Mismatch, and something altered it: a flaky network, a failing disk or a person.</p>
+  <p><b>Recognising a password without keeping it.</b> A well-built service stores only a fingerprint of your password. When you log in, it hashes what you just typed and compares the two digests. If its database is stolen, the thief gets fingerprints, not passwords. Good services add a <dfn>salt</dfn> first: a random value, different for every user, mixed with the password before hashing and stored openly beside the digest. Salt is not a secret; it makes every user's fingerprint unique, even when two people pick the same password.</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-title">Visual Breakdown</h2></div>
+
+  <h3 id="see-avalanche" class="toc">Seeing the avalanche</h3>
+  <p>Here are two real SHA-256 digests. The inputs differ by a single keystroke: a 5 became a 6.</p>
+  <figure class="fig" id="fig-8-3">
+<svg viewBox="0 0 760 270" role="img" aria-labelledby="t83">
+<title id="t83">Changing one character of the input changes almost every character of the SHA-256 digest.</title>
+<defs><marker id="c08-a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+<text class="d-label" x="20" y="24">Input</text><text class="d-label" x="160" y="24">SHA-256 digest (64 hexadecimal characters = 256 bits)</text>
+<rect class="d-box" x="20" y="36" width="110" height="34" rx="6"/>
+<text class="d-text" x="75" y="58" text-anchor="middle">Chai at 5</text>
+<path class="d-flow" d="M132 53 H152" marker-end="url(#c08-a3)"/>
+<text class="d-text" x="163.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<text class="d-text" x="172.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<text class="d-text" x="182.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<text class="d-text" x="191.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">6</text>
+<text class="d-text" x="200.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-text" x="209.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<text class="d-text" x="218.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<text class="d-text" x="228.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<text class="d-text" x="237.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">5</text>
+<text class="d-text" x="246.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">9</text>
+<text class="d-text" x="255.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<text class="d-text" x="264.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-text" x="274.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<text class="d-text" x="283.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<text class="d-text" x="292.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<text class="d-text" x="301.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<text class="d-text" x="310.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-text" x="320.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<text class="d-text" x="329.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<text class="d-text" x="338.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">0</text>
+<text class="d-text" x="347.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<text class="d-text" x="356.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<text class="d-text" x="366.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<text class="d-text" x="375.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<text class="d-text" x="384.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">1</text>
+<text class="d-text" x="393.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-text" x="402.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">6</text>
+<text class="d-text" x="412.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<text class="d-text" x="421.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">9</text>
+<text class="d-text" x="430.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">1</text>
+<text class="d-text" x="439.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<text class="d-text" x="448.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">0</text>
+<text class="d-text" x="458.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<text class="d-text" x="467.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">4</text>
+<text class="d-text" x="476.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<text class="d-text" x="485.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<text class="d-text" x="494.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<text class="d-text" x="504.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<text class="d-text" x="513.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">6</text>
+<text class="d-text" x="522.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">5</text>
+<text class="d-text" x="531.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<text class="d-text" x="540.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">1</text>
+<text class="d-text" x="550.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<text class="d-text" x="559.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<text class="d-text" x="568.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">0</text>
+<text class="d-text" x="577.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<text class="d-text" x="586.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<text class="d-text" x="596.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<text class="d-text" x="605.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<text class="d-text" x="614.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-text" x="623.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<text class="d-text" x="632.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<text class="d-text" x="642.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<text class="d-text" x="651.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">4</text>
+<text class="d-text" x="660.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<text class="d-text" x="669.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<text class="d-text" x="678.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<text class="d-text" x="688.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">1</text>
+<text class="d-text" x="697.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-text" x="706.5" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">4</text>
+<text class="d-text" x="715.7" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<text class="d-text" x="724.9" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">4</text>
+<text class="d-text" x="734.1" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<text class="d-text" x="743.3" y="58" text-anchor="middle" font-family="JetBrains Mono, monospace">0</text>
+<rect class="d-box" x="20" y="90" width="110" height="34" rx="6"/>
+<text class="d-text" x="75" y="112" text-anchor="middle">Chai at 6</text>
+<path class="d-flow" d="M132 107 H152" marker-end="url(#c08-a3)"/>
+<rect class="d-box hl" x="159.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="163.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<rect class="d-box hl" x="168.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="172.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<rect class="d-box hl" x="177.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="182.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<rect class="d-box hl" x="187.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="191.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<rect class="d-box hl" x="196.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="200.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="205.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="209.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<rect class="d-box hl" x="214.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="218.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="223.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="228.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<rect class="d-box hl" x="233.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="237.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">4</text>
+<rect class="d-box hl" x="242.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="246.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="251.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="255.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<rect class="d-box hl" x="260.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="264.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<rect class="d-box hl" x="269.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="274.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<rect class="d-box hl" x="279.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="283.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="288.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="292.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">9</text>
+<rect class="d-box hl" x="297.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="301.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">9</text>
+<rect class="d-box hl" x="306.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="310.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">6</text>
+<rect class="d-box hl" x="315.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="320.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<rect class="d-box hl" x="325.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="329.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<rect class="d-box hl" x="334.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="338.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<rect class="d-box hl" x="343.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="347.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<rect class="d-box hl" x="352.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="356.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<rect class="d-box hl" x="361.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="366.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">5</text>
+<rect class="d-box hl" x="371.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="375.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<rect class="d-box hl" x="380.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="384.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="389.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="393.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">9</text>
+<rect class="d-box hl" x="398.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="402.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="407.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="412.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<text class="d-text" x="421.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">9</text>
+<rect class="d-box hl" x="426.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="430.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<rect class="d-box hl" x="435.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="439.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<rect class="d-box hl" x="444.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="448.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">6</text>
+<rect class="d-box hl" x="453.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="458.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<rect class="d-box hl" x="463.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="467.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">1</text>
+<rect class="d-box hl" x="472.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="476.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<rect class="d-box hl" x="481.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="485.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="490.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="494.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<rect class="d-box hl" x="499.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="504.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">1</text>
+<rect class="d-box hl" x="509.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="513.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<rect class="d-box hl" x="518.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="522.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<rect class="d-box hl" x="527.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="531.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<rect class="d-box hl" x="536.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="540.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<rect class="d-box hl" x="545.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="550.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">5</text>
+<rect class="d-box hl" x="555.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="559.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">f</text>
+<rect class="d-box hl" x="564.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="568.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<rect class="d-box hl" x="573.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="577.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">7</text>
+<rect class="d-box hl" x="582.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="586.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">6</text>
+<rect class="d-box hl" x="591.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="596.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<rect class="d-box hl" x="601.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="605.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<rect class="d-box hl" x="610.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="614.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">e</text>
+<rect class="d-box hl" x="619.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="623.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<rect class="d-box hl" x="628.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="632.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<rect class="d-box hl" x="637.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="642.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<rect class="d-box hl" x="647.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="651.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">0</text>
+<text class="d-text" x="660.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">8</text>
+<rect class="d-box hl" x="665.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="669.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">b</text>
+<rect class="d-box hl" x="674.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="678.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">d</text>
+<rect class="d-box hl" x="683.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="688.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">4</text>
+<rect class="d-box hl" x="693.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="697.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">2</text>
+<rect class="d-box hl" x="702.2" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="706.5" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<rect class="d-box hl" x="711.4" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="715.7" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<rect class="d-box hl" x="720.6" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="724.9" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">a</text>
+<rect class="d-box hl" x="729.8" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="734.1" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">c</text>
+<rect class="d-box hl" x="739.0" y="96" width="8.6" height="22" rx="2" stroke-width="0"/>
+<text class="d-text" x="743.3" y="112" text-anchor="middle" font-family="JetBrains Mono, monospace">3</text>
+<text class="d-small" x="160" y="146">Highlighted: characters that changed (62 of 64).</text>
+<text class="d-label" x="20" y="186">Bits flipped</text>
+<rect class="d-box" x="160" y="172" width="560" height="22" rx="4"/>
+<rect class="d-box hl" x="160" y="172" width="260.3" height="22" rx="4"/>
+<path class="d-okflow" d="M440.0 166 V200"/>
+<text class="d-ok-text" x="440.0" y="216" text-anchor="middle">half-way mark (128 bits)</text>
+<text class="d-text" x="166" y="188">119 of 256 bits changed</text>
+<text class="d-small" x="160" y="250">One keystroke in the input; the two fingerprints look unrelated.</text>
+</svg>
+    <figcaption><span class="fig-num">Figure 8.3</span> The avalanche effect, measured. One changed character in the input; 62 of the 64 printed characters and 119 of the 256 underlying bits of the digest changed.</figcaption>
+  </figure>
+  <p class="fig-discussion">A fair coin-flipper would change about 128 bits, so 119 is just what you would expect. From the two fingerprints alone, you could not tell whether the inputs differed by one character or by a whole novel.</p>
+
+  <h3 id="see-integrity" class="toc">An integrity check, step by step</h3>
+  <p>Use the buttons above the diagram to switch between three versions of Amara's afternoon.</p>
+  <figure class="fig" id="fig-8-4">
+    <div class="layer-toggles" data-target="svg-8-4" data-exclusive>
+      <button data-layer="honest">Honest download</button>
+      <button data-layer="tamper">Mirror tampered</button>
+      <button data-layer="trap">Fingerprint swapped too</button>
+    </div>
+    <svg id="svg-8-4" viewBox="0 0 760 340" role="img" aria-labelledby="t84">
+      <title id="t84">A downloaded file is hashed and compared with a fingerprint published by the author, in three scenarios.</title>
+      <defs>
+        <marker id="c08-a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="c08-a4x" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead attack" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+      <rect class="d-box" x="20" y="130" width="160" height="56" rx="8"/>
+      <text class="d-text" x="100" y="156" text-anchor="middle">Software author</text>
+      <text class="d-small" x="100" y="174" text-anchor="middle">hashes the original</text>
+      <rect class="d-box" x="260" y="24" width="220" height="64" rx="8"/>
+      <text class="d-text" x="370" y="50" text-anchor="middle">Official website</text>
+      <text class="d-small" x="370" y="70" text-anchor="middle">shows the fingerprint</text>
+      <rect class="d-box" x="260" y="228" width="220" height="64" rx="8"/>
+      <text class="d-text" x="370" y="254" text-anchor="middle">Download mirror</text>
+      <text class="d-small" x="370" y="274" text-anchor="middle">hosts the installer</text>
+      <rect class="d-box hl" x="560" y="104" width="180" height="112" rx="10"/>
+      <text class="d-text" x="650" y="130" text-anchor="middle">Amara's computer</text>
+      <text class="d-small" x="650" y="156" text-anchor="middle">1. hash the installer</text>
+      <text class="d-small" x="650" y="176" text-anchor="middle">2. compare with the</text>
+      <text class="d-small" x="650" y="192" text-anchor="middle">published fingerprint</text>
+      <path class="d-flow" d="M140 128 C170 80 210 60 258 56" marker-end="url(#c08-a4)"/>
+      <path class="d-flow" d="M140 188 C170 240 210 260 258 260" marker-end="url(#c08-a4)"/>
+      <path class="d-flow" d="M482 56 C530 60 560 80 600 102" marker-end="url(#c08-a4)"/>
+      <text class="d-small" x="560" y="56">fingerprint</text>
+      <path class="d-flow" d="M482 260 C530 256 560 240 600 218" marker-end="url(#c08-a4)"/>
+      <text class="d-small" x="556" y="272">installer</text>
+      <g class="layer" data-layer="honest">
+        <text class="d-ok-text" x="650" y="242" text-anchor="middle">Match: safe to install</text>
+      </g>
+      <g class="layer" data-layer="tamper">
+        <rect class="d-boundary" x="254" y="222" width="232" height="76" rx="10"/>
+        <circle class="i-coral" cx="110" cy="290" r="18"/>
+        <text class="d-attack-text" x="110" y="326" text-anchor="middle">attacker</text>
+        <path class="d-attack" d="M130 286 C180 280 220 270 256 266" marker-end="url(#c08-a4x)"/>
+        <text class="d-attack-text" x="196" y="300">swaps file</text>
+        <text class="d-attack-text" x="650" y="242" text-anchor="middle">Mismatch: do not install</text>
+      </g>
+      <g class="layer" data-layer="trap">
+        <rect class="d-boundary" x="254" y="222" width="232" height="76" rx="10"/>
+        <rect class="d-boundary" x="254" y="18" width="232" height="76" rx="10"/>
+        <circle class="i-coral" cx="110" cy="290" r="18"/>
+        <text class="d-attack-text" x="110" y="326" text-anchor="middle">attacker</text>
+        <path class="d-attack" d="M130 286 C180 280 220 270 256 266" marker-end="url(#c08-a4x)"/>
+        <path class="d-attack" d="M128 280 C210 230 215 110 256 44" marker-end="url(#c08-a4x)"/>
+        <text class="d-attack-text" x="196" y="300">swaps both</text>
+        <text class="d-attack-text" x="650" y="242" text-anchor="middle">Match, yet both are fake</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 8.4</span> A download check in three scenarios. The fingerprint arrives by one road and the file by another; the check is only as strong as the road the fingerprint travels.</figcaption>
+  </figure>
+  <p class="fig-discussion">In the honest version, Amara's computer gets the same 64 characters the author published, so every byte arrived intact. In the second, someone has slipped malware onto the mirror; the new fingerprint looks nothing like the published one, and the check catches it. The third is the lesson. If the attacker can change the fingerprint too, the two still match and the check proves nothing. A plain hash answers "has this changed?", never "who made it?". That second question needs a key; see <a href="ch09.html">Chapter 9</a>.</p>
+
+  <h3 id="see-salt" class="toc">Salt, in one picture</h3>
+  <figure class="fig" id="fig-8-5">
+    <svg viewBox="0 0 760 290" role="img" aria-labelledby="t85">
+      <title id="t85">Without salt, two users with the same password have identical stored hashes; with salt, their stored hashes differ.</title>
+      <defs><marker id="c08-a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <text class="d-label" x="190" y="26" text-anchor="middle">Without salt</text>
+      <text class="d-label" x="570" y="26" text-anchor="middle">With salt</text>
+      <path class="d-flow dash" d="M380 14 V276"/>
+      <circle class="i-sky" cx="34" cy="86" r="16"/><text class="d-small" x="34" y="118" text-anchor="middle">Asha</text>
+      <text class="d-text" x="58" y="90">sunshine</text>
+      <path class="d-flow" d="M130 86 H196" marker-end="url(#c08-a5)"/>
+      <rect class="d-box bad" x="200" y="66" width="164" height="40" rx="6"/>
+      <text class="d-text" x="282" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace">a941a4c4fd0c…</text>
+      <circle class="i-leaf" cx="34" cy="176" r="16"/><text class="d-small" x="34" y="208" text-anchor="middle">Kofi</text>
+      <text class="d-text" x="58" y="180">sunshine</text>
+      <path class="d-flow" d="M130 176 H196" marker-end="url(#c08-a5)"/>
+      <rect class="d-box bad" x="200" y="156" width="164" height="40" rx="6"/>
+      <text class="d-text" x="282" y="181" text-anchor="middle" font-family="JetBrains Mono, monospace">a941a4c4fd0c…</text>
+      <text class="d-attack-text" x="190" y="252" text-anchor="middle">Identical: crack one, crack both</text>
+      <circle class="i-sky" cx="410" cy="86" r="16"/><text class="d-small" x="410" y="118" text-anchor="middle">Asha</text>
+      <text class="d-text" x="432" y="82">sunshine</text>
+      <text class="d-key-text" x="432" y="100">+ salt k3P9</text>
+      <path class="d-flow" d="M518 86 H576" marker-end="url(#c08-a5)"/>
+      <rect class="d-box good" x="580" y="66" width="164" height="40" rx="6"/>
+      <text class="d-text" x="662" y="91" text-anchor="middle" font-family="JetBrains Mono, monospace">d7ce531d24ff…</text>
+      <circle class="i-leaf" cx="410" cy="176" r="16"/><text class="d-small" x="410" y="208" text-anchor="middle">Kofi</text>
+      <text class="d-text" x="432" y="172">sunshine</text>
+      <text class="d-key-text" x="432" y="190">+ salt Q7xa</text>
+      <path class="d-flow" d="M518 176 H576" marker-end="url(#c08-a5)"/>
+      <rect class="d-box good" x="580" y="156" width="164" height="40" rx="6"/>
+      <text class="d-text" x="662" y="181" text-anchor="middle" font-family="JetBrains Mono, monospace">48ab28847f53…</text>
+      <text class="d-ok-text" x="570" y="252" text-anchor="middle">Different: each must be attacked alone</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 8.5</span> Two users, one weak password. The salts are stored openly next to each fingerprint. Real salts are long random values; we show four characters to keep the picture readable. All digests are the real start of SHA-256 outputs.</figcaption>
+  </figure>
+  <p class="fig-discussion">On the left, anyone reading a stolen table sees that Asha and Kofi share a password, and one correct guess unlocks both. On the right, the fingerprints are unrelated. Salt does not make "sunshine" a good password or slow down a guesser who targets Asha alone. It removes the attacker's bulk discount.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="math-title">Mathematical Corner</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p><b>Intuition first.</b> If a fingerprint is made of <i>n</i> bits, and each bit is a 0-or-1 choice, how many different fingerprints can there be? Each extra bit doubles the count, just as each extra bit doubled the key space in <a href="ch04.html">Chapter 4</a>.</p>
+    <div class="eq">number of possible digests = 2<sup>n</sup></div>
+    <dl class="vars">
+      <dt>n</dt><dd>the length of the digest in bits (256 for SHA-256)</dd>
+      <dt>2<sup>n</sup></dt><dd>how many different digests the function can ever produce</dd>
+    </dl>
+    <p><b>Worked example.</b> For <i>n</i> = 256, that is 2<sup>256</sup>, about 1.16 × 10<sup>77</sup>. Physicists estimate the observable universe holds very roughly 10<sup>78</sup> to 10<sup>82</sup> atoms, so the digest space is in that neighbourhood. Huge, but finite, and possible inputs vastly outnumber it, so collisions must exist (Figure 8.6).</p>
+
+    <figure class="fig art" id="fig-8-6">
+      <svg viewBox="0 0 760 210" role="img" aria-labelledby="t86">
+        <title id="t86">Five pigeons and four holes: at least one hole must hold two pigeons.</title>
+        <rect class="i-sand" x="230" y="96" width="300" height="96" rx="10"/>
+        <rect class="i-paper" x="246" y="112" width="58" height="64" rx="8"/>
+        <rect class="i-paper" x="318" y="112" width="58" height="64" rx="8"/>
+        <rect class="i-paper" x="390" y="112" width="58" height="64" rx="8"/>
+        <rect class="i-paper" x="462" y="112" width="58" height="64" rx="8"/>
+        <ellipse class="i-sky" cx="275" cy="150" rx="18" ry="14"/>
+        <ellipse class="i-leaf" cx="347" cy="150" rx="18" ry="14"/>
+        <ellipse class="i-violet" cx="419" cy="150" rx="18" ry="14"/>
+        <ellipse class="i-sun" cx="484" cy="156" rx="15" ry="12"/>
+        <ellipse class="i-coral" cx="499" cy="136" rx="15" ry="12"/>
+        <text class="i-text" x="380" y="40" text-anchor="middle">5 inputs, 4 possible fingerprints</text>
+        <text class="i-text sm" x="380" y="66" text-anchor="middle">one box must be shared: that is a collision</text>
+        <path class="i-line thin" d="M522 146 H602"/>
+        <text class="i-text sm" x="610" y="144">collision</text>
+      </svg>
+      <figcaption><span class="fig-num">Figure 8.6</span> The pigeonhole principle. More pigeons than holes means some hole is shared. More possible inputs than digests means some digests are shared.</figcaption>
+    </figure>
+    <p class="fig-discussion">Real hash functions have 2<sup>256</sup> holes, not four, and an endless queue of pigeons. Collisions are certain to exist; the security question is only whether anyone can point to one.</p>
+
+    <p><b>How hard is it to find a collision?</b> Less hard than you might think, thanks to the birthday paradox. In a room of just 23 people, there is a better than even chance that two share a birthday, because every pair of people is a chance for a match.</p>
+    <div class="eq">k ≈ 1.18 × √N</div>
+    <dl class="vars">
+      <dt>N</dt><dd>how many values are possible (365 birthdays, or 2<sup>n</sup> digests)</dd>
+      <dt>k</dt><dd>how many random items you need before a shared value becomes about a 50:50 bet</dd>
+      <dt>√N</dt><dd>the square root of N; for N = 2<sup>n</sup> it equals 2<sup>n/2</sup></dd>
+    </dl>
+    <p><b>Worked example.</b> Birthdays: √365 ≈ 19.1, and 1.18 × 19.1 ≈ 22.5, so 23 people. Now a 256-bit hash: √(2<sup>256</sup>) = 2<sup>128</sup>, about 3.4 × 10<sup>38</sup> digests. Suppose all eight billion people on Earth each hashed a billion files every second. Together they would need roughly a hundred times the age of the universe to reach even odds. Broken designs are another matter, as the Security Perspective shows.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-title">Real-World Connection</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p>You use hash functions dozens of times a day without seeing one:</p>
+    <ul>
+      <li><b>Downloads and updates.</b> Open-source projects publish checksums beside their downloads, as Amara saw. Phone and laptop updates are checked with digital signatures, which begin by hashing the update (<a href="ch09.html">Chapter 9</a>).</li>
+      <li><b>Logins.</b> From a bank portal in Germany to a pharmacy app in Canada, a well-built service keeps salted password fingerprints. In the United States, NIST's guidance for federal systems (SP 800-63B) requires stored passwords to be salted and processed with a one-way function.</li>
+      <li><b>Messaging.</b> Two WhatsApp friends, say in Nairobi and Mumbai, can compare a "security code" on their screens. WhatsApp's encryption overview explains that it is built from fingerprints of their public keys; if the codes match, nobody has slipped a different key into the conversation.</li>
+      <li><b>Evidence.</b> When police investigators copy a seized laptop drive, they hash the copy and record the digest. Months later in court, anyone can re-hash the copy and show it has not changed.</li>
+      <li><b>Programmers' tools.</b> Git, the version-control system behind much of the world's software, names every saved version by its hash.</li>
+    </ul>
+    <p><b>What cryptography contributes here:</b> integrity, the assurance that data is unchanged. A hash hides nothing and does not say who produced the data. For passwords it adds something subtler: a stolen database reveals fingerprints, not passwords.</p>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-title">Security Perspective</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <h3 id="limits" class="toc">Where a plain hash stops helping</h3>
+    <p><b>The attacker's first move: change the label too.</b> Anyone who can alter a file can also compute the new fingerprint. Defenders fetch the fingerprint from somewhere the attacker cannot reach, or use a digital signature, which only the real author can produce. Keyed hashes, for two parties who share a secret, also exist (<a href="ch10.html">Chapter 10</a>).</p>
+    <p><b>The attacker's second move: guess.</b> One-way only protects inputs that are hard to guess. With a stolen table of password fingerprints, an attacker hashes millions of common passwords ("123456", "sunshine", "iloveyou") and looks for matches. Without salt, precomputed tables of popular passwords' fingerprints work against every database at once. Defenders answer twice. Salt makes precomputed tables useless and forces account-by-account work. And specialised password-hashing functions are deliberately slow, so each guess costs the attacker real time and memory while one login costs you a fraction of a second.</p>
+    <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How the purpose-built password-hashing functions (bcrypt, scrypt and Argon2) make every guess expensive, and how to choose their settings.</div></div>
+
+    <div class="case documented"><span class="case-badge">Documented incident</span>
+      <p><b>LinkedIn, 2012.</b> In June 2012, about 6.5 million LinkedIn password fingerprints were posted on a public forum. They were plain SHA-1 hashes with no salt, so identical passwords were visible at a glance, and a large share were cracked within days. In 2016 it emerged that the 2012 breach was far larger, affecting well over a hundred million accounts.</p>
+      <p class="case-src">Sources: LinkedIn official blog statements, June 2012 and May 2016.</p>
+    </div>
+    <div class="case documented"><span class="case-badge">Documented incident</span>
+      <p><b>Adobe, 2013.</b> Adobe's stolen user database held passwords that were <em>encrypted</em> with a single key rather than hashed with salt. Identical passwords produced identical scrambled values, and users' password hints sat beside them in plain text. When thousands of accounts shared one scrambled value and their hints all pointed the same way, the password was often obvious without decrypting anything.</p>
+      <p class="case-src">Sources: Adobe customer security alert, October 2013; P. Ducklin, Sophos Naked Security analysis, November 2013.</p>
+    </div>
+    <div class="case documented"><span class="case-badge">Documented research</span>
+      <p><b>Hash functions grow old.</b> In 2004 Wang Xiaoyun and colleagues showed how to find collisions in MD5, once the world's favourite hash. In 2017 researchers from CWI Amsterdam and Google published two different PDF files with the same SHA-1 fingerprint. NIST has announced that SHA-1 should be retired from its remaining uses by 2030. The lesson for defenders: build systems that can swap one hash function for a stronger one.</p>
+      <p class="case-src">Sources: Wang and Yu, EUROCRYPT 2005; Stevens et al., CRYPTO 2017; NIST announcement, December 2022.</p>
+    </div>
+    <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+      <p><b>The shop with 300 twins.</b> A small online shop in São Paulo stores customers' passwords as fast, unsalted hashes. A backup file leaks. The attacker notices that 300 accounts share one fingerprint, guesses "Brasil2022", and opens all 300 at once. With per-user salt, those 300 fingerprints would have looked unrelated, and each account would have needed its own attack.</p>
+    </div>
+
+    <div class="history"><span class="bt">From the history books</span>
+      <p>Maurice Wilkes's 1968 book <em>Time-Sharing Computer Systems</em> credits his Cambridge colleague Roger Needham with the idea of keeping passwords only in a one-way transformed form. A decade later, Robert Morris and Ken Thompson of Bell Labs described how they hardened password storage for the Unix operating system in "Password Security: A Case History" (1979). Among their fixes: deliberately slowing the transformation down and mixing in a random 12-bit value per user, so the same password could be stored in 4,096 different ways. They called it a salt. Every good password system since has kept both ideas.</p>
+    </div>
+  </div>
+    <div class="mistake"><span class="bt">Misconception</span>
+      <p><b>"The passwords were hashed, so they were encrypted and safe."</b> Two errors in one sentence. Hashing is not encryption: there is no key and nothing to decrypt. And hashed is not automatically safe: a fast, unsalted hash of a weak password can fall to guessing in seconds. Users need the whole recipe: unique salt, a slow password-hashing function and hard-to-guess passwords.</p>
+    </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-title">Think Like a Cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The helpful email.</b> You click "Forgot password?" on a travel website, and an email arrives: <em>Your password is: Goa#Holiday19</em>. What does this tell you about how the site stores your password?</p>
+    <p><i>Hint:</i> could the site do this if it kept only a fingerprint?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>A site that stores only salted fingerprints <em>cannot</em> email you your old password, because a fingerprint cannot be turned back. This site keeps the password itself, or an encrypted copy whose key sits on its own servers. If its database leaks, so does your password. Well-built services send a reset link instead. Change that password everywhere you reused it.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>Anonymous by hashing?</b> A city transport authority publishes journey data for researchers, replacing each rider's 10-digit phone number with its hash. It calls the data "anonymised". Is it?</p>
+    <p><i>Hint:</i> how many 10-digit phone numbers are there, and how fast is a hash?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>There are at most 10<sup>10</sup> (ten billion) 10-digit numbers. Hashing is fast, so an attacker can hash every one and look up each fingerprint in the data; a modern graphics card would finish in well under an hour. One-way means nothing when the inputs can all be listed. In 2014 software engineer Vijay Pandurangan showed that hashed licence numbers in a public New York City taxi dataset could be reversed in exactly this way.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-title">Practical Corner</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="paper-hash" class="toc">Paper and pencil: build a terrible hash</h3>
+    <p>Here is a toy hash you can run in your head. Number the letters A = 1, B = 2, … Z = 26. Add up the letters of a word and keep only the last digit, which is the remainder after dividing by 10 (clock arithmetic from <a href="ch07.html">Chapter 7</a>, on a 10-hour clock).</p>
+    <p>Example: CAT = 3 + 1 + 20 = 24, so its toy hash is <b>4</b>.</p>
+    <ol>
+      <li>Work out the toy hash of your first name.</li>
+      <li>Find a different word with the same toy hash. (Try rearranging CAT.)</li>
+      <li>Change one letter of your name. Does the output change a lot, a little, or predictably?</li>
+      <li>Which of the three promises (one-way, avalanche, collision resistance) does the toy break?</li>
+    </ol>
+    <details class="reveal"><summary>Check your thinking</summary>
+      <p>It breaks all three: ACT collides with CAT, any digit is easy to hit, and one changed letter shifts the answer predictably. Real hash functions are designed so that each of these tricks fails.</p>
+    </details>
+
+    <h3 id="try-avalanche" class="toc">Try the avalanche yourself</h3>
+    <p>Your browser hashes both boxes with SHA-256. Change one character and watch how many of the 256 bits flip.</p>
+    <div data-widget="avalanche"></div>
+    <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Fingerprint any file.</b> A step-by-step guide to checking a download's checksum on Windows, macOS, Linux and a phone, with practice files.</p></div></div>
+
+    <div data-widget="sorter" data-title="Hashing or encryption?" data-cats='["Hashing","Encryption"]' data-items='[["Checking that a download is unchanged","Hashing","A published fingerprint lets you spot any change; nothing needs to be hidden or reversed."],["Hiding a message so only Bob can read it","Encryption","Bob must get the message back, so it has to be reversible with a key."],["Storing passwords on a login server","Hashing","Keep salted fingerprints, never the passwords or a copy that can be decrypted."],["Backing up photos to the cloud so only you can view them later","Encryption","You need the photos back, so they must be decryptable by you."],["Comparing WhatsApp security codes with a friend","Hashing","The code is built from fingerprints of your public keys."],["Sending your card number to an online shop","Encryption","The shop must read the number, so it travels encrypted, not hashed."]]'></div>
+
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import hashlib
+import secrets
+
+def fingerprint(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+a, b = "Chai at 5", "Chai at 6"
+print(a, fingerprint(a))
+print(b, fingerprint(b))
+
+# How many of the 256 bits are different?
+diff = int(fingerprint(a), 16) ^ int(fingerprint(b), 16)
+print("bits changed:", bin(diff).count("1"), "of 256")
+
+# Same password, different salts, unrelated fingerprints.
+# (Real systems use slow password-hashing functions; see Volume 2.)
+for name in ("Asha", "Kofi"):
+    salt = secrets.token_hex(16)
+    print(name, salt, fingerprint("sunshine" + salt)[:16], "...")
+</code></pre>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-title">Chapter Summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>A hash function turns any data into a short, fixed-size digest. Same input, same digest, no key.</li>
+      <li>Cryptographic hashes add three promises: one-way, the avalanche effect and collision resistance. Collisions exist; the promise is that nobody can find one.</li>
+      <li>Hashing is not encryption. There is nothing to decrypt and nothing hidden.</li>
+      <li>A matching fingerprint proves data is unchanged only if the fingerprint came from somewhere you trust. Proving <em>who</em> made it needs a signature.</li>
+      <li>One-way fails when inputs can be guessed or listed. Attackers simply hash their guesses.</li>
+      <li>Passwords should be stored as salted fingerprints made by deliberately slow functions. Salt removes the attacker's bulk discount.</li>
+      <li>Hash functions age, as MD5 and SHA-1 did, so systems must be able to replace them.</li>
+    </ul>
+    <h3 id="revision">Quick revision</h3>
+    <ul>
+      <li>Same input twice? → Same digest, every time.</li>
+      <li>Hash of one letter vs a film? → Same length (256 bits for SHA-256).</li>
+      <li>Can a digest be decrypted? → No; there is no key and no way back.</li>
+      <li>One character changed? → About half the output bits flip.</li>
+      <li>Why must collisions exist? → More possible inputs than digests (pigeonhole).</li>
+      <li>What does salt stop? → Precomputed tables and spotting shared passwords.</li>
+    </ul>
+    <h3 id="terms">Terminology</h3>
+    <dl class="terms">
+      <dt>Hash function</dt><dd>A public recipe that turns any data into a short, fixed-size fingerprint.</dd>
+      <dt>Digest (hash value)</dt><dd>The fingerprint a hash function produces.</dd>
+      <dt>Fixed-length output</dt><dd>The digest is always the same size, whatever the input size.</dd>
+      <dt>One-way function</dt><dd>Easy to compute forwards, infeasible to reverse.</dd>
+      <dt>Avalanche effect</dt><dd>A tiny input change flips about half the output bits unpredictably.</dd>
+      <dt>Collision</dt><dd>Two different inputs with the same digest.</dd>
+      <dt>Integrity check</dt><dd>Comparing a fresh fingerprint with a trusted one to detect change.</dd>
+      <dt>Salt</dt><dd>A random, non-secret, per-user value mixed in before hashing a password.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-title">Knowledge Check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>What does a hash function always produce, whatever the size of its input?</p>
+      <div class="opts"><button class="opt" data-opt="a">An output exactly as long as the input</button><button class="opt" data-opt="b">A digest of one fixed size</button><button class="opt" data-opt="c">A new secret key for the sender</button><button class="opt" data-opt="d">An encrypted copy of the input</button></div>
+      <p class="explain">The digest has a fixed length: 256 bits for SHA-256, for one letter or a film.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>Which statement about hashing and encryption is true?</p>
+      <div class="opts"><button class="opt" data-opt="a">Hashing needs a secret key to work</button><button class="opt" data-opt="b">Both can be reversed by the right person</button><button class="opt" data-opt="c">Only encryption can be undone, using a key</button><button class="opt" data-opt="d">Hashing keeps the input confidential</button></div>
+      <p class="explain">Encryption is designed to be reversed by a key holder. Hashing has no key and no way back.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>You change one comma in a ten-page contract and hash it again. What should you expect?</p>
+      <div class="opts"><button class="opt" data-opt="a">About half the digest's bits change, unpredictably</button><button class="opt" data-opt="b">Exactly one character of the digest changes</button><button class="opt" data-opt="c">The digest stays the same, since the change is tiny</button><button class="opt" data-opt="d">The digest becomes one character longer</button></div>
+      <p class="explain">That is the avalanche effect. A good hash gives no hint that two inputs were nearly identical.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Why does a login service add a salt before hashing each password?</p>
+      <div class="opts"><button class="opt" data-opt="a">So support staff can recover forgotten passwords</button><button class="opt" data-opt="b">To keep the salt secret from attackers</button><button class="opt" data-opt="c">To make the stored digests shorter</button><button class="opt" data-opt="d">So equal passwords get different fingerprints</button></div>
+      <p class="explain">Salt is stored openly. It makes each fingerprint unique, defeating precomputed tables.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier advanced">Advanced</span>A file and its checksum are both served from the same website, which you suspect was hacked. The checksum matches. What do you know?</p>
+      <div class="opts"><button class="opt" data-opt="a">The file is certainly the author's original</button><button class="opt" data-opt="b">Only that the file and checksum agree with each other</button><button class="opt" data-opt="c">The file certainly contains malware</button><button class="opt" data-opt="d">The hash function itself has been broken</button></div>
+      <p class="explain">Whoever controls the site can replace both. Use an independent fingerprint or a digital signature.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>For an ideal 256-bit hash, finding some collision takes about 2<sup>128</sup> tries, not 2<sup>256</sup>. Why?</p>
+      <div class="opts"><button class="opt" data-opt="a">Half of every digest's bits are always zero</button><button class="opt" data-opt="b">The attacker can reverse half of the function</button><button class="opt" data-opt="c">Digests are printed as 128 hexadecimal characters</button><button class="opt" data-opt="d">Every pair of tried inputs is a chance to match</button></div>
+      <p class="explain">The birthday paradox: k inputs make about k²/2 pairs, so a match appears after roughly the square root of the number of digests.</p></div>
+  </div>
+
+  <h3 id="logic" class="toc">Logical thinking questions</h3>
+  <ol>
+    <li>A hospital saves the fingerprint of tonight's patient-records backup on the same disk, to prove next year that the backup is unaltered. What is weak, and what would you change?</li>
+    <li>A website limits passwords to 12 characters. Since a hash gives the same size output for any input, what might this hint about how it stores passwords? Why can't you be sure?</li>
+  </ol>
+
+  <div class="puzzles"><h3 id="puzzles" class="toc">Chapter-end puzzles and challenges</h3>
+    <ol>
+      <li><span class="diff easy">Easy</span>Using the toy hash from the Practical Corner (A = 1 … Z = 26, add, keep the last digit), find the toy hash of BOB. Then find a different three-letter English word with the same toy hash.</li>
+      <li><span class="diff medium">Medium</span>A leaked, unsalted table shows four users. Users 1, 3 and 4 share the fingerprint <code>5e884898da28…</code>; user 2 has <code>a941a4c4fd0c…</code>. Without cracking anything, what can an attacker already conclude? (Bonus: try searching the web for the first fingerprint.) What would salt have changed?</li>
+      <li><span class="diff challenging">Challenging</span>Using the birthday formula from the Mathematical Corner, about how many random files must you hash before a collision becomes a 50:50 bet for (a) a 32-bit hash and (b) the 10-output toy hash? What do your answers say about digest length?</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch08">Hints and solutions</a>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. Explain the difference between hashing and encryption to a non-technical manager.</dt>
+      <dd><details><summary>Show a model answer</summary><p>Encryption is a locked box: the right key opens it and gives the original back. Hashing is a fingerprint: it recognises data and reveals any change, but never turns back into the data. Encrypt when someone must read the data later; hash when you only need to check it.</p></details></dd>
+      <dt>2. Our team hashes customers' email addresses before sharing them with a marketing partner. Is that anonymous?</dt>
+      <dd><details><summary>Show a model answer</summary><p>Usually not. The same address hashes the same everywhere, so the partner can hash its own email list and match fingerprints. Hashing hides data only when the input is hard to guess. A good answer names the attack (guess and compare), not just the verdict.</p></details></dd>
+      <dt>3. You find that a password database uses a fast hash with no salt. Why is that a red flag?</dt>
+      <dd><details><summary>Show a model answer</summary><p>Identical passwords give identical fingerprints, so one crack unlocks every account sharing it; precomputed tables work, and a fast hash allows billions of guesses. The fix: a unique random salt per user and a deliberately slow password-hashing function, moving users over as they next log in.</p></details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Hash function</span></div><div class="back"><span>A public recipe that turns any data into a short, fixed-size fingerprint, with no key.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Digest</span></div><div class="back"><span>The fingerprint a hash function outputs; same input, same digest.</span></div></div>
+    <div class="flashcard"><div class="front"><span>One-way function</span></div><div class="back"><span>Easy forwards, infeasible backwards. The only general attack is guess and check.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Avalanche effect</span></div><div class="back"><span>One tiny input change flips about half the output bits.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Collision</span></div><div class="back"><span>Two different inputs with the same digest. They exist; nobody should be able to find one.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Salt</span></div><div class="back"><span>A random per-user value mixed into a password before hashing; stored openly.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-title">Research and Further Reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>New hash functions are chosen in public. From 2007 to 2012, NIST ran an open competition in which teams worldwide attacked each other's designs; the winner, Keccak, became SHA-3. From 2013 to 2015 an independent Password Hashing Competition picked Argon2 for password storage. Open contests are a large part of why the world trusts these functions.</p>
+  </div>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>What happens inside SHA-256 and SHA-3, how keyed hashes are built, and how password-hashing functions are tuned.</div></div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The birthday paradox, live.</b> An interactive room that fills with people until two share a birthday, then scales the same idea up to hash digests.</p></div></div>
+  <ul class="sources">
+    <li>NIST, <em>FIPS 180-4: Secure Hash Standard</em> (2015).</li>
+    <li>NIST, <em>FIPS 202: SHA-3 Standard</em> (2015).</li>
+    <li>NIST, <em>SP 800-63B-4: Digital Identity Guidelines, Authentication and Authenticator Management</em> (2025).</li>
+    <li>OWASP, <em>Password Storage Cheat Sheet</em>.</li>
+    <li>R. Morris and K. Thompson, "Password Security: A Case History", <em>Communications of the ACM</em> 22(11), 1979.</li>
+    <li>M. V. Wilkes, <em>Time-Sharing Computer Systems</em>, 1968.</li>
+    <li>X. Wang and H. Yu, "How to Break MD5 and Other Hash Functions", EUROCRYPT 2005.</li>
+    <li>M. Stevens, E. Bursztein, P. Karpman, A. Albertini and Y. Markov, "The First Collision for Full SHA-1", CRYPTO 2017.</li>
+    <li>NIST, "NIST Retires SHA-1 Cryptographic Algorithm", announcement, December 2022.</li>
+    <li>WhatsApp, <em>WhatsApp Encryption Overview</em> (technical whitepaper).</li>
+    <li>LinkedIn official blog, statements on member passwords, June 2012 and May 2016.</li>
+    <li>P. Ducklin, "Anatomy of a password disaster: Adobe's giant-sized cryptographic blunder", Sophos Naked Security, November 2013.</li>
+    <li>V. Pandurangan, "On Taxis and Rainbows", blog post, June 2014.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch07.html"><small>Previous</small>Chapter 7 · Numbers, Patterns and the Magic of Mathematics</a><a class="next" href="ch09.html"><small>Next</small>Chapter 9 · The Digital Signature: Proving Who You Are</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

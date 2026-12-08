@@ -32,72 +32,154 @@
 <section class="chapter-opener leaf">
   <div class="ch-label">Book 1 of 5 · Cryptography in Practice</div>
   <h1>Cryptography for Modern Developers</h1>
-  <p class="epigraph">"Nobody gets cryptography right by being clever. You get it right by being boring, on purpose, every single time." — Priya Raman, to Kabir, on his third day</p>
-  <div class="opener-meta"><span>14 chapters + 3 appendices</span><span>~150 pages</span><span>Python · Go · Rust · C</span><span>Beginner → Expert</span></div>
+  <p class="epigraph">“The maths almost never breaks. We break it, usually on a Thursday, usually with a helper function called <code>encrypt()</code>.” · Priya Raman, on Kabir’s fourth day</p>
+  <div class="opener-meta"><span>14 chapters + 3 appendices</span><span>≈ 21 hours of reading, labs extra</span><span>Python · Go · Rust · C</span><span>Beginner → Expert</span></div>
   <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><path d="M40 150 L100 40 L160 150 Z" fill="none" stroke-width="10"/><circle cx="100" cy="115" r="18"/></svg>
 </section>
 
 <h2 id="welcome">Before you begin</h2>
-<p class="dropcap">This book follows Kabir Sethi through his first year as a backend developer at NexaSphere, a fictional connected-commerce company. He starts the way most of us did: he knows HTTPS has a padlock and that passwords should be "hashed", and not much more. Every chapter opens with something going wrong, or something the business needs, and Kabir learns the cryptography that the moment demands, with his mentor Priya Raman and a team of colleagues who each know a piece of the puzzle.</p>
-<p>You'll climb four levels in every chapter. If you're new, read everything. If you already write crypto code, skim the Level 1 story sections and slow down at Levels 3 and 4, where the engineering detail and the expert corners live.</p>
+<p class="dropcap">This book follows Kabir Sethi through his first year as a backend developer at NexaSphere, a fictional connected-commerce company. He starts the way most of us did: he knows HTTPS has a padlock and that passwords should be “hashed”, and not much more. Every chapter opens with something going wrong, or something the business needs, and Kabir learns the cryptography that the moment demands, with his mentor Priya Raman and a team of colleagues who each know a piece of the puzzle.</p>
+<p>You will climb four levels in every chapter. If you are new, read everything. If you already write crypto code, skim the Level 1 story sections and slow down at Levels 3 and 4, where the engineering detail and the expert corners live.</p>
 <div class="grid">
   <div class="card"><span class="level l1" style="margin:0">Level 1 · Intuition</span><p>A scene, an everyday analogy and a picture. No jargon, or jargon explained on the spot.</p></div>
   <div class="card"><span class="level l2" style="margin:0">Level 2 · Mechanics</span><p>How it really works, with diagrams and small worked examples.</p></div>
   <div class="card"><span class="level l3" style="margin:0">Level 3 · Engineering</span><p>Production code in Python, Go and Rust, parameters, pitfalls and tests.</p></div>
   <div class="card"><span class="level l4" style="margin:0">Level 4 · Expert</span><p>Attacks, edge cases, standards detail and optional mathematics.</p></div>
 </div>
+<p class="small muted">Reading times below assume about 230 words a minute for prose and a skim of the code listings; they exclude the labs. Each lab box states its own time, usually one to two hours. Allow about 21 hours for the whole book.</p>
+
+<h2 id="route">Your first-read route</h2>
+<p>The chapters build on one another, so the order is the same on every route. What changes is which parts of each chapter you read closely. Pick the box that sounds most like you today; you can switch at any chapter.</p>
+<div class="grid">
+  <div class="callout ok"><span class="ct">Beginner path</span>
+    <p><b>You know HTTPS has a padlock, and not much more.</b></p>
+    <ol>
+      <li>Skim Appendix C so you know what the labs will ask of you, then set it up when you reach your first lab.</li>
+      <li>Read Chapters 1 to 5 in order. Read Levels 1 and 2 properly; skim Level 3 code, but read each chapter’s check-your-understanding questions.</li>
+      <li>Continue with Chapters 6 to 11 the same way. Open Appendix B only when a chapter points you to it.</li>
+      <li>Come back for a second pass: Level 3 code, the labs and the decision records, then Chapters 12 to 14.</li>
+    </ol>
+    <p class="small muted">First goal: after Chapter 5 you should be able to explain why an order link needs authenticated encryption, in your own words.</p>
+  </div>
+  <div class="callout note"><span class="ct">Developer path</span>
+    <p><b>You ship code and want the safe defaults first.</b></p>
+    <ol>
+      <li>Start with Appendix A, the one-page algorithm card, and Appendix C if you want to run the labs.</li>
+      <li>Read Chapters 3, 4 and 5 for the building blocks: randomness, MACs and AEAD. Chapter 1 is a fast read for the story and the taxonomy of mistakes.</li>
+      <li>Then take the chapter that matches your next pull request: 8 (passwords), 9 and 10 (TLS and certificates), 11 (tokens), 12 (encrypting fields).</li>
+      <li>Finish with 13 and 14, the library choice and the test ladder, and copy the decision records as templates.</li>
+    </ol>
+    <p class="small muted">Read Levels 3 and 4 closely; skip Level 1 unless a metaphor helps you teach a colleague.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Expert path</span>
+    <p><b>You already review crypto, and want gaps and disagreements.</b></p>
+    <ol>
+      <li>Begin with Chapter 14 (review method and test ladder), Chapter 13 (libraries and FIPS) and Appendix A.</li>
+      <li>In every other chapter, go straight to the Expert corner (Level 4), the decision record and the lab’s attack steps.</li>
+      <li>Weigh the decision records against your own: the review dates and the re-run triggers are the point.</li>
+      <li>Read Chapters 5, 9, 10, 11 and 12 in full if you want the edge cases: nonce limits, TLS 1.3 details, PKI oddities, JOSE failures and leakage.</li>
+    </ol>
+    <p class="small muted">Everything in the labs is built to run on your own machine; none of it is meant for systems you do not own.</p>
+  </div>
+</div>
+
+<h2 id="cast">Cast and systems</h2>
+<p>NexaSphere and everyone in it are fictional. Here is who you will meet and what you will keep hearing about, so that a name in Chapter 9 does not send you back to Chapter 2.</p>
+<h3>People</h3>
+<div class="grid">
+  <div class="card persona"><span class="av">PR</span><div><b>Priya Raman</b> — Principal security architect and Kabir’s mentor. Runs the reviews and writes most of the decision records.</div></div>
+  <div class="card persona"><span class="av">KS</span><div><b>Kabir Sethi</b> — The developer whose first year you follow. Asks the newcomer’s questions, ships the fixes, and by Chapter 14 leads a crypto code review.</div></div>
+  <div class="card persona"><span class="av">MO</span><div><b>Marcus Ohene</b> — Backend engineering lead for orders and payments. Owns the refund flow.</div></div>
+  <div class="card persona"><span class="av">LK</span><div><b>Lena Kowalski</b> — In-house penetration tester. Shows each flaw working inside the lab before it is fixed.</div></div>
+  <div class="card persona"><span class="av">NP</span><div><b>Nadia Petrova</b> — Runs the data platform: the data lake, the backups, the analysts.</div></div>
+  <div class="card persona"><span class="av">TR</span><div><b>Tomás Reyes</b> — Looks after every partner integration that touches NexaPartner Hub, including the carrier webhooks.</div></div>
+  <div class="card persona"><span class="av">DA</span><div><b>Diego Alvarez</b> — Platform and SRE lead. Owns NexaEdge, certificates and the container platform.</div></div>
+  <div class="card persona"><span class="av">AT</span><div><b>Aiko Tanaka</b> — Mobile lead for NexaGo. A smaller role: pickup links and sign-in on the phone.</div></div>
+  <div class="card persona"><span class="av">GL</span><div><b>Grace Liu</b> — The CISO. Commissions the reviews and signs off the risk calls recorded in the decision records.</div></div>
+</div>
+<h3>Systems and terms</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Name</th><th>What it is</th><th>Appears in</th></tr></thead>
+<tbody>
+<tr><td><b>NexaSphere</b></td><td>The fictional connected-commerce company the whole book is set in.</td><td>Throughout</td></tr>
+<tr><td><b>NexaShop</b></td><td>The web store.</td><td>Throughout</td></tr>
+<tr><td><b>NexaGo</b></td><td>The mobile app.</td><td>Ch 1, 2, 3, 6, …</td></tr>
+<tr><td><b>NexaLocker</b></td><td>The parcel lockers bolted to apartment-lobby walls.</td><td>Ch 2, 3, 5, 6, …</td></tr>
+<tr><td><b>NexaEdge</b></td><td>The gateway that terminates TLS and checks tokens.</td><td>Ch 2, 3, 4, 5, …</td></tr>
+<tr><td><b>NexaID</b></td><td>The sign-in service and token issuer (the identity provider).</td><td>Ch 8, 11, 12</td></tr>
+<tr><td><b>identity-svc</b></td><td>The backend service for customer accounts and passwords.</td><td>Ch 3, 7, 8, 11, …</td></tr>
+<tr><td><b>orders-svc</b></td><td>The backend service for orders.</td><td>Throughout</td></tr>
+<tr><td><b>payments-svc</b></td><td>The backend service for payments and refunds.</td><td>Ch 2, 3, 4, 7, …</td></tr>
+<tr><td><b>promo-svc</b></td><td>The service that generates and redeems promo codes.</td><td>Ch 3</td></tr>
+<tr><td><b>partner-integration-svc</b></td><td>The service behind carrier webhooks and partner exchanges.</td><td>Ch 2, 4, 6, 8, …</td></tr>
+<tr><td><b>NexaStream</b></td><td>The Kafka event bus that services publish to and read from.</td><td>Ch 2, 6, 7</td></tr>
+<tr><td><b>NexaKMS</b></td><td>The internal key service: holds key-encryption keys and signing keys.</td><td>Throughout</td></tr>
+<tr><td><b>Vault</b></td><td>The secrets store that services load keys from.</td><td>Ch 4, 5, 7, 8, …</td></tr>
+<tr><td><b>NexaPartner Hub</b></td><td>Where suppliers and carriers connect; it pushes manifests and receives webhooks.</td><td>Ch 1, 4, 5, 6, …</td></tr>
+<tr><td><b>Kestrel Freight</b></td><td>The Rotterdam carrier whose webhooks and manifests recur from Chapter 4 onwards.</td><td>Ch 3, 4, 5, 6, …</td></tr>
+<tr><td><b>nexacrypt</b></td><td>The in-house thin wrapper around approved libraries that application code calls.</td><td>Ch 13, 14</td></tr>
+<tr><td><b>CryptoRange / CryptoRange-lite</b></td><td>The isolated practice range you attack and fix on your own machine.</td><td>Throughout</td></tr>
+<tr><td><b>CADR</b></td><td>Cryptographic Architecture Decision Record: one decision, written down, with a review date. Numbered CADR-B1-nn.</td><td>Throughout</td></tr>
+<tr><td><b>LAB-B1-nn</b></td><td>The numbered hands-on lab at the end of a chapter.</td><td>Throughout</td></tr>
+</tbody>
+</table>
+</div>
 
 <h2 id="contents">Contents</h2>
 <p class="part-label">Part I · Foundations</p>
 <div class="grid">
-  <a class="card book-card" href="ch01.html"><div class="num">1</div><h3>Why Developers Get Cryptography Wrong</h3><p>1:40 a.m., Kabir's first week: a customer can see someone else's order.</p></a>
-  <a class="card book-card" href="ch02.html"><div class="num">2</div><h3>Threat Modeling and the Data Lifecycle</h3><p>The life of one parcel order, from checkout to deletion, on a very large whiteboard.</p></a>
-  <a class="card book-card" href="ch03.html"><div class="num">3</div><h3>Randomness, Keys and Nonces</h3><p>A student predicts NexaShop's promo codes. Dice, lotteries and CSPRNGs.</p></a>
+  <a class="card book-card" href="ch01.html"><div class="num">1</div><h3>Why Developers Get Cryptography Wrong</h3><p>01:40 on the Thursday of Kabir's first week: a customer has opened a stranger's order, and the tokens behind the link can be cut and pasted.</p><p class="pp">≈ 70 min read · LAB-B1-01</p></a>
+  <a class="card book-card" href="ch02.html"><div class="num">2</div><h3>Threat Modeling for Cryptographic Decisions and the Data Lifecycle</h3><p>A Saturday whiteboard, two days after the incident: the life of one parcel order, and why the algorithm is the last thing you choose.</p><p class="pp">≈ 65 min read · LAB-B1-02</p></a>
+  <a class="card book-card" href="ch03.html"><div class="num">3</div><h3>Randomness, Keys and Nonces</h3><p>A time-seeded generator hands out 2,311 redemptions of promo codes that were sent to nobody. Dice, music boxes and the operating-system CSPRNG.</p><p class="pp">≈ 65 min read · LAB-B1-03</p></a>
 </div>
 <p class="part-label">Part II · Primitives in Practice</p>
 <div class="grid">
-  <a class="card book-card" href="ch04.html"><div class="num">4</div><h3>Hashing, MACs and Integrity</h3><p>A carrier's webhook arrives with the wrong price.</p></a>
-  <a class="card book-card" href="ch05.html"><div class="num">5</div><h3>Symmetric Encryption and AEAD</h3><p>Rebuilding the broken order tokens from Chapter 1, properly.</p></a>
-  <a class="card book-card" href="ch06.html"><div class="num">6</div><h3>Key Exchange and Public-Key Encryption</h3><p>Talking securely to a carrier you share no secret with.</p></a>
-  <a class="card book-card" href="ch07.html"><div class="num">7</div><h3>Digital Signatures</h3><p>Who really approved this refund?</p></a>
-  <a class="card book-card" href="ch08.html"><div class="num">8</div><h3>Password Storage and Identity Protection</h3><p>Lena cracks the staging password table overnight, in the lab.</p></a>
+  <a class="card book-card" href="ch04.html"><div class="num">4</div><h3>Hashing, MACs and Integrity</h3><p>A carrier's webhook arrives with the wrong price and a checksum that still passes. Hashes, HMAC, constant-time comparison and HKDF.</p><p class="pp">≈ 80 min read · LAB-B1-04</p></a>
+  <a class="card book-card" href="ch05.html"><div class="num">5</div><h3>Symmetric Encryption and AEAD</h3><p>Kabir's order-link prototype is signed but readable, so the links are rebuilt properly: block ciphers, nonces and AES-256-GCM in a versioned format.</p><p class="pp">≈ 75 min read · LAB-B1-05</p></a>
+  <a class="card book-card" href="ch06.html"><div class="num">6</div><h3>Key Exchange and Public-Key Encryption</h3><p>Kestrel manifests must reach a carrier you share no secret with. X25519, HPKE, and the gap Lena finds in encryption without a sender.</p><p class="pp">≈ 70 min read · LAB-B1-06</p></a>
+  <a class="card book-card" href="ch07.html"><div class="num">7</div><h3>Digital Signatures</h3><p>A refund of 38,400 rupees at 03:47 for headphones that never left the shelf. Who approved it? Ed25519 signatures and signed refund events.</p><p class="pp">≈ 75 min read · LAB-B1-07</p></a>
+  <a class="card book-card" href="ch08.html"><div class="num">8</div><h3>Password Storage and Identity Protection</h3><p>Lena's lab GPU box recovers 8,113 of 12,400 staging passwords in about seven hours. Argon2id, rehash-on-login and passkeys.</p><p class="pp">≈ 75 min read · LAB-B1-08</p></a>
 </div>
 <p class="part-label">Part III · Protocols for Applications</p>
 <div class="grid">
-  <a class="card book-card" href="ch09.html"><div class="num">9</div><h3>TLS 1.3 and HTTPS for Developers</h3><p>A code review finds <code>InsecureSkipVerify: true</code>.</p></a>
-  <a class="card book-card" href="ch10.html"><div class="num">10</div><h3>Certificates and PKI Essentials</h3><p>Black Friday, and a certificate that expired at midnight.</p></a>
-  <a class="card book-card" href="ch11.html"><div class="num">11</div><h3>Tokens, JOSE/JWT and API Authentication</h3><p>Kabir's own JWT verifier accepts <code>alg: none</code>.</p></a>
-  <a class="card book-card" href="ch12.html"><div class="num">12</div><h3>Application-Layer and Field-Level Encryption</h3><p>Why can support staff see full dates of birth?</p></a>
+  <a class="card book-card" href="ch09.html"><div class="num">9</div><h3>TLS 1.3 and HTTPS for Developers</h3><p>A pull request ships <code>InsecureSkipVerify: true</code> to get a carrier's self-signed staging certificate through. TLS 1.3 from the developer's chair.</p><p class="pp">≈ 65 min read · LAB-B1-09</p></a>
+  <a class="card book-card" href="ch10.html"><div class="num">10</div><h3>Certificates and PKI Essentials</h3><p>Black Friday, 23:52: a wildcard certificate is about to expire at midnight. Chains, names, revocation, Transparency and ACME.</p><p class="pp">≈ 85 min read · LAB-B1-10</p></a>
+  <a class="card book-card" href="ch11.html"><div class="num">11</div><h3>Tokens, JOSE/JWT and Secure API Authentication</h3><p>Lena asks what Kabir's own JWT verifier does if the header says <code>none</code>. JOSE, algorithm confusion and key rotation.</p><p class="pp">≈ 80 min read · LAB-B1-11</p></a>
+  <a class="card book-card" href="ch12.html"><div class="num">12</div><h3>Application-Layer and Field-Level Encryption</h3><p>A support contractor and three hundred analysts could see full dates of birth. Envelope encryption, blind indexes and crypto-shredding.</p><p class="pp">≈ 80 min read · LAB-B1-12</p></a>
 </div>
 <p class="part-label">Part IV · Engineering Discipline</p>
 <div class="grid">
-  <a class="card book-card" href="ch13.html"><div class="num">13</div><h3>Choosing and Using Cryptographic Libraries</h3><p>An AES helper copied from a forum, and what to use instead.</p></a>
-  <a class="card book-card" href="ch14.html"><div class="num">14</div><h3>Testing and Reviewing Cryptographic Code</h3><p>Kabir leads the review, and Lena announces Operation Glass Lantern.</p></a>
+  <a class="card book-card" href="ch13.html"><div class="num">13</div><h3>Choosing and Using Cryptographic Libraries</h3><p>A helper 'adapted from a forum answer, works great!!' turns up in the audit. Libraries, FIPS and the nexacrypt provider interface.</p><p class="pp">≈ 85 min read · LAB-B1-13</p></a>
+  <a class="card book-card" href="ch14.html"><div class="num">14</div><h3>Testing and Reviewing Cryptographic Code</h3><p>Pull request #2187 has forty-one green ticks and still hides defects. The test ladder, CI gates, and a review that ends in Operation Glass Lantern.</p><p class="pp">≈ 90 min read · LAB-B1-14</p></a>
 </div>
 <p class="part-label">Appendices</p>
 <div class="grid">
-  <a class="card book-card" href="appendix-a.html"><div class="num">A</div><h3>Algorithm Selection Quick Reference</h3><p>Decision trees: use this, avoid that.</p></a>
-  <a class="card book-card" href="appendix-b.html"><div class="num">B</div><h3>The Friendly Mathematics</h3><p>Clock arithmetic to elliptic curves, over coffee.</p></a>
-  <a class="card book-card" href="appendix-c.html"><div class="num">C</div><h3>Your Lab Environment</h3><p>Set up Python, Go, Rust and CryptoRange-lite.</p></a>
+  <a class="card book-card" href="appendix-a.html"><div class="num">A</div><h3>Algorithm Selection Quick Reference</h3><p>Defaults, acceptable choices and red flags on one card, with decision trees.</p><p class="pp">≈ 55 min read · Practice exercise A</p></a>
+  <a class="card book-card" href="appendix-b.html"><div class="num">B</div><h3>The Friendly Mathematics</h3><p>Clock arithmetic to elliptic curves, GHASH and the birthday bound, over coffee. Optional.</p><p class="pp">≈ 55 min read · LAB-B1-B</p></a>
+  <a class="card book-card" href="appendix-c.html"><div class="num">C</div><h3>Your Lab: Setting Up the NexaSphere Practice Environment</h3><p>Python, Go, Rust, Docker and CryptoRange-lite, with the rules for authorised use.</p><p class="pp">≈ 65 min read · LAB-B1-00</p></a>
 </div>
 
 <h2 id="progress">Your reading progress</h2>
 <p>Tick chapters as you finish them. Progress is saved in this browser only.</p>
 <ul class="checklist" data-key="b1-reading">
   <li><label><input type="checkbox"> Chapter 1 · Why Developers Get Cryptography Wrong</label></li>
-  <li><label><input type="checkbox"> Chapter 2 · Threat Modeling and the Data Lifecycle</label></li>
+  <li><label><input type="checkbox"> Chapter 2 · Threat Modeling for Cryptographic Decisions and the Data Lifecycle</label></li>
   <li><label><input type="checkbox"> Chapter 3 · Randomness, Keys and Nonces</label></li>
   <li><label><input type="checkbox"> Chapter 4 · Hashing, MACs and Integrity</label></li>
   <li><label><input type="checkbox"> Chapter 5 · Symmetric Encryption and AEAD</label></li>
   <li><label><input type="checkbox"> Chapter 6 · Key Exchange and Public-Key Encryption</label></li>
   <li><label><input type="checkbox"> Chapter 7 · Digital Signatures</label></li>
   <li><label><input type="checkbox"> Chapter 8 · Password Storage and Identity Protection</label></li>
-  <li><label><input type="checkbox"> Chapter 9 · TLS 1.3 and HTTPS</label></li>
-  <li><label><input type="checkbox"> Chapter 10 · Certificates and PKI</label></li>
-  <li><label><input type="checkbox"> Chapter 11 · Tokens, JOSE/JWT</label></li>
-  <li><label><input type="checkbox"> Chapter 12 · Field-Level Encryption</label></li>
-  <li><label><input type="checkbox"> Chapter 13 · Cryptographic Libraries</label></li>
-  <li><label><input type="checkbox"> Chapter 14 · Testing and Reviewing</label></li>
+  <li><label><input type="checkbox"> Chapter 9 · TLS 1.3 and HTTPS for Developers</label></li>
+  <li><label><input type="checkbox"> Chapter 10 · Certificates and PKI Essentials</label></li>
+  <li><label><input type="checkbox"> Chapter 11 · Tokens, JOSE/JWT and Secure API Authentication</label></li>
+  <li><label><input type="checkbox"> Chapter 12 · Application-Layer and Field-Level Encryption</label></li>
+  <li><label><input type="checkbox"> Chapter 13 · Choosing and Using Cryptographic Libraries</label></li>
+  <li><label><input type="checkbox"> Chapter 14 · Testing and Reviewing Cryptographic Code</label></li>
+  <li><label><input type="checkbox"> Appendix A · Algorithm Selection Quick Reference</label></li>
+  <li><label><input type="checkbox"> Appendix B · The Friendly Mathematics</label></li>
+  <li><label><input type="checkbox"> Appendix C · Your Lab: Setting Up the NexaSphere Practice Environment</label></li>
 </ul>
 
 <div class="footer">© 2026 The Author · Cryptography in Practice · Book 1 manuscript draft v1. NexaSphere and all characters are fictional.</div>

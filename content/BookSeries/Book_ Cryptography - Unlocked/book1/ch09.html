@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 9 — The Digital Signature</title>
+<meta name="description" content="Chapter 9 of Cryptography: Unlocked, Volume 1: what a digital signature is, how signing and verification work, what a signature proves, and how digital signatures differ from electronic ones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener unl">
+  <div class="ch-label">Part III · Chapter 9</div>
+  <h1>The Digital Signature: Proving Who You Are</h1>
+  <span class="part-tag">Part III · Explore</span>
+  <p class="epigraph">"Ink proves that a hand was there. A digital signature proves which key was there, and that nothing has moved since." (The authors)</p>
+  <div class="opener-meta"><span>About 26 minutes</span><span>18 pages</span><span>6 figures</span><span>No algorithm maths</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="100" cy="100" r="60" fill="none" stroke-width="6"/>
+    <circle cx="100" cy="100" r="38" fill="none" stroke-width="3"/>
+    <path d="M78 100 L94 116 L124 84" fill="none" stroke-width="8"/>
+  </svg>
+</section>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Key pairs: a public key you share and a private key you keep (<a href="ch05.html">Chapter 5</a>)</li>
+    <li>Hash values as fingerprints of data (<a href="ch08.html">Chapter 8</a>)</li>
+    <li>"Easy one way, hard the other" (<a href="ch07.html">Chapter 7</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>What a digital signature is, and why it beats ink online</li>
+    <li>The two halves of the process: signing and verification</li>
+    <li>Which key signs, which key checks, and why</li>
+    <li>What a valid signature proves (and what it never proves)</li>
+    <li>How digital signatures differ from electronic signatures in law</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>digital signature · signing · verification</li>
+    <li>authenticity · non-repudiation</li>
+    <li>electronic signature · certificate (first look)</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+<div class="bp-head"><span class="bp-step">1</span><h2 id="did-it-come-from-you">The Hook: Did it really come from you?</h2></div>
+<p class="big-q">How can a stranger on the other side of the world be sure a message came from you, and that not one character has changed on the way?</p>
+<p>On a Monday morning in Addis Ababa, Rahel opens an email from the coffee supplier she has used for nine years. The logo is right. The greeting uses her nickname. At the bottom sits the owner's handwritten signature, scanned in blue ink. The message is short: <i>our bank has changed, please send this month's payment to the new account below.</i></p>
+<p>Rahel and her supplier are our invention. The trick is not. Fraud agencies in many countries, including the FBI's Internet Crime Complaint Center in the United States, list this "changed bank details" email among the costliest online frauds. It works because every clue Rahel can see is easy to copy. Logos are public. Nicknames turn up on social media. And a picture of a handwritten signature takes about ten seconds to lift from an old invoice and paste into a new one.</p>
+<p>A scanned signature is identical on every document it appears on, so it says nothing about <em>which</em> document the signer approved, or whether someone changed the account number afterwards.</p>
+<p>What Rahel needs is a mark with three odd properties. Only her supplier can make it. Anyone, including Rahel, can check it. And it must be different for every message, so that it can't be cut from one email and glued onto another, and so that changing a single digit makes it fail.</p>
+<p>That mark exists. It protects the updates on your phone, the tax returns of an entire country, and contracts between people who will never meet. It is called a <b>digital signature</b>, and by the end of this chapter you will know how it works, what it proves, and the one question it can't answer alone.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+<div class="bp-head"><span class="bp-step">2</span><h2 id="magic-stamp">Explain Like I'm 10: The magic stamp</h2></div>
+<div class="eli10"><span class="bt">Explain like I'm 10</span>
+<p>Your teacher, Ms Okafor, has a magic stamp. Nobody else in the world has one like it, and she keeps it in her bag all day. When she writes a note home ("Class trip on Friday!"), she stamps it.</p>
+<p>Every family gets a little checking window. Hold it over the note and it glows green if the mark came from Ms Okafor's stamp. The window can check marks all day, but it can't make one.</p>
+<p>Here's the clever bit. The stamp's mark depends on the words on the page. Stamp "Class trip on Friday!" and you get one pattern. Stamp "No homework this week!" and you get a completely different one. So if a cheeky student cuts the mark off a real note and glues it onto a fake one, the window glows red. And if someone rubs out "Friday" and writes "Monday", red again.</p>
+<p>A digital signature is that magic stamp, built out of mathematics instead of rubber. The stamp is a <b>private key</b>, and the checking window is a <b>public key</b>.</p>
+</div>
+
+<figure class="fig art" id="fig-9-1">
+<svg viewBox="0 0 780 300" role="img" aria-labelledby="c09-t1">
+  <title id="c09-t1">A teacher's magic stamp marks a note; three checking windows show green ticks; a note with a copied mark shows a red cross.</title>
+  <rect class="i-coral" x="70" y="40" width="44" height="70" rx="10"/><rect class="i-line" x="70" y="40" width="44" height="70" rx="10"/>
+  <rect class="i-sun" x="45" y="108" width="94" height="34" rx="8"/><rect class="i-line" x="45" y="108" width="94" height="34" rx="8"/>
+  <text class="i-text sm" x="92" y="170" text-anchor="middle">the magic stamp</text>
+  <text class="i-text sm" x="92" y="186" text-anchor="middle">(only Ms Okafor has it)</text>
+  <path class="i-line" d="M150 120 C 175 120, 185 120, 205 120"/><path class="i-line" d="M196 112 L206 120 L196 128"/>
+  <rect class="i-paper" x="215" y="40" width="190" height="200" rx="10"/><rect class="i-line" x="215" y="40" width="190" height="200" rx="10"/>
+  <text class="i-text" x="310" y="70" text-anchor="middle">Class trip on Friday!</text>
+  <path class="i-line thin" d="M235 95 H385 M235 115 H370 M235 135 H380"/>
+  <circle class="i-coral" cx="350" cy="195" r="28"/><circle class="i-line" cx="350" cy="195" r="28"/>
+  <path class="i-line" d="M336 195 L346 205 L364 184"/>
+  <text class="i-text sm" x="310" y="262" text-anchor="middle">the mark depends on the words</text>
+  <g transform="translate(440,30)">
+    <rect class="i-sky" x="0" y="0" width="90" height="70" rx="12"/><rect class="i-line" x="0" y="0" width="90" height="70" rx="12"/>
+    <circle class="i-leaf" cx="45" cy="35" r="20"/><path class="i-line" d="M35 35 L42 43 L56 27"/>
+    <rect class="i-sky" x="105" y="0" width="90" height="70" rx="12"/><rect class="i-line" x="105" y="0" width="90" height="70" rx="12"/>
+    <circle class="i-leaf" cx="150" cy="35" r="20"/><path class="i-line" d="M140 35 L147 43 L161 27"/>
+    <rect class="i-sky" x="210" y="0" width="90" height="70" rx="12"/><rect class="i-line" x="210" y="0" width="90" height="70" rx="12"/>
+    <circle class="i-leaf" cx="255" cy="35" r="20"/><path class="i-line" d="M245 35 L252 43 L266 27"/>
+    <text class="i-text sm" x="150" y="92" text-anchor="middle">checking windows: they can check, never stamp</text>
+  </g>
+  <g transform="translate(470,150)">
+    <rect class="i-sand" x="0" y="0" width="150" height="110" rx="10"/><rect class="i-line" x="0" y="0" width="150" height="110" rx="10"/>
+    <text class="i-text sm" x="75" y="26" text-anchor="middle">No homework!</text>
+    <circle class="i-coral" cx="110" cy="72" r="24"/><circle class="i-line" cx="110" cy="72" r="24"/>
+    <path class="i-line thin" d="M86 72 H62" stroke-dasharray="3 3"/>
+    <rect class="i-sky" x="170" y="20" width="90" height="70" rx="12"/><rect class="i-line" x="170" y="20" width="90" height="70" rx="12"/>
+    <circle class="i-rose" cx="215" cy="55" r="20"/><path class="i-line" d="M205 45 L225 65 M225 45 L205 65"/>
+    <text class="i-text sm" x="150" y="130" text-anchor="middle">a mark glued onto a new note: red</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 9.1</span> The magic stamp. One stamp, kept by one person; many checking windows, held by everyone; and a mark that only fits the words it was made for.</figcaption>
+</figure>
+<p class="fig-discussion">Keep this picture in mind. The stamp is the private key: there is exactly one. The checking windows are copies of the public key, handed out freely because a checker can't make marks. And the glued-on mark failing is what ink lacks: each signature belongs to one message only.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+<div class="bp-head"><span class="bp-step">3</span><h2 id="understanding-signatures">Understanding the Concept</h2></div>
+
+<h3 id="what-is-a-signature" class="toc">What a digital signature is</h3>
+<p>A <dfn>digital signature</dfn> is a short piece of data, calculated from a message and the signer's private key, that anyone holding the matching public key can check. If the check passes, the message came from whoever holds that private key, and it hasn't changed since it was signed.</p>
+<p>You met key pairs in <a href="ch05.html">Chapter 5</a>: two keys made together, one shared with the world and one kept secret. There, the public key let anyone lock a message that only the private key could open. Signatures use the same kind of pair for the opposite job. The private key <em>makes</em> the mark, and the public key <em>checks</em> it. One writer, many readers.</p>
+
+<h3 id="signing" class="toc">Signing</h3>
+<p><dfn>Signing</dfn> is the act of producing a signature for a particular message. It happens in two moves.</p>
+<ol>
+  <li><b>Take a fingerprint.</b> The signer's software runs the message through a hash function (<a href="ch08.html">Chapter 8</a>), producing a short, fixed-length hash value. A one-line text and a 500-page contract shrink to the same small size.</li>
+  <li><b>Seal the fingerprint.</b> A signing algorithm combines the fingerprint with the private key and outputs the signature, a string of bytes that looks like noise.</li>
+</ol>
+<p>The signature travels <em>alongside</em> the message, which stays exactly as it was, readable by anybody.</p>
+
+<h3 id="verification" class="toc">Verification</h3>
+<p><dfn>Verification</dfn> is the check anyone can run. The verifier needs three things: the message, the signature, and the signer's public key. Their software recomputes the fingerprint of the message as it arrived, then hands all three to a verification algorithm. Out comes one of two answers: <b>valid</b> or <b>invalid</b>. Nothing else.</p>
+<p>The public and private keys are mathematically linked, so a signature made with one private key fits only the matching public key. But the link runs one way, in the spirit of <a href="ch07.html">Chapter 7</a>: working out the private key from the public key is designed to be far too hard for any computer we can build. Figure 9.2 shows both halves; use the buttons to hide the keys or show a tampered copy.</p>
+
+<div class="layer-toggles" data-target="c09-sigflow">
+  <button data-layer="keys">Show the keys</button>
+  <button data-layer="tamper" data-off>Show a tampered copy</button>
+</div>
+<figure class="fig" id="fig-9-2">
+<svg id="c09-sigflow" viewBox="0 0 840 360" role="img" aria-labelledby="c09-t2">
+  <title id="c09-t2">Signing on the left: message, fingerprint, sign with private key, signature. Verification on the right: recompute fingerprint, verify with public key, valid or invalid.</title>
+  <defs>
+    <marker id="c09-ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="c09-ah2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead key" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="d-zone" x="10" y="10" width="370" height="340" rx="12"/>
+  <text class="d-label" x="24" y="32">Alice signs</text>
+  <rect class="d-zone" x="460" y="10" width="370" height="340" rx="12"/>
+  <text class="d-label" x="474" y="32">Bob verifies</text>
+  <line class="d-boundary" x1="420" y1="20" x2="420" y2="340"/>
+  <text class="d-small" x="420" y="352" text-anchor="middle">the network</text>
+
+  <rect class="d-box" x="30" y="55" width="130" height="44" rx="8"/>
+  <text class="d-text" x="95" y="82" text-anchor="middle">Message</text>
+  <rect class="d-box hl" x="200" y="55" width="160" height="44" rx="8"/>
+  <text class="d-text" x="280" y="82" text-anchor="middle">Fingerprint (hash)</text>
+  <path class="d-flow" d="M160 77 H196" marker-end="url(#c09-ah2)"/>
+  <rect class="d-box" x="200" y="160" width="160" height="48" rx="8"/>
+  <text class="d-text" x="280" y="189" text-anchor="middle">Sign</text>
+  <path class="d-flow" d="M280 99 V156" marker-end="url(#c09-ah2)"/>
+  <rect class="d-box good" x="200" y="270" width="160" height="44" rx="8"/>
+  <text class="d-text" x="280" y="297" text-anchor="middle">Signature</text>
+  <path class="d-flow" d="M280 208 V266" marker-end="url(#c09-ah2)"/>
+
+  <path class="d-flow" d="M95 55 V44 H450 C 465 44, 470 62, 476 74" marker-end="url(#c09-ah2)"/>
+  <text class="d-small" x="300" y="39" text-anchor="middle">message travels in the open</text>
+  <path class="d-flow" d="M360 292 C 420 292, 440 222, 476 222" marker-end="url(#c09-ah2)"/>
+
+  <rect class="d-box" x="480" y="55" width="140" height="44" rx="8"/>
+  <text class="d-text" x="550" y="82" text-anchor="middle">Message received</text>
+  <rect class="d-box hl" x="650" y="55" width="165" height="44" rx="8"/>
+  <text class="d-text" x="732" y="82" text-anchor="middle">Fingerprint again</text>
+  <path class="d-flow" d="M620 77 H646" marker-end="url(#c09-ah2)"/>
+  <rect class="d-box" x="650" y="150" width="165" height="48" rx="8"/>
+  <text class="d-text" x="732" y="179" text-anchor="middle">Verify</text>
+  <path class="d-flow" d="M732 99 V146" marker-end="url(#c09-ah2)"/>
+  <rect class="d-box" x="480" y="200" width="140" height="44" rx="8"/>
+  <text class="d-text" x="550" y="227" text-anchor="middle">Signature received</text>
+  <path class="d-flow" d="M620 222 C 636 222, 636 190, 646 186" marker-end="url(#c09-ah2)"/>
+  <rect class="d-box good" x="650" y="270" width="165" height="44" rx="8"/>
+  <text class="d-ok-text" x="732" y="297" text-anchor="middle">VALID or INVALID</text>
+  <path class="d-flow" d="M732 198 V266" marker-end="url(#c09-ah2)"/>
+
+  <g class="layer" data-layer="keys">
+    <rect class="d-box key" x="30" y="160" width="140" height="48" rx="8"/>
+    <text class="d-key-text" x="100" y="181" text-anchor="middle">Alice's private key</text>
+    <text class="d-small" x="100" y="198" text-anchor="middle">never leaves Alice</text>
+    <path class="d-keyflow" d="M170 184 H196" marker-end="url(#c09-ah2k)"/>
+    <rect class="d-box key" x="480" y="118" width="140" height="48" rx="8"/>
+    <text class="d-key-text" x="550" y="139" text-anchor="middle">Alice's public key</text>
+    <text class="d-small" x="550" y="156" text-anchor="middle">anyone may hold a copy</text>
+    <path class="d-keyflow" d="M620 142 C 636 142, 636 160, 646 164" marker-end="url(#c09-ah2k)"/>
+  </g>
+  <g class="layer" data-layer="tamper">
+    <path class="d-attack" d="M404 32 L414 52 L426 34 L436 54"/>
+    <text class="d-attack-text" x="420" y="74" text-anchor="middle">one character</text>
+    <text class="d-attack-text" x="420" y="88" text-anchor="middle">edited</text>
+    <rect class="d-boundary" x="645" y="265" width="175" height="54" rx="10"/>
+    <text class="d-attack-text" x="732" y="338" text-anchor="middle">fingerprints differ: INVALID</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 9.2</span> Signing and verification. Alice fingerprints the message and seals the fingerprint with her private key. Bob fingerprints what he received and checks it against the signature using Alice's public key.</figcaption>
+</figure>
+<p class="fig-discussion">Bob never receives Alice's private key, and never needs to. Now switch on the tampered copy. Bob's fingerprint no longer matches the one Alice sealed, so the verdict flips to invalid. A fresh signature for the edited message would need the private key, which stays on Alice's side of the picture.</p>
+
+<h3 id="what-it-proves" class="toc">What a valid signature proves</h3>
+<p>A "valid" result gives two assurances and the start of a third.</p>
+<ul>
+  <li><b>Authenticity.</b> <dfn>Authenticity</dfn> means the message really comes from the source it claims. Here: it was signed by whoever holds the private key matching this public key.</li>
+  <li><b>Integrity.</b> Not a single bit of the message has changed since it was signed. This is the integrity check from <a href="ch08.html">Chapter 8</a>, with an important upgrade: an attacker who edits the message can recompute a plain hash, but cannot forge a new signature.</li>
+  <li><b>Non-repudiation (a first look).</b> <dfn>Non-repudiation</dfn> means the signer can't easily deny having signed later on, because nobody else could have produced that signature. "Easily" is doing some work in that sentence. If the signer can show their key was stolen, the argument changes. <a href="ch10.html">Chapter 10</a> places non-repudiation beside the other goals of security.</li>
+</ul>
+<p>There is one question a signature alone can't answer: <em>whose public key is this, really?</em> A forger who makes their own key pair, signs with it, and persuades you to check with their public key gets a perfect pass. In practice, the link between a name and a public key is usually vouched for by a <dfn>certificate</dfn>, a signed statement from a trusted organisation that says "this public key belongs to this person or company." <a href="ch12.html">Chapter 12</a> opens that box.</p>
+
+<h3 id="not-encryption" class="toc">Signing is not encrypting</h3>
+<p>This is the most common mix-up about signatures. A signature hides nothing. The message travels in the open, exactly like a postcard with a wax seal on it. Encryption is the locked box from <a href="ch05.html">Chapter 5</a>: it keeps the contents secret, but by itself says nothing about who packed the box, because anyone can lock a message with a public key.</p>
+
+<figure class="fig art" id="fig-9-3">
+<svg viewBox="0 0 780 290" role="img" aria-labelledby="c09-t3">
+  <title id="c09-t3">Left: a postcard with a wax seal, readable by everyone, which only one person could have sealed. Right: a locked box only one person can open, which anyone could have packed.</title>
+  <rect class="i-sand" x="40" y="40" width="290" height="170" rx="10"/><rect class="i-line" x="40" y="40" width="290" height="170" rx="10"/>
+  <path class="i-line thin" d="M65 80 H230 M65 105 H215 M65 130 H225 M65 155 H190"/>
+  <line class="i-line thin" x1="250" y1="60" x2="250" y2="190"/>
+  <circle class="i-coral" cx="290" cy="170" r="26"/><circle class="i-line" cx="290" cy="170" r="26"/>
+  <path class="i-line" d="M278 170 L287 179 L303 160"/>
+  <circle class="i-sky" cx="70" cy="245" r="13"/><circle class="i-leaf" cx="105" cy="245" r="13"/><circle class="i-mint" cx="140" cy="245" r="13"/><circle class="i-violet" cx="175" cy="245" r="13"/>
+  <text class="i-text" x="185" y="28" text-anchor="middle">Signature: a sealed postcard</text>
+  <text class="i-text sm" x="270" y="242" text-anchor="middle">everyone can read it</text>
+  <text class="i-text sm" x="270" y="258" text-anchor="middle">only one could seal it</text>
+  <rect class="i-sky" x="460" y="80" width="250" height="130" rx="12"/><rect class="i-line" x="460" y="80" width="250" height="130" rx="12"/>
+  <rect class="i-paper" x="560" y="120" width="50" height="40" rx="6"/><rect class="i-line" x="560" y="120" width="50" height="40" rx="6"/>
+  <path class="i-line" d="M570 120 V108 a15 15 0 0 1 30 0 V120"/>
+  <circle class="i-ink" cx="585" cy="138" r="4"/>
+  <circle class="i-leaf" cx="585" cy="245" r="13"/>
+  <text class="i-text" x="585" y="28" text-anchor="middle">Encryption: a locked box</text>
+  <text class="i-text sm" x="585" y="60" text-anchor="middle">anyone could have packed it</text>
+  <text class="i-text sm" x="660" y="250" text-anchor="middle">only one can open it</text>
+</svg>
+<figcaption><span class="fig-num">Figure 9.3</span> Postcard with a seal, or locked box. A signature answers "who could have written this?" Encryption answers "who can read this?"</figcaption>
+</figure>
+<p class="fig-discussion">Because the pictures answer opposite questions, many real systems use both: a confidential contract can be signed, so its origin can be checked, and then encrypted for the recipient. You may hear signing described as "encrypting with the private key". That phrase comes from one early scheme whose arithmetic happens to look like encryption run backwards; many modern schemes work quite differently, and the goal of a signature is proof, not secrecy.</p>
+
+<div class="history"><span class="bt">From the history books</span>
+<p>People have sealed documents for thousands of years, from clay cylinder seals in ancient Mesopotamia to signet rings pressed into wax in medieval Europe. Every seal shared one flaw: a skilled engraver could copy it, and the copy fitted every document equally well.</p>
+<p>In 1976 Whitfield Diffie and Martin Hellman, in their paper "New Directions in Cryptography", described something new: a signature that depended on the message, that only one person could produce and anyone could check. They had no practical, general-purpose way to build it yet. The following year Ron Rivest, Adi Shamir and Leonard Adleman found one. When their paper appeared in 1978, its title began with the words "A Method for Obtaining Digital Signatures", ahead of the phrase it is now famous for, "Public-Key Cryptosystems".</p>
+</div>
+
+<div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How do real signature algorithms make a mark only one key can produce? Volume 2 opens up the mathematics of the schemes your phone and browser use every day.</div></div>
+</section>
+
+<section class="bp bp-visual" id="visual">
+<div class="bp-head"><span class="bp-step">4</span><h2 id="visual-breakdown">Visual Breakdown</h2></div>
+<p>A check has only two answers, but there are several ways to earn an "invalid". Figure 9.4 lines up four attempts to pass a payment instruction to a bank.</p>
+
+<figure class="fig" id="fig-9-4">
+<svg viewBox="0 0 820 330" role="img" aria-labelledby="c09-t4">
+  <title id="c09-t4">Four verification attempts: unchanged message is valid; edited message, copied signature, and wrong key pair are all invalid.</title>
+  <g transform="translate(10,10)">
+    <rect class="d-zone" x="0" y="0" width="390" height="150" rx="10"/>
+    <text class="d-label" x="14" y="22">1 · Nothing changed</text>
+    <rect class="d-box" x="14" y="34" width="195" height="36" rx="6"/><text class="d-text" x="111" y="57" text-anchor="middle">Pay Bob 500</text>
+    <rect class="d-box good" x="14" y="82" width="195" height="32" rx="6"/><text class="d-small" x="111" y="102" text-anchor="middle">signed for "Pay Bob 500"</text>
+    <text class="d-small" x="300" y="44" text-anchor="middle">checked with</text>
+    <text class="d-key-text" x="300" y="60" text-anchor="middle">Alice's public key</text>
+    <text class="d-ok-text" x="300" y="98" text-anchor="middle">VALID</text>
+    <text class="d-small" x="300" y="116" text-anchor="middle">fingerprints match</text>
+  </g>
+  <g transform="translate(420,10)">
+    <rect class="d-zone" x="0" y="0" width="390" height="150" rx="10"/>
+    <text class="d-label" x="14" y="22">2 · Message edited</text>
+    <rect class="d-box bad" x="14" y="34" width="195" height="36" rx="6"/><text class="d-text" x="111" y="57" text-anchor="middle">Pay Bob 5000</text>
+    <rect class="d-box good" x="14" y="82" width="195" height="32" rx="6"/><text class="d-small" x="111" y="102" text-anchor="middle">signed for "Pay Bob 500"</text>
+    <text class="d-small" x="300" y="44" text-anchor="middle">checked with</text>
+    <text class="d-key-text" x="300" y="60" text-anchor="middle">Alice's public key</text>
+    <text class="d-attack-text" x="300" y="98" text-anchor="middle">INVALID</text>
+    <text class="d-small" x="300" y="116" text-anchor="middle">changed after signing</text>
+  </g>
+  <g transform="translate(10,170)">
+    <rect class="d-zone" x="0" y="0" width="390" height="150" rx="10"/>
+    <text class="d-label" x="14" y="22">3 · Signature copied</text>
+    <rect class="d-box" x="14" y="34" width="195" height="36" rx="6"/><text class="d-text" x="111" y="57" text-anchor="middle">Lease for flat 4B</text>
+    <rect class="d-box bad" x="14" y="82" width="195" height="32" rx="6"/><text class="d-small" x="111" y="102" text-anchor="middle">signed for "Pay Bob 500"</text>
+    <text class="d-small" x="300" y="44" text-anchor="middle">checked with</text>
+    <text class="d-key-text" x="300" y="60" text-anchor="middle">Alice's public key</text>
+    <text class="d-attack-text" x="300" y="98" text-anchor="middle">INVALID</text>
+    <text class="d-small" x="300" y="116" text-anchor="middle">belongs to another message</text>
+  </g>
+  <g transform="translate(420,170)">
+    <rect class="d-zone" x="0" y="0" width="390" height="150" rx="10"/>
+    <text class="d-label" x="14" y="22">4 · Wrong key pair</text>
+    <rect class="d-box" x="14" y="34" width="195" height="36" rx="6"/><text class="d-text" x="111" y="57" text-anchor="middle">Pay Bob 500</text>
+    <rect class="d-box bad" x="14" y="82" width="195" height="32" rx="6"/><text class="d-small" x="111" y="102" text-anchor="middle">signed with a forger's key</text>
+    <text class="d-small" x="300" y="44" text-anchor="middle">checked with</text>
+    <text class="d-key-text" x="300" y="60" text-anchor="middle">Alice's public key</text>
+    <text class="d-attack-text" x="300" y="98" text-anchor="middle">INVALID</text>
+    <text class="d-small" x="300" y="116" text-anchor="middle">keys do not belong together</text>
+  </g>
+</svg>
+<figcaption><span class="fig-num">Figure 9.4</span> Four checks, one verdict each. Only the untouched message, with its own signature, checked against the right public key, passes.</figcaption>
+</figure>
+<p class="fig-discussion">Panels 2 and 3 are the two tricks that defeat a scanned ink signature: editing the document and moving the signature to a different one. Here both fail. Panel 4 is the forger's last hope, signing with a key of their own, and it fails too, <em>as long as Bob checks with Alice's real public key</em>. That condition returns in the Security Perspective.</p>
+
+<p>Figure 9.5 shows where the keys live. The private key is guarded by its owner, ideally inside a chip that signs on request but never hands the key out. Copies of the public key can go anywhere.</p>
+
+<figure class="fig" id="fig-9-5">
+<svg viewBox="0 0 820 290" role="img" aria-labelledby="c09-t5">
+  <title id="c09-t5">One private key inside the signer's device; one public key copied to a bank, a tax office, a friend's phone and an app store.</title>
+  <defs>
+    <marker id="c09-ah5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="c09-ah5k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead key" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <rect class="d-boundary" x="20" y="60" width="240" height="160" rx="12"/>
+  <text class="d-label" x="34" y="82">Signer's chip or phone</text>
+  <rect class="d-box key" x="45" y="105" width="190" height="52" rx="8"/>
+  <text class="d-key-text" x="140" y="127" text-anchor="middle">Private key</text>
+  <text class="d-small" x="140" y="145" text-anchor="middle">one copy, never shared</text>
+  <text class="d-small" x="140" y="190" text-anchor="middle">makes signatures</text>
+  <path class="d-keyflow" d="M235 131 H316" marker-end="url(#c09-ah5k)"/>
+  <text class="d-small" x="276" y="122" text-anchor="middle">made as a pair</text>
+  <rect class="d-box key" x="320" y="107" width="160" height="48" rx="8"/>
+  <text class="d-key-text" x="400" y="128" text-anchor="middle">Public key</text>
+  <text class="d-small" x="400" y="145" text-anchor="middle">copied freely</text>
+  <text class="d-small" x="400" y="190" text-anchor="middle">Whose key is it? A certificate</text>
+  <text class="d-small" x="400" y="205" text-anchor="middle">vouches for that (Chapter 12)</text>
+  <rect class="d-box store" x="580" y="20" width="220" height="40" rx="8"/><text class="d-text" x="690" y="45" text-anchor="middle">Bank: checks loan forms</text>
+  <rect class="d-box store" x="580" y="80" width="220" height="40" rx="8"/><text class="d-text" x="690" y="105" text-anchor="middle">Tax office: checks returns</text>
+  <rect class="d-box store" x="580" y="140" width="220" height="40" rx="8"/><text class="d-text" x="690" y="165" text-anchor="middle">Friend's phone</text>
+  <rect class="d-box store" x="580" y="200" width="220" height="40" rx="8"/><text class="d-text" x="690" y="225" text-anchor="middle">App store: checks updates</text>
+  <path class="d-flow" d="M480 125 C 530 120, 540 40, 576 40" marker-end="url(#c09-ah5)"/>
+  <path class="d-flow" d="M480 128 C 530 126, 545 100, 576 100" marker-end="url(#c09-ah5)"/>
+  <path class="d-flow" d="M480 135 C 530 138, 545 160, 576 160" marker-end="url(#c09-ah5)"/>
+  <path class="d-flow" d="M480 140 C 530 146, 540 220, 576 220" marker-end="url(#c09-ah5)"/>
+  <text class="d-small" x="690" y="268" text-anchor="middle">copies can check signatures, never make them</text>
+</svg>
+<figcaption><span class="fig-num">Figure 9.5</span> One stamp, many checkers. The private key stays inside one protected device; the public key is copied to everyone who needs to check.</figcaption>
+</figure>
+<p class="fig-discussion">This is why signatures scale so well. The tax office shares no secret with its millions of taxpayers; it holds their public keys, none of which can forge anything. If a public key leaks, nothing is lost. If the private key leaks, every signature it has made is suddenly in doubt, so all the protection piles up on the left-hand box.</p>
+
+<table>
+<thead><tr><th>Question</th><th>Ink signature (or a scan of one)</th><th>Digital signature</th></tr></thead>
+<tbody>
+<tr><td>Same on every document?</td><td>Yes, more or less</td><td>No, different for each message</td></tr>
+<tr><td>Shows the document was changed?</td><td>No</td><td>Yes, any change makes it fail</td></tr>
+<tr><td>Who can check it?</td><td>An expert, slowly</td><td>Anyone with the public key, instantly</td></tr>
+<tr><td>Can a checker forge it?</td><td>A skilled one, perhaps</td><td>No, checking needs no secret</td></tr>
+</tbody></table>
+</section>
+
+<section class="bp bp-math" id="math">
+<div class="bp-head"><span class="bp-step">5</span><h2 id="math-corner">Mathematical Corner</h2></div>
+<div class="mathcorner"><span class="bt">Mathematical corner</span>
+<p>We promised no algorithm mathematics, and we'll keep that promise. But the whole idea fits in two short lines of the notation cryptographers use, so it won't surprise you later.</p>
+<div class="eq">s = Sign(k<sub>priv</sub>, H(m))<br>Verify(k<sub>pub</sub>, H(m′), s) → valid or invalid</div>
+<dl class="vars">
+  <dt>m</dt><dd>the message as the signer signed it</dd>
+  <dt>m′</dt><dd>the message as the verifier received it ("m-prime"); we hope it equals m</dd>
+  <dt>H</dt><dd>a hash function, which turns any message into a short fingerprint (<a href="ch08.html">Chapter 8</a>)</dd>
+  <dt>k<sub>priv</sub></dt><dd>the signer's private key, used only in Sign</dd>
+  <dt>k<sub>pub</sub></dt><dd>the matching public key, used only in Verify</dd>
+  <dt>s</dt><dd>the signature: a short string of bytes sent alongside the message</dd>
+  <dt>Sign, Verify</dt><dd>the two algorithms; Verify answers only valid or invalid</dd>
+</dl>
+<p><b>Worked example.</b> In Lagos, Amara agrees to rent a flat. The message m is: <i>I, Amara, agree to rent flat 4B for 12 months at 150,000 naira a month.</i> Its fingerprint H(m), written in hexadecimal, begins <code>7da0d443…</code>. Amara's phone computes s from that fingerprint and her private key, and sends m and s to the landlord.</p>
+<p>Suppose someone changes "12 months" to "21 months" on the way. The landlord's software computes H(m′) and gets a fingerprint beginning <code>5369a6da…</code>, nothing like the original. Verify compares the signature, which was made for <code>7da0d443…</code>, against this new fingerprint, using Amara's public key, and returns <b>invalid</b>. Two swapped digits were enough.</p>
+<p><b>Two numbers worth remembering.</b> First, a signature is small: typically between 64 and a few hundred bytes, whether the document is one line or 500 pages, because it is computed from the fixed-size fingerprint. Second, the schemes most often chosen for new systems are designed so that the best known way to forge a signature without the private key would take roughly 2<sup>128</sup> operations. Even at a billion billion (10<sup>18</sup>) tries per second, that is about 10<sup>13</sup> years, nearly 800 times the age of the universe.</p>
+</div>
+</section>
+
+<section class="bp bp-real" id="real">
+<div class="bp-head"><span class="bp-step">6</span><h2 id="real-world">Real-World Connection</h2></div>
+<div class="realworld"><span class="bt">Real-world connection</span>
+<p><b>Your phone, last night.</b> Before Android or iOS installs an app or system update, it checks a digital signature from the developer or the phone's maker. An altered update, or one signed by someone else, is refused. Property contributed: <i>authenticity and integrity</i> of the software.</p>
+<p><b>Estonia.</b> Since 2002, Estonia's national ID card has carried a chip holding a private key for signing. Residents sign contracts and official forms with the card and a PIN, with full legal weight. Property contributed: <i>authenticity, integrity and a strong basis for non-repudiation</i>, because the private key never leaves the chip.</p>
+<p><b>India.</b> The Information Technology Act, 2000 gives legal recognition to digital signatures backed by certificates from Certifying Authorities licensed by the Controller of Certifying Authorities. Company directors commonly sign official filings with a "DSC" (digital signature certificate) on a USB token.</p>
+<p><b>Brazil.</b> The ICP-Brasil framework, created in 2001, gives legal validity to digital signatures on contracts, court filings and prescriptions.</p>
+</div>
+
+<h3 id="digital-vs-electronic" class="toc">Digital signatures versus electronic signatures</h3>
+<p>These terms are often mixed up, even in news reports. An <dfn>electronic signature</dfn> is any electronic sign that a person intends to sign: a typed name at the end of an email, a click on "I agree", a scanned image of handwriting, or a squiggle drawn on a delivery driver's tablet. It is a legal idea about <em>intent</em>. A digital signature is a cryptographic mechanism, the key-pair method this chapter describes, that produces <em>evidence</em> of who signed and what exactly they signed.</p>
+<p>Laws in many countries accept electronic signatures. The United States ESIGN Act (2000) says a signature cannot be refused legal effect just because it is electronic. The European Union's eIDAS Regulation (No 910/2014) describes three levels: a simple electronic signature; an advanced electronic signature, which must be uniquely linked to the signer and reveal later changes; and a qualified electronic signature, which also relies on a qualified certificate and a certified signing device. Across the EU, a qualified electronic signature has the same legal effect as a handwritten one.</p>
+
+<figure class="fig" id="fig-9-6">
+<svg viewBox="0 0 840 260" role="img" aria-labelledby="c09-t6">
+  <title id="c09-t6">A line of five signing methods from weaker to stronger evidence: typed name, clicking I agree, scanned or drawn image, digital signature, qualified signature. All are electronic signatures in law; in practice only the last two use cryptography.</title>
+  <defs>
+    <marker id="c09-ah6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-arrowhead ok" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+  <path class="d-flow" d="M20 44 V36 H824 V44"/>
+  <text class="d-label" x="422" y="26" text-anchor="middle">All five count as electronic signatures in law</text>
+  <path class="d-okflow" d="M512 96 V88 H824 V96"/>
+  <text class="d-ok-text" x="668" y="80" text-anchor="middle">In practice, only these use cryptography</text>
+  <rect class="d-box" x="20" y="110" width="148" height="58" rx="8"/>
+  <text class="d-text" x="94" y="135" text-anchor="middle">Typed name</text><text class="d-small" x="94" y="153" text-anchor="middle">at end of an email</text>
+  <rect class="d-box" x="184" y="110" width="148" height="58" rx="8"/>
+  <text class="d-text" x="258" y="135" text-anchor="middle">Clicking</text><text class="d-small" x="258" y="153" text-anchor="middle">"I agree"</text>
+  <rect class="d-box" x="348" y="110" width="148" height="58" rx="8"/>
+  <text class="d-text" x="422" y="135" text-anchor="middle">Scanned or</text><text class="d-small" x="422" y="153" text-anchor="middle">drawn image</text>
+  <rect class="d-box good" x="512" y="110" width="148" height="58" rx="8"/>
+  <text class="d-text" x="586" y="135" text-anchor="middle">Digital signature</text><text class="d-small" x="586" y="153" text-anchor="middle">key pair</text>
+  <rect class="d-box good" x="676" y="110" width="148" height="58" rx="8"/>
+  <text class="d-text" x="750" y="135" text-anchor="middle">Qualified</text><text class="d-small" x="750" y="153" text-anchor="middle">certificate + device</text>
+  <text class="d-small" x="750" y="186" text-anchor="middle">a stricter digital signature</text>
+  <path class="d-okflow" d="M30 205 H810" marker-end="url(#c09-ah6)"/>
+  <text class="d-small" x="30" y="228">weaker evidence of who signed what</text>
+  <text class="d-small" x="810" y="228" text-anchor="end">stronger evidence</text>
+</svg>
+<figcaption><span class="fig-num">Figure 9.6</span> From intent to evidence. Every method on this line can be a legal electronic signature; only the right-hand two give cryptographic proof of who signed and what was signed.</figcaption>
+</figure>
+<p class="fig-discussion">Go back to Rahel's email. The scanned signature sits in the middle of this line: it shows that someone wanted the email to <em>look</em> signed, and proves nothing else. Had her supplier used a digital signature, Rahel's email program could have checked it with the supplier's genuine public key, and a forger without the supplier's private key could not have produced one for the new bank details. Which method a contract needs is a legal question as much as a technical one.</p>
+
+<div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Watch a signature fail.</b> An animated walkthrough in which you edit one word of a signed letter, move its signature to another letter, and swap the public key, and watch each check turn red.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+<div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security Perspective</h2></div>
+<div class="secpersp"><span class="bt">Security perspective</span>
+<p>The mathematics of a good signature scheme is rarely where things break. A signature is only as trustworthy as the private key staying private, the public key truly belonging to the person you think, and the software doing its job. Attackers go after each.</p>
+<table>
+<thead><tr><th>Attacker's move</th><th>What goes wrong</th><th>Defender's answer</th></tr></thead>
+<tbody>
+<tr><td>Steal the private key</td><td>The thief can sign anything, and it all verifies</td><td>Keep keys in chips that never export them; use a PIN; cancel stolen keys fast</td></tr>
+<tr><td>Swap in their own public key</td><td>Forged messages pass the check</td><td>Get public keys through a route you trust, such as a certificate (<a href="ch12.html">Chapter 12</a>)</td></tr>
+<tr><td>Exploit weak key making</td><td>The private key can be worked out</td><td>Use well-tested, updated software and good randomness (<a href="ch06.html">Chapter 6</a>)</td></tr>
+<tr><td>Send a genuine signed message again</td><td>The same instruction is carried out twice</td><td>Put a date and a unique number inside what is signed</td></tr>
+<tr><td>Get something harmful signed</td><td>A valid signature "vouches" for malware</td><td>Remember: signed means "from this key", not "safe"</td></tr>
+</tbody></table>
+
+<div class="case documented"><span class="case-badge">Documented incident</span>
+<p><b>Stuxnet and the stolen keys (2010).</b> Researchers analysing the Stuxnet worm found that some of its components carried valid digital signatures made with private keys stolen from two Taiwanese hardware companies, Realtek and JMicron. Windows treated the code as coming from those companies. The mathematics worked perfectly; the keys were simply in the wrong hands. The linked certificates were cancelled once the theft came to light.</p>
+<p class="case-src">Source: N. Falliere, L. O Murchu and E. Chien, <i>W32.Stuxnet Dossier</i>, Symantec, 2011.</p>
+</div>
+
+<div class="case documented"><span class="case-badge">Documented incident</span>
+<p><b>ROCA and Estonia's ID cards (2017).</b> You met ROCA in <a href="ch07.html">Chapter 7</a>: a widely used chip library made key pairs with a hidden pattern, so some private keys could be calculated from their public keys. For signatures the cost was concrete. Estonia suspended the affected ID-card certificates in November 2017 and helped card holders replace their keys. The signature idea was sound; the key making was not.</p>
+<p class="case-src">Source: M. Nemec et al., "The Return of Coppersmith's Attack", ACM CCS 2017; Estonian Information System Authority notices, 2017.</p>
+</div>
+<p>Sony's PlayStation 3, which you met in <a href="ch06.html">Chapter 6</a>, failed in a related, documented way: its signing process reused a value meant to be fresh for every signature, and that slip let researchers calculate Sony's private key in 2010.</p>
+
+<div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+<p><b>The invoice that verified.</b> Joy runs a small design studio in Manila. An email from her client's "finance team" carries a signed PDF with new payment details, and the public key to check it is attached to the same email. Her PDF reader reports that the signature is valid. It is. The forger created both the key pair and the signature. The check proved the PDF matched <em>that</em> key, not that the key belonged to her client. A key obtained earlier through a trusted channel, or a certificate from a recognised authority, would have exposed the trick.</p>
+</div>
+
+<p><b>Misconception: "Signed means safe."</b> A valid signature tells you which key signed and that nothing changed afterwards. It says nothing about whether the content is true, fair or harmless. Stuxnet's code was signed. Read a signature as "from this key, unchanged", and then decide separately whether you trust what it says.</p>
+</div>
+</section>
+
+<section class="bp bp-think" id="think">
+<div class="bp-head"><span class="bp-step">8</span><h2 id="think-cryptographer">Think Like a Cryptographer</h2></div>
+<div class="think"><span class="bt">Think like a cryptographer</span>
+<p><b>The payment that came back.</b> In Accra, Kofi's banking app sends a signed instruction to his bank: <i>Transfer 200 cedis from Kofi's account to Esi.</i> The bank checks the signature with Kofi's public key: valid. Esi gets her money.</p>
+<p>Esi also gets a copy of the signed instruction in her receipt. The next day she sends it to the bank again, and the day after. Each time the signature is perfectly valid, because nothing has changed.</p>
+<p>What exactly has gone wrong? Which property did everyone assume the signature provided, when it never did? And what should Kofi's app put inside the signed message to stop this?</p>
+<p class="small"><b>Hints.</b> What is different between two honest transfers of 200 cedis to Esi? Somebody has to remember something; who?</p>
+<details class="reveal"><summary>Reveal our reasoning</summary>
+<p>The signature did its job. It proved the instruction came from Kofi's key and was unchanged. It never promised that the instruction would be used <em>only once</em>. Security people call this trick a <b>replay</b>: resending a genuine message to repeat its effect.</p>
+<p>Two honest transfers would look identical, so the app must make them different: it puts a unique transaction number and the date and time <em>inside</em> the signed content. The bank rejects any number it has already processed, and any instruction older than a few minutes. Because those details are signed, Esi can't change them without breaking the signature. The lesson: decide carefully what goes inside the signature, because a signature protects only what it covers.</p>
+</details>
+</div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+<div class="bp-head"><span class="bp-step">9</span><h2 id="practical-corner">Practical Corner</h2></div>
+<div class="practical"><span class="bt">Practical corner</span>
+<h3 id="paper-activity" class="toc">Paper and pencil: which property does each job need?</h3>
+<p>Draw a table with four columns: <i>authenticity</i>, <i>integrity</i>, <i>non-repudiation</i>, <i>secrecy</i>. For each situation below, tick the properties it needs. Then circle the ticks a digital signature can provide on its own. Our answers are in the <a href="answers.html#ch09">answers section</a>.</p>
+<ol>
+  <li>A city council in Nairobi publishes its budget online and wants citizens to be sure they are reading the official version.</li>
+  <li>A clinic in Toronto sends a patient their blood-test results.</li>
+  <li>A landlord in Lagos needs proof, months from now, that a tenant agreed to the rent.</li>
+  <li>A student in Seoul stores a private diary in the cloud.</li>
+  <li>Your phone downloads a system update overnight.</li>
+</ol>
+
+
+<div data-widget="sorter" data-title="Digital signature, electronic signature or encryption?" data-cats='["Digital signature","Electronic signature only","Encryption"]' data-items='[["Typing your name at the end of an email","Electronic signature only","A typed name shows intent but gives no cryptographic proof of who typed it or what was approved."],["Your phone checking that an app update came from its developer","Digital signature","The phone verifies the developer signature with a public key before installing."],["Ticking I agree on a shopping website","Electronic signature only","A click records intent. It is legally meaningful in many countries but is not a digital signature."],["Signing a tax form with an Estonian ID card and PIN","Digital signature","The private key inside the card chip produces a signature anyone can verify."],["Making a message unreadable to everyone except your friend","Encryption","Hiding content is the job of encryption, not of a signature."],["Pasting a photo of your handwriting into a PDF","Electronic signature only","An image can be copied onto any document, and it does not change when the document changes."],["Keeping your cloud backup unreadable to the storage company","Encryption","Secrecy again: encryption, not signing."]]'></div>
+
+<p><b>Before you trust a "valid" signature</b>, run through this list. Your ticks are saved in this browser.</p>
+<ul class="checklist" data-key="v1-ch09-trust">
+  <li><label><input type="checkbox"> <span>I know whose public key was used, and how I got it</span></label></li>
+  <li><label><input type="checkbox"> <span>The signed content includes what matters: amount, date, recipient</span></label></li>
+  <li><label><input type="checkbox"> <span>The signer's key has not been reported stolen or cancelled (your software or the certificate issuer can tell you; Volume 4 shows how)</span></label></li>
+  <li><label><input type="checkbox"> <span>I read "valid" as "from this key, unchanged", not as "true" or "safe"</span></label></li>
+</ul>
+
+<details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import hashlib
+
+def fingerprint(text):
+    """Return the SHA-256 fingerprint of a text, as hexadecimal."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+original = "I, Amara, agree to rent flat 4B for 12 months at 150,000 naira a month."
+tampered = original.replace("12 months", "21 months")
+
+print("Original:", fingerprint(original)[:16], "...")
+print("Tampered:", fingerprint(tampered)[:16], "...")
+print("Same fingerprint?", fingerprint(original) == fingerprint(tampered))
+
+# A real signature is computed from the fingerprint with a private key.
+# Python's standard library has no signing functions, so we stop here:
+# the point is that any change gives a new fingerprint, and the old
+# signature no longer fits it.
+</code></pre>
+<p class="small">This shows the fingerprint step that every signature covers. Making real signatures needs an add-on library; Volume 2 walks through one safely.</p>
+</details>
+
+<div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Signature practice pack.</b> A printable version of the property worksheet, extra sorting cards, and a guided tour of the signature panel in a common PDF reader.</p></div></div>
+</div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+<div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter Summary</h2></div>
+<div class="summary"><span class="bt">Key takeaways</span>
+<ul>
+  <li>A digital signature is computed from the message and a private key, so it is different for every message, unlike ink.</li>
+  <li>The private key makes signatures; the matching public key checks them. Checking needs no secret, so public keys can be shared with anyone.</li>
+  <li>Signing seals the message's fingerprint; verification recomputes the fingerprint and answers only "valid" or "invalid".</li>
+  <li>A valid signature gives authenticity and integrity, and a first footing for non-repudiation. It never gives secrecy.</li>
+  <li>Verification proves "this key signed this exact message". Knowing whose key it is needs a trusted route, usually a certificate.</li>
+  <li>Electronic signatures record intent; digital signatures add cryptographic evidence. Laws such as ESIGN and eIDAS treat them differently.</li>
+  <li>Real failures come from stolen keys, badly made keys, swapped public keys and careless choices about what gets signed.</li>
+</ul>
+<p><b>Quick revision</b></p>
+<ul>
+  <li>Which key signs? → The signer's private key.</li>
+  <li>Which key verifies? → The signer's public key.</li>
+  <li>What is actually signed? → The message's fingerprint (hash value).</li>
+  <li>One letter changes after signing. Result? → Invalid.</li>
+  <li>Does a signature hide the message? → No; that is encryption's job.</li>
+  <li>Typed name versus digital signature? → Intent only versus cryptographic evidence.</li>
+</ul>
+<dl class="terms">
+  <dt>Digital signature</dt><dd>Data made from a message and a private key that anyone with the matching public key can check.</dd>
+  <dt>Signing</dt><dd>Producing a signature by sealing a message's fingerprint with a private key.</dd>
+  <dt>Verification</dt><dd>Checking a signature against a message and a public key; the answer is valid or invalid.</dd>
+  <dt>Authenticity</dt><dd>Assurance that a message really comes from the source it claims.</dd>
+  <dt>Non-repudiation</dt><dd>The signer cannot easily deny having signed, because nobody else could have made the signature.</dd>
+  <dt>Electronic signature</dt><dd>Any electronic sign of intent to sign, from a typed name to a digital signature.</dd>
+  <dt>Certificate</dt><dd>A signed statement from a trusted organisation linking a public key to a named owner (Chapter 12).</dd>
+</dl>
+</div>
+</section>
+
+<section class="bp bp-check" id="check">
+<div class="bp-head"><span class="bp-step">11</span><h2 id="knowledge-check">Knowledge Check</h2></div>
+<div class="quiz-set">
+  <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>Which key does Alice use to create a digital signature?</p>
+    <div class="opts"><button class="opt" data-opt="a">Bob's public key</button><button class="opt" data-opt="b">Her own private key</button><button class="opt" data-opt="c">Her own public key</button><button class="opt" data-opt="d">A password shared with Bob</button></div>
+    <p class="explain">Only the private key can make a signature. Anyone can then check it with Alice's public key.</p></div>
+  <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>What does a digital signature NOT provide on its own?</p>
+    <div class="opts"><button class="opt" data-opt="a">Evidence of which key signed</button><button class="opt" data-opt="b">Detection of later changes</button><button class="opt" data-opt="c">A check that anyone can run</button><button class="opt" data-opt="d">Secrecy of the message</button></div>
+    <p class="explain">The message travels in the open. Secrecy needs encryption.</p></div>
+  <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>Bob checks a signed contract and gets "invalid". What is the most likely cause?</p>
+    <div class="opts"><button class="opt" data-opt="a">The contract changed, or he used the wrong public key</button><button class="opt" data-opt="b">The contract was too long to be signed properly</button><button class="opt" data-opt="c">Bob's own private key has expired since yesterday</button><button class="opt" data-opt="d">The contract was sent without any encryption</button></div>
+    <p class="explain">Verification fails when message, signature or key don't match. Length and encryption are irrelevant.</p></div>
+  <div class="quiz" data-answer="c"><p class="q"><span class="tier intermediate">Intermediate</span>Why do signing systems sign the message's fingerprint rather than the whole message?</p>
+    <div class="opts"><button class="opt" data-opt="a">Fingerprints hide the message from attackers</button><button class="opt" data-opt="b">Fingerprints are secret, so they add a second key</button><button class="opt" data-opt="c">It is short and fixed in size, yet any change still shows</button><button class="opt" data-opt="d">It lets anyone with the public key sign</button></div>
+    <p class="explain">A fingerprint is small whatever the document's size, and any edit changes it.</p></div>
+  <div class="quiz" data-answer="b"><p class="q"><span class="tier advanced">Advanced</span>A signed PDF verifies against a public key attached to the same email. What has been proved?</p>
+    <div class="opts"><button class="opt" data-opt="a">That the sender really is your regular supplier</button><button class="opt" data-opt="b">That the holder of that key signed this exact file</button><button class="opt" data-opt="c">That the file was encrypted during its whole trip</button><button class="opt" data-opt="d">That the bank details inside the file are genuine</button></div>
+    <p class="explain">The check links file to key. Whether the key is your supplier's needs a trusted source, such as a certificate.</p></div>
+  <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>Under the EU's eIDAS Regulation, which signature has the same legal effect as a handwritten one?</p>
+    <div class="opts"><button class="opt" data-opt="a">Any typed name at the end of an email</button><button class="opt" data-opt="b">A scanned image of a handwritten signature</button><button class="opt" data-opt="c">Any click on an "I agree" button</button><button class="opt" data-opt="d">A qualified electronic signature</button></div>
+    <p class="explain">Only the qualified level, built on a qualified certificate and a certified device, gets that equivalence.</p></div>
+</div>
+
+<h3 id="logical-thinking" class="toc">Logical thinking questions</h3>
+<ol>
+  <li>A handwritten signature looks the same on every document. Why would a digital signature that was the same on every document be useless?</li>
+  <li>Somebody says, "My private key was stolen last March." Which of their signatures can you still rely on, and what extra information would help you decide?</li>
+  <li>Why might a shop accept a click on "I agree" for a purchase, while a tax office insists on a digital signature?</li>
+</ol>
+
+<h3 id="puzzles-challenges" class="toc">Chapter-end puzzles and challenges</h3>
+<div class="puzzles">
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Valid or invalid?</b> Priya signs "Meet at Gate 3 at 7:15". For each case, decide whether verification with Priya's public key passes: (a) nothing changes; (b) someone adds a space after "Gate"; (c) the signature is attached to "Meet at Gate 4 at 7:15"; (d) the check uses her brother's public key; (e) Priya's friend forwards the message and signature unchanged.</li>
+  <li><span class="diff medium">Medium</span> <b>Seal, lock or both?</b> Decide whether each needs a signature, encryption or both: (1) a government publishes election results online; (2) a doctor sends a diagnosis to a patient; (3) an app update; (4) a private photo album in the cloud; (5) a confidential job offer the candidate must later prove came from the company.</li>
+  <li><span class="diff challenging">Challenging</span> <b>Design a signed concert ticket.</b> A venue in São Paulo sells tickets as signed QR codes. List what must go inside the signed content so that a ticket can't be used for a different show, upgraded to a better seat, or used twice at the gate. Then explain what a signature alone can never stop, and how the venue should handle it.</li>
+</ol>
+<a class="answer-link" href="answers.html#ch09">Hints and solutions</a>
+</div>
+
+<h3 id="interview-questions" class="toc">Interview and industry questions</h3>
+<div class="interview"><span class="bt">Interview and industry questions</span>
+<dl>
+  <dt>1. What is the difference between a digital signature and encryption?</dt>
+  <dd><details><summary>Show a strong answer</summary>They answer opposite questions. Encryption controls who can <em>read</em> a message: anyone can lock with a public key, only the private key opens. A signature shows who <em>wrote</em> it and that it is unchanged: only the private key signs, anyone can check. A signature leaves the message readable, so systems that need both properties use both tools.</details></dd>
+  <dt>2. A colleague says, "Signing is just encrypting with your private key." How would you respond?</dt>
+  <dd><details><summary>Show a strong answer</summary>The phrase comes from one early scheme whose arithmetic resembles encryption run backwards. In general it misleads: many modern schemes have no encryption step at all, the goal is proof rather than secrecy, and it tempts people to think a signed message is hidden.</details></dd>
+  <dt>3. Your company will accept signed PDFs from suppliers. What would you check beyond "signature valid"?</dt>
+  <dd><details><summary>Show a strong answer</summary>Whose key it is (a certificate from a trusted authority, or a key registered earlier through a trusted route); that the key was not reported stolen when the document was signed; that the signed content includes the details we act on; and that unusual requests, like changed bank details, are confirmed through a separate channel anyway.</details></dd>
+  <dt>4. Why is a stolen private key so much worse than a leaked public key?</dt>
+  <dd><details><summary>Show a strong answer</summary>A public key is meant to be shared; leaking it changes nothing. A stolen private key lets the thief make valid signatures on anything, and casts doubt on earlier signatures, because nobody can easily tell which ones the owner really made. Hence protected chips, and quick cancellation.</details></dd>
+</dl>
+</div>
+
+<div class="flashcards">
+  <div class="flashcard"><div class="front"><span>Digital signature</span></div><div class="back"><span>Data made from a message and a private key; anyone with the public key can check it.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Signing</span></div><div class="back"><span>Sealing the message's fingerprint with the private key.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Verification</span></div><div class="back"><span>Recompute the fingerprint, check it with the public key: valid or invalid.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Authenticity</span></div><div class="back"><span>The message really comes from the claimed source.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Non-repudiation</span></div><div class="back"><span>The signer cannot easily deny signing, because nobody else could have.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Electronic signature</span></div><div class="back"><span>Any electronic sign of intent: typed name, click, image or digital signature.</span></div></div>
+  <div class="flashcard"><div class="front"><span>Certificate</span></div><div class="back"><span>A trusted organisation's signed statement that a public key belongs to a named owner.</span></div></div>
+</div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+<div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and Further Reading</h2></div>
+<div class="research"><span class="bt">Research and innovation corner</span>
+<p><b>Making signatures visible to everyone.</b> A stolen signing key can be used quietly for months. One answer is the public, append-only log: certificates or software signatures are recorded in a ledger anyone can inspect, so a key owner can spot signatures they never made. Certificate Transparency (RFC 6962, 2013) does this for website certificates, and projects such as Sigstore apply it to software releases. Further ahead, NIST's 2024 post-quantum standards include signature schemes built to resist future quantum computers, a story for our closing section.</p>
+</div>
+<ul class="sources">
+  <li>W. Diffie and M. E. Hellman, "New Directions in Cryptography", <i>IEEE Transactions on Information Theory</i> 22(6), 1976.</li>
+  <li>R. L. Rivest, A. Shamir and L. Adleman, "A Method for Obtaining Digital Signatures and Public-Key Cryptosystems", <i>Communications of the ACM</i> 21(2), 1978.</li>
+  <li>NIST FIPS 186-5, <i>Digital Signature Standard (DSS)</i>, 2023.</li>
+  <li>Regulation (EU) No 910/2014 (eIDAS) on electronic identification and trust services, as amended by Regulation (EU) 2024/1183, Articles 3, 25 and 26.</li>
+  <li>Republic of Estonia Information System Authority (RIA), ID card information and 2017 ROCA certificate suspension notices, id.ee.</li>
+  <li>Brazil, Medida Provisoria 2.200-2/2001 (ICP-Brasil).</li>
+  <li>Android Developers, "APK signature scheme" documentation; Apple Developer, "Code signing" documentation.</li>
+  <li>United States Electronic Signatures in Global and National Commerce Act (ESIGN), 2000.</li>
+  <li>India, Information Technology Act, 2000; Controller of Certifying Authorities.</li>
+  <li>N. Falliere, L. O Murchu and E. Chien, <i>W32.Stuxnet Dossier</i>, Symantec, 2011.</li>
+  <li>M. Nemec, M. Sys, P. Svenda, D. Klinec and V. Matyas, "The Return of Coppersmith's Attack: Practical Factorization of Widely Used RSA Moduli", ACM CCS 2017 (CVE-2017-15361).</li>
+  <li>fail0verflow, "Console Hacking 2010: PS3 Epic Fail", 27th Chaos Communication Congress, 2010.</li>
+  <li>B. Laurie, A. Langley and E. Kasper, RFC 6962, <i>Certificate Transparency</i>, 2013.</li>
+  <li>FBI Internet Crime Complaint Center (IC3), annual Internet Crime Reports (business email compromise).</li>
+</ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch08.html"><small>Previous</small>Chapter 8 · Digital Fingerprints</a><a class="next" href="ch10.html"><small>Next</small>Chapter 10 · The Three Pillars of Digital Trust</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

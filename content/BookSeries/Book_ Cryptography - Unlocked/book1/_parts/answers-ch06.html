@@ -1,0 +1,25 @@
+<section id="ch06"><h2>Chapter 6 · The Unpredictable Secret: Randomness and Entropy</h2>
+
+<h3>Chapter-end puzzles</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <strong>Three-letter door code.</strong>
+    <p><em>Hint:</em> each position has 26 choices, and the choices multiply.</p>
+    <p><em>Solution:</em> 26 × 26 × 26 = 17,576 possible codes. Entropy = 3 × log₂(26) ≈ 3 × 4.70 ≈ 14.1 bits. That is about the same as a 4-digit PIN, so the club should limit wrong attempts at the door.</p></li>
+  <li><span class="diff medium">Medium</span> <strong>Password or passphrase?</strong>
+    <p><em>Hint:</em> use H = L × log₂(N) for each and compare.</p>
+    <p><em>Solution:</em> Ten lowercase letters: 10 × log₂(26) ≈ 10 × 4.70 ≈ 47.0 bits. Four dice words: 4 × log₂(7,776) ≈ 4 × 12.9 ≈ 51.7 bits. The passphrase wins by about 4.7 bits, which means roughly 26 times as many possibilities, and it is far easier to remember. Both figures hold only if the letters or words were picked fairly.</p></li>
+  <li><span class="diff challenging">Challenging</span> <strong>The smart lock.</strong>
+    <p><em>Hint:</em> the key can never contain more surprise than the seed that produced it.</p>
+    <p><em>Solution:</em> The real entropy is at most 32 bits, whatever the key’s length, because each of the 2³² ≈ 4.3 billion seeds gives exactly one key. At 100 million seeds a second, a full search takes about 4.3 × 10⁹ ÷ 10⁸ ≈ 43 seconds, and on average the attacker succeeds in about 21 seconds. The fix is to take the key (or a seed of at least 128 bits) from the operating system’s secure random generator, so that the key’s entropy matches its 128-bit length. Every key the old design produced should be replaced.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><strong>The lottery.</strong> Publishing the numbers after the draw is harmless. They must be unpredictable <em>before and during</em> the draw, while tickets can still be bought. Many secrets are like this: a one-time code only has to stay unguessable until it is used or expires. A long-term encryption key is different, because it must stay secret for as long as the data it protects matters.</li>
+  <li><strong>The new router.</strong> A device that has just switched on for the first time has had almost no chance to gather surprise: no keystrokes, little network traffic, and often an identical software image to thousands of other units. If it creates its key immediately, its generator may be poorly seeded, so many devices can end up with guessable or even shared keys. A laptop that has been running for an hour has collected plenty of timing noise. Well-designed systems wait until enough entropy has been gathered before making keys.</li>
+  <li><strong>The PIN versus the key.</strong> A PIN has a referee: the card or the bank allows only a few wrong attempts before locking, so an attacker gets perhaps three guesses out of 10,000. An encryption key protecting stolen data has no referee. The attacker can test guesses offline, as fast as their computers allow, for as long as they like. That is why keys need around 128 bits while PINs can be short.</li>
+</ol>
+
+<h3>Think like a cryptographer</h3>
+<p>Both challenges in this chapter (<em>The disguised dog</em> and <em>Lamps in the lobby</em>) have their full reasoning revealed in step 8 of the chapter. The common lesson: entropy comes from the process that chose a secret, and disguising a guessable secret, or relying on a single source staying hidden, adds almost nothing.</p>
+</section>

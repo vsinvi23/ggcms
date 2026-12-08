@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>References and Further Reading</title>
+<meta name="description" content="Every source cited in Cryptography: Unlocked, Volume 1, de-duplicated and grouped, with the chapters that cite each one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+<style>
+ul.reflist{padding-left:1.1rem}
+ul.reflist li{margin:.45rem 0;line-height:1.5}
+ul.reflist .cites{display:inline-block;margin-left:.3rem;font:600 .74rem var(--font-ui);color:var(--ink-3);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:.05rem .4rem;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html" class="active">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+<header class="chapter-opener unl">
+  <div class="ch-label">Back matter</div>
+  <h1>References and further reading</h1>
+  <span class="part-tag">Sources you can check</span>
+  <p class="epigraph">“Every claim in this book should lead somewhere you can check for yourself.” · The authors</p>
+  <div class="opener-meta"><span>123 sources</span><span>5 pages</span><span>Grouped by kind</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><rect x="40" y="50" width="40" height="120" rx="6" fill="none" stroke-width="10"/><rect x="88" y="40" width="40" height="130" rx="6" fill="none" stroke-width="10"/><path d="M140 60 L170 165" stroke-width="12"/></svg>
+</header>
+
+<h2 id="about-references">About these references</h2>
+<p>This list gathers, in one place and without repeats, every source the fifteen chapters cite, plus the three post-quantum standards mentioned in the closing section. Each entry ends with the chapters that use it; the links go to that chapter's own reading list, where you will find a sentence on why the source matters there.</p>
+<p>We have checked every title, date and identifier against the original. Standards and online resources change, so we cite them by title and number rather than by web address; a search for the exact title will find the current version. Where a document has been superseded, we say so.</p>
+<p class="small muted">Jump to: <a href="#historical">Historical sources and classic papers</a> · <a href="#standards">Standards, specifications and law</a> · <a href="#incidents">Incident reports and advisories</a> · <a href="#books">Books and further reading</a> · <a href="#online">Online resources</a></p>
+
+<h2 id="historical">Historical sources and classic papers</h2>
+<p>The primary sources behind the stories in this book, and the papers that turned secret writing into a science. Where a work exists in many editions we give the original date.</p>
+<h3 id="historical-primary-historical-sources" class="toc">Primary historical sources</h3>
+<ul class="sources reflist">
+  <li>Suetonius, <i>Lives of the Caesars</i> (also published as <i>The Twelve Caesars</i>), “Julius”, section 56; trans. J. C. Rolfe, Loeb Classical Library, 1914. The record of Caesar's shift of three. <span class="cites">Chapters <a href="ch02.html#reading">2</a>, <a href="ch03.html#reading">3</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>Plutarch, <i>Life of Lysander</i>, 19. The classical description of the Spartan scytale. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>Euclid, <i>Elements</i>, Book IX, Proposition 20 (c. 300 BCE). The proof that there are infinitely many primes. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>G. B. Bellaso, <i>La cifra del Sig. Giovan Battista Bellaso</i>, Venice, 1553. The keyword cipher later credited to Vigenère. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>G. W. Leibniz, “Explication de l'arithmétique binaire”, <i>Mémoires de l'Académie royale des sciences</i>, Paris, 1703. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>B. Franklin, <i>Poor Richard's Almanack</i>, 1735 (source of the Chapter 1 epigraph). <span class="cites">Chapter <a href="ch01.html#reading">1</a></span></li>
+  <li>E. A. Poe, “A Few Words on Secret Writing”, <i>Graham's Magazine</i>, July 1841; and “The Gold-Bug”, <i>Dollar Newspaper</i> (Philadelphia), 1843. <span class="cites">Chapter <a href="ch15.html#reading">15</a></span></li>
+  <li>A. Kerckhoffs, “La cryptographie militaire”, <i>Journal des sciences militaires</i>, vol. IX, pp. 5–38 and 161–191, 1883. <span class="cites">Chapters <a href="ch02.html#reading">2</a>, <a href="ch04.html#reading">4</a>, <a href="ch14.html#reading">14</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>F. W. Kasiski, <i>Die Geheimschriften und die Dechiffrir-Kunst</i>, Berlin, 1863. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>G. Lasry, N. Biermann and S. Tomokiyo, “Deciphering Mary Stuart's lost letters from 1578–1584”, <i>Cryptologia</i> 47(2), 2023, doi:10.1080/01611194.2022.2160677. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>Smithsonian Magazine, “Code Breakers Discover—and Decipher—Long-Lost Letters by Mary, Queen of Scots”, February 2023. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>S. D. Warren and L. D. Brandeis, “The Right to Privacy”, <i>Harvard Law Review</i> 4(5), 1890. <span class="cites">Chapter <a href="ch01.html#reading">1</a></span></li>
+  <li>J. H. Ellis, “The History of Non-Secret Encryption”, written 1987, released by GCHQ in 1997. <span class="cites">Chapter <a href="ch05.html#reading">5</a></span></li>
+  <li>R. L. Benson and M. Warner (eds.), <i>Venona: Soviet Espionage and the American Response, 1939–1957</i>, NSA and CIA, 1996 (following the NSA's release of the Venona documents in 1995); and R. L. Benson, <i>The Venona Story</i>, NSA Center for Cryptologic History. <span class="cites">Chapters <a href="ch02.html#reading">2</a>, <a href="ch13.html#reading">13</a></span></li>
+</ul>
+<h3 id="historical-classic-papers" class="toc">Classic papers</h3>
+<ul class="sources reflist">
+  <li>C. E. Shannon, “A Mathematical Theory of Communication”, <i>Bell System Technical Journal</i> 27, 1948. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>C. E. Shannon, “Communication Theory of Secrecy Systems”, <i>Bell System Technical Journal</i> 28(4), pp. 656–715, 1949. <span class="cites">Chapters <a href="ch02.html#reading">2</a>, <a href="ch03.html#reading">3</a>, <a href="ch04.html#reading">4</a>, <a href="ch07.html#reading">7</a>, <a href="ch14.html#reading">14</a></span></li>
+  <li>J. von Neumann, “Various Techniques Used in Connection with Random Digits”, in <i>Monte Carlo Method</i>, NBS Applied Mathematics Series 12, 1951 (source of the Chapter 6 epigraph). <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>W. Diffie and M. E. Hellman, “New Directions in Cryptography”, <i>IEEE Transactions on Information Theory</i> 22(6), 1976. <span class="cites">Chapters <a href="ch02.html#reading">2</a>, <a href="ch05.html#reading">5</a>, <a href="ch07.html#reading">7</a>, <a href="ch09.html#reading">9</a></span></li>
+  <li>M. Gardner, “Mathematical Games: A new kind of cipher that would take millions of years to break”, <i>Scientific American</i>, August 1977. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>R. L. Rivest, A. Shamir and L. Adleman, “A Method for Obtaining Digital Signatures and Public-Key Cryptosystems”, <i>Communications of the ACM</i> 21(2), 1978. Alice and Bob make their first appearance here. <span class="cites">Chapters <a href="ch03.html#reading">3</a>, <a href="ch05.html#reading">5</a>, <a href="ch07.html#reading">7</a>, <a href="ch09.html#reading">9</a></span></li>
+  <li>R. C. Merkle, “Secure Communications over Insecure Channels”, <i>Communications of the ACM</i> 21(4), 1978. <span class="cites">Chapter <a href="ch05.html#reading">5</a></span></li>
+  <li>R. Morris and K. Thompson, “Password Security: A Case History”, <i>Communications of the ACM</i> 22(11), 1979. <span class="cites">Chapter <a href="ch08.html#reading">8</a></span></li>
+  <li>M. Rejewski, “How Polish Mathematicians Broke the Enigma Cipher”, <i>IEEE Annals of the History of Computing</i> 3(3), 1981, doi:10.1109/MAHC.1981.10033. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>J. Keen, <i>Harold 'Doc' Keen and the Bletchley Park Bombe</i>, M. &amp; M. Baldwin, 2003; second edition, 2012. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>I. A. Al-Kadi, “Origins of Cryptology: The Arab Contributions”, <i>Cryptologia</i> 16(2), 1992. <span class="cites">Chapter <a href="ch02.html#reading">2</a></span></li>
+  <li>R. Anderson, “Why Cryptosystems Fail”, <i>1st ACM Conference on Computer and Communications Security</i>, 1993. <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>P. W. Shor, “Algorithms for Quantum Computation: Discrete Logarithms and Factoring”, <i>Proceedings of the 35th IEEE Symposium on Foundations of Computer Science</i>, 1994. <span class="cites">Chapter <a href="ch07.html#reading">7</a>, <a href="closing.html#quantum-teaser">Closing</a></span></li>
+  <li>A. Shamir, “Cryptology: A Status Report”, ACM Turing Award lecture for 2002, delivered June 2003 (source of the Chapter 13 epigraph). <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+</ul>
+<h3 id="historical-research-papers-and-studies" class="toc">Research papers and studies</h3>
+<ul class="sources reflist">
+  <li>D. Atkins, M. Graff, A. K. Lenstra and P. C. Leyland, “The Magic Words Are Squeamish Ossifrage”, <i>ASIACRYPT '94</i>, LNCS 917, Springer, 1995. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>I. Goldberg and D. Wagner, “Randomness and the Netscape Browser”, <i>Dr. Dobb's Journal</i>, January 1996. <span class="cites">Chapters <a href="ch06.html#reading">6</a>, <a href="ch12.html#reading">12</a></span></li>
+  <li>A. Whitten and J. D. Tygar, “Why Johnny Can't Encrypt: A Usability Evaluation of PGP 5.0”, <i>8th USENIX Security Symposium</i>, 1999. <span class="cites">Chapters <a href="ch11.html#reading">11</a>, <a href="ch14.html#reading">14</a></span></li>
+  <li>N. Borisov, I. Goldberg and E. Brewer, “Off-the-Record Communication, or, Why Not To Use PGP”, <i>ACM Workshop on Privacy in the Electronic Society</i>, 2004. <span class="cites">Chapter <a href="ch10.html#reading">10</a></span></li>
+  <li>X. Wang and H. Yu, “How to Break MD5 and Other Hash Functions”, <i>EUROCRYPT 2005</i>. <span class="cites">Chapter <a href="ch08.html#reading">8</a></span></li>
+  <li>S. B. Barnes, “A privacy paradox: Social networking in the United States”, <i>First Monday</i> 11(9), 2006. <span class="cites">Chapter <a href="ch01.html#reading">1</a></span></li>
+  <li>D. J. Solove, “‘I've Got Nothing to Hide’ and Other Misunderstandings of Privacy”, <i>San Diego Law Review</i> 44, 2007. <span class="cites">Chapter <a href="ch01.html#reading">1</a></span></li>
+  <li>M. Marlinspike, “New Tricks for Defeating SSL in Practice”, Black Hat DC, 2009. <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+  <li>N. Heninger, Z. Durumeric, E. Wustrow and J. A. Halderman, “Mining Your Ps and Qs: Detection of Widespread Weak Keys in Network Devices”, <i>USENIX Security Symposium</i>, 2012. <span class="cites">Chapters <a href="ch06.html#reading">6</a>, <a href="ch07.html#reading">7</a></span></li>
+  <li>M. Egele, D. Brumley, Y. Fratantonio and C. Kruegel, “An Empirical Study of Cryptographic Misuse in Android Applications”, <i>ACM CCS</i>, 2013. <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>M. Bond, O. Choudary, S. J. Murdoch, S. Skorobogatov and R. Anderson, “Chip and Skim: Cloning EMV Cards with the Pre-Play Attack”, <i>IEEE Symposium on Security and Privacy</i>, 2014. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>D. Lazar, H. Chen, X. Wang and N. Zeldovich, “Why Does Cryptographic Software Fail? A Case Study and Open Problems”, <i>APSys</i>, 2014. <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>M. S. Melara, A. Blankstein, J. Bonneau, E. W. Felten and M. J. Freedman, “CONIKS: Bringing Key Transparency to End Users”, <i>USENIX Security Symposium</i>, 2015. <span class="cites">Chapter <a href="ch05.html#reading">5</a></span></li>
+  <li>M. Stevens, E. Bursztein, P. Karpman, A. Albertini and Y. Markov, “The First Collision for Full SHA-1”, <i>CRYPTO 2017</i>. <span class="cites">Chapters <a href="ch08.html#reading">8</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>M. Nemec, M. Sýs, P. Švenda, D. Klinec and V. Matyáš, “The Return of Coppersmith's Attack: Practical Factorization of Widely Used RSA Moduli”, <i>ACM CCS</i>, 2017 (ROCA, CVE-2017-15361). <span class="cites">Chapters <a href="ch07.html#reading">7</a>, <a href="ch09.html#reading">9</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>F. Boudot, P. Gaudry, A. Guillevic, N. Heninger, E. Thomé and P. Zimmermann, “Comparing the Difficulty of Factorization and Discrete Logarithm: A 240-Digit Experiment”, <i>CRYPTO 2020</i>. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>D. Oranchak, S. Blake and J. Van Eycke, “The Solution of the Zodiac Killer's 340-Character Cipher”, arXiv:2403.17350, 2024. <span class="cites">Chapter <a href="ch15.html#reading">15</a></span></li>
+</ul>
+<h2 id="standards">Standards, specifications and law</h2>
+<p>The documents engineers and lawyers actually work from. Volume 1 cites most of them for orientation only; later volumes use them in depth.</p>
+<h3 id="standards-nist-united-states" class="toc">NIST (United States)</h3>
+<ul class="sources reflist">
+  <li>NIST FIPS 180-4, <i>Secure Hash Standard (SHS)</i>, 2015. <span class="cites">Chapter <a href="ch08.html#reading">8</a></span></li>
+  <li>NIST FIPS 186-5, <i>Digital Signature Standard (DSS)</i>, 2023. <span class="cites">Chapter <a href="ch09.html#reading">9</a></span></li>
+  <li>NIST FIPS 199, <i>Standards for Security Categorization of Federal Information and Information Systems</i>, 2004. <span class="cites">Chapter <a href="ch10.html#reading">10</a></span></li>
+  <li>NIST FIPS 202, <i>SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions</i>, 2015. <span class="cites">Chapter <a href="ch08.html#reading">8</a></span></li>
+  <li>NIST FIPS 203, <i>Module-Lattice-Based Key-Encapsulation Mechanism Standard</i>; FIPS 204, <i>Module-Lattice-Based Digital Signature Standard</i>; FIPS 205, <i>Stateless Hash-Based Digital Signature Standard</i>; all August 2024. <span class="cites">Cited in: <a href="closing.html#quantum-teaser">Closing</a></span></li>
+  <li>NIST SP 800-12 Rev. 1, <i>An Introduction to Information Security</i>, 2017. <span class="cites">Chapter <a href="ch10.html#reading">10</a></span></li>
+  <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management: Part 1 – General</i>, 2020. <span class="cites">Chapters <a href="ch04.html#reading">4</a>, <a href="ch05.html#reading">5</a>, <a href="ch13.html#reading">13</a>, <a href="ch14.html#reading">14</a></span></li>
+  <li>NIST SP 800-63B, <i>Digital Identity Guidelines: Authentication and Lifecycle Management</i> (Revision 3, 2017), superseded in 2025 by SP 800-63B-4, <i>Digital Identity Guidelines: Authentication and Authenticator Management</i>. <span class="cites">Chapters <a href="ch04.html#reading">4</a>, <a href="ch08.html#reading">8</a>, <a href="ch11.html#reading">11</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>NIST SP 800-90A Rev. 1, <i>Recommendation for Random Number Generation Using Deterministic Random Bit Generators</i>, 2015; and SP 800-90B, <i>Recommendation for the Entropy Sources Used for Random Bit Generation</i>, 2018. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+</ul>
+<h3 id="standards-ietf-requests-for-comments-rfcs" class="toc">IETF Requests for Comments (RFCs)</h3>
+<ul class="sources reflist">
+  <li>F. Yergeau, RFC 3629, <i>UTF-8, a transformation format of ISO 10646</i>, 2003; with <i>The Unicode Standard</i>, Unicode Consortium. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>D. Eastlake, J. Schiller and S. Crocker, RFC 4086, <i>Randomness Requirements for Security</i>, 2005. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>D. M'Raihi et al., RFC 4226, <i>HOTP: An HMAC-Based One-Time Password Algorithm</i>, 2005. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>R. Shirey, RFC 4949, <i>Internet Security Glossary, Version 2</i>, 2007. <span class="cites">Chapters <a href="ch03.html#reading">3</a>, <a href="ch10.html#reading">10</a></span></li>
+  <li>D. M'Raihi et al., RFC 6238, <i>TOTP: Time-Based One-Time Password Algorithm</i>, 2011. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>J. Hodges, C. Jackson and A. Barth, RFC 6797, <i>HTTP Strict Transport Security (HSTS)</i>, 2012. <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+  <li>B. Laurie, A. Langley and E. Kasper, RFC 6962, <i>Certificate Transparency</i>, 2013. <span class="cites">Chapters <a href="ch09.html#reading">9</a>, <a href="ch12.html#reading">12</a></span></li>
+  <li>E. Rescorla, RFC 8446, <i>The Transport Layer Security (TLS) Protocol Version 1.3</i>, 2018. <span class="cites">Chapters <a href="ch05.html#reading">5</a>, <a href="ch12.html#reading">12</a></span></li>
+  <li>R. Fielding, M. Nottingham and J. Reschke (eds.), RFC 9110, <i>HTTP Semantics</i>, 2022. <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+  <li>E. Foudil and Y. Shafranovich, RFC 9116, <i>A File Format to Aid in Security Vulnerability Disclosure</i>, 2022. <span class="cites">Chapter <a href="ch15.html#reading">15</a></span></li>
+</ul>
+<h3 id="standards-iso-w3c-icao-and-payment-industry-specifications" class="toc">ISO, W3C, ICAO and payment-industry specifications</h3>
+<ul class="sources reflist">
+  <li>ISO/IEC 7812-1, <i>Identification cards – Identification of issuers – Part 1: Numbering system</i> (the Luhn check digit on card numbers). <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>ISO 13616, <i>Financial services – International bank account number (IBAN)</i>. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>ISO/IEC 29147:2018, <i>Information technology – Security techniques – Vulnerability disclosure</i>. <span class="cites">Chapter <a href="ch15.html#reading">15</a></span></li>
+  <li>International Civil Aviation Organization, Doc 9303, <i>Machine Readable Travel Documents</i>. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>W3C, <i>Web Authentication (WebAuthn)</i> Recommendation; and FIDO Alliance passkey resources. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>EMVCo, <i>EMV Integrated Circuit Card Specifications for Payment Systems, Book 2: Security and Key Management</i>. <span class="cites">Chapters <a href="ch01.html#reading">1</a>, <a href="ch04.html#reading">4</a>, <a href="ch05.html#reading">5</a>, <a href="ch06.html#reading">6</a>, <a href="ch11.html#reading">11</a></span></li>
+  <li>EMVCo, <i>EMV Payment Tokenisation Specification: Technical Framework</i>. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>National Payments Corporation of India (NPCI), <i>Unified Payments Interface (UPI)</i> product overview and customer safety guidance (UPI launched 2016). <span class="cites">Chapters <a href="ch03.html#reading">3</a>, <a href="ch11.html#reading">11</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>Banco Central do Brasil, official information pages on <i>Pix</i> (launched 2020). <span class="cites">Chapters <a href="ch03.html#reading">3</a>, <a href="ch11.html#reading">11</a></span></li>
+</ul>
+<h3 id="standards-vendor-protocol-documents-and-white-papers" class="toc">Vendor protocol documents and white papers</h3>
+<ul class="sources reflist">
+  <li>WhatsApp, <i>WhatsApp Encryption Overview</i> (technical white paper); end-to-end encryption by default since 2016, and end-to-end encrypted backups announced in 2021. <span class="cites">Chapters <a href="ch01.html#reading">1</a>, <a href="ch03.html#reading">3</a>, <a href="ch04.html#reading">4</a>, <a href="ch05.html#reading">5</a>, <a href="ch08.html#reading">8</a>, <a href="ch10.html#reading">10</a>, <a href="ch11.html#reading">11</a>, <a href="ch14.html#reading">14</a></span></li>
+  <li>M. Marlinspike and T. Perrin, <i>The X3DH Key Agreement Protocol</i> and <i>The Double Ratchet Algorithm</i>, Signal specifications, 2016. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>Apple, <i>Apple Platform Security</i> guide, section on Advanced Data Protection for iCloud. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+</ul>
+<h3 id="standards-laws-regulations-and-court-rulings" class="toc">Laws, regulations and court rulings</h3>
+<ul class="sources reflist">
+  <li>United Nations, <i>Universal Declaration of Human Rights</i>, Article 12, 1948. <span class="cites">Chapter <a href="ch01.html#reading">1</a></span></li>
+  <li>United States, <i>Electronic Signatures in Global and National Commerce Act</i> (ESIGN), 2000. <span class="cites">Chapter <a href="ch09.html#reading">9</a></span></li>
+  <li>India, <i>Information Technology Act, 2000</i>, and the Controller of Certifying Authorities. <span class="cites">Chapter <a href="ch09.html#reading">9</a></span></li>
+  <li>Regulation (EU) No 910/2014 on electronic identification and trust services (eIDAS), including Articles 3 and 25. <span class="cites">Chapters <a href="ch09.html#reading">9</a>, <a href="ch10.html#reading">10</a>, <a href="ch11.html#reading">11</a></span></li>
+  <li>Directive (EU) 2015/2366 on payment services in the internal market (PSD2). <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>Regulation (EU) 2016/679, <i>General Data Protection Regulation</i> (GDPR), including Article 34. <span class="cites">Chapters <a href="ch01.html#reading">1</a>, <a href="ch14.html#reading">14</a></span></li>
+  <li>Supreme Court of India, <i>Justice K. S. Puttaswamy (Retd.) v. Union of India</i>, 2017 (privacy as a fundamental right). <span class="cites">Chapter <a href="ch01.html#reading">1</a></span></li>
+</ul>
+<h2 id="incidents">Incident reports and advisories</h2>
+<p>Every documented case study in this book traces to one of these. Advisories and official reports come first; we use press coverage only where no primary report exists.</p>
+<ul class="sources reflist">
+  <li>Debian Security Advisory DSA-1571-1, “openssl: predictable random number generator”, May 2008; CVE-2008-0166. <span class="cites">Chapters <a href="ch04.html#reading">4</a>, <a href="ch06.html#reading">6</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>fail0verflow, “Console Hacking 2010: PS3 Epic Fail”, 27th Chaos Communication Congress, Berlin, December 2010. <span class="cites">Chapters <a href="ch04.html#reading">4</a>, <a href="ch06.html#reading">6</a>, <a href="ch09.html#reading">9</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>N. Falliere, L. O Murchu and E. Chien, <i>W32.Stuxnet Dossier</i>, Symantec, 2011. <span class="cites">Chapter <a href="ch09.html#reading">9</a></span></li>
+  <li>Fox-IT, <i>DigiNotar Certificate Authority breach: “Operation Black Tulip”</i>, interim report for the Dutch government, September 2011; and <i>Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach</i>, 2012. <span class="cites">Chapters <a href="ch05.html#reading">5</a>, <a href="ch10.html#reading">10</a>, <a href="ch12.html#reading">12</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>Microsoft Security Advisory 2718704, <i>Unauthorized Digital Certificates Could Allow Spoofing</i>, June 2012 (Flame). <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>LinkedIn official blog, statements on member passwords, June 2012 and May 2016. <span class="cites">Chapters <a href="ch01.html#reading">1</a>, <a href="ch08.html#reading">8</a></span></li>
+  <li>Adobe, customer security announcement, October 2013; and P. Ducklin, “Anatomy of a password disaster: Adobe's giant-sized cryptographic blunder”, Naked Security (Sophos), November 2013. <span class="cites">Chapters <a href="ch03.html#reading">3</a>, <a href="ch08.html#reading">8</a>, <a href="ch13.html#reading">13</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>OpenSSL Security Advisory, “TLS heartbeat read overrun”, 7 April 2014; CVE-2014-0160 (Heartbleed). <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>V. Pandurangan, “On Taxis and Rainbows: Lessons from NYC's improperly anonymized taxi logs”, June 2014. <span class="cites">Chapters <a href="ch08.html#reading">8</a>, <a href="ch14.html#reading">14</a></span></li>
+  <li>Estonian Information System Authority (RIA), notices on the ID-card vulnerability, 2017 (ROCA). <span class="cites">Chapter <a href="ch09.html#reading">9</a></span></li>
+  <li>UK National Audit Office, <i>Investigation: WannaCry cyber attack and the NHS</i>, 2017. <span class="cites">Chapter <a href="ch10.html#reading">10</a></span></li>
+  <li>US Federal Trade Commission, <i>In the Matter of Uber Technologies, Inc.</i>, complaint and decision, 2017–2018. <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>Reddit, “We had a security incident. Here's what you need to know.”, r/announcements, 1 August 2018. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>RiskIQ, “Inside the Magecart Breach of British Airways”, September 2018. <span class="cites">Chapter <a href="ch14.html#reading">14</a></span></li>
+  <li>UK Information Commissioner's Office, Penalty Notice: British Airways, October 2020. <span class="cites">Chapter <a href="ch14.html#reading">14</a></span></li>
+  <li>New York State Department of Financial Services, <i>Twitter Investigation Report</i>, October 2020. <span class="cites">Chapter <a href="ch13.html#reading">13</a></span></li>
+  <li>US Federal Trade Commission, “FTC Requires Zoom to Enhance its Security Practices as Part of Settlement”, November 2020. <span class="cites">Chapter <a href="ch14.html#reading">14</a></span></li>
+  <li>FBI San Francisco, public statement confirming the solution of the Zodiac Z340 cipher, December 2020. <span class="cites">Chapter <a href="ch15.html#reading">15</a></span></li>
+  <li>FBI Internet Crime Complaint Center (IC3), annual <i>Internet Crime Reports</i> (business email compromise). <span class="cites">Chapter <a href="ch09.html#reading">9</a></span></li>
+  <li>Anti-Phishing Working Group, <i>Phishing Activity Trends Reports</i> (quarterly). <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+</ul>
+<h2 id="books">Books and further reading</h2>
+<p>If you read only two books after this one, make them Kahn and Singh. The rest go deeper in one direction each.</p>
+<ul class="sources reflist">
+  <li>D. Kahn, <i>The Codebreakers</i>, Macmillan, 1967; revised edition, Scribner, 1996. <span class="cites">Chapters <a href="ch02.html#reading">2</a>, <a href="ch03.html#reading">3</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>S. Singh, <i>The Code Book</i>, Fourth Estate (UK) / Doubleday (US), 1999. <span class="cites">Chapters <a href="ch01.html#reading">1</a>, <a href="ch02.html#reading">2</a>, <a href="ch03.html#reading">3</a>, <a href="ch04.html#reading">4</a>, <a href="ch05.html#reading">5</a>, <a href="ch07.html#reading">7</a>, <a href="ch10.html#reading">10</a>, <a href="ch14.html#reading">14</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>G. H. Hardy, <i>A Mathematician's Apology</i>, Cambridge University Press, 1940. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>RAND Corporation, <i>A Million Random Digits with 100,000 Normal Deviates</i>, 1955. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>M. V. Wilkes, <i>Time-Sharing Computer Systems</i>, 1968. <span class="cites">Chapter <a href="ch08.html#reading">8</a></span></li>
+  <li>A. Menezes, P. van Oorschot and S. Vanstone, <i>Handbook of Applied Cryptography</i>, CRC Press, 1996 (Chapter 1). <span class="cites">Chapter <a href="ch10.html#reading">10</a></span></li>
+  <li>Electronic Frontier Foundation, <i>Cracking DES: Secrets of Encryption Research, Wiretap Politics and Chip Design</i>, O'Reilly, 1998. <span class="cites">Chapters <a href="ch04.html#reading">4</a>, <a href="ch13.html#reading">13</a></span></li>
+  <li>M. du Sautoy, <i>The Music of the Primes</i>, HarperCollins, 2003. <span class="cites">Chapter <a href="ch07.html#reading">7</a></span></li>
+  <li>A. Shostack, <i>Threat Modeling: Designing for Security</i>, Wiley, 2014. <span class="cites">Chapter <a href="ch14.html#reading">14</a></span></li>
+</ul>
+<h2 id="online">Online resources</h2>
+<p>Living documents that are updated over time. We cite them by title, not by web address; search for the title to find the current version.</p>
+<ul class="sources reflist">
+  <li>P. H. Lewis, “Attention Shoppers: Internet Is Open”, <i>The New York Times</i>, 12 August 1994. <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+  <li>B. Schneier, “Snake Oil”, <i>Crypto-Gram</i>, 15 February 1999. <span class="cites">Chapter <a href="ch14.html#reading">14</a></span></li>
+  <li>B. Milligan, “The man who invented the cash machine”, BBC News, 25 June 2007. <span class="cites">Chapter <a href="ch11.html#reading">11</a></span></li>
+  <li>NIST Computer Security Resource Center, <i>Glossary</i> (entries for plaintext, ciphertext and key). <span class="cites">Chapter <a href="ch03.html#reading">3</a></span></li>
+  <li>NIST Randomness Beacon (operating since 2013). <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>NIST, “NIST Retires SHA-1 Cryptographic Algorithm”, announcement, December 2022. <span class="cites">Chapter <a href="ch08.html#reading">8</a></span></li>
+  <li>OWASP, <i>Password Storage Cheat Sheet</i>. <span class="cites">Chapters <a href="ch08.html#reading">8</a>, <a href="ch15.html#reading">15</a></span></li>
+  <li>Python Software Foundation, documentation for the <code>secrets</code> module (Python 3.6 and later). <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>Electronic Frontier Foundation, dice-generated passphrases and the large word list, 2016. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>Cloudflare, “LavaRand in Production: The Nitty-Gritty Technical Details”, Cloudflare blog, 2017. <span class="cites">Chapter <a href="ch06.html#reading">6</a></span></li>
+  <li>Google, <i>Transparency Report</i>: “HTTPS encryption on the web”. <span class="cites">Chapters <a href="ch01.html#reading">1</a>, <a href="ch12.html#reading">12</a></span></li>
+  <li>Chromium Blog, “A secure web is here to stay” (February 2018) and “An update on the lock icon” (May 2023). <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+  <li>Let's Encrypt (Internet Security Research Group), “About Let's Encrypt”. <span class="cites">Chapter <a href="ch12.html#reading">12</a></span></li>
+  <li>picoCTF, Carnegie Mellon University (free capture-the-flag challenges for learners). <span class="cites">Chapter <a href="ch15.html#reading">15</a></span></li>
+</ul>
+<p class="small muted">Corrections and suggestions are welcome. If a source here does not say what we say it says, we want to know.</p>
+
+    <nav class="chapter-nav"><a class="prev" href="glossary.html"><small>Previous</small>Glossary and key terminology</a><a class="next" href="answers.html"><small>Next</small>Answers, hints and solutions</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

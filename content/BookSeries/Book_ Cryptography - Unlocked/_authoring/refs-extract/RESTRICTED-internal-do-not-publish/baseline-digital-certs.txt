@@ -1,0 +1,317 @@
+--- page 1 ---
+Digital Certificate Guidelines
+Certificate Generation
+Certificate private keys must not be generated or transformed on public web services
+Certificate format should not be transformed on public web services
+Cryptographic algorithms and key length must satisfy the minimum requirement
+Certificate validity and Key usage period must satisfy the minimum requirements
+Digital signature must use a strong hash function
+Certificate Usage
+User must keep secret his private key and related activation data
+Receiver of a certificate must verify the certificate
+Use Certificate or Public Key Pinning with Care
+User must respect the PKI Certificate Policy requirements when using a certificate
+Do not Share Wildcard Certificates for Different Security Contexts or Security Levels
+Certificate Revocation
+Subscribers must revoke their certificates when necessary
+Certificate Renewal
+Renew your certificate before it expires
+Terminology
+Term Description
+Subscriber A natural person or Legal Entity to whom a Certificate is issued and who is legally bound by a Subscriber Agreement or Terms of Use.
+Certificate Generation
+Certificate private keys must not be generated or transformed on public web services 
+Category Cryptography Guidelines / Digital Certificates GuidelinesRelates to Baseline requirement: SEC_CRYPTO_CERT_GEN
+ID SEC_CRYPTO_CERT_GEN Criticity: HIGH
+Title Certificate private keys must not be generated or transformed on public web services
+Recommendation The certificate private key must be generated or transformed  The private key must be kept as a private on a secure local system.
+data known only by its owner.
+Motivation The certificate private key is a private and sensitive information. Loading or generating the key to or on a public website reveals 
+this private information to the website. This can cause key compromise. For this reason, we must not generate or transform the 
+certificate private key on public websites.
+Implementation Generate public / private key pair easily and securely on a system local to the operation.
+Example for generating RSA key pair:
+  > openssl genrsa 2048
+Example for generating ECC key pair:
+> openssl ecparam -name prime256v1 –genkey
+Test procedure
+Reference Public web sites and sensitive data bad usage
+ Certificate format should not be transformed on public web services
+Category Cryptography Guidelines / Digital Certificates GuidelinesRelates to Baseline requirement:  SEC_CRYPTO_CERT_FMT
+ID SEC_CRYPTO_CERT_FMT Criticity: HIGH
+Title Certificate format should not be transformed on public web services
+Recommendation Do not use public websites, such as , to transform the format of the certificate.https://www.sslshopper.com/ssl-converter.html
+Certificate users may sign internal agreements indicating that internal certificates are a private data not to be shared on public 
+web services. 
+--- page 2 ---
+Motivation Even though the Internet facing certificates are public information, internal certificates typically contain information about the 
+internal infrastructure of a product. As such, loading a certificate to a public website can reveals private information of the 
+company.
+Implementation
+To display attributes of a certificate stored in PEM format
+>openssl x509 -in mycert.pem -text -noout
+To display attributes of a certificate stored in DER format
+> openssl x509 -in mycert.der -inform DER -noout -text
+To Transform one type of encoded certificate to another. (ie. PEM To DER )
+PEM to DER 
+> openssl x509 -in mycert.pem -outform der -out mycert.der
+DER to PEM
+>openssl x509 -in mycert.crt -inform der -outform pem -out mycert.pem
+Test procedure N/A
+Reference Public web sites and sensitive data bad usage
+Cryptographic algorithms and key length must satisfy the minimum requirement  
+Category Cryptography Requirements / Digital Certificates RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_LEN
+ID SEC_CRYPTO_CERT_LEN Criticity: HIGH
+Title Cryptographic algorithms and key length associated with a digital certificate must satisfy the minimum requirements
+Recommendation
+The minimum required algorithms to guarantee security strength of 112 bits are:
+for a symmetric key: for encryption/decryption is 3TDEA. We recommend to use at least AES128.
+for asymmetric key: DSA-2048, , and ECDSA224-255RSA-2048
+Motivation To generate strong cryptographic keys with acceptable security till 2030 as defined in the " " General Cryptography Requirements
+page (ID -  )SEC_CRYPT_MIN_KEY_ST
+ Implementation When generating certificate keys, the key algorithm parameters should be set to the above algorithms at least.
+Test procedure To display the key algorithm and size attributes used in a certificate run the following command on openssl :
+>openssl x509 -in mycert.pem -text -noout
+ and verify the "Subject Public Key Info" attribute.
+Reference NIST Recommendation for Key Management, Part 1: General
+https://www.keylength.com/en/
+general cryptography requirements
+ Certificate validity and Key usage period must satisfy the minimum requirements
+Category Cryptography Requirements / Digital Certificates Requirements Relates to Baseline requirement:  SEC_CRYPTO_CERT_PRD
+ID SEC_CRYPTO_CERT_PRD Criticity: HIGH
+Title Certificate validity and Key usage period must satisfy the minimum requirements
+--- page 3 ---
+Recommendation The following table lists the minimum requirements of the key usage and key validity periods for end user certificates.
+PrivateKey
+of Signature Certificate
+Private and Public key
+of an Authentication Certificate
+Symmetric keys used in
+Symmetric Authentication
+Symmetric Keys used in
+Data Encryption
+Key Usage Period Should not exceed 3 years
+<= 3 years
+Should not exceed 2 years
+<= 2 years
+Should not exceed 2 years
+<= 2 years
+Should not exceed 2 years
+<= 2 years
+Key Validity PeriodTotal certificate validity based on key 
+size.
+.See crypto key length requirements
+Should not exceed 2 years
+<= 2 years
+<=5 years <=5 years
+Motivation To generate strong cryptographic keys with acceptable security till 2030 as defined in " " page (ID - )General Cryptography Guidelines SEC_CRYPT_MIN_KEY_ST
+Implementation Private signature key usage period is the period during which the private key may be used to generate signatures. The private key is intended for use for a fixed period of time, after which 
+time the key owner destroy the private key. The corresponding public key may be available for a longer period of time (depending on key length) for verifying signatures.shall 
+The public key cryptoperiod may be on the order of several years, though due to the long exposure of protection mechanisms to hostile attack, the reliability of the signature is reduced 
+with the passage of time. That is, for any given algorithm and key size, vulnerability to cryptanalysis is expected to increase with time. Although choosing the strongest available algorithm 
+and a large key size can minimize this vulnerability to cryptanalysis, the consequences of exposure to attacks on physical, procedural, and logical access-control mechanisms for the 
+private key are not affected.
+Private authentication key usage period is the period during which the identity of the originator of information needs to be verified. the key usage period of the corresponding public 
+authentication key is the same as the key usage period of the corresponding private authentication key .
+For , given the use of algorithms and key sizes ( ), and an expectation that the security of the key-storage and use environment will symmetric authentication key approved key length
+increase as the sensitivity and/or criticality of the processes for which the key provides protection increases, a maximum originator-usage period of up to two years is recommended, and a 
+maximum recipient-usage period of three years beyond the end of the originator-usage period is recommended.
+The key usage period recommended for the encryption of large volumes of information over a short period of time is on the order of a day or a week. An encryption key used to encrypt 
+smaller volumes of information might have an originator-usage period of up to two years. A maximum recipient-usage period of three years beyond the end of the originator-usage period 
+is recommended.
+Test procedure To display the certificate validity attributes used in a certificate run the following command on openssl :
+>openssl x509 -in mycert.pem -text -noout
+ and verify :
+the "Validity" attribute to check the certificate and public key validity.
+the extension "X509V3 Private Key Usage Period" attribute to check the Private key usage period.
+Reference NIST Recommendation for Key Management, Part 1: General
+https://www.keylength.com/en/
+General Cryptography Guidelines
+Digital signature must use a strong hash function 
+Category Cryptography Requirements / Digital Certificates 
+Requirements
+Relates to Baseline requirement:  SEC_CRYPTO_CERT_HASH
+ID SEC_CRYPTO_CERT_HASH Criticity: HIGH
+Title Digital signature must use a strong hash function
+Recommendation Certificates used for digital signature and hash only application must use at least SHA256 hash algorithm
+Motivation To generate strong signatures with acceptable security till 2030 as defined in the " " page (ID - General Cryptography Guidelines S
+)EC_CRYPT_MIN_KEY_ST
+Implementation Appropriate hash functions that may be used is determined  by the minimum security strength to be provided and by application 
+in which the hash function is used.
+For a minimum of 112 bits security strength provided and for digital signature and hash only application 
+uses, the hash function that can be used is SHA256 at least.
+When generating the digital signature certificate request, the digest parameter should be set to SHA256 at least.
+Test procedure To display the hash function attributes used in a certificate run the following command on openssl :
+>openssl x509 -in mycert.pem -text -noout
+ and verify the "Signature Algorithm" attribute.
+Reference NIST Recommendation for Key Management, Part 1: General
+https://www.keylength.com/en/
+General Cryptography Requirements
+Certificate Usage
+--- page 4 ---
+1.  
+2.  
+3.  
+User must keep secret his private key and related activation data 
+Category Cryptography Requirements / Digital Certificates RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_SEC
+ID SEC_CRYPTO_CERT_SEC Criticity: HIGH
+Title User must keep secret his private key and related activation data
+Recommendation User must keep secret his private key and related activation data.
+If the certificate and keys are requested from an internal PKI service for a user or a client, the requestor has to agree on keeping 
+the private key and related activation data secret.
+All employees must have signed the completion of preliminary security trainings indicating to keep secrets passwords and 
+private assets.
+Motivation To prevent unauthorized use of the private key
+Implementation Activation data refers to data values other than whole private keys, which are required to operate private keys, such as a PIN, 
+PUK (Personal Unlocking Key), passphrase. The subscribers need to protect the activation data to prevent unauthorized use of 
+their private keys. The activation data protection needs to address the entire life-cycle of the activation data from generation 
+through archival and destruction.
+Activation Data :
+should be memorized,
+should not be written down.
+must never be shared.
+must not consist solely of information that could be easily guessed, e.g. a Certificate Holder’s personal information.
+Test procedure N/A
+Reference rfc 3647
+ETSI en 319411-01
+Receiver of a certificate must verify the certificate 
+Category Cryptography Requirements / Digital Certificates RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_VRF
+ID SEC_CRYPTO_CERT_VRF Criticity: HIGH
+Title Receiver of a certificate must verify the certificate
+Recommendation A receiver of a certificate must verify the certificate it received from the sender. For examples:
+A client must verify the server's certificate.
+A server must verify the client's certificate if it receives one from the client.
+For mutual authentication, the client and server must verify each other's certificate.
+Motivation To verify the identify of the sender, for example, for a client to verify the identity of the server.
+Implementation Certificate verification must include:
+Certificate validity
+Domain name validation (for server certificate)
+Check the host name of the server with the domain names specified in the server's certificate.
+Check the subject Alternate Name
+certificate  as key usage, basic constraints, Extended key usageextensions
+certificate revocation status
+certificate chain validity
+--- page 5 ---
+Test procedure
+to verify the server certificate validity, domain name, subject alternative name, extensions, run the following command on 
+openssl:
+>openssl x509 -in mycert.pem -text -noout
+to verify the server certificate revocation status
+#openssl ocsp -url ocsp_url -issuer CA_cert -cert my_cert -text
+to verify the server chain certificate revocation status
+#openssl ocsp -url ocsp_url -issuer CA_cert -cert CA_cert -text
+or using the CRL:
+#openssl x509 -in cert.crt -noout -text | grep serial
+#openssl x509 -in cert.crt -noout -text | grep crl
+#wget [output command 2]
+#openssl crl -inform DER -text -in [command 3 saving to:] | grep [output of command 1]: if no output so certificate is not revoked
+Reference https://tools.ietf.org/html/rfc6125.html
+Use Certificate or Public Key Pinning with Care 
+Category Cryptography Requirements / TLS Requirements Relates to Baseline requirement: SEC_CRYPT_CERT_PIN
+ID SEC_CRYPT_CERT_PIN Criticity: HIGH
+Title Use certificate or public key pinning with care
+Recommendation Digital certificate or cryptographic public key pinning is a security method for an Internet client to associate a specific certificate 
+or public key with a certain Internet server to decrease the risks of Man-in-the-Middle attacks with forged certificate or public key. 
+Successful usage of pinning requires:
+Risk assessment to identify threats and risks, and determine if pinning can mitigate the risks at an acceptable cost
+Protect your pinning keys
+Have backup keys in a separate location in case of server compromise
+Have a plan for key rotation and execute it smoothly
+Motivation Deploying the certificate or public key pinning requires significant effort and expertise, and creates the risk of losing control of 
+your site or service. Therefore, care must be taken before deciding to use the pinning and throughout the deployment.
+Implementation Make sure not just pinning, need to verify the certificate. Checking the fingerprint (hash/signature) is not sufficient. e.g. need to 
+check valid date
+HTTP public key pinning - HTTP header
+SSH - SSH client does the pinning
+Mobile or client applications - pin the server
+Test procedure Test if the pinning is enabled or disabled as desired. If the pinning is done correctly. example: test a known public key of different 
+purpose or usage.
+Reference OWASP, "Certificate and Public Key Pinning," https://www.owasp.org/index.php/Certificate_and_Public_Key_Pinning
+RFC 7469, "Public Key Pinning Extension for HTTP," .https://tools.ietf.org/html/rfc7469
+Qualys Blog, "Is HTTP Public Key Pinning Dead?" https://blog.qualys.com/ssllabs/2016/09/06/is-http-public-key-pinning-dead
+Google Chrome to deprecate browser pinning in May 2018 https://groups.google.com/a/chromium.org/forum/#!msg/blink-dev
+/he9tr7p3rZ8/eNMwKPmUBAAJ
+User must respect the PKI Certificate Policy requirements when using a certificate 
+Category Cryptography Requirements / Digital Certificates RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_PLC
+ID SEC_CRYPTO_CERT_PLC Criticity: HIGH
+--- page 6 ---
+Title User must respect Certificate Policy requirements when using a certificate
+Recommendation User must respect Certificate Policy requirements put by a certificate provider when using its certificate (as a certificate holder or 
+as a relying partie)
+Motivation To meet the PKI policies and practices of a certificate provider.
+Implementation The user can be a certificate holder (subscriber) or a relying partie who is using a PKI certificate (such as server certificate, CA 
+certificate,...) 
+The user should be aware of requirements included in the certificate policy of the PKI such as :
+the CA architecture
+appropriate and prohibited certificate uses
+CA repositories, validation authorities and other CA provided services
+how to request, activate, renew, revoke, suspend a certificate 
+certificate, CRL and OCSP profiles
+CA business and legal responsibility with subscribers and relying parties
+Test procedure The certificate policy is public document shared on the PKI web page. The link can be found in the certificate itself in the 
+"X509v3 Certificate Policies" attribute
+Reference rfc 3647
+Do not Share Wildcard Certificates for Different Security Contexts or Security Levels 
+Category Cryptography Requirements / Certificate RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_WC
+ID SEC_CRYPTO_CERT_WC Criticity: HIGH
+Title Do not Share Wildcard Certificates for Different Security Contexts or Security Levels
+Recommendation Do not to use wildcard certificates for servers of different security contexts or security levels (both physical and logical security). 
+You need to generate a certificate per service, if the services are in different security context or security level.
+In certain situations, a wildcard certificate may be needed. A wildcard certificate can only be used when servers sharing the 
+certificate have the same security properties or level, in order to guarantee the security and transfer of the private key between 
+servers.
+Motivation A wildcard certificate (e.g. *. ) is a public key certificate used by all subdomains of a larger domain. This allows mycompany.com
+to secure all the subdomains (e.g. , ) with encrypted traffic by the same certificate. app1.mycompany.com app2.mycompany.com
+However, if a cyber criminal can gain privilege to create subdomains, e.g. , these subdomains can also phishing.mycompany.com
+be secured and authenticated with the same certificate. A user can hardly tell the difference. The problem is more serious if the 
+servers of the subdomains have different security context or security levels, or the certificate private key is shared among 
+different servers. In this case, an attacker may break into a server of a lower security level and impersonate a service with a 
+higher security level.
+A wildcard certificate may help to hide the name of the virtual hosts by reverse proxy. In this example, the reverse proxy could 
+use a wildcard certificate. This makes it difficult for an attacker to reach the service without knowing the name of the service. The 
+DNS zone transfer reveals little information about the services behind the proxy.
+Implementation Server administrator should verify the server security level before sharing the wildcard certificate and key between servers.
+The server certificate private key must be stored securely in the server. In the case that this key should be shared between 
+different servers and if one of these servers doesn't implement the required security measures than cause a key compromise, all 
+servers using this wildcard certificate key will be impacted.
+Test procedure Review documentation, architecture, and deployment.
+Reference
+Certificate Revocation
+Subscribers must revoke their certificates when necessary 
+Category Cryptography Requirements / Digital Certificates RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_RVK
+ID SEC_CRYPTO_CERT_RVK Criticity: HIGH
+--- page 7 ---
+Title Subscribers must revoke their certificates when necessary
+Recommendation Subscribers must revoke their certificates under any one of the following circumstances
+a change in certificate information
+subscriber employment termination,
+loss of cryptographic token or private key, or
+suspected compromise of the private key.
+Motivation Prevent unauthorized use of the private key
+Implementation Revocation request should be made as soon as the subscriber is aware of one of these circumstances.
+Revocation request should be sent to the CA issuing the subscriber certificate.
+Test procedure To verify the revocation of his certificate, the subscriber should:
+check the last CRL generated by the CA to find the revoked certificate serial number
+request the OCSP server, if exists, to ask about the revoked certificate status. the OpenSSL command can be used :
+#openssl ocsp -url ocsp_url -issuer CA_cert -cert my_revoked_cert -text
+Reference CA-Browser-Forum-BR-1.4.1
+Certificate Renewal
+Renew your certificate before it expires 
+Category Cryptography Requirements / Certificate RequirementsRelates to Baseline requirement:  SEC_CRYPTO_CERT_RENEW
+ID SEC_CRYPTO_CERT_RENEW Criticity: HIGH
+Title Renew your certificate before it expires
+Recommendation Renew your certificate before it expires and make sure person is notified about the renewal.responsible 
+Motivation To prevent disruption of service, renew certificate in your application before it expires.
+Expired certificate may lead to application unavailability or decreased level of security of the application
+Implementation Set up and document a process how to renew a certificate. It should include a way how to notify a responsible person in 
+advance before the certificate expires. Take into account time needed to issue a new certificate, so the new certificate can be 
+installed before the old one expires.
+If the renew process is manual, the system needs a mechanism to send a notification to the responsible person(s) as a reminder.
+If the renew process is automatic and if the certificate is not renewed shortly (threshold should be defined based on the business 
+need) before the expiration time, an alert should be sent to the responsible person(s).
+Example of notification may include:
+Email from issuing CA
+Notification of application user (administrator/operator of the solution)
+Monitoring of certificate expiration date as part of monitoring solution
+Test procedure Review documentation
+Reference

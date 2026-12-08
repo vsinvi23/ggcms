@@ -1,0 +1,35 @@
+<section id="ch09"><h2>Chapter 9 · The Digital Signature: Proving Who You Are</h2>
+
+<h3>Chapter-end puzzles</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Valid or invalid?</b>
+    <p><i>Hint:</i> verification passes only when the message, the signature and the public key all belong together, exactly as signed.</p>
+    <p><b>Solution.</b> (a) Valid: nothing changed and the right key is used. (b) Invalid: an extra space changes the fingerprint, and the computer does not care that a person would read the same meaning. (c) Invalid: the signature was made for "Gate 3"; moving it to another message breaks the match. (d) Invalid: her brother's public key does not match Priya's private key. (e) Valid: forwarding does not change anything, and anyone with Priya's public key can check it. This is a feature, not a flaw, because signatures are meant to be checkable by everyone.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Seal, lock or both?</b>
+    <p><i>Hint:</i> ask two questions for each case: "must we know who wrote it?" and "must others be unable to read it?"</p>
+    <p><b>Solution.</b> (1) Signature: results are public, but citizens must know they are official and unchanged. (2) Both: the diagnosis is private (encryption) and the patient should know it really came from the doctor (signature). (3) Signature: the code is not secret, but its origin and integrity matter enormously. (4) Encryption: the goal is secrecy; there is nobody else to prove authorship to. (5) Both: the offer is confidential, and the candidate needs evidence the company made it, which is non-repudiation.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Design a signed concert ticket.</b>
+    <p><i>Hint:</i> a signature protects only what is inside it, and it can be copied as easily as any other data.</p>
+    <p><b>Solution.</b> Inside the signed content: the event name, date, time and venue (so it fails for any other show); the seat or section (so changing the seat breaks the signature); and a unique ticket number. Optionally the buyer's name, checked against ID at the door.</p>
+    <p>What a signature can never stop is <b>copying</b>: a screenshot of a valid ticket is an identical, equally valid ticket. So the venue's scanners must share a list of ticket numbers already used and reject the second scan of any number. That is the same "remember what you have seen" defence as in the Think Like a Cryptographer replay problem. Rotating codes that change every few seconds in the ticket app, or a name check, make sharing a screenshot harder still.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>A signature that was the same on every document could be copied from one document to another, exactly like a scanned ink signature. Because a digital signature is computed from the message's fingerprint, it fits one message only, which is what makes tampering and cut-and-paste visible.</li>
+  <li>Signatures made <em>before</em> the theft can still be trusted if you can show when they were made, for example with a trusted timestamp or records kept by the recipient at the time. Signatures dated after the theft, or with no reliable date, are in doubt. Useful information: when the theft happened, when it was reported, and when the key was cancelled (how cancelled keys and certificates are published is a Volume 4 topic).</li>
+  <li>The stakes and the need for later proof differ. A shop risks a small, reversible purchase and mainly needs to record that you agreed. A tax office must later prove exactly who submitted exactly which figures, possibly in court, so it needs the stronger evidence of a digital signature tied to a verified identity.</li>
+</ol>
+
+<h3>Practical Corner: property worksheet</h3>
+<ol>
+  <li>City budget: authenticity and integrity. A signature provides both. Secrecy is not wanted.</li>
+  <li>Blood-test results: secrecy, integrity and authenticity. A signature covers authenticity and integrity; secrecy needs encryption.</li>
+  <li>Tenant's agreement: authenticity, integrity and non-repudiation. A signature provides all three (non-repudiation as long as the tenant's key was not stolen).</li>
+  <li>Private diary: secrecy above all. A signature provides none of what is needed; this is a job for encryption.</li>
+  <li>System update: authenticity and integrity. A signature provides both, which is exactly why phones check them.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>The full reasoning for "The payment that came back" is revealed in the chapter. In short: a signature proves origin and integrity, not freshness or single use. Put a unique transaction number and a date and time inside the signed content, and have the bank reject repeats and stale instructions.</p>
+</section>

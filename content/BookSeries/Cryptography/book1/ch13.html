@@ -35,7 +35,7 @@
   <h1>Choosing and Using Cryptographic Libraries</h1>
   <p class="epigraph"><code>$ git log --oneline notification-svc/utils/crypto_helper.py</code><br><code>c81e4a2 pad fix for py3, works great!!</code><br><code>5d09b7f keep IV constant so old rows still decrypt</code><br><code>a7f31e0 AES helper adapted from a forum answer</code></p>
   <div class="opener-meta">
-    <span>≈ 50 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-13</span><span>CADR-B1-13 · CADR-B1-17</span><span>Python · Go · Rust · C</span>
+    <span>≈ 85 min read</span><span>Levels 1 → 4</span><span>Lab LAB-B1-13</span><span>CADR-B1-13 · CADR-B1-17</span><span>Python · Go · Rust · C</span>
   </div>
   <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
     <rect x="30" y="70" width="140" height="90" rx="10"/>
@@ -1589,9 +1589,6 @@ func (aesGCM) Open(key, sealed, aad []byte) ([]byte, error) {
   <li>OWASP Password Storage Cheat Sheet, Cryptographic Storage Cheat Sheet and Secrets Management Cheat Sheet; OWASP ASVS 5.0 (2025), cryptography chapter.</li>
   <li>Google Tink documentation (developers.google.com/tink); age file encryption format specification (age-encryption.org); CycloneDX 1.6 specification, cryptographic bill of materials (cyclonedx.org).</li>
   <li>Semgrep documentation, <code>pattern-regex</code> rules (semgrep.dev/docs).</li>
-  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/12-secure-coding-for-crypto-apis.md</em></li>
-  <li>Author's course notes: <em>Learning/06-Cryptography-Engineering/16-fips-and-compliance-for-crypto.md</em></li>
-  <li>Author's course notes: <em>Cryptography_Engineering_Handbook/05_platform_and_secdev.md</em></li>
 </ul>
 
 <div class="chapter-nav">

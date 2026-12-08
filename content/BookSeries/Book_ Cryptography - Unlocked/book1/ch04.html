@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 4 — The Power of the Key</title>
+<meta name="description" content="What a cryptographic key is, why the key and not the algorithm carries the secret, how key length and key space defeat brute force, and what happens when a key is compromised.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<div class="chapter-opener unl">
+  <div class="ch-label">Part II · Chapter 4</div>
+  <h1>The Power of the Key: What Makes a Secret Secure?</h1>
+  <span class="part-tag">Part II · Understand</span>
+  <p class="epigraph">“It must not require secrecy, and it must be able to fall into the enemy’s hands without inconvenience.” <br>Auguste Kerckhoffs, <i>La cryptographie militaire</i> (1883), on what a good cipher system should be (our translation)</p>
+  <div class="opener-meta"><span>About 35 minutes</span><span>16 pages</span><span>6 figures</span><span>2 interactive demos</span></div>
+</div>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Plaintext, ciphertext, algorithm and the first look at keys (<a href="ch03.html">Chapter 3</a>)</li>
+    <li>The Caesar cipher and the Enigma machine (<a href="ch02.html">Chapter 2</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>What a key really is, and why it differs from the algorithm</li>
+    <li>Why the method can be public while the key stays secret</li>
+    <li>How key length sets the size of the key space</li>
+    <li>Why brute force fails against long, random keys</li>
+    <li>What to do when a key is stolen, lost or simply old</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>key · bit · key length · key space</li>
+    <li>brute force · Kerckhoffs’s principle</li>
+    <li>key compromise · key rotation</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="the-hook">The Hook: The safe with a public manual</h2></div>
+  <p class="big-q">If everyone knows exactly how your lock works, what is still keeping your secrets safe?</p>
+  <p>Mei runs a small jewellery shop on a busy street in Singapore. One Saturday evening, after closing, she finally sits down with the manual for her new safe. She expected a thin leaflet. Instead the manufacturer’s website offers the full technical guide: drawings of the bolt, the gears behind the dial, even an animation of the mechanism turning.</p>
+  <p>Her first reaction is alarm. Anyone in the world can download this. A burglar can study it over breakfast, print the drawings, and practise on a second-hand model bought online. She had paid extra for this safe precisely because it looked serious. Shouldn’t the design be a closely guarded secret?</p>
+  <p>She texts her cousin Daniel, who repairs locks in Kuala Lumpur. His reply arrives in under a minute: “Good. If they hid the design, I wouldn’t trust it.”</p>
+  <p>Then she reads the last page again. Thousands of shops own this same model. Locksmiths, insurers and testing laboratories have taken it apart, looked for weaknesses and published what they found. What they cannot publish is the one thing that belongs to Mei alone: the combination she set that morning.</p>
+  <p>Before bed she changes it anyway, from her late grandmother’s birthday to six digits nobody could guess.</p>
+  <p>That small evening worry is the heart of this chapter. In <a href="ch03.html">Chapter 3</a> a message travelled from plaintext to ciphertext using an algorithm and a key. Now we split those two apart and ask which one carries the secret. Daniel’s answer shapes every system that protects your bank card, your chats and your passport.</p>
+  <p>By the end you’ll know why a secret method is a weak foundation, why one extra bit matters so much, and what to do on the day a key goes missing.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="explain-like-im-10">Explain Like I’m 10: Same lockers, different combinations</h2></div>
+  <div class="eli10"><span class="bt">Explain like I’m 10</span>
+    <p>Picture the lockers in a school corridor. Every locker is the same model. Any pupil can see how the dial spins and how the door clicks open. The caretaker could even draw you the inside.</p>
+    <p>So why can’t your classmate open your locker? Because yours opens with <b>your</b> three numbers, and theirs opens with different ones. The locker design is shared by everyone. The combination is yours alone.</p>
+    <p>If a friend watches over your shoulder as you dial, nobody buys a new locker. You just pick new numbers. And a one-digit combination could be cracked in a minute; three digits give a thousand choices. Real cryptographic keys are so long that trying them all would outlast the Sun.</p>
+    <p>That is the whole chapter in one corridor: public lock, secret combination, and longer is much harder to guess.</p>
+  </div>
+  <figure class="fig art" id="fig-4-1">
+    <svg viewBox="0 0 680 270" role="img" aria-labelledby="fig41t">
+      <title id="fig41t">Three identical padlocks, each with a different key</title>
+      <rect x="0" y="0" width="680" height="270" rx="18" class="i-paper"/>
+      <text x="340" y="32" text-anchor="middle" class="i-text lg">Everyone can study the lock</text>
+      <g>
+        <path d="M95 110 V80 a35 35 0 0 1 70 0 V110" class="i-line"/>
+        <rect x="80" y="108" width="100" height="78" rx="12" class="i-sand"/>
+        <rect x="80" y="108" width="100" height="78" rx="12" class="i-line"/>
+        <circle cx="130" cy="140" r="9" class="i-ink"/><rect x="127" y="146" width="6" height="18" rx="2" class="i-ink"/>
+        <circle cx="185" cy="95" r="24" class="i-sky" opacity="0.55"/><circle cx="185" cy="95" r="24" class="i-line"/>
+        <path d="M202 112 L222 132" class="i-line"/>
+      </g>
+      <g>
+        <path d="M305 110 V80 a35 35 0 0 1 70 0 V110" class="i-line"/>
+        <rect x="290" y="108" width="100" height="78" rx="12" class="i-sand"/>
+        <rect x="290" y="108" width="100" height="78" rx="12" class="i-line"/>
+        <circle cx="340" cy="140" r="9" class="i-ink"/><rect x="337" y="146" width="6" height="18" rx="2" class="i-ink"/>
+      </g>
+      <g>
+        <path d="M515 110 V80 a35 35 0 0 1 70 0 V110" class="i-line"/>
+        <rect x="500" y="108" width="100" height="78" rx="12" class="i-sand"/>
+        <rect x="500" y="108" width="100" height="78" rx="12" class="i-line"/>
+        <circle cx="550" cy="140" r="9" class="i-ink"/><rect x="547" y="146" width="6" height="18" rx="2" class="i-ink"/>
+      </g>
+      <g>
+        <circle cx="92" cy="218" r="14" class="i-sun"/><circle cx="92" cy="218" r="5" class="i-paper"/>
+        <path d="M106 214 H170 V222 H162 V230 H154 V222 H146 V232 H138 V222 H106 Z" class="i-sun"/>
+        <text x="130" y="255" text-anchor="middle" class="i-text sm">Amara’s key</text>
+      </g>
+      <g>
+        <circle cx="302" cy="218" r="14" class="i-sun"/><circle cx="302" cy="218" r="5" class="i-paper"/>
+        <path d="M316 214 H380 V222 H376 V234 H368 V222 H360 V228 H350 V222 H316 Z" class="i-sun"/>
+        <text x="340" y="255" text-anchor="middle" class="i-text sm">Bob’s key</text>
+      </g>
+      <g>
+        <circle cx="512" cy="218" r="14" class="i-sun"/><circle cx="512" cy="218" r="5" class="i-paper"/>
+        <path d="M526 214 H590 V222 H584 V228 H576 V222 H566 V236 H558 V222 H526 Z" class="i-sun"/>
+        <text x="550" y="255" text-anchor="middle" class="i-text sm">Chen’s key</text>
+      </g>
+      <rect x="226" y="58" width="56" height="22" rx="11" class="i-mint"/>
+      <text x="254" y="73" text-anchor="middle" class="i-text sm">same</text>
+      <rect x="436" y="58" width="56" height="22" rx="11" class="i-mint"/>
+      <text x="464" y="73" text-anchor="middle" class="i-text sm">same</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 4.1</span> One design, many keys. The locks are identical and openly inspected; the teeth on each key are different and private.</figcaption>
+  </figure>
+  <p class="fig-discussion">Look at what changes from left to right: only the teeth. If Chen loses her key, Amara’s lock is still safe, and nobody has to redesign anything. Cryptography is built the same way.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="understanding-the-concept">Understanding the Concept: Keys, bits and the public method</h2></div>
+
+  <h3 id="what-is-a-key" class="toc">What a key really is</h3>
+  <p>A quick reminder from <a href="ch03.html">Chapter 3</a>: an <b>algorithm</b> (or cipher) is the recipe that turns plaintext into ciphertext, and back again. The recipe needs one extra ingredient before it can run.</p>
+  <p>A <dfn>key</dfn> is a piece of secret information that tells the algorithm exactly how to scramble this particular message, so that only someone holding the same key (or its matching partner) can undo it. In the Caesar cipher from <a href="ch02.html">Chapter 2</a>, the algorithm is “shift every letter forward” and the key is how far: 3, or 10, or 17. Same recipe, different key, completely different ciphertext.</p>
+  <p>Modern keys are not small numbers you could remember. They are long strings of bits. A <dfn>bit</dfn> is the smallest unit of information: a single choice between 0 and 1, like a light switch that is either off or on. (We give binary its proper treatment in <a href="ch07.html">Chapter 7</a>; for now, a bit is a coin that landed heads or tails.) A modern key might be 128 such choices in a row, written by the computer and never typed by a human.</p>
+
+  <figure class="fig" id="fig-4-2">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="fig42t">
+      <title id="fig42t">The same algorithm with two different keys produces two different ciphertexts</title>
+      <defs>
+        <marker id="c04-m2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c04-m2k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+      </defs>
+      <rect x="250" y="12" width="220" height="276" rx="12" class="d-zone"/>
+      <text x="360" y="32" text-anchor="middle" class="d-label">Public: anyone may know</text>
+      <rect x="20" y="92" width="170" height="44" rx="8" class="d-box"/>
+      <text x="105" y="119" text-anchor="middle" class="d-text">MEET AT NOON</text>
+      <rect x="20" y="212" width="170" height="44" rx="8" class="d-box"/>
+      <text x="105" y="239" text-anchor="middle" class="d-text">MEET AT NOON</text>
+      <rect x="275" y="88" width="170" height="52" rx="8" class="d-box hl"/>
+      <text x="360" y="110" text-anchor="middle" class="d-text">Caesar algorithm</text>
+      <text x="360" y="127" text-anchor="middle" class="d-small">shift each letter</text>
+      <rect x="275" y="208" width="170" height="52" rx="8" class="d-box hl"/>
+      <text x="360" y="230" text-anchor="middle" class="d-text">Caesar algorithm</text>
+      <text x="360" y="247" text-anchor="middle" class="d-small">shift each letter</text>
+      <rect x="530" y="92" width="170" height="44" rx="8" class="d-box good"/>
+      <text x="615" y="119" text-anchor="middle" class="d-text">PHHW DW QRRQ</text>
+      <rect x="530" y="212" width="170" height="44" rx="8" class="d-box good"/>
+      <text x="615" y="239" text-anchor="middle" class="d-text">WOOD KD XYYX</text>
+      <line x1="190" y1="114" x2="272" y2="114" class="d-flow" marker-end="url(#c04-m2a)"/>
+      <line x1="445" y1="114" x2="527" y2="114" class="d-flow" marker-end="url(#c04-m2a)"/>
+      <line x1="190" y1="234" x2="272" y2="234" class="d-flow" marker-end="url(#c04-m2a)"/>
+      <line x1="445" y1="234" x2="527" y2="234" class="d-flow" marker-end="url(#c04-m2a)"/>
+      <rect x="480" y="40" width="110" height="30" rx="8" class="d-box key"/>
+      <text x="535" y="60" text-anchor="middle" class="d-key-text">secret key: 3</text>
+      <path d="M480 55 C 440 55 400 60 380 85" class="d-keyflow" marker-end="url(#c04-m2k)"/>
+      <rect x="480" y="160" width="110" height="30" rx="8" class="d-box key"/>
+      <text x="535" y="180" text-anchor="middle" class="d-key-text">secret key: 10</text>
+      <path d="M480 175 C 440 175 400 180 380 205" class="d-keyflow" marker-end="url(#c04-m2k)"/>
+      <text x="105" y="80" text-anchor="middle" class="d-label">Plaintext</text>
+      <text x="615" y="80" text-anchor="middle" class="d-label">Ciphertext</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 4.2</span> Algorithm versus key. The method in the shaded zone is identical in both rows; only the secret key differs, and so does the result.</figcaption>
+  </figure>
+  <p class="fig-discussion">Eve can know everything inside the shaded zone and still be stuck. To read the top message she needs the number 3; for the bottom one, 10. Swap the key and you get a fresh secret without touching the method. (Caesar is far too weak for real use, of course: it has only 25 useful keys.)</p>
+
+  <h3 id="kerckhoffs" class="toc">Kerckhoffs’s principle: let the enemy have the machine</h3>
+  <div class="history"><span class="bt">From the history books</span>
+    <p>In 1883 Auguste Kerckhoffs, a Dutch-born linguist teaching in Paris, published two articles called <i>La cryptographie militaire</i>. Armies were starting to send orders by telegraph, and he worried about field ciphers that depended on keeping the method hidden. Captured soldiers, lost codebooks and stolen devices would expose any method sooner or later. So he listed six requirements for a good military cipher. The second became famous: the system must not require secrecy, and it must be able to fall into enemy hands without causing trouble.</p>
+    <p>History proved him right within living memory. Polish mathematicians worked out the wiring of the military Enigma’s rotors in the early 1930s, helped by documents French intelligence had obtained from a German spy. From then on Polish codebreakers, and from July 1939 their British and French partners, effectively knew how the machine was built. What still had to be found, every single day, were the settings: the key. In 1949 Claude Shannon compressed the idea into a phrase now called Shannon’s maxim: “the enemy knows the system.”</p>
+  </div>
+  <p>Today we call this <dfn>Kerckhoffs’s principle</dfn>: a cryptographic system should stay secure even if everything about it, except the key, is public. It sounds like a risky bet. It is actually the safer one, for three reasons.</p>
+  <ul>
+    <li><b>Methods leak; keys can be replaced.</b> An algorithm sits inside every copy of an app, chip and manual. If it is the only secret, one leak breaks everyone. A leaked key breaks one user, and a new key fixes it.</li>
+    <li><b>Public methods get tested.</b> Researchers worldwide attack published algorithms for years before anyone trusts them. A secret design has been checked only by its makers, who are the least likely to spot their own blind spots.</li>
+    <li><b>One good method can serve billions.</b> Because the key carries the secret, your bank, a hospital in Nairobi and a messaging app can all use the same well-studied algorithm without sharing a single secret with each other.</li>
+  </ul>
+  <p>Relying on a hidden method is often called “security through obscurity.” Hiding details can slow an attacker a little; the mistake is making it the main defence.</p>
+
+  <h3 id="key-length-space" class="toc">Key length and key space</h3>
+  <p>If the method is public, the attacker’s only job is to find the key. How hard that is depends on how many keys there could be.</p>
+  <p><dfn>Key length</dfn> is the size of a key, usually measured in bits. <dfn>Key space</dfn> is the total number of different keys that length allows. With one bit there are 2 keys (0 or 1). With two bits there are 4 (00, 01, 10, 11). Each extra bit doubles the count, because every old key can now start with a 0 or a 1. So a key of <i>n</i> bits has 2 multiplied by itself <i>n</i> times possible values.</p>
+  <p>Doubling sounds gentle. It isn’t. Ten bits give about a thousand keys, twenty about a million, forty about a trillion. A 128-bit key length, common today, allows roughly 340 followed by 36 zeros possible keys.</p>
+  <p>The simplest attack on any cipher is to try every key until the message makes sense. This is called a <dfn>brute-force attack</dfn>. It always works in the end, given enough time (the one-time pad from Chapter 2 is the famous exception, because every possible message comes out of some key), which is exactly why the key space must be so large that “the end” never arrives. Brute force is also a useful yardstick: we say a cipher is strong when no attack is meaningfully faster than trying keys one by one.</p>
+  <p>One honest condition hides inside that last sentence. A large key space only helps if the key is chosen at random. If people pick keys the way they pick passwords (birthdays, pet names, “1234”), an attacker tries the likely ones first, and the real search becomes tiny. <a href="ch06.html">Chapter 6</a> is devoted to that problem.</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-breakdown">Visual Breakdown: Doubling, and the life of a key</h2></div>
+  <figure class="fig" id="fig-4-3">
+    <svg viewBox="0 0 720 270" role="img" aria-labelledby="fig43t">
+      <title id="fig43t">Every possible key for lengths of one to four bits</title>
+      <text x="20" y="50" class="d-text">1 bit</text><text x="20" y="64" class="d-small">2 keys</text>
+      <g>
+        <rect x="110" y="36" width="34" height="28" rx="5" class="d-box"/><text x="127" y="54" text-anchor="middle" class="d-small">0</text>
+        <rect x="146" y="36" width="34" height="28" rx="5" class="d-box hl"/><text x="163" y="54" text-anchor="middle" class="d-small">1</text>
+      </g>
+      <text x="20" y="100" class="d-text">2 bits</text><text x="20" y="114" class="d-small">4 keys</text>
+      <g>
+        <rect x="110" y="86" width="34" height="28" rx="5" class="d-box"/><text x="127" y="104" text-anchor="middle" class="d-small">00</text>
+        <rect x="146" y="86" width="34" height="28" rx="5" class="d-box"/><text x="163" y="104" text-anchor="middle" class="d-small">01</text>
+        <rect x="182" y="86" width="34" height="28" rx="5" class="d-box hl"/><text x="199" y="104" text-anchor="middle" class="d-small">10</text>
+        <rect x="218" y="86" width="34" height="28" rx="5" class="d-box hl"/><text x="235" y="104" text-anchor="middle" class="d-small">11</text>
+      </g>
+      <text x="20" y="150" class="d-text">3 bits</text><text x="20" y="164" class="d-small">8 keys</text>
+      <g>
+        <rect x="110" y="136" width="34" height="28" rx="5" class="d-box"/><text x="127" y="154" text-anchor="middle" class="d-small">000</text>
+        <rect x="146" y="136" width="34" height="28" rx="5" class="d-box"/><text x="163" y="154" text-anchor="middle" class="d-small">001</text>
+        <rect x="182" y="136" width="34" height="28" rx="5" class="d-box"/><text x="199" y="154" text-anchor="middle" class="d-small">010</text>
+        <rect x="218" y="136" width="34" height="28" rx="5" class="d-box"/><text x="235" y="154" text-anchor="middle" class="d-small">011</text>
+        <rect x="254" y="136" width="34" height="28" rx="5" class="d-box hl"/><text x="271" y="154" text-anchor="middle" class="d-small">100</text>
+        <rect x="290" y="136" width="34" height="28" rx="5" class="d-box hl"/><text x="307" y="154" text-anchor="middle" class="d-small">101</text>
+        <rect x="326" y="136" width="34" height="28" rx="5" class="d-box hl"/><text x="343" y="154" text-anchor="middle" class="d-small">110</text>
+        <rect x="362" y="136" width="34" height="28" rx="5" class="d-box hl"/><text x="379" y="154" text-anchor="middle" class="d-small">111</text>
+      </g>
+      <text x="20" y="200" class="d-text">4 bits</text><text x="20" y="214" class="d-small">16 keys</text>
+      <g>
+        <rect x="110" y="186" width="34" height="28" rx="5" class="d-box"/><text x="127" y="204" text-anchor="middle" class="d-small">0000</text>
+        <rect x="146" y="186" width="34" height="28" rx="5" class="d-box"/><text x="163" y="204" text-anchor="middle" class="d-small">0001</text>
+        <rect x="182" y="186" width="34" height="28" rx="5" class="d-box"/><text x="199" y="204" text-anchor="middle" class="d-small">0010</text>
+        <rect x="218" y="186" width="34" height="28" rx="5" class="d-box"/><text x="235" y="204" text-anchor="middle" class="d-small">0011</text>
+        <rect x="254" y="186" width="34" height="28" rx="5" class="d-box"/><text x="271" y="204" text-anchor="middle" class="d-small">0100</text>
+        <rect x="290" y="186" width="34" height="28" rx="5" class="d-box"/><text x="307" y="204" text-anchor="middle" class="d-small">0101</text>
+        <rect x="326" y="186" width="34" height="28" rx="5" class="d-box"/><text x="343" y="204" text-anchor="middle" class="d-small">0110</text>
+        <rect x="362" y="186" width="34" height="28" rx="5" class="d-box"/><text x="379" y="204" text-anchor="middle" class="d-small">0111</text>
+        <rect x="398" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="415" y="204" text-anchor="middle" class="d-small">1000</text>
+        <rect x="434" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="451" y="204" text-anchor="middle" class="d-small">1001</text>
+        <rect x="470" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="487" y="204" text-anchor="middle" class="d-small">1010</text>
+        <rect x="506" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="523" y="204" text-anchor="middle" class="d-small">1011</text>
+        <rect x="542" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="559" y="204" text-anchor="middle" class="d-small">1100</text>
+        <rect x="578" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="595" y="204" text-anchor="middle" class="d-small">1101</text>
+        <rect x="614" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="631" y="204" text-anchor="middle" class="d-small">1110</text>
+        <rect x="650" y="186" width="34" height="28" rx="5" class="d-box hl"/><text x="667" y="204" text-anchor="middle" class="d-small">1111</text>
+      </g>
+      <text x="20" y="250" class="d-key-text">Keep going: 56 bits ≈ 72 quadrillion keys · 128 bits ≈ 3.4 × 10³⁸ keys</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 4.3</span> Each new bit doubles the key space. The shaded half of every row is the old list again, with a 1 in front.</figcaption>
+  </figure>
+  <p class="fig-discussion">Read the rows from top to bottom. Adding one bit copies the whole previous row twice, once starting with 0 and once with 1. That copying is why the numbers explode.</p>
+
+  <p>A key is not just a number; it has a life. It is created, handed to whoever needs it, stored, used, replaced, and finally destroyed. At every stage it can leak, and at every stage there is a matching habit that prevents the leak. Use the buttons above Figure 4.4 to turn each view on or off.</p>
+  <figure class="fig" id="fig-4-4">
+    <div class="layer-toggles" data-target="c04-life">
+      <button data-layer="threats">Show where keys leak</button>
+      <button data-layer="defences" data-off>Show the defences</button>
+    </div>
+    <svg id="c04-life" viewBox="0 0 720 260" role="img" aria-labelledby="fig44t">
+      <title id="fig44t">The six stages in the life of a key, with the threat and the defence at each stage</title>
+      <defs>
+        <marker id="c04-m4a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+      </defs>
+      <g>
+        <rect x="10" y="108" width="104" height="44" rx="8" class="d-box key"/><text x="62" y="135" text-anchor="middle" class="d-text">1 Create</text>
+        <rect x="128" y="108" width="104" height="44" rx="8" class="d-box key"/><text x="180" y="135" text-anchor="middle" class="d-text">2 Share</text>
+        <rect x="246" y="108" width="104" height="44" rx="8" class="d-box key"/><text x="298" y="135" text-anchor="middle" class="d-text">3 Store</text>
+        <rect x="364" y="108" width="104" height="44" rx="8" class="d-box key"/><text x="416" y="135" text-anchor="middle" class="d-text">4 Use</text>
+        <rect x="482" y="108" width="104" height="44" rx="8" class="d-box key"/><text x="534" y="135" text-anchor="middle" class="d-text">5 Rotate</text>
+        <rect x="600" y="108" width="104" height="44" rx="8" class="d-box key"/><text x="652" y="135" text-anchor="middle" class="d-text">6 Destroy</text>
+        <line x1="114" y1="130" x2="126" y2="130" class="d-flow" marker-end="url(#c04-m4a)"/>
+        <line x1="232" y1="130" x2="244" y2="130" class="d-flow" marker-end="url(#c04-m4a)"/>
+        <line x1="350" y1="130" x2="362" y2="130" class="d-flow" marker-end="url(#c04-m4a)"/>
+        <line x1="468" y1="130" x2="480" y2="130" class="d-flow" marker-end="url(#c04-m4a)"/>
+        <line x1="586" y1="130" x2="598" y2="130" class="d-flow" marker-end="url(#c04-m4a)"/>
+        <path d="M534 152 V172 H416 V156" class="d-flow dash" marker-end="url(#c04-m4a)"/>
+        <text x="475" y="168" text-anchor="middle" class="d-small">new key</text>
+      </g>
+      <g class="layer" data-layer="threats">
+        <text x="10" y="22" class="d-attack-text">Where Eve gets her chance</text>
+        <rect x="10" y="34" width="104" height="44" rx="8" class="d-box bad"/><text x="62" y="52" text-anchor="middle" class="d-small">guessable or</text><text x="62" y="67" text-anchor="middle" class="d-small">reused value</text>
+        <rect x="128" y="34" width="104" height="44" rx="8" class="d-box bad"/><text x="180" y="52" text-anchor="middle" class="d-small">emailed along</text><text x="180" y="67" text-anchor="middle" class="d-small">with the data</text>
+        <rect x="246" y="34" width="104" height="44" rx="8" class="d-box bad"/><text x="298" y="52" text-anchor="middle" class="d-small">written in code</text><text x="298" y="67" text-anchor="middle" class="d-small">or on a note</text>
+        <rect x="364" y="34" width="104" height="44" rx="8" class="d-box bad"/><text x="416" y="52" text-anchor="middle" class="d-small">copied from a</text><text x="416" y="67" text-anchor="middle" class="d-small">hacked device</text>
+        <rect x="482" y="34" width="104" height="44" rx="8" class="d-box bad"/><text x="534" y="52" text-anchor="middle" class="d-small">never changed,</text><text x="534" y="67" text-anchor="middle" class="d-small">used for years</text>
+        <rect x="600" y="34" width="104" height="44" rx="8" class="d-box bad"/><text x="652" y="52" text-anchor="middle" class="d-small">old copies left</text><text x="652" y="67" text-anchor="middle" class="d-small">in backups</text>
+      </g>
+      <g class="layer" data-layer="defences">
+        <text x="10" y="250" class="d-ok-text">The habit that closes the gap</text>
+        <rect x="10" y="190" width="104" height="44" rx="8" class="d-box good"/><text x="62" y="208" text-anchor="middle" class="d-small">long and random</text><text x="62" y="223" text-anchor="middle" class="d-small">(Chapter 6)</text>
+        <rect x="128" y="190" width="104" height="44" rx="8" class="d-box good"/><text x="180" y="208" text-anchor="middle" class="d-small">separate channel</text><text x="180" y="223" text-anchor="middle" class="d-small">(Chapter 5)</text>
+        <rect x="246" y="190" width="104" height="44" rx="8" class="d-box good"/><text x="298" y="208" text-anchor="middle" class="d-small">sealed chip or</text><text x="298" y="223" text-anchor="middle" class="d-small">key vault</text>
+        <rect x="364" y="190" width="104" height="44" rx="8" class="d-box good"/><text x="416" y="208" text-anchor="middle" class="d-small">few people,</text><text x="416" y="223" text-anchor="middle" class="d-small">few devices</text>
+        <rect x="482" y="190" width="104" height="44" rx="8" class="d-box good"/><text x="534" y="208" text-anchor="middle" class="d-small">change it on</text><text x="534" y="223" text-anchor="middle" class="d-small">a schedule</text>
+        <rect x="600" y="190" width="104" height="44" rx="8" class="d-box good"/><text x="652" y="208" text-anchor="middle" class="d-small">wipe every copy</text><text x="652" y="223" text-anchor="middle" class="d-small">when retired</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 4.4</span> The life of a key. The middle row is the same for every key; the top layer shows typical leaks and the bottom layer the habit that answers each one.</figcaption>
+  </figure>
+  <p class="fig-discussion">Notice that only the first stage is about mathematics. The other five are about people, devices and paperwork, which is why so many real failures happen there rather than in the algorithm. The dashed arrow is <dfn>key rotation</dfn>: retiring a key on purpose and putting a fresh one in its place, so that any single key protects only a limited amount of data for a limited time. NIST’s key-management guidance (SP 800-57) calls a key’s approved lifetime its <i>cryptoperiod</i>.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="mathematical-corner">Mathematical Corner: How long is too long to guess?</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematics without fear</span>
+    <p><b>Intuition.</b> Think of a corridor of numbered doors, only one of which opens. On a lucky day you try the first door; on an unlucky day, the last. On average you walk halfway. So the average effort is half the key space, and the time depends on how fast you can try doors.</p>
+    <div class="eq">K = 2<sup>n</sup> &nbsp;&nbsp;&nbsp; T<sub>avg</sub> = 2<sup>n−1</sup> ÷ r</div>
+    <dl class="vars">
+      <dt>n</dt><dd>the key length in bits.</dd>
+      <dt>K</dt><dd>the size of the key space: 2 multiplied by itself n times.</dd>
+      <dt>2<sup>n−1</sup></dt><dd>half of K, the number of guesses needed on average.</dd>
+      <dt>r</dt><dd>the attacker’s speed in guesses per second.</dd>
+      <dt>T<sub>avg</sub></dt><dd>the average time, in seconds, to find the key by brute force.</dd>
+    </dl>
+    <p>Shortcut: 2<sup>10</sup> = 1,024, so every 10 extra bits multiply the work by about a thousand.</p>
+    <p><b>Worked example 1: a key that was broken.</b> The Data Encryption Standard, adopted in the United States in 1977, used 56-bit keys. So K = 2<sup>56</sup> ≈ 72,000,000,000,000,000 (about 7.2 × 10<sup>16</sup>). In 1998 the Electronic Frontier Foundation built a machine nicknamed Deep Crack that could test about 90 billion keys per second (r ≈ 9 × 10<sup>10</sup>). Then T<sub>avg</sub> = 2<sup>55</sup> ÷ (9 × 10<sup>10</sup>) ≈ 3.6 × 10<sup>16</sup> ÷ 9 × 10<sup>10</sup> ≈ 400,000 seconds, or about four and a half days. In July 1998 it found a challenge key in 56 hours, a little luckier than average.</p>
+    <p><b>Worked example 2: a key that holds.</b> Take n = 128 and an imaginary attacker a billion times faster than a normal computer, r = 10<sup>18</sup>. Then 2<sup>127</sup> ≈ 1.7 × 10<sup>38</sup>, and T<sub>avg</sub> ≈ 1.7 × 10<sup>20</sup> seconds. A year has about 3.2 × 10<sup>7</sup> seconds, so that is roughly 5 × 10<sup>12</sup> years: hundreds of times the age of the universe.</p>
+  </div>
+  <figure class="fig" id="fig-4-5">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="fig45t">
+      <title id="fig45t">Average brute-force time for five key sizes at one billion guesses per second, on a logarithmic scale</title>
+      <text x="20" y="22" class="d-label">At one billion guesses per second · each tick = 10× longer</text>
+      <text x="20" y="58" class="d-text">4-digit PIN</text>
+      <rect x="200" y="40" width="9" height="26" rx="4" class="d-box hl"/>
+      <text x="217" y="58" class="d-small">about 5 millionths of a second</text>
+      <text x="20" y="103" class="d-text">40-bit key</text>
+      <rect x="200" y="85" width="109" height="26" rx="4" class="d-box hl"/>
+      <text x="317" y="103" class="d-small">about 9 minutes</text>
+      <text x="20" y="148" class="d-text">56-bit key</text>
+      <rect x="200" y="130" width="170" height="26" rx="4" class="d-box hl"/>
+      <text x="378" y="148" class="d-small">about 1 year</text>
+      <text x="20" y="193" class="d-text">80-bit key</text>
+      <rect x="200" y="175" width="260" height="26" rx="4" class="d-box key"/>
+      <text x="212" y="193" class="d-key-text">about 19 million years</text>
+      <text x="20" y="238" class="d-text">128-bit key</text>
+      <rect x="200" y="220" width="440" height="26" rx="4" class="d-box key"/>
+      <text x="212" y="238" class="d-key-text">about 5 × 10²¹ years</text>
+      <line x1="200" y1="262" x2="650" y2="262" class="d-flow"/>
+      <path d="M200 259 V265 M212.5 259 V265 M225 259 V265 M237.5 259 V265 M250 259 V265 M262.5 259 V265 M275 259 V265 M287.5 259 V265 M300 259 V265 M312.5 259 V265 M325 259 V265 M337.5 259 V265 M350 259 V265 M362.5 259 V265 M375 259 V265 M387.5 259 V265 M400 259 V265 M412.5 259 V265 M425 259 V265 M437.5 259 V265 M450 259 V265 M462.5 259 V265 M475 259 V265 M487.5 259 V265 M500 259 V265 M512.5 259 V265 M525 259 V265 M537.5 259 V265 M550 259 V265 M562.5 259 V265 M575 259 V265 M587.5 259 V265 M600 259 V265 M612.5 259 V265 M625 259 V265 M637.5 259 V265 M650 259 V265" class="d-flow"/>
+      <line x1="275" y1="256" x2="275" y2="268" class="d-flow"/><text x="275" y="284" text-anchor="middle" class="d-small">1 second</text>
+      <line x1="369" y1="256" x2="369" y2="268" class="d-flow"/><text x="369" y="284" text-anchor="middle" class="d-small">1 year</text>
+      <line x1="496" y1="30" x2="496" y2="268" class="d-attack" stroke-dasharray="5 4"/>
+      <text x="496" y="284" text-anchor="middle" class="d-attack-text">age of the universe</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 4.5</span> Brute force on a logarithmic scale. Each tick on the axis means ten times longer; the dashed line marks about 14 billion years.</figcaption>
+  </figure>
+  <p class="fig-discussion">Because the scale grows tenfold per tick, the 128-bit bar looks only a few times longer than the 56-bit bar, but it stands for a time about 2<sup>72</sup> times longer, a 22-digit multiplier. A faster computer moves every bar left by a step or two, and the 128-bit bar barely notices.</p>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world-connection">Real-World Connection: Keys you carry without noticing</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p><b>The chip on a bank card</b> (Britain, the European Union, India, Brazil and many other places). The chip stores a secret key that is designed never to leave it. For every payment it produces a one-time code called a cryptogram, which the bank checks. Copying the printed card number does not copy that key, which is why chip payments are much harder to clone than old magnetic stripes. What cryptography adds here: <i>authenticity</i>, proof that the genuine card took part.</p>
+    <p><b>Estonia’s national ID card.</b> Since 2002 it has carried cryptographic keys on its chip. One is unlocked by PIN1 to log in to online services, another by PIN2 to sign documents with legal force. Your PIN is not the key; it is the small, human-sized secret that lets the chip use a large, machine-sized key on your behalf. What cryptography adds: <i>authenticity</i> and <i>integrity</i>, proof that you signed and that the document was not changed afterwards.</p>
+    <p><b>UPI payments in India.</b> UPI links your bank account to a registered phone, and each payment needs your UPI PIN. Messages between the app, your bank and the network operator, NPCI, are encrypted and authenticated with keys the parties manage. A stranger who knows your phone number still can’t pay from your account. What cryptography adds: <i>confidentiality</i> and <i>authenticity</i> for each payment message.</p>
+    <p><b>Encrypted chats.</b> Messaging apps such as WhatsApp, which in 2016 turned on end-to-end encryption (only the two ends of a chat can read it; see <a href="ch11.html">Chapter 11</a>) for everyone, create keys on your phone. The company relays the scrambled messages but does not hold the keys that would unscramble them. What cryptography adds: <i>confidentiality</i>, kept by the key living with you.</p>
+  </div>
+  <p>Look across the four examples and the pattern is the same. The algorithms are public, standardised and shared by billions. The keys are personal, sealed inside chips or phones, and unlocked by something you know.</p>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Where does your key live?</b> A short illustrated tour of the chip in a bank card, a phone’s sealed key store and a national ID card, with what each one protects.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security Perspective: When a key escapes</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p>A <dfn>key compromise</dfn> happens when someone who should not have a key gets it, or when you can no longer be sure they haven’t. A laptop left in a taxi for an hour counts, even if nobody touched it, because you cannot prove the key stayed private.</p>
+    <p>What does Eve gain? Everything the key protected, in both directions of time. If she recorded your scrambled messages last year, she can now read them. She can read new ones until you stop using that key. And if the key was used to prove identity, she can pretend to be you.</p>
+  </div>
+
+  <figure class="fig art" id="fig-4-6">
+    <svg viewBox="0 0 720 260" role="img" aria-labelledby="fig46t">
+      <title id="fig46t">A copied key opens old recorded messages and new ones until it is replaced</title>
+      <rect x="0" y="0" width="720" height="260" rx="18" class="i-paper"/>
+      <rect x="40" y="96" width="160" height="70" rx="10" class="i-sand"/><rect x="40" y="96" width="160" height="70" rx="10" class="i-line"/>
+      <rect x="56" y="70" width="44" height="30" rx="4" class="i-paper"/><rect x="56" y="70" width="44" height="30" rx="4" class="i-line thin"/><path d="M56 70 L78 88 L100 70" class="i-line thin"/>
+      <rect x="98" y="62" width="44" height="30" rx="4" class="i-paper"/><rect x="98" y="62" width="44" height="30" rx="4" class="i-line thin"/><path d="M98 62 L120 80 L142 62" class="i-line thin"/>
+      <rect x="140" y="72" width="44" height="30" rx="4" class="i-paper"/><rect x="140" y="72" width="44" height="30" rx="4" class="i-line thin"/><path d="M140 72 L162 90 L184 72" class="i-line thin"/>
+      <text x="120" y="190" text-anchor="middle" class="i-text sm">Recorded last year</text>
+      <circle cx="360" cy="70" r="24" class="i-rose"/>
+      <rect x="330" y="98" width="60" height="70" rx="24" class="i-rose"/>
+      <circle cx="404" cy="120" r="10" class="i-sun"/><rect x="412" y="116" width="34" height="8" rx="2" class="i-sun"/>
+      <circle cx="404" cy="142" r="10" class="i-sun" opacity="0.6"/><rect x="412" y="138" width="34" height="8" rx="2" class="i-sun" opacity="0.6"/>
+      <text x="360" y="190" text-anchor="middle" class="i-text sm">Eve, with a copied key</text>
+      <path d="M322 130 H214" class="i-line"/><path d="M214 130 l10 -6 v12 z" class="i-ink"/>
+      <path d="M454 130 H520" class="i-line"/><path d="M528 130 l-10 -6 v12 z" class="i-ink"/>
+      <rect x="540" y="70" width="44" height="30" rx="4" class="i-paper"/><rect x="540" y="70" width="44" height="30" rx="4" class="i-line thin"/><path d="M540 70 L562 88 L584 70" class="i-line thin"/>
+      <rect x="590" y="104" width="44" height="30" rx="4" class="i-paper"/><rect x="590" y="104" width="44" height="30" rx="4" class="i-line thin"/><path d="M590 104 L612 122 L634 104" class="i-line thin"/>
+      <rect x="548" y="138" width="44" height="30" rx="4" class="i-paper"/><rect x="548" y="138" width="44" height="30" rx="4" class="i-line thin"/><path d="M548 138 L570 156 L592 138" class="i-line thin"/>
+      <text x="600" y="190" text-anchor="middle" class="i-text sm">Sent next week</text>
+      <circle cx="252" cy="228" r="11" class="i-mint"/><rect x="261" y="224" width="36" height="8" rx="2" class="i-mint"/>
+      <text x="310" y="233" class="i-text sm">Rotation: a fresh key shuts her out from now on</text>
+      <text x="360" y="30" text-anchor="middle" class="i-text lg">One copied key, two directions of time</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 4.6</span> What a stolen key unlocks. Old recordings are lost for good; new messages are safe again only once a fresh key replaces the old one.</figcaption>
+  </figure>
+  <p class="fig-discussion">The left side is the painful part: nothing done today can re-lock messages Eve already holds. That is why defenders change keys regularly instead of waiting for bad news, and why many messaging systems use short-lived keys that are thrown away after use (<a href="ch05.html">Chapter 5</a>). Those protect old messages only if stealing the phone’s main, long-lasting key does not let Eve rebuild the short-lived ones.</p>
+
+  <div class="case documented"><span class="case-badge">Documented case</span>
+    <p><b>A secret method that leaked (MIFARE Classic, 2007 to 2008).</b> Millions of transit and building-access cards, including older London Oyster cards and the Dutch OV-chipkaart, used a proprietary cipher called Crypto-1 with a 48-bit key. Its design was never published. In 2007 and 2008 Karsten Nohl and Henryk Plötz worked it out by examining the chip under a microscope, and a team at Radboud University Nijmegen showed that cards could be cloned. In July 2008 a Dutch court let the research be published. A leaked method cannot be swapped out like a key: the cards themselves had to be replaced.</p>
+    <p class="case-src">Sources: Nohl, Evans, Starbug, Plötz, “Reverse-Engineering a Cryptographic RFID Tag,” USENIX Security 2008; Garcia et al., “Dismantling MIFARE Classic,” ESORICS 2008.</p>
+  </div>
+  <div class="case documented"><span class="case-badge">Documented case</span>
+    <p><b>Long keys, tiny key space (Debian, 2006 to 2008).</b> A software change in Debian Linux made new keys depend only on a process number (a number the computer gives each running program). The keys had the expected length, but each key type, size and kind of processor had only about 32,768 possible keys, so anyone could list them all. <a href="ch06.html">Chapter 6</a> tells the full story.</p>
+    <p class="case-src">Source: Debian Security Advisory DSA-1571-1 (May 2008); CVE-2008-0166.</p>
+  </div>
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><b>The key in the same folder.</b> A small clinic in Toronto encrypts its nightly patient backups. To make restores easy, a technician saves the key file in the same cloud folder. When the folder’s password is stolen, the attacker downloads both. Strong encryption did nothing, because the lock and its key travelled together.</p>
+  </div>
+
+  <div class="mistake"><span class="bt">Misconception</span>
+    <p><b>“Our algorithm is secret, so it’s safer.”</b> Secrecy of the method buys a little time at most. Methods are copied into every device, can be reverse-engineered, and have not faced public testing. Strength should come from a well-studied public algorithm plus a key that is long, random and well guarded. A related myth, “a longer key is always better,” has important conditions attached; <a href="ch14.html">Chapter 14</a> takes it apart.</p>
+  </div>
+
+  <p><b>Attacker’s view.</b> Skip the mathematics; hunt for the key. Is it predictable, emailed, sitting in an old backup or on a sticky note? <b>Defender’s view.</b> Make keys long and random, keep them apart from the data, limit who touches them, rotate them, and rehearse the day one leaks.</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>Here we treat ciphers as sealed boxes. Volume 2 opens real ones, such as AES, and shows how their 128- and 256-bit keys are used inside.</div></div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-like-a-cryptographer">Think Like a Cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>Challenge 1.</b> A start-up tells investors: “Our encryption method is confidential. Not even our customers know how it works, so it can’t be broken.” You are asked for an opinion. What three questions would you ask?</p>
+    <p><i>Hint:</i> think about where the method physically lives, who has tested it, and what happens on the day it leaks.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>We would ask: (1) Is the method inside the app or device customers install? If so, anyone patient can extract it. (2) Which independent experts have tried to break it, and where are their results? (3) If the method leaks, how do you fix every customer at once? With a public algorithm the answer to (3) is easy: replace the leaked keys. With a secret one, the whole product must be redesigned. This is Kerckhoffs’s principle at work.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>Challenge 2.</b> A bank card PIN has only four digits, which is 10,000 possibilities. A 40-bit key has about a trillion, yet experts call 40-bit keys hopelessly weak. Why is the tiny PIN acceptable?</p>
+    <p><i>Hint:</i> ask who is counting the guesses.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>The PIN is checked by the card or the bank, which usually blocks it after a few wrong tries (often three). Eve gets a handful of guesses, not 10,000. A key protecting a stolen file faces an <i>offline</i> attack: Eve copies the file to her own computers and guesses at machine speed, with nobody counting. Small secrets are survivable only where someone enforces a guess limit.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-corner">Practical Corner: Build a key space with coins</h2></div>
+  <div class="practical"><span class="bt">Try it yourself</span>
+    <p><b>Paper and pencil (10 minutes, with a friend).</b></p>
+    <ol>
+      <li>Take three coins. Write down every possible heads/tails pattern (HHH, HHT and so on). You should find 8. That is a 3-bit key space.</li>
+      <li>Your friend secretly picks one pattern and writes it down. Guess patterns in order, counting your tries until you hit it. Repeat five times and average the counts. You should land near 4 or 5, about half of 8.</li>
+      <li>Add a fourth coin. How many patterns now? Without playing, predict your new average.</li>
+      <li>Now let your friend choose the pattern “the way people do” instead of flipping. Did they favour HHHH? You have just met the problem of <a href="ch06.html">Chapter 6</a>.</li>
+    </ol>
+    <p><b>Interactive.</b> Slide the key length and watch the waiting time grow. Try 40, 56, 80 and 128 bits with each attacker speed.</p>
+    <div data-widget="keyspace" data-bits="40"></div>
+    <p>Then sort these items: which may safely be public, and which must stay secret?</p>
+    <div data-widget="sorter" data-title="Public or secret?" data-cats='["Can be public","Must stay secret"]' data-items='[["The name of the algorithm your banking app uses","Can be public","Kerckhoffs: assume the method is known."],["The key protecting your chat","Must stay secret","The key is the whole secret."],["A published standard describing a cipher","Can be public","Standards are public so experts can test them."],["The PIN that unlocks your ID card chip","Must stay secret","It lets the chip use your key."],["The key length, for example 128 bits","Can be public","Knowing the size does not reveal the key."],["A backup copy of an encryption key","Must stay secret","Every copy is as sensitive as the original."],["The source code of an open-source encryption app","Can be public","Open code invites review; the keys are not in it."]]'></div>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import secrets, time
+
+def brute_force(bits):
+    secret = secrets.randbits(bits)          # a random key we pretend not to know
+    for tries, guess in enumerate(range(2 ** bits), start=1):
+        if guess == secret:                  # "does this key open it?"
+            return tries
+
+for bits in (8, 12, 16, 20):
+    print(f"{bits:2d}-bit key found after {brute_force(bits):>9,} tries")
+
+# Measure how fast this computer can merely count. A real key
+# test is slower, so this is a best case for the attacker.
+start = time.perf_counter()
+for _ in range(2 ** 22):
+    pass
+rate = 2 ** 22 / (time.perf_counter() - start)
+for bits in (40, 56, 128):
+    years = 2 ** (bits - 1) / rate / 31_557_600
+    print(f"{bits:3d}-bit key: about {years:.2g} years on average at this counting speed")
+</code></pre>
+      <p>The small keys fall instantly; the estimates for large ones are the point. Attackers can buy faster hardware, but adding bits beats adding machines.</p>
+    </details>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Kerckhoffs’s six principles, in plain English.</b> A side-by-side reading of the 1883 French text with our translation, and printable coin cards for the activity above.</p></div></div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter Summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>The algorithm is the recipe; the key is the secret ingredient that makes each result private.</li>
+      <li>Kerckhoffs’s principle: design as if the enemy already knows the method, because sooner or later they will.</li>
+      <li>Every extra bit doubles the key space, so length grows security far faster than intuition suggests.</li>
+      <li>Brute force works in theory against every practical cipher; long random keys push “eventually” beyond the age of the universe.</li>
+      <li>A key is only as strong as the randomness behind it: Debian’s keys looked long but had about 32,768 possibilities.</li>
+      <li>Most key failures happen in storage, sharing and handling, not in the mathematics.</li>
+      <li>A compromised key exposes past recordings and future messages; rotation limits the damage but cannot undo it.</li>
+    </ul>
+    <h3 id="quick-revision">Quick revision</h3>
+    <ul>
+      <li>What carries the secret, algorithm or key? → The key.</li>
+      <li>How many keys does an n-bit key length give? → 2<sup>n</sup>.</li>
+      <li>On average, how much of the key space does brute force search? → About half.</li>
+      <li>Why did a 56-bit key fall in 1998? → A purpose-built machine searched its key space in days.</li>
+      <li>What is key rotation? → Replacing a key on purpose, on a schedule.</li>
+      <li>Is losing your only copy of a key the same as having it stolen? → No: losing it locks you out; theft lets Eve in. A key that goes missing even briefly counts as compromised.</li>
+    </ul>
+    <h3 id="terminology">Terminology</h3>
+    <dl class="terms">
+      <dt>Key</dt><dd>Secret information that tells an algorithm exactly how to scramble or unscramble a message.</dd>
+      <dt>Bit</dt><dd>A single choice between 0 and 1; the smallest unit of information.</dd>
+      <dt>Key length</dt><dd>The size of a key, usually in bits.</dd>
+      <dt>Key space</dt><dd>All possible keys of a given length: 2<sup>n</sup> for n bits.</dd>
+      <dt>Brute-force attack</dt><dd>Trying every possible key until one works.</dd>
+      <dt>Kerckhoffs’s principle</dt><dd>A system should stay secure even if everything except the key is public.</dd>
+      <dt>Key compromise</dt><dd>A key reaching, or possibly reaching, someone who should not have it.</dd>
+      <dt>Key rotation</dt><dd>Retiring a key on purpose and replacing it with a fresh one.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="knowledge-check">Knowledge Check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="b">
+      <p class="q"><span class="tier basic">Basic</span>Under Kerckhoffs’s principle, what must stay secret?</p>
+      <div class="opts"><button class="opt" data-opt="a">The algorithm</button><button class="opt" data-opt="b">The key</button><button class="opt" data-opt="c">Both of them</button><button class="opt" data-opt="d">Neither of them</button></div>
+      <p class="explain">Only the key. The method should survive being known by the enemy.</p>
+    </div>
+    <div class="quiz" data-answer="d">
+      <p class="q"><span class="tier basic">Basic</span>How many different keys does a 10-bit key length allow?</p>
+      <div class="opts"><button class="opt" data-opt="a">10</button><button class="opt" data-opt="b">20</button><button class="opt" data-opt="c">100</button><button class="opt" data-opt="d">1,024</button></div>
+      <p class="explain">2<sup>10</sup> = 1,024. Each bit doubles the count.</p>
+    </div>
+    <div class="quiz" data-answer="a">
+      <p class="q"><span class="tier intermediate">Intermediate</span>What does adding one bit to a key do to the brute-force effort?</p>
+      <div class="opts"><button class="opt" data-opt="a">Doubles it</button><button class="opt" data-opt="b">Adds one guess</button><button class="opt" data-opt="c">Adds ten per cent</button><button class="opt" data-opt="d">Changes nothing</button></div>
+      <p class="explain">One more bit means every old key now comes in two versions.</p>
+    </div>
+    <div class="quiz" data-answer="c">
+      <p class="q"><span class="tier intermediate">Intermediate</span>Why were the Debian keys of 2006–2008 weak?</p>
+      <div class="opts"><button class="opt" data-opt="a">The algorithm was kept secret</button><button class="opt" data-opt="b">The keys were far too short</button><button class="opt" data-opt="c">Too little randomness went in</button><button class="opt" data-opt="d">They were stored in the cloud</button></div>
+      <p class="explain">The length was normal, but only about 32,768 keys per type could ever be produced.</p>
+    </div>
+    <div class="quiz" data-answer="a">
+      <p class="q"><span class="tier advanced">Advanced</span>Eve has recorded your encrypted messages for a year. Today she steals the key. What can she read?</p>
+      <div class="opts"><button class="opt" data-opt="a">Old and new, until the key changes</button><button class="opt" data-opt="b">Only messages sent from today on</button><button class="opt" data-opt="c">Only the most recent few messages</button><button class="opt" data-opt="d">Nothing, old messages are safe</button></div>
+      <p class="explain">A stolen key works in both directions of time. Rotation protects only the future (unless the system uses short-lived keys, Chapter 5).</p>
+    </div>
+    <div class="quiz" data-answer="c">
+      <p class="q"><span class="tier advanced">Advanced</span>A vendor moves from 64-bit to 128-bit keys. How much larger is the key space?</p>
+      <div class="opts"><button class="opt" data-opt="a">Twice as large</button><button class="opt" data-opt="b">64 times larger</button><button class="opt" data-opt="c">2<sup>64</sup> times larger</button><button class="opt" data-opt="d">128 times larger</button></div>
+      <p class="explain">Each of the 64 extra bits doubles the space: 2<sup>128</sup> ÷ 2<sup>64</sup> = 2<sup>64</sup>.</p>
+    </div>
+  </div>
+
+  <h3 id="logical-thinking">Logical thinking questions</h3>
+  <ol>
+    <li>If the algorithm is public, what exactly does an attacker still not know, and why is that enough?</li>
+    <li>A company rotates its keys every week but keeps every old key in the same folder as the data, “just in case.” What has the rotation achieved?</li>
+    <li>Which is worse: losing your only copy of a key, or having it stolen? Does your answer depend on what the key protects?</li>
+  </ol>
+
+  <h3 id="puzzles-challenges">Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <ol>
+      <li><span class="diff easy">Easy</span> A bicycle lock has four dials, each showing 0 to 9. A thief can test one combination every three seconds. How many combinations are there, and how long could the worst case take?</li>
+      <li><span class="diff medium">Medium</span> Alice uses a 40-bit key; Bob uses a 48-bit key. How many times larger is Bob’s key space? If Eve needs about 9 minutes on average for Alice’s, roughly how long for Bob’s?</li>
+      <li><span class="diff challenging">Challenging</span> A system’s key is six lowercase letters chosen at random. How many keys are possible, and about how many bits is that? How many random lowercase letters would you need to reach at least 128 bits?</li>
+    </ol>
+    <p><a class="answer-link" href="answers.html#ch04">Hints and solutions</a></p>
+  </div>
+
+  <h3 id="interview-questions">Interview and industry questions</h3>
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. Explain Kerckhoffs’s principle to a non-technical manager. Why should it affect which product we buy?</dt>
+      <dd><details><summary>How we would answer</summary><p>Assume attackers will learn how the product works; only the key should be secret. So prefer products built on public, well-tested algorithms, and be wary of vendors whose security rests on a confidential method. If their method leaks, every customer is exposed at once and cannot fix it by changing a key.</p></details></dd>
+      <dt>2. A colleague says, “Our key is 256 bits, so we’re safe.” What do you ask next?</dt>
+      <dd><details><summary>How we would answer</summary><p>Length is necessary, not sufficient. Ask how the key was generated (randomly?), where it is stored, whether it sits next to the data it protects, who and what can read it, how often it is rotated, and what the plan is if it leaks. Most real failures live in those answers.</p></details></dd>
+      <dt>3. A laptop holding an encryption key is lost on a train. What are your first steps?</dt>
+      <dd><details><summary>How we would answer</summary><p>Treat the key as compromised, since nobody can prove otherwise. Issue a new key, switch systems to it, re-protect important data, retire the old key everywhere, check logs for misuse and notify whoever the rules require. Then ask why one laptop held such an important key.</p></details></dd>
+      <dt>4. Where does a modern phone keep the keys that protect its data, and why there?</dt>
+      <dd><details><summary>How we would answer</summary><p>In a sealed hardware area, separate from the apps, where keys can be used but not copied out. Your PIN or fingerprint lets that area use the key; it never hands the key over. Malware might misuse the key on the phone, but cannot easily carry it elsewhere.</p></details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Key</span></div><div class="back"><span>The secret that tells a public algorithm how to scramble this message.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Bit</span></div><div class="back"><span>One choice between 0 and 1.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Key space</span></div><div class="back"><span>Every possible key: 2<sup>n</sup> for an n-bit key.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Brute force</span></div><div class="back"><span>Trying keys one by one until one works.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Kerckhoffs’s principle</span></div><div class="back"><span>Only the key needs to be secret, not the method.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Key compromise</span></div><div class="back"><span>Someone who shouldn’t have the key has it, or might.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Key rotation</span></div><div class="back"><span>Replacing a key on purpose, on a schedule.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and Further Reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p><b>How long is long enough?</b> Recommended key sizes move as computers get faster. NIST’s key-management guidance, for example, accepts 112 bits of security strength until the end of 2030 and expects at least 128 bits after that. How future quantum computers might shift these numbers is a story for Volume 5.</p>
+  </div>
+  <ul class="sources">
+    <li>Kerckhoffs, A. (1883). “La cryptographie militaire.” <i>Journal des sciences militaires</i>, vol. IX, pp. 5–38 and 161–191.</li>
+    <li>Shannon, C. E. (1949). “Communication Theory of Secrecy Systems.” <i>Bell System Technical Journal</i>, 28(4), 656–715.</li>
+    <li>Electronic Frontier Foundation (1998). <i>Cracking DES: Secrets of Encryption Research, Wiretap Politics and Chip Design</i>. O’Reilly.</li>
+    <li>Debian Security Advisory DSA-1571-1, “openssl: predictable random number generator” (May 2008); CVE-2008-0166.</li>
+    <li>Nohl, K., Evans, D., Starbug, Plötz, H. (2008). “Reverse-Engineering a Cryptographic RFID Tag.” <i>17th USENIX Security Symposium</i>.</li>
+    <li>Garcia, F. D., de Koning Gans, G., Muijrers, R., van Rossum, P., Verdult, R., Wichers Schreur, R., Jacobs, B. (2008). “Dismantling MIFARE Classic.” <i>ESORICS 2008</i>, LNCS 5283.</li>
+    <li>NIST SP 800-57 Part 1 Rev. 5 (2020). <i>Recommendation for Key Management: Part 1 – General</i>.</li>
+    <li>NIST SP 800-63B. <i>Digital Identity Guidelines: Authentication and Authenticator Management</i> (limits on guessing attempts).</li>
+    <li>EMVCo. <i>EMV Integrated Circuit Card Specifications for Payment Systems, Book 2: Security and Key Management</i>.</li>
+    <li>WhatsApp. <i>WhatsApp Encryption Overview</i> (technical white paper).</li>
+    <li>Singh, S. (1999). <i>The Code Book</i>. Fourth Estate.</li>
+  </ul>
+</section>
+
+<nav class="chapter-nav"><a class="prev" href="ch03.html"><small>Previous</small>Chapter 3 · The Language of Secrets</a><a class="next" href="ch05.html"><small>Next</small>Chapter 5 · One Key or Two?</a></nav>
+<div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

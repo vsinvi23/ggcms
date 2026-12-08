@@ -1,0 +1,29 @@
+<section id="ch02" class="puzzles answers-ch"><h2 id="ch02-answers">Chapter 2 · From Caesar to Enigma: The History of Secret Codes</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <code>WKH SLJHRQ OHDYHV WKH SDODFH DW GDZQ</code>
+    <p><b>Hint.</b> Move every letter three places back: D becomes A, E becomes B, and A, B, C wrap round to X, Y, Z.</p>
+    <p><b>Solution.</b> THE PIGEON LEAVES THE PALACE AT DAWN. (W → T, K → H, H → E, and so on.)</p></li>
+  <li><span class="diff medium">Medium</span> <code>KTOH EHOU EERT PDSX</code>
+    <p><b>Hint.</b> The unwound strip reads down the columns. Write the four groups as the four columns of a 4 × 4 grid, then read across the rows.</p>
+    <p><b>Solution.</b></p>
+<pre><code class="language-plaintext">K E E P
+T H E D
+O O R S
+H U T X</code></pre>
+    <p>Reading across gives KEEPTHEDOORSHUTX: <b>KEEP THE DOOR SHUT</b>, with X as a filler letter to complete the grid.</p></li>
+  <li><span class="diff challenging">Challenging</span> <code>HDP AWA WO SWZOSJ FBZPF PSS HTPNLFU DHAAG</code>
+    <p><b>Hint.</b> You know the first three hidden letters stand for T, H, E. For each, work out how far the alphabet was shifted. Those three shifts spell the keyword.</p>
+    <p><b>Solution.</b> Using A = 0 … Z = 25: H (7) − T (19) = −12, add 26 → 14 = O. D (3) − H (7) = −4, add 26 → 22 = W. P (15) − E (4) = 11 = L. The keyword is <b>OWL</b>. Shift the letters back by O, W, L, O, W, L… (14, 22, 11, …) to get <b>THE MAP IS HIDDEN UNDER THE LIBRARY STEPS</b>. Knowing part of the message and using it to recover the key is exactly how Bletchley Park used cribs.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>Daily Caesar shifts.</b> Only slightly safer. There are still just 25 shifts, so an enemy can try every one in minutes, and any long message can be attacked by counting letters. Changing the key limits the damage if one day's shift leaks, but it cannot rescue a weak method.</li>
+  <li><b>Long versus short messages.</b> Letter frequencies are averages. In a short message chance dominates (a 20-letter note may contain no E at all), but over hundreds of letters the language's true shape appears and the tallest bars line up with E, T and A. Historically, defenders kept messages short and changed keys often; modern ciphers solve the problem properly by producing output with no letter pattern at all.</li>
+</ol>
+
+<h3>Think Like a Cryptographer: where can the crib go?</h3>
+<p>The full reasoning is revealed in the chapter. In short, placing WETTER at positions 1 to 4 puts at least one letter directly over itself (T over T, E over E or W over W), which Enigma could never produce, so only position 5 (ETZWXA) remains. One quirk plus one guess turned five candidates into one.</p>
+</section>

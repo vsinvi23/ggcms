@@ -1,0 +1,24 @@
+<section id="ch10"><h2>Chapter 10 · The Three Pillars of Digital Trust</h2>
+  <h3>Chapter-end puzzles and challenges</h3>
+  <ol>
+    <li><span class="diff easy">Easy</span> <b>Hint:</b> ask “was it read, changed, faked, denied, or simply unavailable?”
+      <p><b>Solution:</b> (a) Availability: nothing was read or altered, the service just isn't there. (b) Confidentiality: someone learned content they shouldn't have. (c) Authentication: the message lies about who sent it.</p></li>
+    <li><span class="diff medium">Medium</span> <b>Hint:</b> D must have a 1 exactly where “3” and “8” differ, so D = “3” ⊕ “8”.
+      <p><b>Solution:</b> 00110011 ⊕ 00111000 = <b>00001011</b>. Mallory XORs this into the ciphertext byte. When Bob decrypts, he gets 00110011 ⊕ 00001011 = 00111000, which is “8”. Mallory never needed the key.</p></li>
+    <li><span class="diff medium">Medium</span> <b>Hint:</b> the lock must be able to tell a new command from an old one.
+      <p><b>Solution (any two):</b> (1) A counter: the phone includes a number that goes up by one each time, inside the tagged part; the lock rejects any number it has already seen. (2) A timestamp: the command carries the time, protected by the tag, and the lock rejects commands older than a few seconds (this needs reasonably accurate clocks). (3) A challenge: the lock sends a fresh random number first, and the phone must include it in the tagged reply; a recording carries the wrong challenge.</p></li>
+    <li><span class="diff challenging">Challenging</span> <b>Hint:</b> count the pairs of colleagues. Each person can be paired with 11 others, but that counts every pair twice. For (b), which keys did the leaver hold?
+      <p><b>Solution:</b> (a) 12 × 11 ÷ 2 = <b>66</b> shared MAC keys, each delivered secretly to two people (the key distribution problem from <a href="ch05.html">Chapter 5</a>). (b) She held one key with each of the other 11 colleagues, so <b>11</b> keys must be replaced, and each replacement must again be delivered secretly. (c) With signatures, each colleague needs one key pair: <b>12</b> key pairs, with the public halves shared openly. When she leaves, only <b>her one key pair</b> is revoked; nobody else changes anything. Signatures also let anyone, including an outsider, check who signed, which supports non-repudiation. A MAC between two colleagues can't do that, because both of them hold the key.</p></li>
+  </ol>
+
+  <h3>Logical thinking questions</h3>
+  <ol>
+    <li><b>Library catalogue.</b> It still needs integrity (nobody should quietly change records or point readers to a malicious link), authentication for staff who edit it, and availability so readers can search it. Openness removes only the need for confidentiality.</li>
+    <li><b>Integrity without authenticity.</b> Yes, in a limited sense. Example 1: a team of five shares one MAC key. Bob can be sure a message wasn't changed by an outsider, but not which of the other four teammates wrote it. Example 2: a plain hash or checksum can show a file wasn't damaged by accident, which is integrity against accidents only, while saying nothing about who made it. Against a deliberate attacker, integrity and origin authentication almost always come together, as Step 3 explains.</li>
+  </ol>
+
+  <h3>Think Like a Cryptographer</h3>
+  <p>Both challenges (“The honest fingerprint, with a padlock” and “The courtroom tag”) are revealed in full inside the chapter. In short: a secure connection stops a network Mallory but not a hacked website or mirror, so only the developer's signature ties a download to its author; and a MAC tag can't settle a dispute between the two people who share its key.</p>
+  <h3>Practical Corner</h3>
+  <p><b>The 5 → 7 tamper.</b> D = 00110101 ⊕ 00110111 = <b>00000010</b>. Whatever key you chose, decrypting the tampered ciphertext gives 00110101 ⊕ 00000010 = 00110111, which is “7”.</p>
+</section>

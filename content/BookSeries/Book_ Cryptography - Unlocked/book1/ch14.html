@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 14 — Cryptography Under the Microscope</title>
+<meta name="description" content="Chapter 14 of Cryptography: Unlocked, Volume 1: five popular beliefs about encryption, keys, hashing and HTTPS, corrected precisely, with the conditions that decide when each one is true.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part V · Chapter 14</div>
+  <h1>Cryptography Under the Microscope: Myths, Mistakes and Misconceptions</h1>
+  <span class="part-tag">Part V · Question &amp; Apply</span>
+  <p class="epigraph">"Every honest security promise ends with the word <i>provided</i>." — the authors</p>
+  <div class="opener-meta"><span>About 28 minutes reading</span><span>16 pages</span><span>5 figures</span><span>One small formula</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <circle cx="85" cy="85" r="55" fill="none" stroke-width="14"/>
+    <path d="M125 125 L180 180" stroke-width="18" stroke-linecap="round"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Keys, key length and brute force (<a href="ch04.html">Chapter 4</a>)</li>
+    <li>Entropy and weak keys (<a href="ch06.html">Chapter 6</a>)</li>
+    <li>Hash functions and salt (<a href="ch08.html">Chapter 8</a>)</li>
+    <li>Security objectives and "encryption alone is not enough" (<a href="ch10.html">Chapter 10</a>)</li>
+    <li>HTTPS and the padlock (<a href="ch12.html">Chapter 12</a>), and how systems fail (<a href="ch13.html">Chapter 13</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>Why "unbreakable" is almost never the right word for encryption</li>
+    <li>When a longer key helps, and when it changes nothing</li>
+    <li>Why a hash of a guessable value hides nothing</li>
+    <li>Why HTTPS and "encrypted" data can still be compromised</li>
+    <li>How to read any security claim through its threat model and assumptions</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>security assumption · threat model</li>
+    <li>effective strength · snake oil</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="four-sentences">Four sentences in one day</h2></div>
+  <p class="big-q">If something is encrypted, is it safe?</p>
+    <p>Four things said on an ordinary Tuesday. At 8 a.m. in Mumbai, a radio advert for a savings app promised "unbreakable, military-grade 256-bit encryption". At 11 a.m. in Toronto, a manager told her team, "Don't worry about the customer list, we hashed it, so it's encrypted." After lunch in Lagos, Chidi paused before typing his card number into an online shop, saw the padlock, and thought, "It's secure, then." And late that evening in Seoul, a teenager told her worried father, "My chats are end-to-end encrypted. Nobody can ever read them." (Chapter 11 met that last one; it keeps coming back.)</p>
+  <p>Every one of those sentences contains something true, and hides a condition the speaker did not mention, exactly where an attacker looks first. The advert never said who holds the key. The manager confused two different tools. The padlock protected the road to the shop, not the shop. And the teenager's chats are safe from the network, but not from anyone who picks up her unlocked phone.</p>
+  <p>Three weeks later Chidi's bank texted him about a payment in a country he has never visited. The shop's site had shown the padlock the whole time. Somewhere after his keyboard the protection had simply stopped, and nothing on screen told him where. He still thinks about that padlock. It did its job, but only part of the job. (The speakers are our invention; we have heard each sentence many times.)</p>
+  <p>A half-true myth is more dangerous than a lie, because it sounds like expertise. So we put five beliefs under the microscope: encryption is unbreakable, longer keys are always better, hashing is encryption, HTTPS is enough, and encrypted data cannot be compromised. For each we find the conditions under which it holds, and where it quietly stops.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="bike-lock">The best lock in the shop</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>Your friend Kofi saves up for months and buys the thickest, heaviest bike lock in the shop. "Nobody can cut this," says the shopkeeper, and he is right. Kofi chains his front wheel to a post outside the library. An hour later the lock is still there, unbroken, around a perfectly safe front wheel. The rest of the bike is gone: the thief simply unclipped the wheel.</p>
+    <p>Next door, Kofi's aunt has fitted a brilliant lock to her front door. She also keeps a spare key under the doormat.</p>
+    <p>Was the lock bad? No. The problem was everything around it: what it was attached to, and where the key was kept. Cryptography is like that lock. When people say "it's encrypted, so it's safe", they are talking about the lock and forgetting the bike.</p>
+  </div>
+  <figure class="fig art" id="fig-14-1">
+    <svg viewBox="0 0 760 300" role="img" aria-labelledby="c14-t1"><title id="c14-t1">Left, a bike lock still fastened around a front wheel while the rest of the bike has been taken. Right, a strong door lock with a spare key hidden under the doormat.</title>
+      <rect x="8" y="8" width="744" height="284" rx="18" class="i-sand"/>
+      <text x="194" y="42" text-anchor="middle" class="i-text lg">The lock held. The bike did not.</text>
+      <path d="M30 262 H350" class="i-line"/>
+      <rect x="60" y="92" width="16" height="170" rx="3" class="i-ink"/>
+      <circle cx="130" cy="210" r="48" class="i-line"/>
+      <path d="M130 162 V258 M82 210 H178 M96 176 L164 244 M164 176 L96 244" class="i-line thin"/>
+      <circle cx="130" cy="210" r="5" class="i-ink"/>
+      <path d="M76 196 Q98 186 112 204" class="i-line"/>
+      <path d="M101 196 v-8 a10 10 0 0 1 20 0 v8" class="i-line"/>
+      <rect x="96" y="196" width="30" height="26" rx="5" class="i-sun"/>
+      <path d="M130 210 L200 150 L280 150 L300 210 M200 150 L240 210 L300 210" class="i-line thin" stroke-dasharray="5 4"/>
+      <circle cx="300" cy="210" r="48" class="i-line thin" stroke-dasharray="5 4"/>
+      <text x="240" y="128" text-anchor="middle" class="i-text sm">bike: gone</text>
+      <text x="130" y="284" text-anchor="middle" class="i-text sm">lock: never broken</text>
+      <circle cx="335" cy="78" r="14" class="i-coral"/><circle cx="330" cy="75" r="2.5" class="i-ink"/><circle cx="340" cy="75" r="2.5" class="i-ink"/>
+      <text x="335" y="108" text-anchor="middle" class="i-text sm">thief</text>
+      <line x1="380" y1="40" x2="380" y2="270" class="i-line thin"/>
+      <text x="570" y="42" text-anchor="middle" class="i-text lg">A great lock, a key under the mat</text>
+      <rect x="430" y="70" width="280" height="170" rx="6" class="i-paper"/>
+      <rect x="430" y="70" width="280" height="170" rx="6" class="i-line"/>
+      <rect x="530" y="100" width="80" height="140" rx="4" class="i-sky"/>
+      <rect x="588" y="160" width="14" height="18" rx="3" class="i-sun"/>
+      <circle cx="595" cy="167" r="2.5" class="i-ink"/>
+      <text x="480" y="130" text-anchor="middle" class="i-text sm">lock: excellent</text>
+      <rect x="505" y="240" width="130" height="14" rx="3" class="i-coral"/>
+      <circle cx="645" cy="247" r="6" class="i-sun"/>
+      <path d="M651 247 h14 M661 247 v5" class="i-line thin"/>
+      <text x="570" y="282" text-anchor="middle" class="i-text sm">key: under the mat</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 14.1</span> Two strong locks, two losses. On the left the lock protects only the part it is fastened to. On the right the lock is excellent, but its key sits where anyone can find it.</figcaption>
+  </figure>
+  <p class="fig-discussion">Almost every misconception in this chapter is one of these two pictures in disguise: protection that covers only part of what matters (the wheel), or protection whose key is easier to reach than the lock (the doormat).</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="reading-fine-print">Reading the fine print</h2></div>
+
+  <h3 id="anatomy-of-a-myth" class="toc">The anatomy of a security myth</h3>
+  <p>True security statements have a shape: they say what is protected, against whom, and under which conditions. A myth is usually a true statement with that shape cut off.</p>
+  <p>A <dfn>security assumption</dfn> is something that must stay true for a protection to work: "the key was chosen randomly", "the phone has no spyware". Every protection rests on some. If they stay unwritten, nobody notices when one breaks.</p>
+  <p>A <dfn>threat model</dfn> is a plain description of the danger you are defending against. It answers four questions: What are we protecting? Who might want it? What can they actually do (listen, guess quickly, steal a laptop, trick a person)? And what happens if we fail?</p>
+  <p>Together they give a sentence worth keeping: <b>this protects <i>what</i>, against <i>whom</i>, provided <i>what</i>.</b> Figure 14.2 shows it as a label. Let's apply it to the five beliefs we are asked about most.</p>
+
+  <figure class="fig art" id="fig-14-2">
+    <svg viewBox="0 0 760 290" role="img" aria-labelledby="c14-t2"><title id="c14-t2">A product label reading Unbreakable with an asterisk, and a magnifying glass revealing the fine print: what is protected, for which data, against which attacker, and assuming what.</title>
+      <rect x="8" y="8" width="744" height="274" rx="18" class="i-paper"/>
+      <rect x="40" y="90" width="220" height="110" rx="14" class="i-sun"/>
+      <text x="150" y="145" text-anchor="middle" class="i-text lg">UNBREAKABLE*</text>
+      <text x="150" y="172" text-anchor="middle" class="i-text sm">*conditions apply</text>
+      <circle cx="320" cy="150" r="48" class="i-mint" opacity="0.55"/>
+      <circle cx="320" cy="150" r="48" class="i-line"/>
+      <path d="M354 184 L392 222" class="i-line" stroke-width="9"/>
+      <rect x="420" y="38" width="310" height="214" rx="12" class="i-sand"/>
+      <rect x="420" y="38" width="310" height="214" rx="12" class="i-line thin"/>
+      <text x="575" y="66" text-anchor="middle" class="i-text">The fine print, magnified</text>
+      <text x="438" y="100" class="i-text sm">Protects: confidentiality of saved files</text>
+      <text x="438" y="130" class="i-text sm">For: the laptop's disk, while it is off</text>
+      <text x="438" y="160" class="i-text sm">Against: a thief who steals the laptop</text>
+      <text x="438" y="190" class="i-text sm">Provided: the password is strong,</text>
+      <text x="438" y="208" class="i-text sm">the key was random, and no spyware</text>
+      <text x="438" y="226" class="i-text sm">was ever installed</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 14.2</span> Every security claim has fine print. "Unbreakable" becomes useful only when you can fill in what it protects, for which data, against whom, and on which assumptions.</figcaption>
+  </figure>
+  <p class="fig-discussion">This protection is real against a thief. It says nothing about a colleague using the laptop while it is unlocked: she is not in the threat model, so the encryption was never asked to stop her.</p>
+
+  <h3 id="myth-unbreakable" class="toc">Belief 1: "Encryption is unbreakable"</h3>
+  <p><b>The precise answer:</b> one kind of encryption is provably unbreakable, under conditions so strict that almost nothing uses it. Everything else is "unbroken so far, as far as anyone publicly knows".</p>
+  <p>In 1949 Claude Shannon proved that the one-time pad from <a href="ch02.html">Chapter 2</a> leaks nothing about the message, <em>provided</em> the key is truly random, as long as the message, kept secret and never reused. Chapter 2's Venona story shows what reuse did.</p>
+  <p>Modern ciphers promise something weaker but practical: no known method does meaningfully better than trying every key, and trying every key would outlast the universe. DES was a respected standard in 1977; in 1998 a purpose-built machine found a DES key in 56 hours (<a href="ch04.html">Chapter 4</a>). The cipher was the same; computers had caught up. And as <a href="ch13.html">Chapter 13</a> showed, real failures rarely touch the mathematics at all: attackers steal keys, exploit sloppy software or trick people.</p>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p>Antoine Rossignol and his son Bonaventure built the Great Cipher for Louis XIV, replacing syllables with several hundred numbers. After they died, letters in the French archives stayed unreadable for about two hundred years, until army cryptanalyst Étienne Bazeries spent around three years on them in the 1890s. His breakthrough: one repeated group of numbers spelled the syllables of <i>les ennemis</i>, "the enemies". "Unbroken for two centuries" had felt like "unbreakable". It really meant "nobody determined had tried".</p>
+  </div>
+
+  <h3 id="myth-longer-key" class="toc">Belief 2: "A longer key is always better"</h3>
+  <p><b>The precise answer:</b> a longer key helps only against brute force, only when comparing keys of the same kind, and only when the key was chosen randomly.</p>
+  <p>Each extra bit doubles the key space, so length matters at the low end, as DES's 56 bits showed. Past about 128 random bits for a secret key, brute force stops being the attacker's best plan. Going to 256 bits adds long-term margin (including against future quantum computers, the subject of Volume 5), but nothing against a stolen key.</p>
+  <p>Comparing across families is a trap too. NIST's key-management guidance pairs a 3,072-bit key of a widely used public-key family from <a href="ch05.html">Chapter 5</a> with roughly the strength of a 128-bit secret key. So "our 4096-bit key beats your 256-bit key" compares numbers that do not measure the same thing.</p>
+  <p>Above all, length is not unpredictability. Debian's faulty generator (<a href="ch06.html">Chapter 6</a>) produced full-length keys drawn from only about 32,768 possibilities each. A key is only as strong as the weakest step that created or unlocks it; step 5 calls this its <dfn>effective strength</dfn>.</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How ciphers such as AES are designed to reach 128-bit strength, and how keyed hashes let a company link records without exposing them.</div></div>
+
+  <h3 id="myth-hashing" class="toc">Belief 3: "Hashing means encryption"</h3>
+  <p><b>The precise answer:</b> encryption uses a key and is meant to be reversed by the key holder. A hash function (<a href="ch08.html">Chapter 8</a>) has no key and no way back. So "we hashed it, so it's encrypted" is wrong twice: nobody can decrypt it, and nobody needs a key to compute it.</p>
+  <p>Anyone can hash a guess and compare, so if the input comes from a small set (phone numbers, ID numbers, PINs) an attacker hashes every candidate. Websites that "decrypt" hashes do exactly this.</p>
+  <p>A third tool gets mixed up with both. Encoding, which you met in <a href="ch03.html">Chapter 3</a>, only changes format: Base64 turns any file into letters, digits and a few symbols (+, / and =) so it can travel by email. No key, no secret.</p>
+
+  <h3 id="myth-https" class="toc">Belief 4: "HTTPS is enough"</h3>
+  <p><b>The precise answer:</b> HTTPS is necessary, and it protects data while it travels and proves the server's name (<a href="ch12.html">Chapter 12</a>). Even that job holds only if you typed or clicked the right name, your device trusts no extra root certificate (Chapter 12's "office padlock"), and the page's own scripts are honest. Beyond the road lie dishonest sites and careless storage. A look-alike address such as yourbank-secure-login.com can hold a perfectly valid certificate: the padlock proves you reached that name, not that the name is honest. And card numbers that arrive safely over HTTPS can still be stolen later from a badly protected database, years after the padlock did its work.</p>
+
+  <h3 id="myth-encrypted-data" class="toc">Belief 5: "Encrypted data cannot be compromised"</h3>
+  <p><b>The precise answer:</b> encrypted data is protected only while it stays encrypted, and only from people without the key.</p>
+  <ul>
+    <li><b>Data must be decrypted to be used.</b> Spyware on a phone, or an attacker logged in with a stolen password, sees it after decryption.</li>
+    <li><b>The key may sit beside the lock,</b> like the doormat in Figure 14.1.</li>
+    <li><b>Copies escape.</b> Backups and exports may not be protected the same way.</li>
+    <li><b>The envelope tells a story.</b> Metadata (<a href="ch03.html">Chapters 3</a> and <a href="ch11.html">11</a>), who contacted whom, when, how often and how much, usually stays visible.</li>
+  </ul>
+  <p>And encryption takes no sides: ransomware uses it against its victims (<a href="ch10.html">Chapter 10</a>).</p>
+
+  <h3 id="limits" class="toc">What cryptography cannot do</h3>
+  <p>Put the five answers together. Cryptography is superb at a narrow job: turning a large secret (your files) into a small one (a key), and making tampering detectable. It cannot keep a service online, judge a website's honesty, stop you approving a fraudster's payment, or protect a compromised device. It shrinks the security problem and moves it onto keys and people, which is a good trade if you know you made it.</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="where-protection-ends">Where the protection ends</h2></div>
+  <p>Figure 14.3 follows one chat message from Alice to Bob. Look first at the protection alone, then add the attacks, then what still leaks.</p>
+
+  <figure class="fig" id="fig-14-3">
+    <div class="layer-toggles" data-target="c14-where-svg">
+      <button data-layer="protect">Show the protection</button>
+      <button data-layer="attack" data-off>Show where attackers aim</button>
+      <button data-layer="meta" data-off>Show what still leaks</button>
+    </div>
+    <svg id="c14-where-svg" viewBox="0 0 820 340" role="img" aria-labelledby="c14-t3"><title id="c14-t3">A message travels from Alice's phone across the network to a service's servers and on to Bob's phone, with optional layers showing encryption coverage, attack points and leaking metadata</title>
+      <defs>
+        <marker id="c14-f3-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c14-f3-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <rect x="180" y="110" width="200" height="110" rx="12" class="d-zone"/>
+      <text x="280" y="210" text-anchor="middle" class="d-label">The network</text>
+      <rect x="20" y="140" width="130" height="60" rx="10" class="d-box"/><text x="85" y="175" text-anchor="middle" class="d-text">Alice's phone</text>
+      <rect x="410" y="140" width="170" height="60" rx="10" class="d-box"/><text x="495" y="166" text-anchor="middle" class="d-text">Service's servers</text>
+      <rect x="670" y="140" width="130" height="60" rx="10" class="d-box"/><text x="735" y="175" text-anchor="middle" class="d-text">Bob's phone</text>
+      <rect x="650" y="262" width="160" height="44" rx="10" class="d-box store"/><text x="730" y="289" text-anchor="middle" class="d-text">Cloud backup</text>
+      <path d="M150 170 H408" class="d-flow" marker-end="url(#c14-f3-ah)"/>
+      <path d="M580 170 H668" class="d-flow" marker-end="url(#c14-f3-ah)"/>
+      <path d="M735 200 V260" class="d-flow" marker-end="url(#c14-f3-ah)"/>
+      <g class="layer" data-layer="protect">
+        <rect x="152" y="162" width="256" height="16" rx="8" class="d-okflow"/>
+        <rect x="582" y="162" width="86" height="16" rx="8" class="d-okflow"/>
+        <rect x="406" y="136" width="178" height="68" rx="12" class="d-okflow"/>
+        <text x="280" y="138" text-anchor="middle" class="d-ok-text">encrypted while travelling</text>
+        <text x="495" y="128" text-anchor="middle" class="d-ok-text">content stays sealed</text>
+      </g>
+      <g class="layer" data-layer="attack">
+        <circle cx="85" cy="262" r="15" class="i-coral"/>
+        <path d="M85 245 V204" class="d-attack" marker-end="url(#c14-f3-aha)"/>
+        <text x="85" y="298" text-anchor="middle" class="d-attack-text">spyware reads the</text>
+        <text x="85" y="313" text-anchor="middle" class="d-attack-text">screen before sealing</text>
+        <path d="M588 284 H646" class="d-attack" marker-end="url(#c14-f3-aha)"/>
+        <text x="580" y="270" text-anchor="end" class="d-attack-text">backup without</text>
+        <text x="580" y="285" text-anchor="end" class="d-attack-text">end-to-end sealing:</text>
+        <text x="580" y="300" text-anchor="end" class="d-attack-text">a readable copy</text>
+        <path d="M735 80 V136" class="d-attack" marker-end="url(#c14-f3-aha)"/>
+        <text x="735" y="50" text-anchor="middle" class="d-attack-text">unlocked phone</text>
+        <text x="735" y="65" text-anchor="middle" class="d-attack-text">left on a desk</text>
+      </g>
+      <g class="layer" data-layer="meta">
+        <text x="280" y="244" text-anchor="middle" class="d-key-text">still visible: who, to whom,</text>
+        <text x="280" y="260" text-anchor="middle" class="d-key-text">when, how often, how big</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 14.3</span> One message, many places to attack. End-to-end encryption seals the message across the network and the service's servers. The attacks land where the seal is not: on the two phones, on copies, and on the metadata around the message.</figcaption>
+  </figure>
+  <p class="fig-discussion">With only the protection on, the picture is reassuring. Switch on the attacks: no red arrow points at the seal. Attackers wait at the ends, where the message is readable, or go after copies that were never sealed. Notice that the readable backup leaves from Bob's phone; the servers only ever hold sealed envelopes.</p>
+
+  <figure class="fig" id="fig-14-4">
+    <svg viewBox="0 0 820 400" role="img" aria-labelledby="c14-t4"><title id="c14-t4">Three compact lanes recall encoding, encryption and hashing; a dashed guess-and-compare loop runs around the hashing lane; below, the loop finishes at once for a 4-digit PIN but never finishes for a random 128-bit token</title>
+      <defs>
+        <marker id="c14-f4-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c14-f4-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <text x="20" y="39" class="d-label">Encoding</text>
+      <rect x="110" y="16" width="130" height="36" rx="8" class="d-box"/><text x="175" y="39" text-anchor="middle" class="d-text">MEET AT 6</text>
+      <rect x="280" y="16" width="160" height="36" rx="8" class="d-box"/><text x="360" y="39" text-anchor="middle" class="d-text">Base64 (no key)</text>
+      <rect x="480" y="16" width="150" height="36" rx="8" class="d-box"/><text x="555" y="39" text-anchor="middle" class="d-text">TUVFVCBBVCA2</text>
+      <path d="M240 34 H278 M440 34 H478" class="d-flow" marker-end="url(#c14-f4-ah)"/>
+      <text x="725" y="38" text-anchor="middle" class="d-attack-text">anyone reverses it</text>
+      <text x="20" y="89" class="d-label">Encryption</text>
+      <rect x="110" y="66" width="130" height="36" rx="8" class="d-box"/><text x="175" y="89" text-anchor="middle" class="d-text">MEET AT 6</text>
+      <rect x="280" y="66" width="160" height="36" rx="8" class="d-box key"/><text x="360" y="89" text-anchor="middle" class="d-text">Encrypt with key</text>
+      <rect x="480" y="66" width="150" height="36" rx="8" class="d-box"/><text x="555" y="89" text-anchor="middle" class="d-text">scrambled text</text>
+      <path d="M240 84 H278 M440 84 H478" class="d-flow" marker-end="url(#c14-f4-ah)"/>
+      <text x="725" y="88" text-anchor="middle" class="d-ok-text">only the key holder</text>
+      <text x="20" y="139" class="d-label">Hashing</text>
+      <rect x="110" y="116" width="130" height="36" rx="8" class="d-box"/><text x="175" y="139" text-anchor="middle" class="d-text">MEET AT 6</text>
+      <rect x="280" y="116" width="160" height="36" rx="8" class="d-box"/><text x="360" y="139" text-anchor="middle" class="d-text">Hash (no key)</text>
+      <rect x="480" y="116" width="150" height="36" rx="8" class="d-box"/><text x="555" y="139" text-anchor="middle" class="d-text">67aad490…</text>
+      <path d="M240 134 H278 M440 134 H478" class="d-flow" marker-end="url(#c14-f4-ah)"/>
+      <text x="725" y="138" text-anchor="middle" class="d-key-text">nobody reverses it</text>
+      <path d="M555 154 V176 H175 V156" class="d-attack" stroke-dasharray="6 4" marker-end="url(#c14-f4-aha)"/>
+      <text x="365" y="194" text-anchor="middle" class="d-attack-text">the guess-and-compare loop: pick an input, hash it, compare</text>
+      <rect x="20" y="214" width="380" height="170" rx="12" class="d-zone"/>
+      <text x="210" y="240" text-anchor="middle" class="d-label">Hash of a 4-digit PIN</text>
+      <text x="210" y="264" text-anchor="middle" class="d-text">10,000 possible inputs</text>
+      <rect x="50" y="284" width="320" height="26" rx="6" class="d-box bad"/>
+      <text x="210" y="302" text-anchor="middle" class="d-text">all 10,000 tried</text>
+      <text x="210" y="336" text-anchor="middle" class="d-attack-text">the loop finishes in milliseconds</text>
+      <text x="210" y="356" text-anchor="middle" class="d-small">the hash hides nothing</text>
+      <rect x="420" y="214" width="380" height="170" rx="12" class="d-zone"/>
+      <text x="610" y="240" text-anchor="middle" class="d-label">Hash of a random 128-bit token</text>
+      <text x="610" y="264" text-anchor="middle" class="d-text">2¹²⁸ ≈ 3.4 × 10³⁸ possible inputs</text>
+      <rect x="450" y="284" width="320" height="26" rx="6" class="d-box"/>
+      <rect x="450" y="284" width="3" height="26" class="d-box good"/>
+      <text x="610" y="336" text-anchor="middle" class="d-ok-text">the loop never finishes</text>
+      <text x="610" y="356" text-anchor="middle" class="d-small">a billion guesses a second for a billion</text>
+      <text x="610" y="371" text-anchor="middle" class="d-small">years covers under a trillionth of the bar</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 14.4</span> The guess-and-compare loop. The three lanes recall Figure 3.5: only encryption has a key. What decides whether a hash hides anything is how many inputs the loop must try.</figcaption>
+  </figure>
+  <p class="fig-discussion">Nobody can run a hash backwards, but anyone can run the dashed loop forwards. For the PIN it has 10,000 turns; phone and staff numbers take only a little longer. For a random 128-bit token the same loop is hopeless (the green sliver is drawn far too wide; at true scale it would be invisible). Same hash, same attacker: so ask not "is it hashed?" but "how many inputs could it be?"</p>
+
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="weakest-link">Security is a minimum, not a sum</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p><b>Intuition.</b> A chain is as strong as its weakest link, not its links added together. A key is the same: it is created by some process and often unlocked by something you type, and an attacker targets whichever step needs the fewest guesses.</p>
+    <p>We measure each step in bits, as <a href="ch06.html">Chapter 6</a> measured entropy: N equally likely possibilities are worth log<sub>2</sub>N bits.</p>
+    <div class="eq">S<sub>eff</sub> = min( k, H<sub>gen</sub>, H<sub>unlock</sub> )</div>
+    <dl class="vars">
+      <dt>S<sub>eff</sub></dt><dd>effective strength in bits: roughly how many guesses (2 to that power) the cheapest attack needs</dd>
+      <dt>min( … )</dt><dd>"the smallest of": pick the weakest of the numbers in the brackets</dd>
+      <dt>k</dt><dd>the key length in bits, the number printed on the box</dd>
+      <dt>H<sub>gen</sub></dt><dd>the entropy of how the key was generated; it can never exceed k, and equals k only if every key was equally likely. Because H<sub>gen</sub> can never exceed k, k matters only as the upper limit; we keep it in the formula because it is the number printed on the box</dd>
+      <dt>H<sub>unlock</sub></dt><dd>the entropy of whatever unlocks the key, such as a PIN or password; leave it out if nothing does</dd>
+    </dl>
+    <p><b>Worked example.</b> A photo-vault app (our invention) encrypts pictures with a random 256-bit key, so k = H<sub>gen</sub> = 256. But a four-digit PIN unlocks the key, and there are 10,000 PINs: H<sub>unlock</sub> = log<sub>2</sub>10,000 ≈ 13.3 bits. So S<sub>eff</sub> = min(256, 256, 13.3) = 13.3 bits. At one guess per second, that is under three hours.</p>
+    <p>A defender has two honest fixes: raise the weakest number (a long passphrase instead of a PIN), or slow each guess down. Many phones do the second: after a few wrong PINs they make you wait, and hardware inside the phone enforces the delay.</p>
+  </div>
+  <figure class="fig" id="fig-14-5">
+    <svg viewBox="0 0 760 250" role="img" aria-labelledby="c14-t5"><title id="c14-t5">Bar chart: key length 256 bits, key generation 256 bits, PIN 13.3 bits, effective strength 13.3 bits</title>
+      <text x="190" y="50" text-anchor="end" class="d-text">Key length (k)</text>
+      <rect x="200" y="34" width="512" height="24" rx="4" class="d-box good"/><text x="704" y="51" text-anchor="end" class="d-text">256 bits</text>
+      <text x="190" y="95" text-anchor="end" class="d-text">Key generation (H gen)</text>
+      <rect x="200" y="79" width="512" height="24" rx="4" class="d-box good"/><text x="704" y="96" text-anchor="end" class="d-text">256 bits</text>
+      <text x="190" y="140" text-anchor="end" class="d-text">PIN unlock (H unlock)</text>
+      <rect x="200" y="124" width="27" height="24" rx="4" class="d-box bad"/><text x="236" y="141" class="d-attack-text">13.3 bits (10,000 PINs)</text>
+      <text x="190" y="195" text-anchor="end" class="d-text">Effective strength</text>
+      <rect x="200" y="179" width="27" height="24" rx="4" class="d-box hl"/><text x="236" y="196" class="d-attack-text">13.3 bits: the weakest link wins</text>
+      <path d="M227 20 V220" class="d-boundary"/>
+      <text x="200" y="240" class="d-small">Scale: 2 pixels per bit. Each extra bit doubles the guesses needed.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 14.5</span> The photo vault's three numbers. Two long bars, one tiny one, and the tiny one sets the effective strength of the whole system.</figcaption>
+  </figure>
+  <p class="fig-discussion">Bits hide how lopsided this is. Counted in guesses, the top bar is not 19 times longer than the PIN bar but about 10<sup>73</sup> times. Lengthening it further changes nothing that matters.</p>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="myths-in-daily-life">Myths in daily life</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p><b>UPI in India.</b> Payments are protected by device binding, a UPI PIN and encrypted, authenticated messages. Fraudsters ignored all that and phoned sellers: "I've sent you a payment request so you can <em>receive</em> the money; just enter your PIN." The trick was common enough that NPCI switched off person-to-person collect requests from 1 October 2025; many fraudsters now push QR codes "to receive" money instead. You never need your PIN to receive money. Cryptography faithfully authenticates the payment you approved, even when you were tricked; the UK's name for this family of scams is authorised push payment (APP) fraud.</p>
+    <p><b>Backups and borders.</b> As <a href="ch11.html">Chapter 11</a> showed, WhatsApp backups sat outside the end-to-end seal until 2021, and even now they are sealed only if you switch the option on. Apple's Advanced Data Protection (December 2022) made iCloud backups end-to-end encrypted as an option; on 21 February 2025 Apple stopped offering it to new UK users after a reported government order under the Investigatory Powers Act 2016. Whether a copy is sealed can depend on a setting, and on your country.</p>
+    <p><b>The law in Europe.</b> The EU's data protection regulation (GDPR, Article 34) says a company that loses personal data may not need to tell every affected person if the data was rendered unintelligible, for example by encryption. Provided, of course, that the key was not taken too.</p>
+    <p>Cryptography contributes confidentiality, integrity and authentication here. It cannot contribute judgement: whether a request is honest, or whether a copy should exist.</p>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Myth or fact? The video quiz.</b> Twelve short claims from adverts, news stories and family chats, each followed by a one-minute explanation of the condition that makes it true or false.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="myths-meet-attackers">When myths meet attackers</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p>An attacker reads the fine print you skipped: believe hashing hides data, and they hash guesses; trust the padlock, and they work inside the page. A defender's best habit is the reverse: write the threat model down, list the assumptions, and ask of each, "What if this is false?"</p>
+    <p>Beware <dfn>snake oil</dfn>: security products sold with grand claims instead of checkable facts. In 1999 Bruce Schneier listed its warning signs, which still apply: secret "revolutionary" algorithms, unsubstantiated claims such as "unbreakable", huge key lengths quoted as proof, and no independent review.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>New York's "anonymous" taxi data, 2014.</b> After a public-records request, New York City released details of over a hundred million taxi trips from 2013. Each taxi's medallion number and each driver's licence number had been replaced by its hash (MD5). Software developer Vijay Pandurangan (met briefly in <a href="ch08.html">Chapter 8</a>) noticed that both follow short, fixed formats with millions of possibilities, hashed them all on an ordinary computer and matched the dataset back to real numbers.</p>
+    <p><b>Lesson:</b> hashing hid nothing, because the inputs were easy to list.</p>
+    <p class="case-src">Source: V. Pandurangan, "On Taxis and Rainbows: Lessons from NYC's improperly anonymized taxi logs" (June 2014).</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>British Airways, 2018: a real padlock on a real site.</b> In the summer of 2018, attackers altered a script on British Airways' website. Customers saw the genuine address and padlock while the altered code copied their card details to a look-alike address that, researchers found, had its own valid certificate. The UK Information Commissioner's Office later fined the airline £20 million; several hundred thousand customers and staff may have been affected.</p>
+    <p><b>Lesson:</b> HTTPS protected the road perfectly. The danger was already inside the page.</p>
+    <p class="case-src">Sources: UK ICO, Penalty Notice to British Airways (October 2020); RiskIQ, "Inside the Magecart Breach of British Airways" (September 2018).</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>Zoom and the word "end-to-end", 2020.</b> Zoom's materials promised "end-to-end, 256-bit encryption". The US Federal Trade Commission alleged this was misleading: Zoom held keys that could reach meeting content, and the encryption was weaker than claimed. By late October 2020 Zoom had begun offering optional end-to-end encryption; in November 2020 it agreed a settlement with the FTC.</p>
+    <p><b>Lesson:</b> the number on the label matters less than who holds the keys.</p>
+    <p class="case-src">Source: US Federal Trade Commission, "FTC Requires Zoom to Enhance its Security Practices as Part of Settlement" (November 2020).</p>
+  </div>
+
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><b>The "encrypted" student records.</b> A college in Johannesburg tells parents its records system is "fully encrypted". An attacker phishes an administrator's password and logs in, and the system decrypts every record as designed. The encryption protected the disks against theft, which was never the threat that arrived.</p>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-myths">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer · 1</span>
+    <p><b>The anonymous staff survey.</b> An HR team in Nairobi wants honest ratings of managers. To keep answers anonymous, each employee's five-digit staff number is hashed before the answer is stored, "so even HR can't tell who said what". A manager gets the file. Can she find out who criticised her?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Yes, easily. The hash needs no key, so she hashes her team's twelve staff numbers and matches them: the taxi case in miniature. The threat model exposes the flaw: the people to hide answers from are managers, who know the staff numbers. Better designs store no number at all, let an independent party hold the key for a keyed hash, or publish only group averages.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer · 2</span>
+    <p><b>The parcel that never was.</b> Ama, a shopper in Accra, gets a text: "Parcel held at depot. Pay a small redelivery fee." The link opens <i>swiftparcel-gh-redeliver.com</i> (an invented name), a copy of her courier's site, with a valid padlock. She pays. What did the padlock prove, what did it not prove, and which single check would have caught the trick?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>The padlock proved two true things: her card details travelled encrypted, and the site really was <i>swiftparcel-gh-redeliver.com</i>. It said nothing about who runs that name. The single check: does the name match the courier's real address, typed herself rather than followed from a text? Belief 4's first condition, the right name, failed, so HTTPS faithfully guarded a conversation with a fraudster.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="myth-lab">Try it yourself</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="fine-print-cards" class="toc">Paper activity: write the fine print</h3>
+    <p>Take four index cards. On the front of each, copy one claim: "Our app is encrypted." "The padlock means this shop is safe." "We store only hashes of your phone number." "Our key is 512 bits, so it can't be cracked." On the back, fill in the template from Figure 14.2:</p>
+    <ul class="checklist" data-key="v1-ch14-a">
+      <li><label><input type="checkbox"> <span>Protects: which property (confidentiality, integrity, authentication)?</span></label></li>
+      <li><label><input type="checkbox"> <span>For: which data, and where (travelling, stored, on screen)?</span></label></li>
+      <li><label><input type="checkbox"> <span>Against: which attacker, able to do what?</span></label></li>
+      <li><label><input type="checkbox"> <span>Provided: which assumptions must stay true?</span></label></li>
+    </ul>
+    <p>Swap cards with a friend and attack each other's "provided" lines. A blank line marks a myth.</p>
+
+    <div data-widget="sorter" data-title="True, false, or it depends?" data-cats='["Generally true","False","True only if conditions hold"]' data-items='[["Hashing a password lets the website decrypt it later","False","Hashes cannot be decrypted; the site compares hashes instead."],["Base64 hides data from attackers","False","Encoding has no key. Anyone can reverse it."],["A 256-bit random key cannot be brute-forced","Generally true","Trying 2 to the power 256 keys is far beyond any computer."],["Encrypted files are safe if the laptop is stolen","True only if conditions hold","Only if the machine was off and the password strong."],["The padlock means the website is honest","False","It proves the name and protects the connection, nothing more."],["End-to-end encryption stops the provider reading messages","True only if conditions hold","Only if the keys stay on the devices and backups are sealed too."],["A longer key always means stronger security","True only if conditions hold","Only against brute force, same key type, random keys."],["Published algorithms are safer than secret ones","Generally true","Open study finds flaws early; the key stays secret."]]'></div>
+
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import hashlib
+import time
+
+def fingerprint(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+# A "protected" record: someone hashed a 4-digit PIN instead of encrypting it.
+leaked = fingerprint("4821")
+print("Leaked hash:", leaked[:16], "...")
+
+start = time.perf_counter()
+for n in range(10_000):                 # every possible 4-digit PIN
+    guess = f"{n:04d}"
+    if fingerprint(guess) == leaked:
+        took = time.perf_counter() - start
+        print(f"Found PIN {guess} after {n + 1} guesses in {took:.3f} seconds")
+        break
+</code></pre>
+      <p>It finds the PIN in a fraction of a second. Then try six-digit codes: change the PIN in <code>leaked</code>, <code>range(10_000)</code> to <code>range(1_000_000)</code> and the format to <code>f"{n:06d}"</code>, and time it again. Then ask what a salt from <a href="ch08.html">Chapter 8</a> would and would not change here.</p>
+    </details>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Threat model in ten minutes.</b> A printable worksheet and a worked example that walks through the four threat-model questions for a family's shared photo album, with blank cards for your own apps.</p></div></div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-myths">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>A true security statement says what is protected, against whom, and provided what. Most myths drop that fine print.</li>
+      <li>Only the one-time pad is provably unbreakable, under strict conditions. Modern ciphers offer "no known shortcut": practical, not eternal.</li>
+      <li>Key length matters against brute force, within one key type, for random keys. The weakest step, often a PIN, sets effective strength.</li>
+      <li>A hash cannot be reversed, but anyone can hash guesses and compare; a hash hides only what has too many possibilities to list.</li>
+      <li>HTTPS protects the road and proves the name, not the page's code, the site's honesty or storage.</li>
+      <li>Encrypted data is exposed when decrypted for use, when the key sits nearby, when copies escape, and through metadata.</li>
+    </ul>
+    <h3 id="quick-revision-ch14">Quick revision</h3>
+    <ul>
+      <li>Which cipher is provably unbreakable? → The one-time pad, if its key is random, long enough, secret and never reused.</li>
+      <li>When does a longer key stop helping? → Once brute force is no longer the cheapest attack.</li>
+      <li>Can a hash be decrypted? → No; small input sets can be guessed and compared.</li>
+      <li>What four questions does a threat model ask? → What, from whom, what they can do, what failure costs.</li>
+      <li>What does HTTPS not cover? → The site's honesty, code inside the page, and stored data.</li>
+      <li>Effective strength of a 256-bit key behind a 4-digit PIN? → About 13 bits.</li>
+    </ul>
+    <h3 id="terms-ch14">Terminology</h3>
+    <dl class="terms">
+      <dt>Security assumption</dt><dd>A condition that must stay true for a protection to work.</dd>
+      <dt>Threat model</dt><dd>A description of what you protect, from whom, what they can do and what failure would cost.</dd>
+      <dt>Effective strength</dt><dd>The strength, in bits, of the weakest step an attacker can target.</dd>
+      <dt>Snake oil</dt><dd>Security products sold with grand claims instead of checkable facts.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-myths">Knowledge check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>Which statement about hashing is correct?</p><div class="opts">
+      <button class="opt" data-opt="a">A hash can be decrypted with the right key</button>
+      <button class="opt" data-opt="b">Hashing is a faster kind of encryption</button>
+      <button class="opt" data-opt="c">A hash has no key and cannot be reversed</button>
+      <button class="opt" data-opt="d">Hashing hides any input, however guessable</button></div>
+      <p class="explain">Hashing is one-way and keyless, though guessable inputs can be found by guessing.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier basic">Basic</span>Which question is NOT part of a threat model?</p><div class="opts">
+      <button class="opt" data-opt="a">Which brand of encryption sounds most secure?</button>
+      <button class="opt" data-opt="b">What exactly are we trying to protect?</button>
+      <button class="opt" data-opt="c">Who might want it, and what can they do?</button>
+      <button class="opt" data-opt="d">What happens to us if the protection fails?</button></div>
+      <p class="explain">A threat model describes the danger: what, from whom, their abilities and the cost of failure. Choosing tools comes after it.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Under which conditions is the one-time pad provably unbreakable?</p><div class="opts">
+      <button class="opt" data-opt="a">When its key is at least 256 bits long</button>
+      <button class="opt" data-opt="b">When the algorithm is kept secret</button>
+      <button class="opt" data-opt="c">When each message is also hashed first</button>
+      <button class="opt" data-opt="d">Random key, message-length, secret, never reused</button></div>
+      <p class="explain">Shannon's 1949 proof needs all four conditions. Venona shows what reuse does.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>A shop's site has a valid padlock, yet card details are stolen at checkout. What is the most likely cause?</p><div class="opts">
+      <button class="opt" data-opt="a">The encryption in HTTPS was broken</button>
+      <button class="opt" data-opt="b">Harmful code ran inside the genuine page</button>
+      <button class="opt" data-opt="c">The certificate had expired that morning</button>
+      <button class="opt" data-opt="d">The shop's certificate came from a free provider</button></div>
+      <p class="explain">As in the British Airways case, HTTPS protected the road while code in the page copied the data.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>A random 256-bit key is unlocked by a six-letter lowercase password chosen at random. Roughly what is the effective strength?</p><div class="opts">
+      <button class="opt" data-opt="a">About 28 bits</button>
+      <button class="opt" data-opt="b">About 256 bits</button>
+      <button class="opt" data-opt="c">About 262 bits</button>
+      <button class="opt" data-opt="d">About 128 bits</button></div>
+      <p class="explain">26<sup>6</sup> ≈ 309 million possibilities ≈ 2<sup>28.2</sup>. The minimum, not the sum, decides.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier advanced">Advanced</span>Why is "our 4096-bit key beats your 256-bit key" a misleading comparison?</p><div class="opts">
+      <button class="opt" data-opt="a">Key length never affects security</button>
+      <button class="opt" data-opt="b">The 256-bit key is always the weaker one</button>
+      <button class="opt" data-opt="c">Key types need very different lengths for equal strength</button>
+      <button class="opt" data-opt="d">Public-key maths is always weaker than secret-key maths</button></div>
+      <p class="explain">Some public-key types need far more bits for the same strength as secret keys, so raw lengths across families cannot be compared.</p></div>
+  </div>
+
+  <h3 id="logic-ch14">Logical thinking questions</h3>
+  <ol>
+    <li>A friend asks, "If cryptography can be bypassed, why bother?" Using Figure 14.3, explain what would change without the green seal.</li>
+    <li>Why might a company honestly believe its data is "fully encrypted" and still suffer a breach? Name two assumptions it probably never wrote down.</li>
+    <li>"Unbroken for 30 years" and "unbreakable" sound similar. When is the first a good reason for confidence, and when is it not?</li>
+  </ol>
+
+  <div class="puzzles"><h3 id="puzzles-ch14">Chapter-end puzzles and challenges</h3>
+    <ol>
+      <li><span class="diff easy">Easy</span> <b>Name the tool.</b> Encoding, encryption or hashing? (a) turning a photo into letters for an email; (b) storing a password so the site can check but never read it; (c) a file only the key holder can read back; (d) "TUVFVCBBVCA2".</li>
+      <li><span class="diff medium">Medium</span> <b>The weakest link.</b> A backup tool's random 128-bit key is protected by a password of 8 random digits. What is the effective strength in bits? At one million guesses per second, how long does trying every password take?</li>
+      <li><span class="diff challenging">Challenging</span> <b>Un-anonymise the list.</b> A delivery company in India publishes "anonymised" data where each customer's 10-digit mobile number (first digit 6, 7, 8 or 9) is replaced by its hash. How many possible numbers are there, and how long does hashing them all take at a billion hashes per second? Then write a three-line threat model and propose a design that really protects customers.</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch14">Hints and solutions</a>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. Explain the difference between encoding, encryption and hashing to a new colleague.</dt>
+      <dd><details><summary>How we would answer</summary><p>Ask who can get the original back: anyone (encoding), the key holder (encryption) or nobody (hashing). Then add the trap: hashes of guessable data fall to guessing.</p></details></dd>
+      <dt>2. Our customer database is encrypted at rest. Are we protected if an attacker steals an administrator's password?</dt>
+      <dd><details><summary>How we would answer</summary><p>Mostly not. Encryption at rest protects against stolen disks or backups; a logged-in administrator is authorised, so the system decrypts for them. The defences are multi-factor login, minimal privileges, monitoring and limits on bulk export.</p></details></dd>
+      <dt>3. Is a 256-bit secret (symmetric) key twice as strong as a 128-bit one?</dt>
+      <dd><details><summary>How we would answer</summary><p>Against brute force it is 2<sup>128</sup> times harder, not twice, since each bit doubles the key space. But both are far beyond brute force today; real risk comes from key handling and implementation, which length does not touch.</p></details></dd>
+      <dt>4. What is a threat model, and why ask for one before choosing encryption?</dt>
+      <dd><details><summary>How we would answer</summary><p>It states what we protect, from whom, what they can do and what failure costs. Without it, teams encrypt the disk when the real threat is a phished login.</p></details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Security assumption</span></div><div class="back"><span>A condition that must stay true for a protection to work.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Threat model</span></div><div class="back"><span>What you protect, from whom, what they can do, and what failure costs.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Unbroken vs unbreakable</span></div><div class="back"><span>"Nobody has found a shortcut yet" versus a proof that none exists; only the one-time pad has the proof.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Effective strength</span></div><div class="back"><span>The bits of the weakest step: min(key length, generation, unlock).</span></div></div>
+    <div class="flashcard"><div class="front"><span>Guess-and-compare</span></div><div class="back"><span>Hash every possible input and match; it defeats any hash of a small input set.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Snake oil</span></div><div class="back"><span>Grand security claims ("unbreakable") without checkable facts.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-ch14">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>Researchers have tested the "anonymised" myth. In 2000 Latanya Sweeney estimated from US census data that about 87% of Americans are uniquely identified by ZIP code, sex and date of birth alone. In 2013 Yves-Alexandre de Montjoye and colleagues found that four points of place and time singled out about 95% of 1.5 million people in phone-location records. Neither broke any encryption; both showed that metadata can identify as well as a name, and publishing useful data without that leak remains an open problem.</p>
+  </div>
+  <ul class="sources">
+    <li>C. E. Shannon, "Communication Theory of Secrecy Systems", <i>Bell System Technical Journal</i> 28(4), 1949.</li>
+    <li>A. Kerckhoffs, "La cryptographie militaire", <i>Journal des sciences militaires</i>, 1883.</li>
+    <li>NIST SP 800-57 Part 1 Rev. 5, "Recommendation for Key Management: Part 1 – General", 2020.</li>
+    <li>V. Pandurangan, "On Taxis and Rainbows: Lessons from NYC's improperly anonymized taxi logs", June 2014.</li>
+    <li>UK Information Commissioner's Office, Penalty Notice: British Airways, October 2020.</li>
+    <li>RiskIQ, "Inside the Magecart Breach of British Airways", September 2018.</li>
+    <li>US Federal Trade Commission, "FTC Requires Zoom to Enhance its Security Practices as Part of Settlement", November 2020.</li>
+    <li>Apple, "About the security of iCloud backups and Advanced Data Protection", Apple Support article 122234; Apple statement on Advanced Data Protection in the UK, February 2025.</li>
+    <li>NPCI, circular on discontinuation of P2P collect requests in UPI, 29 July 2025.</li>
+    <li>Regulation (EU) 2016/679 (General Data Protection Regulation), Article 34.</li>
+    <li>B. Schneier, "Snake Oil", <i>Crypto-Gram</i>, 15 February 1999.</li>
+    <li>L. Sweeney, "Simple Demographics Often Identify People Uniquely", Carnegie Mellon University, Data Privacy Working Paper 3, 2000.</li>
+    <li>Y.-A. de Montjoye, C. A. Hidalgo, M. Verleysen and V. D. Blondel, "Unique in the Crowd: The privacy bounds of human mobility", <i>Scientific Reports</i> 3, 1376, 2013.</li>
+    <li>A. Shostack, <i>Threat Modeling: Designing for Security</i>, Wiley, 2014.</li>
+    <li>S. Singh, <i>The Code Book</i>, Fourth Estate, 1999 (the Great Cipher of Louis XIV).</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch13.html"><small>Previous</small>Chapter 13 · When Secrets Are Exposed: How Cryptography Fails</a><a class="next" href="ch15.html"><small>Next</small>Chapter 15 · Your First Cryptography Lab: Think, Solve and Unlock</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

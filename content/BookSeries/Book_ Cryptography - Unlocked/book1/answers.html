@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Answers, Hints and Solutions</title>
+<meta name="description" content="Hints and full solutions for every chapter-end puzzle, logical-thinking question and Think Like a Cryptographer challenge in Cryptography: Unlocked, Volume 1.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+<style>
+.ans-toc{columns:2 18rem;column-gap:1.6rem;margin:.2rem 0 0;font-size:.92rem}
+.ans-toc li{margin:.15rem 0;break-inside:avoid}
+section.answers-ch{margin:2.2rem 0 1rem;padding-top:.4rem;border-top:2px solid var(--line)}
+section.answers-ch>h2{scroll-margin-top:80px}
+section.answers-ch li>p{margin:.35rem 0}
+</style>
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html" class="active">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+<header class="chapter-opener unl">
+  <div class="ch-label">Back matter</div>
+  <h1>Answers, hints and solutions</h1>
+  <span class="part-tag">Try first, then check</span>
+  <p class="epigraph">“Try first. Peek second. Learn either way.” · The authors</p>
+  <div class="opener-meta"><span>15 chapters</span><span>Hints before solutions</span><span>Compact</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="66" fill="none" stroke-width="10"/><path d="M70 102 L92 124 L134 78" fill="none" stroke-width="12"/></svg>
+</header>
+
+<h2 id="how-to-use-answers">How to use this section</h2>
+<p>Every chapter ends with puzzles at three levels (easy, medium and challenging), a few logical-thinking questions and at least one Think Like a Cryptographer challenge. This section holds the hints and full solutions, chapter by chapter, in the same order as the book. Each chapter's <i>Hints and solutions</i> link lands you on the right part.</p>
+<p>Give every puzzle a real attempt with pencil and paper before you look. If you are stuck, read only the hint and try again. Read the solution last, and compare your <em>reasoning</em> with ours rather than just your answer: in cryptography a right answer reached for the wrong reason tends to fail on the next problem. Many solutions end with a short lesson, and those lessons are often worth more than the answer.</p>
+<p>Most Think Like a Cryptographer challenges are already revealed inside their chapter, behind a <i>Reveal our reasoning</i> button, so here we give a short reminder and, now and then, an extra thought. Logical-thinking questions rarely have a single correct answer; ours are model answers, and a different answer with sound reasoning is just as good.</p>
+<div class="card"><p class="small" style="margin:0 0 .3rem"><b>In this section</b></p>
+<ol class="ans-toc">
+  <li><a href="#ch01">Chapter 1 · The Secret Behind Every Secret</a></li>
+  <li><a href="#ch02">Chapter 2 · From Caesar to Enigma</a></li>
+  <li><a href="#ch03">Chapter 3 · The Language of Secrets</a></li>
+  <li><a href="#ch04">Chapter 4 · The Power of the Key</a></li>
+  <li><a href="#ch05">Chapter 5 · One Key or Two?</a></li>
+  <li><a href="#ch06">Chapter 6 · The Unpredictable Secret</a></li>
+  <li><a href="#ch07">Chapter 7 · Numbers, Patterns and the Magic of Mathematics</a></li>
+  <li><a href="#ch08">Chapter 8 · Digital Fingerprints</a></li>
+  <li><a href="#ch09">Chapter 9 · The Digital Signature</a></li>
+  <li><a href="#ch10">Chapter 10 · The Three Pillars of Digital Trust</a></li>
+  <li><a href="#ch11">Chapter 11 · Invisible Guardians</a></li>
+  <li><a href="#ch12">Chapter 12 · Behind the Padlock</a></li>
+  <li><a href="#ch13">Chapter 13 · When Secrets Are Exposed</a></li>
+  <li><a href="#ch14">Chapter 14 · Cryptography Under the Microscope</a></li>
+  <li><a href="#ch15">Chapter 15 · Your First Cryptography Lab</a></li>
+</ol></div>
+
+<section id="ch01" class="puzzles answers-ch"><h2 id="ch01-answers">Chapter 1 · The Secret Behind Every Secret</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Decode <code>DSZQUP JT FWFSZXIFSF</code>.</b>
+    <p><i>Hint:</i> the note was written with “the letter after”, so read each letter as the one <em>before</em> it: D becomes C, S becomes R.</p>
+    <p><i>Solution:</i> <b>CRYPTO IS EVERYWHERE.</b> Notice how quickly you cracked it once you knew the trick. That is the weakness <a href="ch02.html">Chapter 2</a> explores: a trick this simple has only 25 possible versions, so a patient snooper can try them all.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Who can read the Lagos-to-Toronto message?</b>
+    <p><i>Hint:</i> count every machine that holds the message, not only the two people talking.</p>
+    <p><i>Solution:</i> Without encryption, all six stops could read it: both phones, the home router, both internet providers and the messaging server (plus anyone who has broken into any of them). With end-to-end encryption, only the two phones can read it; the four stops in the middle carry scrambled text. Two caveats earn full marks: anyone who gets into either phone can still read it, and the middle stops can still see <em>that</em> a message passed, roughly when, and between whom, even without its words.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>The gift, the box and two padlocks.</b>
+    <p><i>Hint:</i> the box can make more than one trip, and it can carry two padlocks at once.</p>
+    <p><i>Solution:</i> (1) You lock the box with your padlock and send it. (2) Your friend can’t open it, so they add their own padlock and send it back. (3) You remove your padlock, leaving only theirs, and send it again. (4) Your friend opens their own padlock. On every trip the box was locked, and no key ever travelled. This puzzle captures the question at the heart of <a href="ch05.html">Chapter 5</a>: how can two people who never met protect a secret without first sharing one? Real systems answer it with mathematics rather than padlocks (the padlock idea itself is Shamir’s three-pass protocol), and the padlock version has its own weakness: a dishonest courier could add <em>their</em> padlock in step 2 and pretend to be your friend. Spotting that trick puts you ahead of many first-time designers.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>Locked diary or private language?</b> Against a sibling, both work for a while, but a small lock can be picked or the key found in a drawer, while a private language needs real effort to crack. Against a burglar who steals the diary, the lock is nearly useless because they have unlimited time and tools; only the private language still protects the meaning, at least until someone patiently cracks it (<a href="ch02.html">Chapter 2</a> shows how). The lesson: protection that travels with the information (like encryption) survives theft, while protection around it (like a lock or a wall) only delays.</li>
+  <li><b>If every message were encrypted, which harms remain?</b> Reading by outsiders becomes very hard. But encryption on its own doesn’t prove who wrote a message, so faking remains possible, and depending on how it is done, changes may go unnoticed. Insiders, stolen devices and people tricked into revealing secrets also remain. That is why <a href="ch10.html">Chapter 10</a> insists encryption alone is not enough.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges in this chapter (the surprise party and the hotel safe) have their full reasoning revealed in the chapter itself. The shared lesson: always name <em>who</em> you are protecting a secret from, and count everyone you are forced to trust along the way.</p>
+</section>
+<section id="ch02" class="puzzles answers-ch"><h2 id="ch02-answers">Chapter 2 · From Caesar to Enigma: The History of Secret Codes</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <code>WKH SLJHRQ OHDYHV WKH SDODFH DW GDZQ</code>
+    <p><b>Hint.</b> Move every letter three places back: D becomes A, E becomes B, and A, B, C wrap round to X, Y, Z.</p>
+    <p><b>Solution.</b> THE PIGEON LEAVES THE PALACE AT DAWN. (W → T, K → H, H → E, and so on.)</p></li>
+  <li><span class="diff medium">Medium</span> <code>KTOH EHOU EERT PDSX</code>
+    <p><b>Hint.</b> The unwound strip reads down the columns. Write the four groups as the four columns of a 4 × 4 grid, then read across the rows.</p>
+    <p><b>Solution.</b></p>
+<pre><code class="language-plaintext">K E E P
+T H E D
+O O R S
+H U T X</code></pre>
+    <p>Reading across gives KEEPTHEDOORSHUTX: <b>KEEP THE DOOR SHUT</b>, with X as a filler letter to complete the grid.</p></li>
+  <li><span class="diff challenging">Challenging</span> <code>HDP AWA WO SWZOSJ FBZPF PSS HTPNLFU DHAAG</code>
+    <p><b>Hint.</b> You know the first three hidden letters stand for T, H, E. For each, work out how far the alphabet was shifted. Those three shifts spell the keyword.</p>
+    <p><b>Solution.</b> Using A = 0 … Z = 25: H (7) − T (19) = −12, add 26 → 14 = O. D (3) − H (7) = −4, add 26 → 22 = W. P (15) − E (4) = 11 = L. The keyword is <b>OWL</b>. Shift the letters back by O, W, L, O, W, L… (14, 22, 11, …) to get <b>THE MAP IS HIDDEN UNDER THE LIBRARY STEPS</b>. Knowing part of the message and using it to recover the key is exactly how Bletchley Park used cribs.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>Daily Caesar shifts.</b> Only slightly safer. There are still just 25 shifts, so an enemy can try every one in minutes, and any long message can be attacked by counting letters. Changing the key limits the damage if one day's shift leaks, but it cannot rescue a weak method.</li>
+  <li><b>Long versus short messages.</b> Letter frequencies are averages. In a short message chance dominates (a 20-letter note may contain no E at all), but over hundreds of letters the language's true shape appears and the tallest bars line up with E, T and A. Historically, defenders kept messages short and changed keys often; modern ciphers solve the problem properly by producing output with no letter pattern at all.</li>
+</ol>
+
+<h3>Think Like a Cryptographer: where can the crib go?</h3>
+<p>The full reasoning is revealed in the chapter. In short, placing WETTER at positions 1 to 4 puts at least one letter directly over itself (T over T, E over E or W over W), which Enigma could never produce, so only position 5 (ETZWXA) remains. One quirk plus one guess turned five candidates into one.</p>
+</section>
+<section id="ch03" class="puzzles answers-ch"><h2 id="ch03-answers">Chapter 3 · The Language of Secrets: Encryption and Decryption</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The message Bob receives.</b>
+    <p><i>Hint:</i> move each letter three places <i>back</i> (H becomes E).</p>
+    <p><b>Solution:</b> <code>HYH LV OLVWHQLQJ</code> decrypts to <b>EVE IS LISTENING</b>.</p></li>
+  <li><span class="diff medium">Medium</span> <b>One known pair.</b>
+    <p><i>Hint:</i> count how far N moved to become U.</p>
+    <p><b>Solution:</b> N is letter 13 and U is letter 20, so the key is a shift of <b>7</b> (check: O + 7 = V, so NOON becomes UVVU). Shifting <code>ZLLU HA ZLCLU</code> back by 7 gives <b>SEEN AT SEVEN</b>. Lesson: once Eve has one matching plaintext and ciphertext, a cipher with a single small key gives up the key at once, and with it every other message under that key. Chapter 4 returns to this.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Twice as safe?</b>
+    <p><i>Hint:</i> what single shift equals a shift of 5 followed by a shift of 21?</p>
+    <p><b>Solution:</b> 5 + 21 = 26, a full trip around the alphabet, which is the same as a shift of 0. After the first step Alice has <code>FYYFHP FY IFBS</code>; after the second she is back to <b>ATTACK AT DAWN</b>, so Eve reads the plaintext directly. Lesson: stacking two encryptions does not automatically add strength. Two Caesar shifts always combine into one Caesar shift, so there are still only 26 possible shifts (one of which, 0, does nothing), and in an unlucky case the layers can even cancel out. Strength comes from a well-designed cipher and a large key space, not from repetition.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>She may get the key later (a leak, a stolen device, a careless backup) and decrypt everything she stored; the system may have a flaw discovered years from now; and even unread, the ciphertext reveals metadata such as who talked, when and how much.</li>
+  <li>No. Bob would receive one ciphertext and have no way to know which of the two plaintexts Alice meant. Decryption must return exactly one answer, so under a given key each plaintext must map to its own ciphertext.</li>
+  <li>Bob is the data’s owner at a later time (you, next year, or your restore process). Eve could be a thief who takes the device, someone with access to the storage or cloud servers, or anyone who finds a discarded drive.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges (“The morning shipment” and “Where is the plaintext?”) are fully reasoned in the chapter’s <i>Reveal our reasoning</i> panels. In short: identical ciphertexts leak equality even when no one can decrypt, and encryption protects content only between the two endpoints, not after the recipient has read it.</p>
+</section>
+<section id="ch04" class="puzzles answers-ch"><h2 id="ch04-answers">Chapter 4 · The Power of the Key: What Makes a Secret Secure?</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The bicycle lock.</b>
+    <p><i>Hint:</i> each dial multiplies the number of combinations by 10.</p>
+    <p><b>Solution.</b> 10 × 10 × 10 × 10 = 10,000 combinations. At one test every 3 seconds, the worst case is 10,000 × 3 = 30,000 seconds, about 8 hours 20 minutes. On average the thief needs half of that, about 4 hours 10 minutes. (Real cheap locks often have mechanical weaknesses that make guessing unnecessary; that is an implementation problem, not a key-space one.)</p></li>
+  <li><span class="diff medium">Medium</span> <b>Alice’s 40 bits versus Bob’s 48 bits.</b>
+    <p><i>Hint:</i> 8 extra bits means doubling 8 times.</p>
+    <p><b>Solution.</b> 2<sup>48</sup> ÷ 2<sup>40</sup> = 2<sup>8</sup> = 256, so Bob’s key space is 256 times larger. If Alice’s key takes about 9 minutes on average, Bob’s takes about 9 × 256 = 2,304 minutes, roughly 38 hours (about a day and a half). Both are far too small for real use.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Six random lowercase letters.</b>
+    <p><i>Hint:</i> each random letter is worth log<sub>2</sub>(26) ≈ 4.7 bits.</p>
+    <p><b>Solution.</b> 26<sup>6</sup> = 308,915,776 possible keys. Since 2<sup>28</sup> ≈ 268 million, that is about 28 bits (6 × 4.7 ≈ 28.2). To reach 128 bits you need n letters with 4.7 × n ≥ 128, so n ≥ 27.2: <b>28 random letters</b> (27 letters give only about 126.9 bits). This only holds if every letter is picked at random; a human-chosen word of the same length is worth far less (Chapter 6).</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>The attacker does not know which of the 2<sup>n</sup> possible keys is in use. With a well-studied algorithm and a long, random key, the fastest known approach is to search that space, and for 128 bits the search outlasts the universe. Knowing the method does not shrink the search.</li>
+  <li>Very little. Rotation limits how much data any single key protects, but only if retired keys are destroyed or locked away separately. With every old key in the same folder as the data, one break-in yields every key, past and present, and the rotation was wasted effort.</li>
+  <li>It depends on the job. Losing your only copy of a key that encrypts your own files means the data is gone for good: an availability disaster (availability, the data being there when you need it, is explained in Chapter 10), but nobody else reads it. A stolen key means someone else can read or impersonate: a confidentiality or authenticity disaster. For an archive of family photos, loss is worse; for a key protecting medical records, theft usually is. Good practice guards against both: protected backups of keys, kept apart from the data.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges (the confidential start-up algorithm, and the four-digit PIN versus the 40-bit key) are revealed with full reasoning inside the chapter.</p>
+</section>
+<section id="ch05" class="puzzles answers-ch"><h2 id="ch05-answers">Chapter 5 · One Key or Two? The Two Worlds of Encryption</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The choir.</b>
+    <p><i>Hint:</i> use K = n × (n − 1) ÷ 2 from the Mathematical Corner.</p>
+    <p><i>Solution:</i> K = 40 × 39 ÷ 2 = 1,560 ÷ 2 = <b>780</b> shared secret keys, and every singer must store and protect 39 of them. With public-key cryptography the choir needs <b>40</b> key pairs, one per singer, and only the 40 private keys are secret.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The two-padlock box.</b>
+    <p><i>Hint:</i> a box can carry two padlocks at once, and the box can make more than one trip.</p>
+    <p><i>Solution:</i> (1) Alice locks the box with her padlock and posts it. (2) Bob cannot open it, so he adds <i>his own</i> padlock and posts it back. (3) Alice removes her padlock with her key and posts the box again, now locked only by Bob's padlock. (4) Bob opens it with his key. The box was always locked in transit and no key was ever posted.</p>
+    <p><i>The weakness:</i> a dishonest postman cannot open the box, but he can <i>pretend to be Bob</i>. On trip 2 he adds his own padlock instead of delivering the box to Bob. Alice cannot tell whose padlock it is, so she removes hers, and the postman opens the box with his key. This is the same problem as Figure 5.7: secrecy without a way to check <i>who</i> is on the other end is not enough. (It also costs three trips instead of one.)</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>The holiday video.</b>
+    <p><i>Hint:</i> look again at Figure 5.6 and ask which item is repeated per friend.</p>
+    <p><i>Solution:</i> (a) The video is encrypted <b>once</b>, with one session key. That session key is locked <b>five</b> times, once with each friend's public key, and all five locked copies travel with the single encrypted video.</p>
+    <p>(b) Anyone who has the stolen private key <i>and</i> a copy of what was sent (the encrypted video plus that friend's locked session key) can unlock the session key and watch the video. The other four friends' keys are irrelevant: one unlocked copy of the session key is enough. So the damage is not limited to the friend who lost the key.</p>
+    <p>(c) Good answers include any of: guard private keys in hardware chips so they cannot be copied; replace (rotate) key pairs regularly so an old stolen key opens less; delete old encrypted copies that are no longer needed; or use systems that agree on fresh keys for each conversation and then delete them, so a later theft of a long-term key does not open old recordings (a property Volume 2 and Volume 4 explore further).</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>Her public key is <i>meant</i> to be public, so its appearing online is not a hack. The questions to ask are: has her <b>private</b> key been exposed anywhere, and is the public key being shared really hers (not swapped by an impostor)?</li>
+  <li>The army had a limited, known set of units, a central command and couriers, and could plan key sheets weeks ahead, so the number of keys and deliveries stayed manageable. An online shop meets millions of strangers with no prior contact and needs a private connection within a second. Pre-sharing keys for every pair is impossible at that scale; public keys remove the need.</li>
+  <li>Neither the symmetric nor the asymmetric encryption failed. Both worked exactly as designed. What failed is the check that the public key belongs to the right person (its <i>authenticity</i>). The fix is a trusted way to verify keys, such as safety numbers or certificates (Chapters 9 and 12).</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges are revealed in the chapter. In short: (1) to keep a message secret for Bob, encrypt with <b>Bob's public key</b>; (2) public keys alone would be slow, awkward for large data, and would not limit damage the way fresh session keys do, so real systems use hybrid encryption.</p>
+</section>
+<section id="ch06" class="puzzles answers-ch"><h2 id="ch06-answers">Chapter 6 · The Unpredictable Secret: Randomness and Entropy</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <strong>Three-letter door code.</strong>
+    <p><em>Hint:</em> each position has 26 choices, and the choices multiply.</p>
+    <p><em>Solution:</em> 26 × 26 × 26 = 17,576 possible codes. Entropy = 3 × log₂(26) ≈ 3 × 4.70 ≈ 14.1 bits. That is about the same as a 4-digit PIN, so the club should limit wrong attempts at the door.</p></li>
+  <li><span class="diff medium">Medium</span> <strong>Password or passphrase?</strong>
+    <p><em>Hint:</em> use H = L × log₂(N) for each and compare.</p>
+    <p><em>Solution:</em> Ten lowercase letters: 10 × log₂(26) ≈ 10 × 4.70 ≈ 47.0 bits. Four dice words: 4 × log₂(7,776) ≈ 4 × 12.9 ≈ 51.7 bits. The passphrase wins by about 4.7 bits, which means roughly 26 times as many possibilities, and it is far easier to remember. Both figures hold only if the letters or words were picked fairly.</p></li>
+  <li><span class="diff challenging">Challenging</span> <strong>The smart lock.</strong>
+    <p><em>Hint:</em> the key can never contain more surprise than the seed that produced it.</p>
+    <p><em>Solution:</em> The real entropy is at most 32 bits, whatever the key’s length, because each of the 2³² ≈ 4.3 billion seeds gives exactly one key. At 100 million seeds a second, a full search takes about 4.3 × 10⁹ ÷ 10⁸ ≈ 43 seconds, and on average the attacker succeeds in about 21 seconds. The fix is to take the key (or a seed of at least 128 bits) from the operating system’s secure random generator, so that the key’s entropy matches its 128-bit length. Every key the old design produced should be replaced.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><strong>The lottery.</strong> Publishing the numbers after the draw is harmless. They must be unpredictable <em>before and during</em> the draw, while tickets can still be bought. Many secrets are like this: a one-time code only has to stay unguessable until it is used or expires. A long-term encryption key is different, because it must stay secret for as long as the data it protects matters.</li>
+  <li><strong>The new router.</strong> A device that has just switched on for the first time has had almost no chance to gather surprise: no keystrokes, little network traffic, and often an identical software image to thousands of other units. If it creates its key immediately, its generator may be poorly seeded, so many devices can end up with guessable or even shared keys. A laptop that has been running for an hour has collected plenty of timing noise. Well-designed systems wait until enough entropy has been gathered before making keys.</li>
+  <li><strong>The PIN versus the key.</strong> A PIN has a referee: the card or the bank allows only a few wrong attempts before locking, so an attacker gets perhaps three guesses out of 10,000. An encryption key protecting stolen data has no referee. The attacker can test guesses offline, as fast as their computers allow, for as long as they like. That is why keys need around 128 bits while PINs can be short.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges in this chapter (<em>The disguised dog</em> and <em>Lamps in the lobby</em>) have their full reasoning revealed in step 8 of the chapter. The common lesson: entropy comes from the process that chose a secret, and disguising a guessable secret, or relying on a single source staying hidden, adds almost nothing.</p>
+</section>
+<section id="ch07" class="puzzles answers-ch"><h2>Chapter 7 · Numbers, Patterns and the Magic of Mathematics</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Decode two bytes.</b>
+    <p><i>Hint:</i> add up the place values (128, 64, 32, 16, 8, 4, 2, 1) wherever there is a 1.</p>
+    <p><i>Solution:</i> 01001000 = 64 + 8 = 72. Since A is 65, 72 is seven letters later: H. 01101001 = 64 + 32 + 8 + 1 = 105. Since a is 97, 105 is eight letters later: i. The message is “Hi”.</p></li>
+  <li><span class="diff easy">Easy</span> <b>100 in binary.</b>
+    <p><i>Hint:</i> start with the biggest box that fits and subtract.</p>
+    <p><i>Solution:</i> 100 = 64 + 32 + 4. Put 1s under 64, 32 and 4 and 0s elsewhere: <code>1100100</code>.</p></li>
+  <li><span class="diff medium">Medium</span> <b>1,000 days from Saturday.</b>
+    <p><i>Hint:</i> weekdays repeat every 7 days, so only the remainder matters.</p>
+    <p><i>Solution:</i> 1,000 = 142 × 7 + 6, so 1,000 mod 7 = 6. Six days after Saturday is Friday.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Is 221 prime?</b>
+    <p><i>Hint:</i> √221 is just under 15, so you only need the primes 2, 3, 5, 7, 11 and 13.</p>
+    <p><i>Solution:</i> 221 is odd (not 2); its digits add to 5 (not 3); it doesn’t end in 0 or 5 (not 5); 7 × 31 = 217 and 7 × 32 = 224 (not 7); 11 × 20 = 220 (not 11); 13 × 17 = 221. So 221 is composite: 13 × 17.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Factor 8,051 cleverly.</b>
+    <p><i>Hint:</i> 90 × 90 = 8,100. How far is 8,051 from 8,100, and is that gap itself a square?</p>
+    <p><i>Solution:</i> 8,100 − 8,051 = 49 = 7 × 7. So 8,051 = 90² − 7². A difference of two squares always splits as (90 − 7) × (90 + 7) = 83 × 97. Both are prime. The trick works only because the two factors happen to be close together, which is one reason real systems pick their primes at random and far apart.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Which multipliers work for Tomás’s cipher?</b>
+    <p><i>Hint:</i> a multiplier fails if it shares a factor with 26 = 2 × 13.</p>
+    <p><i>Solution:</i> exclude every even number and 13. The working multipliers are 1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23 and 25: twelve in all (and 1 changes nothing, so only eleven actually scramble). Each of these sends the 26 letters to 26 different places, so Bob can undo it.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>Any number of hours that leaves remainder 4 when divided by 12: for example 4, 16 and 28 (or 40, 52…). Seeing only the final position, an observer cannot tell which amount was added. On its own this is a small loss (subtracting still works if you know the start), but on enormous clocks with repeated multiplication the lost ‘size’ information is part of what makes reversing the calculation hard.</li>
+  <li>Multiplying two three-digit primes is a single column multiplication, a few minutes at most. Factoring a six-digit number means trying primes up to its square root, possibly well over a hundred divisions (there are 168 primes below 1,000). Each extra digit multiplies the search but barely changes the multiplication, so the gap keeps widening.</li>
+  <li>Because the evidence is strong: these problems have been studied in public for decades or centuries by experts who would gain fame for a breakthrough, and none has found a fast method for properly sized numbers. Banks also follow standards that build in a safety margin and raise key sizes as methods improve.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges (the multiplying cipher and the confident sales pitch) are fully reasoned in the chapter’s “Reveal our reasoning” panels.</p>
+</section>
+<section id="ch08" class="puzzles answers-ch"><h2 id="ch08-answers">Chapter 8 · Digital Fingerprints: Understanding Hash Functions</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Toy hash of BOB.</b>
+    <p><i>Hint:</i> B = 2, O = 15.</p>
+    <p><i>Solution:</i> 2 + 15 + 2 = 19, so the toy hash is <b>9</b>. Any word whose letters add up to 9, 19, 29 and so on collides with it: ACE (1 + 3 + 5 = 9), FAB (6 + 1 + 2 = 9) and HAT (8 + 1 + 20 = 29) all work. With only ten possible outputs, collisions are everywhere.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The leaked table.</b>
+    <p><i>Hint:</i> what does a repeated fingerprint mean when there is no salt?</p>
+    <p><i>Solution:</i> Users 1, 3 and 4 have the same password, so cracking it once opens three accounts. Worse, <code>5e884898da28…</code> is the well-known SHA-256 fingerprint of the word "password" itself; a web search finds it instantly, because people have published lookups of common passwords' fingerprints. With a unique salt per user, all four fingerprints would look unrelated, nobody could see that three users share a password, and no published lookup would match.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Birthday estimates.</b>
+    <p><i>Hint:</i> use k ≈ 1.18 × √N with N = 2<sup>n</sup>.</p>
+    <p><i>Solution:</i> (a) For a 32-bit hash, N = 2<sup>32</sup>, √N = 2<sup>16</sup> = 65,536, and 1.18 × 65,536 ≈ 77,000 files. A laptop hashes that many in well under a second. (b) For the toy hash, N = 10, √10 ≈ 3.16, and 1.18 × 3.16 ≈ 3.7, so about 4 words. (Checking exactly: 4 random outputs share a value with probability about 50%, 5 with about 70%.) The lesson: collision effort grows only with the square root of the number of digests, so a hash needs a digest twice as long as the security level wanted. A 256-bit digest gives about 2<sup>128</sup> collision resistance.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>The hospital backup.</b> Anyone, or any fault, able to change the backup on that disk can also change the fingerprint stored beside it, so a match would prove nothing. Keep the fingerprint somewhere separate and harder to alter: a printed or emailed record held by someone else, write-once storage, or a digitally signed record (Chapter 9).</li>
+  <li><b>The 12-character limit.</b> Because a hash of any length of password has the same size, a short maximum hints that the site may store the password itself (or an encrypted copy) in a fixed-size field. It is not proof: the limit could come from an old interface, a partner system or a simple policy choice. NIST SP 800-63B recommends that services accept passwords of at least 64 characters.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>The reasoning for both challenges ("The helpful email" and "Anonymous by hashing?") is revealed in the chapter. The common thread: a hash protects an input only when the input is hard to guess, and a service that can show you your old password is not storing fingerprints.</p>
+</section>
+<section id="ch09" class="puzzles answers-ch"><h2 id="ch09-answers">Chapter 9 · The Digital Signature: Proving Who You Are</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Valid or invalid?</b>
+    <p><i>Hint:</i> verification passes only when the message, the signature and the public key all belong together, exactly as signed.</p>
+    <p><b>Solution.</b> (a) Valid: nothing changed and the right key is used. (b) Invalid: an extra space changes the fingerprint, and the computer does not care that a person would read the same meaning. (c) Invalid: the signature was made for "Gate 3"; moving it to another message breaks the match. (d) Invalid: her brother's public key does not match Priya's private key. (e) Valid: forwarding does not change anything, and anyone with Priya's public key can check it. This is a feature, not a flaw, because signatures are meant to be checkable by everyone.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Seal, lock or both?</b>
+    <p><i>Hint:</i> ask two questions for each case: "must we know who wrote it?" and "must others be unable to read it?"</p>
+    <p><b>Solution.</b> (1) Signature: results are public, but citizens must know they are official and unchanged. (2) Both: the diagnosis is private (encryption) and the patient should know it really came from the doctor (signature). (3) Signature: the code is not secret, but its origin and integrity matter enormously. (4) Encryption: the goal is secrecy; there is nobody else to prove authorship to. (5) Both: the offer is confidential, and the candidate needs evidence the company made it, which is non-repudiation.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Design a signed concert ticket.</b>
+    <p><i>Hint:</i> a signature protects only what is inside it, and it can be copied as easily as any other data.</p>
+    <p><b>Solution.</b> Inside the signed content: the event name, date, time and venue (so it fails for any other show); the seat or section (so changing the seat breaks the signature); and a unique ticket number. Optionally the buyer's name, checked against ID at the door.</p>
+    <p>What a signature can never stop is <b>copying</b>: a screenshot of a valid ticket is an identical, equally valid ticket. So the venue's scanners must share a list of ticket numbers already used and reject the second scan of any number. That is the same "remember what you have seen" defence as in the Think Like a Cryptographer replay problem. Rotating codes that change every few seconds in the ticket app, or a name check, make sharing a screenshot harder still.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>A signature that was the same on every document could be copied from one document to another, exactly like a scanned ink signature. Because a digital signature is computed from the message's fingerprint, it fits one message only, which is what makes tampering and cut-and-paste visible.</li>
+  <li>Signatures made <em>before</em> the theft can still be trusted if you can show when they were made, for example with a trusted timestamp or records kept by the recipient at the time. Signatures dated after the theft, or with no reliable date, are in doubt. Useful information: when the theft happened, when it was reported, and when the key was cancelled (how cancelled keys and certificates are published is a Volume 4 topic).</li>
+  <li>The stakes and the need for later proof differ. A shop risks a small, reversible purchase and mainly needs to record that you agreed. A tax office must later prove exactly who submitted exactly which figures, possibly in court, so it needs the stronger evidence of a digital signature tied to a verified identity.</li>
+</ol>
+
+<h3>Practical Corner: property worksheet</h3>
+<ol>
+  <li>City budget: authenticity and integrity. A signature provides both. Secrecy is not wanted.</li>
+  <li>Blood-test results: secrecy, integrity and authenticity. A signature covers authenticity and integrity; secrecy needs encryption.</li>
+  <li>Tenant's agreement: authenticity, integrity and non-repudiation. A signature provides all three (non-repudiation as long as the tenant's key was not stolen).</li>
+  <li>Private diary: secrecy above all. A signature provides none of what is needed; this is a job for encryption.</li>
+  <li>System update: authenticity and integrity. A signature provides both, which is exactly why phones check them.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>The full reasoning for "The payment that came back" is revealed in the chapter. In short: a signature proves origin and integrity, not freshness or single use. Put a unique transaction number and a date and time inside the signed content, and have the bank reject repeats and stale instructions.</p>
+</section>
+<section id="ch10" class="puzzles answers-ch"><h2 id="ch10-answers">Chapter 10 · The Three Pillars of Digital Trust</h2>
+  <h3>Chapter-end puzzles and challenges</h3>
+  <ol>
+    <li><span class="diff easy">Easy</span> <b>Name the objective.</b>
+      <p><i>Hint:</i> ask “was it read, changed, faked, denied, or simply unavailable?”</p>
+      <p><b>Solution:</b> (a) Availability: nothing was read or altered, the service just isn't there. (b) Confidentiality: someone learned content they shouldn't have. (c) Authentication: the message lies about who sent it.</p></li>
+    <li><span class="diff medium">Medium</span> <b>Mallory's bit flip.</b>
+      <p><i>Hint:</i> D must have a 1 exactly where “3” and “8” differ, so D = “3” ⊕ “8”.</p>
+      <p><b>Solution:</b> 00110011 ⊕ 00111000 = <b>00001011</b>. Mallory XORs this into the ciphertext byte. When Bob decrypts, he gets 00110011 ⊕ 00001011 = 00111000, which is “8”. Mallory never needed the key.</p></li>
+    <li><span class="diff medium">Medium</span> <b>A fresh unlock command.</b>
+      <p><i>Hint:</i> the lock must be able to tell a new command from an old one.</p>
+      <p><b>Solution (any two):</b> (1) A counter: the phone includes a number that goes up by one each time, inside the tagged part; the lock rejects any number it has already seen. (2) A timestamp: the command carries the time, protected by the tag, and the lock rejects commands older than a few seconds (this needs reasonably accurate clocks). (3) A challenge: the lock sends a fresh random number first, and the phone must include it in the tagged reply; a recording carries the wrong challenge.</p></li>
+    <li><span class="diff challenging">Challenging</span> <b>Twelve colleagues and a leaver.</b>
+      <p><i>Hint:</i> count the pairs of colleagues. Each person can be paired with 11 others, but that counts every pair twice. For (b), which keys did the leaver hold?</p>
+      <p><b>Solution:</b> (a) 12 × 11 ÷ 2 = <b>66</b> shared MAC keys, each delivered secretly to two people (the key distribution problem from <a href="ch05.html">Chapter 5</a>). (b) She held one key with each of the other 11 colleagues, so <b>11</b> keys must be replaced, and each replacement must again be delivered secretly. (c) With signatures, each colleague needs one key pair: <b>12</b> key pairs, with the public halves shared openly. When she leaves, only <b>her one key pair</b> is revoked; nobody else changes anything. Signatures also let anyone, including an outsider, check who signed, which supports non-repudiation. A MAC between two colleagues can't do that, because both of them hold the key.</p></li>
+  </ol>
+
+  <h3>Logical thinking questions</h3>
+  <ol>
+    <li><b>Library catalogue.</b> It still needs integrity (nobody should quietly change records or point readers to a malicious link), authentication for staff who edit it, and availability so readers can search it. Openness removes only the need for confidentiality.</li>
+    <li><b>Integrity without authenticity.</b> Yes, in a limited sense. Example 1: a team of five shares one MAC key. Bob can be sure a message wasn't changed by an outsider, but not which of the other four teammates wrote it. Example 2: a plain hash or checksum can show a file wasn't damaged by accident, which is integrity against accidents only, while saying nothing about who made it. Against a deliberate attacker, integrity and origin authentication almost always come together, as Step 3 explains.</li>
+  </ol>
+
+  <h3>Think Like a Cryptographer</h3>
+  <p>Both challenges (“The honest fingerprint, with a padlock” and “The courtroom tag”) are revealed in full inside the chapter. In short: a secure connection stops a network Mallory but not a hacked website or mirror, so only the developer's signature ties a download to its author; and a MAC tag can't settle a dispute between the two people who share its key.</p>
+  <h3>Practical Corner</h3>
+  <p><b>The 5 → 7 tamper.</b> D = 00110101 ⊕ 00110111 = <b>00000010</b>. Whatever key you chose, decrypting the tampered ciphertext gives 00110101 ⊕ 00000010 = 00110111, which is “7”.</p>
+</section>
+<section id="ch11" class="puzzles answers-ch"><h2 id="ch11-answers">Chapter 11 · Invisible Guardians: Cryptography in Everyday Life</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>PIN versus OTP.</b>
+    <p><em>Hint:</em> use P = a ÷ N from the Mathematical Corner.</p>
+    <p><em>Solution:</em> Card A: P = 3 ÷ 10,000 = 0.0003 (0.03%). Login B: P = 5 ÷ 1,000,000 = 0.000005 (0.0005%). Divide: 0.0003 ÷ 0.000005 = 60. Login B is 60 times harder for a random guesser. Remember the two conditions: both codes must be chosen at random, and the attempt counters must not be bypassable. A human-chosen PIN such as 1234 is far weaker than the formula suggests.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Three messages.</b>
+    <p><em>Hint:</em> ask, for each one, "what would entering or sharing this code actually authorise?"</p>
+    <p><em>Solution:</em> (i) is a scam. Rule: <em>you never need a PIN to receive money</em>; entering a UPI PIN always approves a payment out of your account. (ii) is genuine: you started a login a moment ago, and the message tells you not to share the code. Type it into the app or site you were using, and nowhere else. (iii) is a scam. Rule: <em>a one-time code is for you to type, never for anyone to hear</em>; a real bank already knows what it sent and has no need to hear it back. If in doubt, hang up and call the number printed on your card.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Tunde's stolen phone.</b>
+    <p><em>Hint:</em> with end-to-end encryption, the provider holds only ciphertext. Recovery must bring the key back from somewhere the provider cannot reach.</p>
+    <p><em>Solution:</em> If the stolen phone held the only copy of his key, Tunde can download his encrypted backup but cannot decrypt it, and the provider cannot help. That is the price of end-to-end protection. Recovery methods that keep the provider blind include: (1) a <strong>recovery key</strong> printed or written down at setup and stored somewhere safe offline, such as a home safe or with a family member; (2) a <strong>second trusted device</strong>, such as a tablet or laptop, that also holds the key and can approve a new phone; (3) a <strong>recovery contact</strong>, a trusted person whose device holds a sealed share of what is needed to restore access, without being able to read his photos alone. A good design asks Tunde to set up at least one of these <em>before</em> anything goes wrong. A weak answer, such as "the provider keeps a copy of the key just in case", fails the brief: it quietly turns the service back into one where the provider holds a working key.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><p><strong>Offline phone, unreadable server.</strong> The server stores the <em>ciphertext</em> until Arjun's phone comes online, then delivers it. Storing and forwarding does not require reading. Only Arjun's phone holds the key to decrypt, so both statements are true at once: the server held the message all night and could not read a word of it.</p></li>
+  <li><p><strong>Why guard the token vault so heavily?</strong> Because the vault (the system that maps tokens back to real card numbers) concentrates all the value in one place. Tokenization does not make the secret disappear; it moves every secret into one well-guarded room so that thousands of shops do not each have to guard it. Break into a shop and you get worthless tokens. Break into the vault and you get everything. That is why the vault sits with card networks and payment processors under strict controls.</p></li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges in this chapter have their reasoning revealed in the chapter itself (step 8). One extra thought on Challenge 1: the safest designs remove the code entirely. When the bank's own app shows "Pay ₹25,000 to Sunrise Traders?" and you approve with your fingerprint, there is nothing for a scammer to ask you to read out.</p>
+</section>
+<section id="ch12" class="puzzles answers-ch"><h2 id="ch12-answers">Chapter 12 · Behind the Padlock: How the Internet Keeps Secrets</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Whose name is it?</b>
+    <p><i>Hint:</i> the site name is the part between "://" and the next "/", and what matters most is how it ends.</p>
+    <p><b>Solution.</b> (a) <i>www.mybank.example</i>; the "/fees" part is a page on that site, not part of the name. (b) <i>mybank.example.login-check.example</i>. It starts with "mybank", but the name is read from the right: this site belongs to whoever owns <i>login-check.example</i>, not to your bank. A certificate for it can be perfectly valid and the padlock will appear. (c) <i>pay.mybank.example</i>, but it uses http, so there is no certificate check and no padlock at all.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The broken chain.</b>
+    <p><i>Hint:</i> walk backwards from shop.example. Who signed each card, and do you already trust that signer?</p>
+    <p><b>Solution.</b> No. shop.example is signed by Q, but nothing you hold says who vouches for Q. Card A vouches for K, a different intermediate. The chain stops at Q and never reaches root R, so the browser must refuse. One card fixes it: "Root R vouches for Intermediate Q", signed by R (or a further chain of signed cards leading from R to Q).</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Mallory's menu.</b>
+    <p><i>Hint:</i> separate what she can <em>see</em>, what she can <em>change</em>, and what she can <em>block</em>.</p>
+    <p><b>Solution.</b> (a) HTTP: she can read everything (pages, passwords, cookies), change anything (amounts, links, downloads) and send a fake page, all undetected. (b) HTTPS with a valid certificate: she can see the site name, timing and rough data volumes, and she can block or slow the connection (availability is not TLS's job). She cannot read the content, cannot change it without detection, and cannot pose as the site because she lacks its private key. She can still try to stop HTTPS starting (stripping) if the site and browser do not insist on HTTPS. (c) After a clicked-through warning: the guest may have accepted Mallory's own certificate, so she is the far end of the "sealed" tunnel and can read and change everything, exactly as in (a).</p>
+    <p><b>Formula part.</b> p = 1/2,000 = 0.0005, so 1 − p = 0.9995 and N = 150. Then 0.9995<sup>150</sup> ≈ 0.928 (using 0.9995<sup>150</sup> ≈ e<sup>−0.075</sup>). So P ≈ 1 − 0.928 = 0.072, about a 7% chance per year that at least one authority slips. These are made-up numbers for intuition only.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>Visiting a site whose name reveals a health condition, a debt-counselling service, a job-search site on a work network, or a political group's site in a country that monitors dissent. The content stays hidden, but the name alone can be sensitive.</li>
+  <li>A stolen or wrongly issued certificate is useful to an attacker only until it expires. Short lifetimes shrink that window and reduce dependence on revocation, which browsers check unreliably. The extra work is handled by automatic renewal.</li>
+  <li>They protect against different people. End-to-end encryption hides message content from the service itself. The protected link to the servers hides other information on the path, such as who you are contacting and when, from anyone on your network, and authenticates the server to your app.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges are fully revealed in the chapter. In short: (1) a borrowed certificate fails because the impostor cannot prove possession of the matching private key; (2) the office padlock reflects a company root installed in the laptop's trust store, so the padlock vouches for the company's inspection box rather than for the webmail provider.</p>
+</section>
+<section id="ch13" class="puzzles answers-ch"><h2 id="ch13-answers">Chapter 13 · When Secrets Are Exposed: How Cryptography Fails</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Name the failure family.</b>
+    <p><i>Hint:</i> ask whether the maths, the code, the key’s care, the key’s strength or a person gave way.</p>
+    <p><i>Solution:</i> (a) A Wi-Fi password on the menu and never changed is <b>poor key management</b>: the secret is shared with everyone and never rotated. Also accept “weak password or key” if you explain that a printed, never-changed password is effectively public. (b) An app that prints its secret key in an error message is an <b>implementation weakness</b>. (c) A caller asking for your OTP is <b>phishing</b>, a human-mistake attack. (d) A hash function with buildable collisions is an <b>algorithm break</b>, because every use of that function is affected.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Rank the passwords.</b>
+    <p><i>Hint:</i> attackers try popular passwords first, then common patterns (word + year), then famous phrases, and only then truly random strings.</p>
+    <p><i>Solution:</i> First <code>Password1</code> (near the top of every leaked-password list), then <code>Mumbai2024</code> (a place plus a year, a pattern attackers generate automatically). The trap is <code>correct horse battery staple</code>: four random words would normally be strong, but this exact phrase is famous from a well-known web comic and sits in every guessing list, so it falls almost as fast. It may even fall before <code>Mumbai2024</code>, since an attacker who tries famous phrases early will hit it straight away; accept either order for those two, as long as you explain why. Last is <code>tR7#qL9v!mZ2</code>: twelve symbols that look randomly chosen give about 12 × log₂ 94 ≈ 79 bits, far beyond offline guessing. The lesson: strength comes from how a password was chosen, not how it looks.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Recover the toy key.</b>
+    <p><i>Hint:</i> write both signatures as equations and subtract one from the other; k disappears.</p>
+    <p><i>Solution:</i> 50 = k + 3x and 78 = k + 7x. Subtracting gives 28 = 4x, so <b>x = 7</b>. Then k = 50 − 3 × 7 = <b>29</b>. With x, the attacker can sign anything. Had the device used a fresh k for each signature, each equation would have had its own unknown k, leaving three unknowns and two equations: no unique answer. Real signature schemes are far more complex, but the PS3 failure followed exactly this logic.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li><b>Library bug versus research paper.</b> A bug in a popular library can be exploited right away, against many real systems, often before a fix exists. A paper weakening an algorithm usually describes an attack that is still expensive, gives years of warning and is followed by a planned migration.</li>
+  <li><b>Key on the same server.</b> The encryption still helps against someone who steals only a backup tape or an old disk that holds the data without the key. It does not help against anyone who gets into the running server, because the key is right there, nor against an insider with server access.</li>
+  <li><b>Where to spend.</b> On something else: if staff can be phished, the weakest ring is people. Multi-factor authentication (ideally phishing-resistant, such as passkeys), training, and limiting what any single account can reach will reduce risk far more than a stronger algorithm, which was not the weak point.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both reasonings are revealed in the chapter. In short: reusing the “random” number in a signature hands an attacker two equations with the same two unknowns (the PS3 case), and a promise of “billion-year encryption” answers only the question about the centre ring; ask instead about keys, logins, staff access, updates and leak response.</p>
+</section>
+<section id="ch14" class="puzzles answers-ch"><h2 id="ch14-answers">Chapter 14 · Cryptography Under the Microscope: Myths, Mistakes and Misconceptions</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Name the tool.</b>
+    <p><i>Hint:</i> ask who can get the original back, and whether a key is involved.</p>
+    <p><i>Solution:</i> (a) Encoding: the photo becomes letters for transport, and anyone can turn it back. (b) Hashing: the site stores a fingerprint and compares the fingerprint of whatever you type at login. (c) Encryption: reversible, but only with the key. (d) Encoding: "TUVFVCBBVCA2" is the Base64 form of "MEET AT 6" (Figure 14.4), readable by anyone with a free decoder.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The weakest link.</b>
+    <p><i>Hint:</i> count the passwords first, then convert to bits with log<sub>2</sub>.</p>
+    <p><i>Solution:</i> 8 random digits give 10<sup>8</sup> = 100,000,000 passwords. log<sub>2</sub>10<sup>8</sup> ≈ 26.6 bits, so S<sub>eff</sub> = min(128, 128, 26.6) ≈ 26.6 bits. At one million guesses per second, trying all of them takes 10<sup>8</sup> ÷ 10<sup>6</sup> = 100 seconds, and on average the right one turns up after about 50 seconds. The 128-bit key is irrelevant. Fixes: a long passphrase, and a deliberately slow password-to-key step so each guess costs far more time.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Un-anonymise the list.</b>
+    <p><i>Hint:</i> the first digit has 4 choices and each of the other nine has 10.</p>
+    <p><i>Solution:</i> 4 × 10<sup>9</sup> = 4 billion possible numbers. At a billion hashes per second, hashing them all takes about 4 seconds (in practice minutes, with storage and matching). The "anonymised" list is fully reversible, just like the New York taxi data.</p>
+    <p><i>A three-line threat model:</i> We protect customers' identities and phone numbers. The attacker is anyone who obtains the published file (marketers, scammers, stalkers) and can hash every possible number. Failure means spam, fraud calls, or someone tracking a person's deliveries.</p>
+    <p><i>A better design:</i> do not publish phone numbers in any form. Give each customer a random identifier that has no link to the number, and keep the mapping private. If records must be linkable across datasets, use a keyed hash whose secret key stays inside the company (Volume 2 explains keyed hashes). Publish aggregates where possible, and remove rare combinations (for example, one delivery to a remote village) that could identify someone anyway.</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>Without the green seal, every red arrow in Figure 14.3 becomes unnecessary: anyone on the café Wi-Fi, at the internet provider or at the service could simply read or change messages in bulk. Cryptography forces attackers to work at the ends, one device or one account at a time, which is far harder, costlier and easier to detect. Being bypassable under some conditions is very different from being useless.</li>
+  <li>"Fully encrypted" usually means encrypted at rest and in transit. Two assumptions it probably never wrote down: that nobody authorised (an administrator, an application account) would ever be impersonated, since the system decrypts for authorised users; and that the keys are stored separately from the data and from the people who could steal both. Others: that backups and exports are protected the same way, and that no device that displays the data is compromised.</li>
+  <li>"Unbroken for 30 years" is good evidence when the method is public and has been attacked hard and openly by many experts during those years, as with published standards. It is weak evidence when the method was secret, obscure or never seriously studied, like the Great Cipher, which was "unbroken" mainly because nobody capable tried. It also says nothing about future computers or about how a particular product implements the method.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges are revealed in full in the chapter. A note on challenge 1: a <i>salt</i> (Chapter 8) would not rescue the survey. Each salt is stored beside its hash, so the manager simply includes it when hashing her twelve staff numbers. Salt stops one pre-computed table from cracking many records at once; it does not make a small set of possible inputs any larger.</p>
+
+<h3>Optional Python: the question at the end</h3>
+<p>The same reasoning applies to the hashed PIN: with a salt stored next to it, the attacker still tries all 10,000 PINs, now including the salt. Salting helps when many records are attacked together, not when the input itself is easy to guess. Six-digit codes give 1,000,000 guesses, still only a second or two of work.</p>
+</section>
+<section id="ch15" class="puzzles answers-ch"><h2>Chapter 15 · Your First Cryptography Lab: Think, Solve and Unlock</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The one-letter clue.</b>
+    <p><i>Hint:</i> the single letter N must stand for A or I. Try both.</p>
+    <p><b>Solution.</b> The one-letter word N gave the key away: it can only stand for A or I. If N = I, the shift is 5 and the rest turns to nonsense. If N = A, the shift is 13: <b>A SECRET IS ONLY AS SAFE AS ITS KEY</b>. A shift of 13 is half the alphabet, so encrypting twice gets you back where you started; this version is nicknamed ROT13 and is used online to hide spoilers, never secrets.</p></li>
+  <li><span class="diff easy">Easy</span> <b>Three outputs.</b>
+    <p><i>Hint:</i> ask the three questions of Figure 15.4 in order.</p>
+    <p><b>Solution.</b> (a) <b>Encoding.</b> <code>TUVFVCBBVCBOT09O</code> is Base64 for MEET AT NOON; public rules reverse it with no key. (b) <b>Hashing.</b> Fixed length for any input and no way back. (c) <b>Encryption.</b> Only the key holder can read it, and the changing jumble shows fresh randomness mixed in each time.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The keyboard cryptogram.</b>
+    <p><i>Hint:</i> LTEKTZ has the SECRET shape (second and fifth letters match).</p>
+    <p><b>Solution.</b> LTEKTZ = SECRET gives L=s, T=e, E=c, K=r, Z=t. Then ATNL = ?es? → KEYS (A=k, N=y). QKT = ?re → ARE (Q=a); QFR → AND (F=n); KQFRGD → RANDOM (R=d, G=o, D=m); SGFU → LONG (S=l, U=g); the rest follows: <b>GOOD KEYS ARE RANDOM AND LONG BUT GOOD HABITS KEEP THEM SECRET</b>. Seven plaintext letters (F, J, Q, V, W, X, Z) never appear, so the message alone recovers only <code>Q W E R T _ U I O _ A S D F G H _ K L Z X _ _ _ N _</code>. The pattern is a keyboard row, and spotting it fills every gap: <code>QWERTYUIOPASDFGHJKLZXCVBNM</code>, the letter rows of a QWERTY keyboard, read left to right, top to bottom. It is easy to remember and therefore easy to guess, which is exactly the weakness of human-chosen secrets in Chapter 6.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Whose key?</b>
+    <p><i>Hint:</i> secrecy uses the receiver's pair; signatures use the sender's.</p>
+    <p><b>Solution.</b> (a) The hospital locks the results with the <b>patient's public key</b>; only the <b>patient's private key</b> opens them. (b) The hospital signs with <b>its own private key</b>; the patient checks with the <b>hospital's public key</b>. (c) An impostor would need the <b>hospital's private key</b>. It should never leave the hospital's protected systems, and it cannot be worked out from the public key: the "easy one way, hard the other" idea of Chapter 7. So an impostor must steal it, misuse the hospital's own systems, or trick the patient into trusting a fake "hospital" public key, which is what certificates and Trent (Chapter 12) are there to stop. That is why key management (Chapter 13) matters so much.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>The strip around the rod.</b>
+    <p><i>Hint:</i> write each group of four letters as a column, top to bottom, then read across the rows.</p>
+    <p><b>Solution.</b></p>
+<pre><code>M E E T A T T
+H E O L D W E
+L L A T M I D
+N I G H T X X</code></pre>
+    <p>Reading the rows: <b>MEET AT THE OLD WELL AT MIDNIGHT</b>; the two Xs are padding to fill the last turn. The letter count gives transposition away: T (5) and E (4) top the list. E and T are the two commonest letters in English; in this 28-letter sample their order is a small-sample accident. Transposition only moves letters and never changes them, so the English profile survives. A substitution would have replaced E and T with other symbols, so the most common ciphertext letters would not be English's most common letters.</p></li>
+</ol>
+
+<h3>Station 6: the final challenge</h3>
+<p><b>Lock 1.</b> The shift is 6 (ZNK appears twice and must be THE): <b>THE SECOND LOCK OPENS WITH THE FIRST LETTERS OF FIVE ANSWERS</b>.</p>
+<p><b>Lock 2.</b> Trent (Chapter 12), Rotation (key rotation, Chapter 4), UPI (Chapter 11), Salt (Chapter 8), TLS (Chapter 12; not SSL, its retired predecessor). The first letters spell <b>TRUST</b>.</p>
+<p><b>Lock 3.</b> You met Trent in Chapter 12, so shift each letter forward by 12 using C = (P + 12) mod 26: T (19) → 31 mod 26 = 5 = F; R (17) → 29 mod 26 = 3 = D; U (20) → 32 mod 26 = 6 = G; S (18) → 30 mod 26 = 4 = E; T → F. The code is <b>FDGEF</b>, a combination rather than a word; shift it back 12 and TRUST returns. Behind it sits the word this whole book has been about: cryptography turns mathematics into trust.</p>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>The cipher alphabet stays the same, so every extra letter adds evidence: the letter counts settle towards the familiar English profile, and more pattern words, doubled letters and cribs appear. Each new word is one more test that a wrong guess must survive.</li>
+  <li>Feed in inputs of very different lengths, such as one word and a whole page. The hash output stays the same length; ciphertext grows with the message. A second check: the same input always gives the same hash, while many encryption schemes give a different result each time. Only the key holder can turn ciphertext back; nobody can reverse the hash.</li>
+  <li>Kerckhoffs's principle says a system must stay secure even when everything except the key is known. One customer worked out the method from a single code, and once the method is known nothing secret remains: the "key" (a shift of 7) sits in a 25-key space and the input is the customer's own name. Security should come from unpredictable codes drawn from a huge space and checked on the server.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges (the double Caesar shift and the website that emails your password back) are revealed with full reasoning inside the chapter. Station 1, Station 2 and the six real-world scenarios of Station 5 are also worked through in the chapter.</p>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="references.html"><small>Previous</small>References and further reading</a><a class="next" href="closing.html"><small>Next</small>Index and closing section</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

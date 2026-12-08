@@ -1,0 +1,28 @@
+<section id="ch05"><h2>Chapter 5 · One Key or Two? The Two Worlds of Encryption</h2>
+
+<h3>Chapter-end puzzles</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The choir.</b>
+    <p><i>Hint:</i> use K = n × (n − 1) ÷ 2 from the Mathematical Corner.</p>
+    <p><i>Solution:</i> K = 40 × 39 ÷ 2 = 1,560 ÷ 2 = <b>780</b> shared secret keys, and every singer must store and protect 39 of them. With public-key cryptography the choir needs <b>40</b> key pairs, one per singer, and only the 40 private keys are secret.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The two-padlock box.</b>
+    <p><i>Hint:</i> a box can carry two padlocks at once, and the box can make more than one trip.</p>
+    <p><i>Solution:</i> (1) Alice locks the box with her padlock and posts it. (2) Bob cannot open it, so he adds <i>his own</i> padlock and posts it back. (3) Alice removes her padlock with her key and posts the box again, now locked only by Bob's padlock. (4) Bob opens it with his key. The box was always locked in transit and no key was ever posted.</p>
+    <p><i>The weakness:</i> a dishonest postman cannot open the box, but he can <i>pretend to be Bob</i>. On trip 2 he adds his own padlock instead of delivering the box to Bob. Alice cannot tell whose padlock it is, so she removes hers, and the postman opens the box with his key. This is the same problem as Figure 5.7: secrecy without a way to check <i>who</i> is on the other end is not enough. (It also costs three trips instead of one.)</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>The holiday video.</b>
+    <p><i>Hint:</i> look again at Figure 5.6 and ask which item is repeated per friend.</p>
+    <p><i>Solution:</i> (a) The video is encrypted <b>once</b>, with one session key. That session key is locked <b>five</b> times, once with each friend's public key, and all five locked copies travel with the single encrypted video.</p>
+    <p>(b) Anyone who has the stolen private key <i>and</i> a copy of what was sent (the encrypted video plus that friend's locked session key) can unlock the session key and watch the video. The other four friends' keys are irrelevant: one unlocked copy of the session key is enough. So the damage is not limited to the friend who lost the key.</p>
+    <p>(c) Good answers include any of: guard private keys in hardware chips so they cannot be copied; replace (rotate) key pairs regularly so an old stolen key opens less; delete old encrypted copies that are no longer needed; or use systems that agree on fresh keys for each conversation and then delete them, so a later theft of a long-term key does not open old recordings (a property Volume 2 and Volume 4 explore further).</p></li>
+</ol>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>Her public key is <i>meant</i> to be public, so its appearing online is not a hack. The questions to ask are: has her <b>private</b> key been exposed anywhere, and is the public key being shared really hers (not swapped by an impostor)?</li>
+  <li>The army had a limited, known set of units, a central command and couriers, and could plan key sheets weeks ahead, so the number of keys and deliveries stayed manageable. An online shop meets millions of strangers with no prior contact and needs a private connection within a second. Pre-sharing keys for every pair is impossible at that scale; public keys remove the need.</li>
+  <li>Neither the symmetric nor the asymmetric encryption failed. Both worked exactly as designed. What failed is the check that the public key belongs to the right person (its <i>authenticity</i>). The fix is a trusted way to verify keys, such as safety numbers or certificates (Chapters 9 and 12).</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges are revealed in the chapter. In short: (1) to keep a message secret for Bob, encrypt with <b>Bob's public key</b>; (2) public keys alone would be slow, awkward for large data, and would not limit damage the way fresh session keys do, so real systems use hybrid encryption.</p>
+</section>

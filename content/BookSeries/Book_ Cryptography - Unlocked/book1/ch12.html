@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 12 — Behind the Padlock</title>
+<meta name="description" content="Chapter 12 of Cryptography: Unlocked, Volume 1: what HTTPS, TLS and certificates do when you visit a secure website, explained for everyone, and what the padlock does not promise.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part IV · Chapter 12</div>
+  <h1>Behind the Padlock: How the Internet Keeps Secrets</h1>
+  <span class="part-tag">Part IV · Experience</span>
+  <p class="epigraph">"A lock tells you the door is shut. It does not tell you whose house you are standing in." — the authors</p>
+  <div class="opener-meta"><span>About 30 minutes reading</span><span>18 pages</span><span>7 figures</span><span>No maths beyond one small formula</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <path d="M60 90 v-25 a40 40 0 0 1 80 0 v25" fill="none" stroke-width="12"/>
+    <rect x="45" y="90" width="110" height="90" rx="14"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Encryption, keys, Alice, Bob and Eve (<a href="ch03.html">Chapter 3</a>)</li>
+    <li>Public and private keys, hybrid encryption, session keys (<a href="ch05.html">Chapter 5</a>)</li>
+    <li>Digital signatures (<a href="ch09.html">Chapter 9</a>)</li>
+    <li>Confidentiality, integrity, authentication and Mallory (<a href="ch10.html">Chapter 10</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>Why plain HTTP is a postcard and HTTPS a sealed envelope</li>
+    <li>What happens, step by step, when you open a secure website</li>
+    <li>What TLS promises, in plain words</li>
+    <li>How certificates and certificate authorities give websites an identity</li>
+    <li>What the padlock means, and what it never meant</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>HTTP · HTTPS · TLS</li>
+    <li>certificate · certificate authority (CA)</li>
+    <li>chain of trust · padlock icon · Trent</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="airport-payment">Ten past seven at the airport</h2></div>
+  <p class="big-q">When you type a password into a website, who else gets to read it?</p>
+  <p>It is ten past seven at Jomo Kenyatta International Airport in Nairobi. Achieng has forty minutes before boarding and one job left: pay her daughter's school fees before the deadline. She joins the free airport Wi-Fi, opens her bank's website, types her customer number and password, and confirms a payment of 38,000 shillings. Two taps. Done. She buys a coffee.</p>
+  <p>Now follow the password. Between Achieng's phone and her bank it passes through the airport's wireless access point, the airport's own network, at least one internet provider, a string of routers owned by companies she has never heard of, and quite possibly a cable lying on the floor of the Indian Ocean. Any of those machines could be badly run or watched. The access point itself might not even belong to the airport; anyone can name a hotspot "Airport_Free_WiFi".</p>
+  <p>Suppose the bank's page used plain <b>http</b>. Whoever runs that fake hotspot would see her customer number and password as plainly as you are reading these words. Worse, they could quietly change the payee to their own account before passing the request along, and Achieng would see a cheerful "Payment confirmed" either way.</p>
+  <p>And yet, on an ordinary day, her payment arrives unread and unchanged, at the real bank and nowhere else. The reason is a small icon next to the web address and one extra letter in front of it: <b>https</b>. (Achieng is our invention. The route her password takes is not.)</p>
+  <p>This chapter opens up that icon: how a browser and a website that have never met agree on fresh secrets in a fraction of a second, how your browser decides a website really is your bank, and what the padlock quietly does not promise.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="note-in-class">The note and the locked box</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>You are in class and want to send a note to your friend Bob, who sits at the far end of the room. You fold it and pass it along the row. Every kid who touches it can read it, giggle, and even scribble an extra line. Bob has no way to tell. That is how plain web traffic used to travel.</p>
+    <p>Here is a better plan. You put the note in a small box with a padlock that anyone can snap shut but only Bob can open. The box travels along the row and nobody can peek. But wait: a cheeky classmate could hand you <em>their</em> open padlock and say, "This is Bob's." So before you snap it shut, you check a card the teacher wrote and signed: "This padlock belongs to Bob." Everyone trusts the teacher's signature.</p>
+    <p>A locked box plus a trusted teacher's note: that is the whole idea behind the padlock in your browser. Cryptographers even have a name for the trusted teacher. They call this trusted person <b>Trent</b>.</p>
+  </div>
+  <figure class="fig art" id="fig-12-1">
+    <svg viewBox="0 0 760 300" role="img" aria-labelledby="c12-t1"><title id="c12-t1">A note passed openly along a row of classmates, compared with a locked box delivered after a teacher checks Bob's badge</title>
+      <rect x="8" y="8" width="744" height="284" rx="18" class="i-sand"/>
+      <text x="190" y="42" text-anchor="middle" class="i-text lg">A note passed by hand</text>
+      <circle cx="45" cy="150" r="22" class="i-sky"/><circle cx="38" cy="146" r="3" class="i-ink"/><circle cx="52" cy="146" r="3" class="i-ink"/>
+      <text x="45" y="190" text-anchor="middle" class="i-text sm">Alice</text>
+      <circle cx="120" cy="150" r="20" class="i-mint"/><circle cx="114" cy="146" r="3" class="i-ink"/><circle cx="126" cy="146" r="3" class="i-ink"/>
+      <circle cx="195" cy="150" r="20" class="i-coral"/><circle cx="189" cy="146" r="3" class="i-ink"/><circle cx="201" cy="146" r="3" class="i-ink"/>
+      <text x="195" y="190" text-anchor="middle" class="i-text sm">Mallory</text>
+      <circle cx="270" cy="150" r="20" class="i-rose"/><circle cx="264" cy="146" r="3" class="i-ink"/><circle cx="276" cy="146" r="3" class="i-ink"/>
+      <text x="270" y="190" text-anchor="middle" class="i-text sm">Eve</text>
+      <circle cx="345" cy="150" r="22" class="i-leaf"/><circle cx="338" cy="146" r="3" class="i-ink"/><circle cx="352" cy="146" r="3" class="i-ink"/>
+      <text x="345" y="190" text-anchor="middle" class="i-text sm">Bob</text>
+      <rect x="140" y="96" width="34" height="24" rx="3" class="i-paper"/><rect x="140" y="96" width="34" height="24" rx="3" class="i-line thin"/>
+      <path d="M146 104 h22 M146 112 h16" class="i-line thin"/>
+      <text x="120" y="82" text-anchor="middle" class="i-text sm">reads it</text>
+      <text x="195" y="82" text-anchor="middle" class="i-text sm">edits it</text>
+      <text x="270" y="82" text-anchor="middle" class="i-text sm">reads it</text>
+      <text x="190" y="248" text-anchor="middle" class="i-text sm">Everyone on the way can read it, or change it</text>
+      <line x1="380" y1="40" x2="380" y2="270" class="i-line thin"/>
+      <text x="570" y="42" text-anchor="middle" class="i-text lg">A locked box, checked delivery</text>
+      <circle cx="420" cy="160" r="22" class="i-sky"/><circle cx="413" cy="156" r="3" class="i-ink"/><circle cx="427" cy="156" r="3" class="i-ink"/>
+      <text x="420" y="200" text-anchor="middle" class="i-text sm">Alice</text>
+      <rect x="465" y="140" width="70" height="50" rx="6" class="i-paper"/><rect x="465" y="140" width="70" height="50" rx="6" class="i-line"/>
+      <path d="M488 140 v-12 a12 12 0 0 1 24 0 v12" class="i-line"/>
+      <circle cx="500" cy="165" r="6" class="i-sun"/>
+      <circle cx="630" cy="105" r="22" class="i-violet"/><circle cx="623" cy="101" r="3" class="i-ink"/><circle cx="637" cy="101" r="3" class="i-ink"/>
+      <text x="630" y="70" text-anchor="middle" class="i-text sm">Trent (teacher)</text>
+      <circle cx="700" cy="175" r="22" class="i-leaf"/><circle cx="693" cy="171" r="3" class="i-ink"/><circle cx="707" cy="171" r="3" class="i-ink"/>
+      <rect x="610" y="190" width="60" height="26" rx="5" class="i-mint"/>
+      <text x="640" y="208" text-anchor="middle" class="i-text sm">BOB ✓</text>
+      <defs><marker id="c12-f1-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="i-ink"/></marker></defs>
+      <path d="M545 165 L674 174" class="i-line" marker-end="url(#c12-f1-ah)"/>
+      <path d="M640 128 L650 185" class="i-line thin"/>
+      <text x="570" y="248" text-anchor="middle" class="i-text sm">Nobody on the way can open it,</text>
+      <text x="570" y="266" text-anchor="middle" class="i-text sm">and only the real Bob receives it</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.1</span> Two ways to send a note. On the left, Eve reads it on the way and Mallory changes it. On the right, the box keeps the note private and unchanged, and a trusted teacher confirms that the padlock really is Bob's.</figcaption>
+  </figure>
+  <p class="fig-discussion">The box alone is not enough: a locked box handed to the wrong person is a sealed gift to a stranger. The secure web needs both halves: the box (encryption with integrity) and the teacher's signed card (a certificate). Real browsers use a cleverer trick to make the box's key (Figure 12.4), but the teacher's card works exactly like this.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="postcards-and-envelopes">From postcards to sealed envelopes</h2></div>
+
+  <h3 id="http-postcard" class="toc">HTTP: the web's postcard</h3>
+  <p>Every time you open a web page, two programs talk. Your browser is the <b>client</b>: it asks. The website's computer is the <b>server</b>: it answers. The rules for that conversation are called <dfn>HTTP</dfn>, the HyperText Transfer Protocol, first designed by Tim Berners-Lee and colleagues at CERN around 1990. A request says, in effect, "Please send me the page called /fees", and the response delivers it.</p>
+  <p>Plain HTTP has one enormous weakness: it sends everything, including the password you type, as readable text. It is a postcard. Eve, our eavesdropper from <a href="ch03.html">Chapter 3</a>, can read it at any hop. Mallory, the active attacker from <a href="ch10.html">Chapter 10</a>, can change the amount, swap in her own account number, or send you a fake page. Use the buttons on Figure 12.2 to watch both at work.</p>
+
+  <figure class="fig" id="fig-12-2">
+    <div class="layer-toggles" data-target="c12-path-svg" data-exclusive>
+      <button data-layer="http">HTTP (postcard)</button>
+      <button data-layer="https">HTTPS (sealed envelope)</button>
+    </div>
+    <div class="layer-toggles" data-target="c12-path-svg">
+      <button data-layer="eve">Show Eve</button>
+      <button data-layer="mallory" data-off>Show Mallory</button>
+    </div>
+    <svg id="c12-path-svg" viewBox="0 0 820 330" role="img" aria-labelledby="c12-t2"><title id="c12-t2">The path from a phone to a bank website through Wi-Fi, an internet provider and the internet backbone, with optional eavesdropper and attacker layers</title>
+      <defs>
+        <marker id="c12-f2-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c12-f2-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <g class="layer" data-layer="https">
+        <rect x="10" y="96" width="800" height="84" rx="42" class="d-okflow"/>
+        <text x="410" y="74" text-anchor="middle" class="d-ok-text">HTTPS: one sealed, checked tunnel from your phone to the bank</text>
+      </g>
+      <g class="layer" data-layer="http">
+        <text x="410" y="74" text-anchor="middle" class="d-attack-text">HTTP: the message crosses every hop as readable text</text>
+      </g>
+      <rect x="20" y="110" width="130" height="56" rx="10" class="d-box"/><text x="85" y="143" text-anchor="middle" class="d-text">Your phone</text>
+      <rect x="185" y="110" width="130" height="56" rx="10" class="d-box"/><text x="250" y="143" text-anchor="middle" class="d-text">Airport Wi-Fi</text>
+      <rect x="350" y="110" width="130" height="56" rx="10" class="d-box"/><text x="415" y="143" text-anchor="middle" class="d-text">Internet provider</text>
+      <rect x="515" y="110" width="130" height="56" rx="10" class="d-box"/><text x="580" y="143" text-anchor="middle" class="d-text">Internet backbone</text>
+      <rect x="680" y="110" width="120" height="56" rx="10" class="d-box hl"/><text x="740" y="143" text-anchor="middle" class="d-text">Bank website</text>
+      <path d="M150 138 H183" class="d-flow" marker-end="url(#c12-f2-ah)"/>
+      <path d="M315 138 H348" class="d-flow" marker-end="url(#c12-f2-ah)"/>
+      <path d="M480 138 H513" class="d-flow" marker-end="url(#c12-f2-ah)"/>
+      <path d="M645 138 H678" class="d-flow" marker-end="url(#c12-f2-ah)"/>
+      <g class="layer" data-layer="eve">
+        <circle cx="250" cy="250" r="18" class="i-rose"/><text x="250" y="292" text-anchor="middle" class="d-text">Eve</text>
+        <path d="M250 230 V170" class="d-attack" stroke-dasharray="4 3" marker-end="url(#c12-f2-aha)"/>
+        <g class="layer" data-layer="http"><text x="276" y="246" class="d-attack-text">reads: password, card number</text></g>
+        <g class="layer" data-layer="https"><text x="276" y="246" class="d-small">sees only scrambled bytes</text></g>
+      </g>
+      <g class="layer" data-layer="mallory">
+        <circle cx="590" cy="250" r="18" class="i-coral"/><text x="590" y="292" text-anchor="middle" class="d-text">Mallory</text>
+        <path d="M590 230 V170" class="d-attack" marker-end="url(#c12-f2-aha)"/>
+        <g class="layer" data-layer="http"><text x="614" y="246" class="d-attack-text">swaps the page or payee</text></g>
+        <g class="layer" data-layer="https"><text x="614" y="240" class="d-small">changes are detected;</text><text x="614" y="256" class="d-small">her fake site fails the ID check</text></g>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.2</span> One request, many hands. Switch between HTTP and HTTPS, and show or hide Eve (who listens) and Mallory (who meddles). The path stays the same; only what the helpers can do changes. (In print, the figure shows the HTTP view with Eve.)</figcaption>
+  </figure>
+  <p class="fig-discussion">HTTPS does not reroute your traffic. The same machines carry every byte; they just can no longer read it or alter it unnoticed.</p>
+
+  <h3 id="https-tls" class="toc">HTTPS and TLS: sealing the envelope</h3>
+  <p><dfn>HTTPS</dfn> is simply HTTP carried inside a protected channel. The protection is called <dfn>TLS</dfn>, Transport Layer Security. TLS grew out of SSL (Secure Sockets Layer), which Netscape created in the mid-1990s; people still say "SSL certificate" out of habit. The current version, TLS 1.3, was published in 2018 as RFC 8446.</p>
+  <p>TLS makes three promises, using the vocabulary of <a href="ch10.html">Chapter 10</a>:</p>
+  <ul>
+    <li><b>Confidentiality.</b> Nobody on the path can read the conversation.</li>
+    <li><b>Integrity.</b> Nobody can change, cut or replay a piece of it without the change being detected and the piece rejected.</li>
+    <li><b>Authentication.</b> Your browser can check that it is really talking to the website named in the address bar. (Websites usually check <em>you</em> afterwards, with a password or passkey sent inside the channel.)</li>
+  </ul>
+  <p>How does it keep them? With the hybrid recipe from <a href="ch05.html">Chapter 5</a>. At the start of each connection, public-key techniques do two jobs: they let the server prove its identity, and they let browser and server agree on fresh <b>session keys</b> without ever sending those keys across the network. From then on, fast symmetric encryption with the session keys scrambles every message, with a keyed integrity check on each piece. In modern TLS the website's long-term private key is used only to prove who it is, never to lock the session keys, and the temporary ingredients behind those keys are thrown away after each connection. So someone who records today's traffic and steals the server's private key next year still cannot read it.</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How two strangers can agree on a shared secret in public becomes real mathematics in Volume 2, along with the ciphers that do the bulk encryption.</div></div>
+
+  <h3 id="certificates" class="toc">Certificates: a website's passport</h3>
+  <p>Sealing is the easy half; the hard half is knowing who holds the other end. Suppose your bank's server simply sent you its public key. Mallory, sitting on the airport Wi-Fi, could intercept that message and send you <em>her</em> public key instead. You would seal everything perfectly, for Mallory.</p>
+  <p>A border officer in Frankfurt has never met the traveller from Manila at her desk, so she checks the passport: issued by a recognised government, not expired, with a photo that matches the face.</p>
+  <p>A <dfn>certificate</dfn> is a website's passport. It is a small digital document that binds a name, such as <i>www.mybank.example</i>, to a public key, and it carries a digital signature (<a href="ch09.html">Chapter 9</a>) from an organisation that vouches for that binding. That organisation is a <dfn>certificate authority</dfn>, or <b>CA</b>. In the cryptographer's cast, the CA plays <dfn>Trent</dfn>, the trusted third party: someone both sides rely on so that they don't have to trust each other blindly.</p>
+
+  <figure class="fig art" id="fig-12-3">
+    <svg viewBox="0 0 760 320" role="img" aria-labelledby="c12-t3"><title id="c12-t3">A website certificate drawn like a passport page, with each field matched to its passport equivalent</title>
+      <rect x="8" y="8" width="744" height="304" rx="18" class="i-sky" opacity=".25"/>
+      <rect x="40" y="40" width="360" height="245" rx="12" class="i-paper"/>
+      <rect x="40" y="40" width="360" height="245" rx="12" class="i-line"/>
+      <rect x="40" y="40" width="360" height="38" rx="12" class="i-violet"/>
+      <text x="220" y="65" text-anchor="middle" class="i-text">WEBSITE CERTIFICATE</text>
+      <text x="60" y="108" class="i-text sm">Name: www.mybank.example</text>
+      <text x="60" y="146" class="i-text sm">Public key:</text>
+      <circle cx="140" cy="142" r="8" class="i-sun"/><rect x="146" y="139" width="30" height="6" rx="2" class="i-sun"/>
+      <text x="60" y="184" class="i-text sm">Issued by: Example Trust CA</text>
+      <text x="60" y="222" class="i-text sm">Valid: 1 March to 29 August</text>
+      <text x="60" y="260" class="i-text sm">CA's signature:</text>
+      <circle cx="340" cy="245" r="28" class="i-coral"/>
+      <text x="340" y="250" text-anchor="middle" class="i-text sm">CA ✓</text>
+      <path d="M260 104 H460 M200 142 H460 M260 180 H460 M260 218 H460 M372 250 H460" class="i-line thin"/>
+      <text x="470" y="108" class="i-text sm">like the passport holder's name</text>
+      <text x="470" y="146" class="i-text sm">like the photo: ties the holder to it</text>
+      <text x="470" y="184" class="i-text sm">like the issuing government</text>
+      <text x="470" y="222" class="i-text sm">like the expiry date</text>
+      <text x="470" y="254" class="i-text sm">like the hologram and stamp</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.3</span> Anatomy of a certificate. A name, a public key, the issuer, validity dates and the issuer's signature: each has a passport twin.</figcaption>
+  </figure>
+  <p class="fig-discussion">One thing is missing from the page: the private key, which never leaves the website's server. A certificate is public; anyone can download your bank's in two clicks, so showing it proves nothing. The server must also prove, live, that it holds the matching private key, just as a traveller must have the face that matches the photo.</p>
+  <p>Before your browser accepts a certificate it asks four questions. Does the name match the address I typed? Is the signature from an authority I trust? Is today within the validity dates? Has it been withdrawn (revoked) early? (Browsers check this last question in different, sometimes patchy ways, one reason certificate lifetimes are getting shorter.) If the answers are wrong, the browser stops and warns you.</p>
+  <p>What does a CA check before signing? For most website certificates, only that the applicant controls the domain name (the website's name, such as mybank.example), not that the business is honest. That returns in step 7.</p>
+
+  <h3 id="chain-of-trust" class="toc">The chain of trust</h3>
+  <p>Why should your browser trust Example Trust CA? Because of a <dfn>chain of trust</dfn>. A small number of <b>root</b> certificate authorities have certificates that ship pre-installed in your phone, laptop or browser, in a list called the trust store. Apple, Google, Microsoft and Mozilla each decide which roots go into their lists, and can remove a CA that misbehaves. Roots rarely sign website certificates directly; they sign <b>intermediate</b> CA certificates, which sign website certificates. Your browser follows the signatures back, link by link, to a root it already holds (Figure 12.5).</p>
+  <div class="teaser"><span class="vol-chip v4">Volume 4</span><div>How CAs are built and audited, how revocation really works, how certificates are issued automatically, and every message in the TLS handshake are Volume 4's territory. Here we stay at the level of what each piece is for.</div></div>
+
+  <h3 id="padlock-icon" class="toc">The padlock icon</h3>
+  <p>All of that work is summarised by the <dfn>padlock icon</dfn>: the small symbol your browser shows when a page arrived over HTTPS with a certificate that passed its checks. It is a statement about the connection, not about the people running the site. Many users read it as "this site is safe", so in 2023 Google's Chrome replaced the padlock with a neutral "tune" icon, citing research in which only about one participant in ten understood what the padlock meant. Other browsers still show a padlock, and since 2018 Chrome has labelled plain HTTP pages "Not secure".</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="what-happens-visit">What happens when you visit a secure website</h2></div>
+  <p>Let's slow down the half-second after Achieng presses Enter. Figure 12.4 shows the five jobs involved, with no technical names attached, because at this stage the jobs matter more than the exact message order.</p>
+
+  <figure class="fig" id="fig-12-4">
+    <svg viewBox="0 0 820 380" role="img" aria-labelledby="c12-t4"><title id="c12-t4">Five stages of opening a secure website, from greeting to encrypted conversation</title>
+      <defs>
+        <marker id="c12-f4-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c12-f4-ahk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+        <marker id="c12-f4-aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <rect x="20" y="20" width="130" height="40" rx="8" class="d-box"/><text x="85" y="45" text-anchor="middle" class="d-text">Your browser</text>
+      <rect x="670" y="20" width="130" height="40" rx="8" class="d-box hl"/><text x="735" y="45" text-anchor="middle" class="d-text">Website</text>
+      <path d="M85 60 V330 M735 60 V330" class="d-flow dash"/>
+      <path d="M90 95 H728" class="d-flow" marker-end="url(#c12-f4-ah)"/>
+      <text x="410" y="86" text-anchor="middle" class="d-text">1 · "Hello. Let's talk securely. Here is what I can do."</text>
+      <path d="M730 145 H92" class="d-flow" marker-end="url(#c12-f4-ah)"/>
+      <text x="410" y="136" text-anchor="middle" class="d-text">2 · "Here is my certificate, and live proof I hold its private key."</text>
+      <rect x="100" y="165" width="420" height="50" rx="8" class="d-box good"/>
+      <text x="310" y="186" text-anchor="middle" class="d-text">3 · Browser checks: right name? trusted signer?</text>
+      <text x="310" y="204" text-anchor="middle" class="d-small">within its dates? not revoked? Any "no" stops everything.</text>
+      <path d="M90 250 H728" class="d-keyflow" marker-end="url(#c12-f4-ahk)"/>
+      <path d="M730 262 H92" class="d-keyflow" marker-end="url(#c12-f4-ahk)"/>
+      <text x="410" y="242" text-anchor="middle" class="d-key-text">4 · Both sides work out the same fresh session keys (the keys themselves never travel)</text>
+      <path d="M92 305 H728" class="d-okflow" style="stroke-width:4" marker-start="url(#c12-f4-aho)" marker-end="url(#c12-f4-aho)"/>
+      <text x="410" y="295" text-anchor="middle" class="d-ok-text">5 · Encrypted, tamper-evident conversation: the actual web page</text>
+      <text x="410" y="360" text-anchor="middle" class="d-small">Stages 1 to 4 usually take a small fraction of a second.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.4</span> The five jobs of a secure visit. Identity is checked (stages 2 and 3) before any of your data is sent, and the session keys are computed on each side rather than sent.</figcaption>
+  </figure>
+  <p class="fig-discussion">Two details are easy to miss. First, the browser checks the certificate <em>before</em> it trusts anything else the server says. Second, the gold dashed arrows in stage 4 carry ingredients, not keys; each side mixes them with its own secret to reach the same result, like the two painters of Figure 5.3 in <a href="ch05.html">Chapter 5</a>. In TLS 1.3, the newest version, the paint-mixing ingredients actually ride along with the opening greetings in stages 1 and 2, and the server's live proof covers them; we have drawn them as a separate stage so each job is easy to see. (A quick lookup that turns the name into a network address happens before stage 1; we left it out.)</p>
+
+  <figure class="fig" id="fig-12-5">
+    <svg viewBox="0 0 820 290" role="img" aria-labelledby="c12-t5"><title id="c12-t5">Chain of trust from a root certificate authority in the device trust store, through an intermediate, to a website certificate</title>
+      <defs>
+        <marker id="c12-f5-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+        <marker id="c12-f5-aho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <rect x="25" y="60" width="240" height="150" rx="12" class="d-zone"/>
+      <text x="40" y="80" class="d-label">Trust store on your device</text>
+      <circle cx="240" cy="40" r="13" class="i-violet"/><text x="215" y="44" text-anchor="end" class="d-small">Trent's role</text>
+      <rect x="45" y="105" width="200" height="80" rx="10" class="d-box hl"/>
+      <text x="145" y="134" text-anchor="middle" class="d-text">Root CA</text>
+      <text x="145" y="154" text-anchor="middle" class="d-small">certificate pre-installed;</text>
+      <text x="145" y="170" text-anchor="middle" class="d-small">private key kept offline</text>
+      <rect x="315" y="105" width="200" height="80" rx="10" class="d-box"/>
+      <text x="415" y="138" text-anchor="middle" class="d-text">Intermediate CA</text>
+      <text x="415" y="158" text-anchor="middle" class="d-small">signed by the root</text>
+      <rect x="585" y="105" width="215" height="80" rx="10" class="d-box good"/>
+      <text x="692" y="138" text-anchor="middle" class="d-text">www.mybank.example</text>
+      <text x="692" y="158" text-anchor="middle" class="d-small">signed by the intermediate</text>
+      <path d="M245 145 H312" class="d-keyflow" marker-end="url(#c12-f5-ah)"/><text x="280" y="135" text-anchor="middle" class="d-key-text">signs</text>
+      <path d="M515 145 H582" class="d-keyflow" marker-end="url(#c12-f5-ah)"/><text x="550" y="135" text-anchor="middle" class="d-key-text">signs</text>
+      <path d="M692 185 V240 H145 V188" class="d-okflow" stroke-dasharray="6 4" marker-end="url(#c12-f5-aho)"/>
+      <text x="415" y="265" text-anchor="middle" class="d-ok-text">Your browser checks each signature, walking back to a root it already trusts</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.5</span> The chain of trust. Signatures flow from the root outwards; checking flows from the website back to the root.</figcaption>
+  </figure>
+  <p class="fig-discussion">Why not let the root sign everything? It is the most precious key in the picture. If its private key leaks, every certificate beneath it becomes suspect, so that key is kept offline and used rarely; only the root's certificate sits on your device. Intermediates do the daily signing, and one that goes wrong can be replaced without pulling the root out of billions of devices.</p>
+
+  <figure class="fig" id="fig-12-6">
+    <svg viewBox="0 0 820 300" role="img" aria-labelledby="c12-t6"><title id="c12-t6">What an onlooker on the network can still see during an HTTPS visit, compared with what HTTPS hides</title>
+      <rect x="20" y="40" width="380" height="210" rx="12" class="d-box bad"/>
+      <text x="210" y="70" text-anchor="middle" class="d-text">Still visible to the network</text>
+      <text x="40" y="108" class="d-small">• which site you visit (its name, usually)</text>
+      <text x="40" y="138" class="d-small">• your device's network address</text>
+      <text x="40" y="168" class="d-small">• when you connect, and for how long</text>
+      <text x="40" y="198" class="d-small">• roughly how much data moves</text>
+      <rect x="420" y="40" width="380" height="210" rx="12" class="d-box good"/>
+      <text x="610" y="70" text-anchor="middle" class="d-text">Hidden by HTTPS</text>
+      <text x="440" y="108" class="d-small">• the exact page you open on that site</text>
+      <text x="440" y="138" class="d-small">• what you type: passwords, card numbers</text>
+      <text x="440" y="168" class="d-small">• the content that comes back</text>
+      <text x="440" y="198" class="d-small">• the cookies that keep you logged in</text>
+      <text x="410" y="280" text-anchor="middle" class="d-small">Neither column covers your device itself, or what the website does with your data after it arrives.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.6</span> What HTTPS hides, and what it doesn't. The envelope hides the letter, not the fact that you posted one to a particular address.</figcaption>
+  </figure>
+  <p class="fig-discussion">The left column surprises people. On the airport Wi-Fi, an onlooker can usually tell that Achieng visited her bank, and roughly when, but not which page she opened, what she typed or how much she paid.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="hundred-doors">The hundred doors problem</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p>TLS's own mathematics belongs to Volume 2, but one small formula explains a real weakness of the chain of trust. Your device trusts many root authorities at once, and by default <em>any</em> of them can vouch for <em>any</em> website name. It is like a vault with a hundred doors: a burglar needs only one weak door.</p>
+    <p>If each authority, independently, has a small chance of making a serious mistake in a year, how likely is it that at least one of them does?</p>
+    <div class="eq">P = 1 − (1 − p)<sup>N</sup></div>
+    <dl class="vars">
+      <dt>N</dt><dd>the number of authorities your device trusts</dd>
+      <dt>p</dt><dd>the chance that one particular authority makes a serious mistake in a year (a number between 0 and 1)</dd>
+      <dt>1 − p</dt><dd>the chance that it does <em>not</em></dd>
+      <dt>(1 − p)<sup>N</sup></dt><dd>the chance that none of the N slips up, found by multiplying their "no mistake" chances together</dd>
+      <dt>P</dt><dd>the chance that at least one does: everything left over after "none of them"</dd>
+    </dl>
+    <p><b>Worked example (made-up numbers).</b> Take N = 100 and a careful p of 1 in 1,000, so 1 − p = 0.999. Then 0.999<sup>100</sup> ≈ 0.905, so P ≈ 1 − 0.905 = 0.095. Each authority looks almost perfect, yet there is roughly a one-in-ten chance per year that <em>somebody</em> slips. Real figures are unknown and mistakes are not independent, so treat this as intuition only.</p>
+    <p>That is why browser makers watch CAs closely, remove bad ones, and major browsers now insist that public website certificates be recorded in public logs, where a website owner can spot one they never asked for.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="padlock-everywhere">The padlock in daily life</h2></div>
+  <div class="history"><span class="bt">From the history books</span>
+    <p>In August 1994, a small New Hampshire start-up called NetMarket sold a copy of Sting's album <i>Ten Summoner's Tales</i> to a customer in Philadelphia, who paid with an encrypted credit card number. The New York Times reported it as "Attention Shoppers: Internet Is Open", and it is often described as one of the first secure online purchases. Within a year, Netscape had built SSL into its browser. Its early versions showed a little key icon, broken on ordinary pages and whole on protected ones; the padlock came later.</p>
+    <p>Not everything went smoothly. In 1995 two Berkeley graduate students, Ian Goldberg and David Wagner, showed that Netscape's early SSL picked its secret numbers in a guessable way (<a href="ch06.html">Chapter 6</a> explains why predictable secrets are so dangerous). Their write-up followed in January 1996. The design held up; the random numbers feeding it did not.</p>
+  </div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p>For years HTTPS guarded mainly login and payment pages. Then, from 2015 to 2016, the non-profit Let's Encrypt began issuing free, automatic certificates, and browsers began labelling plain HTTP "Not secure". Today, Google's Transparency Report shows that most pages loaded in Chrome arrive over HTTPS.</p>
+    <p>You meet TLS far more often than the padlock suggests:</p>
+    <ul>
+      <li><b>Online banking</b>, from London to Mumbai, runs over HTTPS. Banking and payment apps in Nairobi or São Paulo generally use TLS too, with no address bar in sight.</li>
+      <li><b>Government services</b>, from Estonia's online services to tax portals worldwide, use HTTPS so citizens know the form really is the government's.</li>
+      <li><b>Shopping checkouts</b>, email apps and cloud storage syncing your photos all ride inside TLS connections.</li>
+    </ul>
+    <p>What does cryptography contribute here? Confidentiality and integrity <em>while data travels</em>, and authentication of the server. It does not keep the site online (availability), it does not make the operator trustworthy, and it does not protect data once the server has it. That last point is the key difference from the end-to-end encryption of <a href="ch11.html">Chapter 11</a>. With HTTPS, the envelope is opened at the website. With end-to-end encryption, the service in the middle never holds the key at all.</p>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>See the padlock open up.</b> A short guided screen recording showing how to view a real website's certificate and its chain in the main desktop and mobile browsers.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="what-padlock-doesnt-promise">What the padlock does not promise</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p><b>Misconception: "A padlock means the website is safe."</b> The padlock means the <em>connection</em> is protected and the certificate matches the name in the address bar. It says nothing about who owns that name. A criminal can register <i>mybank-secure-login.example</i>, prove to a CA that they control it, and receive a perfectly valid certificate. The browser shows its padlock because, technically, nothing is wrong: you really are talking privately to that look-alike name. The Anti-Phishing Working Group has reported for years that most phishing sites it tracks use HTTPS. (Phishing, tricking people into handing over secrets on fake pages, gets its full treatment in <a href="ch13.html">Chapter 13</a>.)</p>
+  </div>
+
+  <figure class="fig art" id="fig-12-7">
+    <svg viewBox="0 0 760 290" role="img" aria-labelledby="c12-t7"><title id="c12-t7">What the padlock does mean compared with what it does not mean</title>
+      <rect x="8" y="8" width="744" height="274" rx="18" class="i-paper"/>
+      <path d="M60 130 v-28 a32 32 0 0 1 64 0 v28" class="i-line"/>
+      <rect x="44" y="128" width="96" height="78" rx="12" class="i-sun"/>
+      <rect x="44" y="128" width="96" height="78" rx="12" class="i-line"/>
+      <circle cx="92" cy="160" r="8" class="i-ink"/><rect x="88" y="164" width="8" height="20" rx="2" class="i-ink"/>
+      <text x="300" y="50" text-anchor="middle" class="i-text lg">It does mean</text>
+      <text x="580" y="50" text-anchor="middle" class="i-text lg">It does not mean</text>
+      <circle cx="190" cy="96" r="10" class="i-leaf"/><path d="M185 96 l4 4 l7 -8" class="i-line thin"/>
+      <text x="208" y="100" class="i-text sm">the connection is encrypted</text>
+      <circle cx="190" cy="146" r="10" class="i-leaf"/><path d="M185 146 l4 4 l7 -8" class="i-line thin"/>
+      <text x="208" y="150" class="i-text sm">changes on the way are detected</text>
+      <circle cx="190" cy="196" r="10" class="i-leaf"/><path d="M185 196 l4 4 l7 -8" class="i-line thin"/>
+      <text x="208" y="200" class="i-text sm">a valid certificate for this name</text>
+      <circle cx="450" cy="86" r="10" class="i-rose"/><path d="M445 81 l10 10 M455 81 l-10 10" class="i-line thin"/>
+      <text x="468" y="90" class="i-text sm">the site is honest</text>
+      <circle cx="450" cy="131" r="10" class="i-rose"/><path d="M445 126 l10 10 M455 126 l-10 10" class="i-line thin"/>
+      <text x="468" y="135" class="i-text sm">it is the site you meant to visit</text>
+      <circle cx="450" cy="176" r="10" class="i-rose"/><path d="M445 171 l10 10 M455 171 l-10 10" class="i-line thin"/>
+      <text x="468" y="180" class="i-text sm">your device is free of malware</text>
+      <circle cx="450" cy="221" r="10" class="i-rose"/><path d="M445 216 l10 10 M455 216 l-10 10" class="i-line thin"/>
+      <text x="468" y="225" class="i-text sm">your data is safe after it arrives</text>
+      <text x="380" y="266" text-anchor="middle" class="i-text sm">Read the name next to the padlock. The padlock only vouches for that name.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 12.7</span> The padlock's honest job description. Three things it promises on the left; four common hopes it never covered on the right.</figcaption>
+  </figure>
+  <p class="fig-discussion">Every item on the right is somebody else's job. Honest operators, careful users who check names, clean devices and well-guarded servers all sit outside the tunnel, at either end of the road that TLS guards.</p>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>DigiNotar, 2011: how a robbed Trent was caught.</b> You met DigiNotar, the Dutch CA whose forged Google certificate was used against users in Iran, in Chapters <a href="ch05.html">5</a> and <a href="ch10.html">10</a>. Here is the part we saved for this chapter: how it was caught and what changed. Chrome carried a built-in list of which authorities were allowed to vouch for Google's own sites, so it refused the forgery and users reported the warning. Apple, Google, Microsoft and Mozilla then pulled DigiNotar from their trust stores, and the episode pushed engineers towards the public certificate logs described in step 12.</p>
+    <p class="case-src">Source: Fox-IT, "Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach" (2012).</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented technique</span>
+    <p><b>Stripping the "s" (2009).</b> At the Black Hat security conference in 2009, researcher Moxie Marlinspike released a tool called sslstrip. On a shared network, it quietly rewrote secure links into plain HTTP ones, so the victim kept talking postcard-style to the attacker while the attacker talked HTTPS to the real site. No encryption was broken; it was never switched on. Defenders answered with HSTS (HTTP Strict Transport Security), where a site tells browsers "only ever contact me over HTTPS", and with browsers that try HTTPS first.</p>
+    <p class="case-src">Sources: M. Marlinspike, "New Tricks for Defeating SSL in Practice", Black Hat DC 2009; RFC 6797 (HSTS), 2012.</p>
+  </div>
+
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><b>The warning that got clicked away.</b> Tomás, a hotel guest in Lisbon, joins a hotspot named after the hotel. His email opens with a full-page warning: the certificate does not match. In a hurry, he clicks "proceed anyway". The hotspot belongs to an attacker, who now receives his password in a sealed envelope addressed to the attacker. TLS worked and the browser raised the alarm; the human override was the weak link.</p>
+  </div>
+
+  <p><b>Attacker's view and defender's view.</b> An attacker on the path has three realistic moves: stop HTTPS starting (stripping), get a wrong certificate accepted (clicked-through warnings, a fake root on the device, a compromised CA), or skip the tunnel by attacking the device or server. Defenders answer with HTTPS-only settings and HSTS, warnings that are hard to bypass, strict root programmes with public certificate logs, and ordinary device and server security. Mobile apps deserve a special mention: an app that skips certificate checks gives away all of this silently, which is why the OWASP Mobile Application Security Verification Standard (MASVS) tests for it.</p>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-padlock">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer · 1</span>
+    <p><b>The borrowed passport.</b> Mallory runs the hotspot in a café in Manila. She downloads your bank's genuine certificate (it is public, after all) and presents it whenever someone on her Wi-Fi tries to reach the bank. The name matches, the CA's signature is real and the dates are fine. Does her trick work?</p>
+    <p><i>Hint:</i> look again at what the server must do in stage 2 of Figure 12.4.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>No. Presenting the certificate is only half of stage 2. The server must also prove, live, that it holds the private key matching the public key inside the certificate. Mallory has the passport but not the face. Your browser's check fails and the connection stops. This is why the private key is the thing a website must guard; the certificate itself can be shown to the whole world.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer · 2</span>
+    <p><b>The office padlock.</b> On her work laptop in Toronto, Priya opens her personal webmail. The padlock is there. Out of curiosity she clicks it and finds the certificate was issued not by a public CA but by "Office Inspection CA". On her own phone, the same site shows a different, public issuer. What is going on, and is the padlock lying?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Her employer has installed its own root certificate in the laptop's trust store. A company device (a "middlebox") opens each HTTPS connection, inspects it, and re-seals it with certificates signed by that private root, which the browser trusts. The padlock is not lying, but it now vouches for a connection to the company's inspection box, not to the webmail provider. A chain of trust is only as trustworthy as the list of roots on your device, and whoever controls the device controls the list.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="try-padlock">Try it yourself</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="paper-chain">Paper activity: Trent's signed cards</h3>
+    <p>You need three index cards, a pen and, ideally, a friend to play Mallory.</p>
+    <ol>
+      <li>Invent a squiggle only you can draw. That is your root "signature". Draw it on card 1, write "ROOT: Trent", and stick it on the fridge. The fridge is your trust store.</li>
+      <li>Card 2: write "Trent vouches for Intermediate Kiran" and sign it with your squiggle. Kiran then invents a squiggle of his own and draws it on the card under his name.</li>
+      <li>Card 3: write "Kiran vouches for www.mybank.example", signed with Kiran's squiggle.</li>
+      <li>Now Mallory writes her own card 3 for the same name and fakes a signature. Can you catch her by walking from card 3 back to the fridge? Which card did you need to trust without checking?</li>
+    </ol>
+    <p>Your browser does this many times a day. Notice the uncomfortable part: the fridge is trusted without question.</p>
+
+    <h3 id="padlock-detective">Padlock detective</h3>
+    <ul class="checklist" data-key="v1-ch12-a">
+      <li><label><input type="checkbox"> <span>Open your bank's website and click the icon to the left of the address.</span></label></li>
+      <li><label><input type="checkbox"> <span>Find the certificate details: who it was issued to, and by which CA.</span></label></li>
+      <li><label><input type="checkbox"> <span>Write down the validity dates. How many months does it last?</span></label></li>
+      <li><label><input type="checkbox"> <span>Find the chain: how many certificates sit between the site and the root?</span></label></li>
+      <li><label><input type="checkbox"> <span>Repeat for a news site and a government site. Do they use the same CA?</span></label></li>
+    </ul>
+
+    <div data-widget="sorter" data-title="What does HTTPS do for you?" data-cats='["Protected by HTTPS","Still visible on the network","Not the job of HTTPS"]' data-items='[["The password you type on a login page","Protected by HTTPS","It travels inside the encrypted tunnel."],["The name of the website you visit","Still visible on the network","The site name usually leaks through the address lookup and the start of the connection."],["Whether the shop will deliver your order","Not the job of HTTPS","A valid certificate says nothing about honesty."],["The exact article you read on a news site","Protected by HTTPS","The page address after the site name travels inside the tunnel."],["How long you stayed connected","Still visible on the network","Timing is visible to anyone carrying your traffic."],["Malware on your laptop reading your screen","Not the job of HTTPS","The tunnel ends on your device; malware there sees everything."],["A change to the payment amount on the way","Protected by HTTPS","Integrity checks detect the change and the piece is rejected."],["Card details stored on the shop server","Not the job of HTTPS","Data at rest needs its own protection."]]'></div>
+
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import socket
+import ssl
+
+host = "www.wikipedia.org"                 # try any HTTPS website
+context = ssl.create_default_context()     # uses your system's trust store
+
+with socket.create_connection((host, 443), timeout=10) as raw:
+    with context.wrap_socket(raw, server_hostname=host) as tls:
+        cert = tls.getpeercert()           # only returned if every check passed
+        subject = dict(item[0] for item in cert["subject"])
+        issuer = dict(item[0] for item in cert["issuer"])
+        names = [v for k, v in cert.get("subjectAltName", ()) if k == "DNS"]
+        print("Protocol:    ", tls.version())
+        print("Issued to:   ", subject.get("commonName", "(see names below)"))
+        print("Issued by:   ", issuer.get("organizationName"), "/", issuer.get("commonName"))
+        print("Valid from:  ", cert["notBefore"])
+        print("Valid until: ", cert["notAfter"])
+        print("Names covered:", ", ".join(names[:5]))
+</code></pre>
+    <p>Want to see a refusal? Keep connecting to the same host, but on the <code>wrap_socket</code> line change <code>server_hostname=host</code> to <code>server_hostname="example.org"</code>. Python stops with an <code>SSLCertVerificationError</code> (hostname mismatch), just as your browser would show a warning.</p>
+    </details>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Postcard or envelope? An animated walk-through.</b> Watch one web request travel the same route twice, once over HTTP and once over HTTPS, with extra practice questions on reading certificates.</p></div></div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-padlock">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>Plain HTTP is a postcard: every machine on the route can read it, and an active attacker can change it.</li>
+      <li>HTTPS wraps HTTP in TLS, which gives confidentiality, integrity and authentication of the server while data travels.</li>
+      <li>TLS is hybrid: public-key techniques settle identity and agree fresh session keys, then fast symmetric encryption carries the page.</li>
+      <li>A certificate binds a website name to a public key, signed by a certificate authority playing the role of Trent.</li>
+      <li>Browsers trust a certificate by following a chain of signatures back to a root already in the device's trust store.</li>
+      <li>The padlock vouches for the connection and the name, not for the honesty of the site, your device or what happens to your data later.</li>
+      <li>Most real attacks go around TLS, not through it: stripping, clicked-through warnings, rogue or compromised CAs, and look-alike names.</li>
+    </ul>
+    <h3 id="quick-revision">Quick revision</h3>
+    <ul>
+      <li>HTTP vs HTTPS? → HTTPS is HTTP inside a TLS-protected channel.</li>
+      <li>Three promises of TLS? → Confidentiality, integrity, server authentication.</li>
+      <li>Are session keys sent across the network? → No; each side computes them.</li>
+      <li>What does a CA sign? → A binding between a name and a public key.</li>
+      <li>Why can't Mallory reuse a real certificate? → She lacks the matching private key.</li>
+      <li>Where does trust start? → With root certificates pre-installed in the trust store.</li>
+    </ul>
+    <h3 id="terms-ch12">Terminology</h3>
+    <dl class="terms">
+      <dt>HTTP</dt><dd>The rules browsers and web servers use to request and send pages; readable by anyone on the path.</dd>
+      <dt>HTTPS</dt><dd>HTTP carried inside a TLS-protected channel.</dd>
+      <dt>TLS</dt><dd>Transport Layer Security, the protocol that encrypts, integrity-checks and authenticates a connection.</dd>
+      <dt>Certificate</dt><dd>A signed digital document binding a name to a public key.</dd>
+      <dt>Certificate authority (CA)</dt><dd>An organisation trusted to check and sign certificates.</dd>
+      <dt>Chain of trust</dt><dd>The sequence of signatures linking a website's certificate back to a trusted root.</dd>
+      <dt>Padlock icon</dt><dd>The browser's signal that a page arrived over HTTPS with a certificate that passed its checks.</dd>
+      <dt>Trent</dt><dd>Cryptography's name for a trusted third party, such as a CA.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-padlock">Knowledge check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>What does the "s" in https tell you?</p><div class="opts">
+      <button class="opt" data-opt="a">The website has been checked for viruses</button>
+      <button class="opt" data-opt="b">The page travels inside a TLS-protected channel</button>
+      <button class="opt" data-opt="c">The website belongs to a government</button>
+      <button class="opt" data-opt="d">The page loads faster than plain HTTP</button></div>
+      <p class="explain">HTTPS is HTTP inside TLS. It protects the connection; it does not judge the site.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>On airport Wi-Fi, which can an onlooker usually still see during an HTTPS visit?</p><div class="opts">
+      <button class="opt" data-opt="a">The password you type</button>
+      <button class="opt" data-opt="b">The exact page you open</button>
+      <button class="opt" data-opt="c">The cookies that keep you logged in</button>
+      <button class="opt" data-opt="d">The name of the site you visit</button></div>
+      <p class="explain">The site name usually remains visible. Passwords, page paths and cookies travel inside the tunnel (Figure 12.6).</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>What does a certificate authority actually sign?</p><div class="opts">
+      <button class="opt" data-opt="a">A statement binding a website name to a public key</button>
+      <button class="opt" data-opt="b">Every web page the site sends</button>
+      <button class="opt" data-opt="c">The session keys for each visitor</button>
+      <button class="opt" data-opt="d">A promise that the business is honest</button></div>
+      <p class="explain">The CA vouches for the name-to-key binding, usually after checking only that the applicant controls the domain name (the website's name).</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier intermediate">Intermediate</span>Why does TLS use public-key techniques only at the start of a connection?</p><div class="opts">
+      <button class="opt" data-opt="a">Public keys stop working seconds after they are sent</button>
+      <button class="opt" data-opt="b">Browsers are not allowed to store anyone's public keys</button>
+      <button class="opt" data-opt="c">Public-key work is slow; symmetric is faster for bulk data</button>
+      <button class="opt" data-opt="d">Symmetric encryption cannot protect a message's integrity</button></div>
+      <p class="explain">This is the hybrid recipe from Chapter 5: slow public-key work once, then fast symmetric encryption for every message.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>A phishing site at a look-alike address shows a padlock. What has failed?</p><div class="opts">
+      <button class="opt" data-opt="a">The encryption, which the criminals have quietly broken open</button>
+      <button class="opt" data-opt="b">Nothing in TLS; the certificate names the look-alike truthfully</button>
+      <button class="opt" data-opt="c">The trust store, which has somehow lost every root CA it held</button>
+      <button class="opt" data-opt="d">The browser's clock, which is set to the wrong date</button></div>
+      <p class="explain">The padlock vouches only for the name shown. The weak point is the reader not checking that name.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>Mallory presents a bank's genuine, unexpired certificate on her fake hotspot. Why does the browser still refuse?</p><div class="opts">
+      <button class="opt" data-opt="a">Certificates can be used only once</button>
+      <button class="opt" data-opt="b">The CA phones the bank to confirm every visit</button>
+      <button class="opt" data-opt="c">Her Wi-Fi signal is too weak to carry a certificate</button>
+      <button class="opt" data-opt="d">She cannot prove she holds the matching private key</button></div>
+      <p class="explain">A certificate is public. Live proof of the private key is what links it to the server in front of you.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>Why did the DigiNotar breach put many websites at risk, not only DigiNotar's own customers?</p><div class="opts">
+      <button class="opt" data-opt="a">Browsers trusted it to vouch for any website name at all</button>
+      <button class="opt" data-opt="b">DigiNotar kept a copy of every website's private key</button>
+      <button class="opt" data-opt="c">The breach broke the encryption that TLS itself relies on</button>
+      <button class="opt" data-opt="d">Every website in Europe was required to use DigiNotar</button></div>
+      <p class="explain">Any trusted CA can sign for any name, so one compromised authority weakens everyone: the hundred doors problem of step 5.</p></div>
+  </div>
+
+  <h3 id="logic-ch12">Logical thinking questions</h3>
+  <ol>
+    <li>HTTPS hides what you type but not which site you visit. Describe a situation where the site name alone reveals something sensitive.</li>
+    <li>Why might a short certificate lifetime (a few weeks) be safer than a long one (several years), even though it means more work?</li>
+    <li>WhatsApp uses end-to-end encryption for messages and also encrypts the link between your phone and its servers. Why would it need both?</li>
+  </ol>
+
+  <div class="puzzles"><h3 id="puzzles-ch12">Chapter-end puzzles and challenges</h3>
+    <ol>
+      <li><span class="diff easy">Easy</span> <b>Whose name is it?</b> For each address, write the site name a certificate would have to cover: (a) https://www.mybank.example/fees (b) https://mybank.example.login-check.example/ (c) http://pay.mybank.example. Which one gives you no padlock at all?</li>
+      <li><span class="diff medium">Medium</span> <b>The broken chain.</b> Card A says "Root R vouches for Intermediate K", signed by R. Card B says "Intermediate Q vouches for shop.example", signed by Q. Root R is in your trust store. Should your browser accept shop.example? What single card would fix it?</li>
+      <li><span class="diff challenging">Challenging</span> <b>Mallory's menu.</b> Mallory controls a hotel Wi-Fi. List what she can and cannot do when a guest visits (a) an HTTP site, (b) an HTTPS site with a valid certificate, (c) the same HTTPS site after the guest clicks through a certificate warning. Then use the step 5 formula to estimate P for N = 150 and p = 1 in 2,000.</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch12">Hints and solutions</a>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. Explain the difference between HTTP and HTTPS to a non-technical manager.</dt>
+      <dd><details><summary>How we would answer</summary><p>HTTP is a postcard anyone handling it can read or change. HTTPS seals it in a tamper-evident envelope after checking the recipient's ID (a certificate). A strong answer adds what HTTPS does not cover: the site's honesty and what happens to data after it arrives.</p></details></dd>
+      <dt>2. Why do we need certificate authorities at all? Couldn't a site just publish its public key?</dt>
+      <dd><details><summary>How we would answer</summary><p>On a network an attacker controls, a published key can be swapped in transit. A CA's signature binds name to key, checked against roots the browser already holds. Trust has to start somewhere outside the attacker's reach.</p></details></dd>
+      <dt>3. A colleague says, "Our site has HTTPS, so it is secure." How do you respond?</dt>
+      <dd><details><summary>How we would answer</summary><p>HTTPS secures data in transit and proves the server's name. It does nothing about bugs in the site, stolen passwords, poorly stored customer data or malware on users' devices. HTTPS is one necessary layer among many.</p></details></dd>
+      <dt>4. What is the difference between TLS and end-to-end encryption?</dt>
+      <dd><details><summary>How we would answer</summary><p>TLS protects the link to a server, which opens the envelope and can read the content. End-to-end encryption keeps it sealed all the way to the other person, so the service in the middle cannot read it. Many apps use both.</p></details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>HTTP</span></div><div class="back"><span>Rules for requesting and sending web pages; plain, readable text.</span></div></div>
+    <div class="flashcard"><div class="front"><span>HTTPS</span></div><div class="back"><span>HTTP inside a TLS-protected channel.</span></div></div>
+    <div class="flashcard"><div class="front"><span>TLS</span></div><div class="back"><span>Protocol giving confidentiality, integrity and server authentication in transit.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Certificate</span></div><div class="back"><span>A signed document binding a name to a public key.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Certificate authority</span></div><div class="back"><span>A trusted organisation that checks and signs certificates.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Chain of trust</span></div><div class="back"><span>Signatures linking a site's certificate back to a pre-installed root.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Trent</span></div><div class="back"><span>The trusted third party in cryptography's cast.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-ch12">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>After DigiNotar, engineers at Google proposed Certificate Transparency: public, append-only logs in which every publicly trusted certificate is recorded, so that a bank can discover a certificate for its name that it never requested. Two newer ideas are still spreading: certificate lifetimes are being cut in stages, so mistakes expire quickly, and Encrypted Client Hello (ECH), now an IETF standard (RFC 9849) being rolled out, seals the very first greeting to hide even the site name in Figure 12.6's left-hand column.</p>
+  </div>
+  <ul class="sources">
+    <li>E. Rescorla, RFC 8446, "The Transport Layer Security (TLS) Protocol Version 1.3", IETF, 2018.</li>
+    <li>R. Fielding, M. Nottingham, J. Reschke (eds.), RFC 9110, "HTTP Semantics", IETF, 2022.</li>
+    <li>J. Hodges, C. Jackson, A. Barth, RFC 6797, "HTTP Strict Transport Security (HSTS)", IETF, 2012.</li>
+    <li>B. Laurie, A. Langley, E. Kasper, RFC 6962, "Certificate Transparency", IETF, 2013.</li>
+    <li>Fox-IT, "Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach", 2012.</li>
+    <li>M. Marlinspike, "New Tricks for Defeating SSL in Practice", Black Hat DC, 2009.</li>
+    <li>I. Goldberg and D. Wagner, "Randomness and the Netscape Browser", <i>Dr. Dobb's Journal</i>, January 1996.</li>
+    <li>P. H. Lewis, "Attention Shoppers: Internet Is Open", <i>The New York Times</i>, 12 August 1994.</li>
+    <li>Chromium Blog, "A secure web is here to stay" (February 2018) and "An update on the lock icon" (May 2023).</li>
+    <li>Google Transparency Report, "HTTPS encryption on the web".</li>
+    <li>Anti-Phishing Working Group, <i>Phishing Activity Trends Reports</i> (quarterly).</li>
+    <li>Let's Encrypt (Internet Security Research Group), "About Let's Encrypt".</li>
+    <li>RFC 9849, "TLS Encrypted Client Hello", IETF, 2026.</li>
+    <li>CA/Browser Forum, Ballot SC-081, "Introduce Schedule of Reducing Validity and Data Reuse Periods", 2025.</li>
+    <li>OWASP, <i>Mobile Application Security Verification Standard (MASVS)</i>.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch11.html"><small>Previous</small>Chapter 11 · Invisible Guardians: Cryptography in Everyday Life</a><a class="next" href="ch13.html"><small>Next</small>Chapter 13 · When Secrets Are Exposed: How Cryptography Fails</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

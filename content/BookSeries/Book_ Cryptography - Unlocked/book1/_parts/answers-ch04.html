@@ -1,0 +1,25 @@
+<section id="ch04"><h2>Chapter 4 · The Power of the Key: What Makes a Secret Secure?</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The bicycle lock.</b>
+    <p><i>Hint:</i> each dial multiplies the number of combinations by 10.</p>
+    <p><b>Solution.</b> 10 × 10 × 10 × 10 = 10,000 combinations. At one test every 3 seconds, the worst case is 10,000 × 3 = 30,000 seconds, about 8 hours 20 minutes. On average the thief needs half of that, about 4 hours 10 minutes. (Real cheap locks often have mechanical weaknesses that make guessing unnecessary; that is an implementation problem, not a key-space one.)</p></li>
+  <li><span class="diff medium">Medium</span> <b>Alice’s 40 bits versus Bob’s 48 bits.</b>
+    <p><i>Hint:</i> 8 extra bits means doubling 8 times.</p>
+    <p><b>Solution.</b> 2<sup>48</sup> ÷ 2<sup>40</sup> = 2<sup>8</sup> = 256, so Bob’s key space is 256 times larger. If Alice’s key takes about 9 minutes on average, Bob’s takes about 9 × 256 = 2,304 minutes, roughly 38 hours (about a day and a half). Both are far too small for real use.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Six random lowercase letters.</b>
+    <p><i>Hint:</i> each random letter is worth log<sub>2</sub>(26) ≈ 4.7 bits.</p>
+    <p><b>Solution.</b> 26<sup>6</sup> = 308,915,776 possible keys. Since 2<sup>28</sup> ≈ 268 million, that is about 28 bits (6 × 4.7 ≈ 28.2). To reach 128 bits you need n letters with 4.7 × n ≥ 128, so n ≥ 27.2: <b>28 random letters</b> (27 letters give only about 126.9 bits). This only holds if every letter is picked at random; a human-chosen word of the same length is worth far less (Chapter 6).</p></li>
+</ol>
+
+<h3>Logical thinking questions: short answers</h3>
+<ol>
+  <li>The attacker does not know which of the 2<sup>n</sup> possible keys is in use. With a well-studied algorithm and a long, random key, the fastest known approach is to search that space, and for 128 bits the search outlasts the universe. Knowing the method does not shrink the search.</li>
+  <li>Very little. Rotation limits how much data any single key protects, but only if retired keys are destroyed or locked away separately. With every old key in the same folder as the data, one break-in yields every key, past and present, and the rotation was wasted effort.</li>
+  <li>It depends on the job. Losing your only copy of a key that encrypts your own files means the data is gone for good: an availability disaster (availability, the data being there when you need it, is explained in Chapter 10), but nobody else reads it. A stolen key means someone else can read or impersonate: a confidentiality or authenticity disaster. For an archive of family photos, loss is worse; for a key protecting medical records, theft usually is. Good practice guards against both: protected backups of keys, kept apart from the data.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges (the confidential start-up algorithm, and the four-digit PIN versus the 40-bit key) are revealed with full reasoning inside the chapter.</p>
+</section>

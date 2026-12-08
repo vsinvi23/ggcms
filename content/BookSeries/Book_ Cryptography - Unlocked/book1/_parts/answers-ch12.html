@@ -1,0 +1,26 @@
+<section id="ch12"><h2>Chapter 12 · Behind the Padlock: How the Internet Keeps Secrets</h2>
+
+<h3>Chapter-end puzzles</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>Whose name is it?</b>
+    <p><i>Hint:</i> the site name is the part between "://" and the next "/", and what matters most is how it ends.</p>
+    <p><b>Solution.</b> (a) <i>www.mybank.example</i>; the "/fees" part is a page on that site, not part of the name. (b) <i>mybank.example.login-check.example</i>. It starts with "mybank", but the name is read from the right: this site belongs to whoever owns <i>login-check.example</i>, not to your bank. A certificate for it can be perfectly valid and the padlock will appear. (c) <i>pay.mybank.example</i>, but it uses http, so there is no certificate check and no padlock at all.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The broken chain.</b>
+    <p><i>Hint:</i> walk backwards from shop.example. Who signed each card, and do you already trust that signer?</p>
+    <p><b>Solution.</b> No. shop.example is signed by Q, but nothing you hold says who vouches for Q. Card A vouches for K, a different intermediate. The chain stops at Q and never reaches root R, so the browser must refuse. One card fixes it: "Root R vouches for Intermediate Q", signed by R (or a further chain of signed cards leading from R to Q).</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>Mallory's menu.</b>
+    <p><i>Hint:</i> separate what she can <em>see</em>, what she can <em>change</em>, and what she can <em>block</em>.</p>
+    <p><b>Solution.</b> (a) HTTP: she can read everything (pages, passwords, cookies), change anything (amounts, links, downloads) and send a fake page, all undetected. (b) HTTPS with a valid certificate: she can see the site name, timing and rough data volumes, and she can block or slow the connection (availability is not TLS's job). She cannot read the content, cannot change it without detection, and cannot pose as the site because she lacks its private key. She can still try to stop HTTPS starting (stripping) if the site and browser do not insist on HTTPS. (c) After a clicked-through warning: the guest may have accepted Mallory's own certificate, so she is the far end of the "sealed" tunnel and can read and change everything, exactly as in (a).</p>
+    <p><b>Formula part.</b> p = 1/2,000 = 0.0005, so 1 − p = 0.9995 and N = 150. Then 0.9995<sup>150</sup> ≈ 0.928 (using 0.9995<sup>150</sup> ≈ e<sup>−0.075</sup>). So P ≈ 1 − 0.928 = 0.072, about a 7% chance per year that at least one authority slips. These are made-up numbers for intuition only.</p></li>
+</ol>
+
+<h3>Logical thinking questions: short answers</h3>
+<ol>
+  <li>Visiting a site whose name reveals a health condition, a debt-counselling service, a job-search site on a work network, or a political group's site in a country that monitors dissent. The content stays hidden, but the name alone can be sensitive.</li>
+  <li>A stolen or wrongly issued certificate is useful to an attacker only until it expires. Short lifetimes shrink that window and reduce dependence on revocation, which browsers check unreliably. The extra work is handled by automatic renewal.</li>
+  <li>They protect against different people. End-to-end encryption hides message content from the service itself. The protected link to the servers hides other information on the path, such as who you are contacting and when, from anyone on your network, and authenticates the server to your app.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges are fully revealed in the chapter. In short: (1) a borrowed certificate fails because the impostor cannot prove possession of the matching private key; (2) the office padlock reflects a company root installed in the laptop's trust store, so the padlock vouches for the company's inspection box rather than for the webmail provider.</p>
+</section>

@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 6 — The Unpredictable Secret</title>
+<meta name="description" content="Why secrets must be unpredictable, the difference between true and apparent randomness, entropy measured in bits, and how weak keys hide inside long ones.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<div class="chapter-opener unl">
+  <div class="ch-label">Part II · Chapter 6</div>
+  <h1>The Unpredictable Secret: Randomness and Entropy</h1>
+  <span class="part-tag">Part II · Understand</span>
+  <p class="epigraph">“Any one who considers arithmetical methods of producing random digits is, of course, in a state of sin.” — John von Neumann, 1951</p>
+  <div class="opener-meta"><span>Reading time: about 30 minutes</span><span>Page budget: 18 pages</span><span>Maths: one gentle formula</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="30" y="40" width="70" height="70" rx="12" fill="none" stroke-width="4"/>
+    <circle cx="50" cy="60" r="6"/><circle cx="80" cy="90" r="6"/><circle cx="65" cy="75" r="6"/>
+    <rect x="105" y="95" width="70" height="70" rx="12" fill="none" stroke-width="4"/>
+    <circle cx="122" cy="112" r="6"/><circle cx="158" cy="112" r="6"/><circle cx="122" cy="148" r="6"/><circle cx="158" cy="148" r="6"/>
+  </svg>
+</div>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>What a key is, key length, key space and brute force (<a href="ch04.html">Chapter 4</a>)</li>
+    <li>A <em>bit</em> is a single 0-or-1 choice (<a href="ch04.html">Chapter 4</a>)</li>
+    <li>Session keys made fresh for each conversation (<a href="ch05.html">Chapter 5</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>Why a secret is only as strong as it is unpredictable</li>
+    <li>The difference between true randomness and numbers that only look random</li>
+    <li>How to measure surprise in bits of entropy</li>
+    <li>What separates a weak key from a strong one of the same length</li>
+    <li>How predictable secrets have caused real security failures</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>randomness · pseudo-randomness · seed</li>
+    <li>random number generator · entropy</li>
+    <li>predictable secret · weak key · strong key</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="the-hook">The code that wasn’t a secret</h2></div>
+  <p class="big-q">If a secret looks completely random, can someone still guess it?</p>
+  <p>Ana is a second-year computer science student in Manila. On a wet Tuesday morning a coffee chain emails her a birthday treat: one free drink with the code <code>K7QX-2PDM</code>. Eight letters and digits, no pattern she can see. Her flatmate gets a different one, <code>R4TB-9WQE</code>. A cousin in Cebu gets <code>ZN3H-6YKA</code>. Each code is good for one drink.</p>
+  <p>Ana is curious rather than greedy. A lecturer once warned her that many programs make “random” numbers with a recipe that starts from a single number, often taken from the clock. The emails arrived just after 9 a.m. So she writes a short program that runs the recipe once for every second between 8 and 10 a.m., only 7,200 attempts, looking for her code.</p>
+  <p>Attempt number 3,247 finds it. And because the same starting number produces the same long list, her program now prints her flatmate’s code, her cousin’s code and roughly fifty thousand others. Every free drink the chain gave away that morning is sitting on her laptop screen.</p>
+  <p>She deletes the list and writes a polite email to the company, which cancels the batch and sends everyone a fresh code. Not everyone who spots a flaw like this is so kind. A less honest student could have sold the list on an online forum before lunch.</p>
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p>Ana and the coffee chain are invented. The weakness is real and has recurred for decades; documented cases appear in <a href="#security">step 7</a>.</p>
+  </div>
+  <p>Notice what did <em>not</em> go wrong. Nobody broke a cipher. The codes were long and looked random to every human who read them. The failure was quieter: the codes were <strong>predictable</strong>, because the machine that made them started from something an outsider could guess. In <a href="ch04.html">Chapter 4</a> we said a long key is hard to brute-force. This chapter adds the condition that makes that promise true.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="explain-like-10">Explain like I’m 10: the drum and the music box</h2></div>
+  <div class="eli10"><span class="bt">Explain like I’m 10</span>
+    <p>Think of the playground rhyme “eeny, meeny, miny, moe” for picking who is “it”. It feels random, but if you know where the rhyme starts and how many words it has, you can point to the loser before anyone chants. Clever kids choose where to start. The rhyme only <em>looks</em> fair.</p>
+    <p>Now picture two ways of picking a lottery number. In the first, a clear drum full of numbered balls spins while air jets bounce them about until one drops out. Nobody, not even the person who built the drum, knows which ball it will be.</p>
+    <p>In the second, the lottery uses a music box. You turn a dial to a starting spot, wind it up, and it plays a jumbled tune where each note stands for a number. But anyone with the same music box who knows the dial setting can play the very same tune at home, note for note.</p>
+    <p>A secret must come from the drum, or something just as hard to guess. If it comes from a music box, anyone who finds the dial setting knows your secret too.</p>
+  </div>
+  <figure class="fig art" id="fig-6-1">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="f61t">
+      <title id="f61t">A lottery drum next to two identical music boxes playing the same tune</title>
+      <rect x="10" y="10" width="330" height="280" rx="18" class="i-paper"/>
+      <circle cx="175" cy="125" r="85" class="i-sky"/>
+      <circle cx="175" cy="125" r="85" class="i-line"/>
+      <circle cx="140" cy="95" r="16" class="i-sun"/><text x="140" y="99" text-anchor="middle" class="i-text sm">7</text>
+      <circle cx="195" cy="80" r="16" class="i-coral"/><text x="195" y="84" text-anchor="middle" class="i-text sm">23</text>
+      <circle cx="210" cy="135" r="16" class="i-mint"/><text x="210" y="139" text-anchor="middle" class="i-text sm">4</text>
+      <circle cx="150" cy="150" r="16" class="i-violet"/><text x="150" y="154" text-anchor="middle" class="i-text sm">31</text>
+      <circle cx="178" cy="175" r="16" class="i-rose"/><text x="178" y="179" text-anchor="middle" class="i-text sm">12</text>
+      <path d="M115 100 q-12 25 5 50" class="i-line thin"/><path d="M238 110 q10 25 -6 48" class="i-line thin"/>
+      <rect x="160" y="208" width="30" height="34" class="i-sand"/>
+      <circle cx="175" cy="256" r="14" class="i-sun"/><text x="175" y="260" text-anchor="middle" class="i-text sm">?</text>
+      <text x="175" y="284" text-anchor="middle" class="i-text sm">Nobody can say which ball falls next</text>
+      <rect x="380" y="10" width="330" height="280" rx="18" class="i-paper"/>
+      <rect x="400" y="70" width="120" height="80" rx="10" class="i-sand"/><rect x="400" y="70" width="120" height="80" rx="10" class="i-line"/>
+      <circle cx="430" cy="110" r="18" class="i-sun"/><path d="M430 110 L442 98" class="i-line"/>
+      <text x="485" y="104" text-anchor="middle" class="i-text sm">dial</text><text x="485" y="120" text-anchor="middle" class="i-text sm">= 8:54</text>
+      <rect x="570" y="70" width="120" height="80" rx="10" class="i-sand"/><rect x="570" y="70" width="120" height="80" rx="10" class="i-line"/>
+      <circle cx="600" cy="110" r="18" class="i-sun"/><path d="M600 110 L612 98" class="i-line"/>
+      <text x="655" y="104" text-anchor="middle" class="i-text sm">dial</text><text x="655" y="120" text-anchor="middle" class="i-text sm">= 8:54</text>
+      <text x="460" y="58" text-anchor="middle" class="i-text sm">The lottery’s box</text>
+      <text x="630" y="58" text-anchor="middle" class="i-text sm">A copy at home</text>
+      <rect x="400" y="170" width="120" height="34" rx="8" class="i-mint"/><text x="460" y="192" text-anchor="middle" class="i-text">4 1 8 6 2</text>
+      <rect x="570" y="170" width="120" height="34" rx="8" class="i-mint"/><text x="630" y="192" text-anchor="middle" class="i-text">4 1 8 6 2</text>
+      <path d="M520 187 L570 187" class="i-line thin"/><text x="545" y="180" text-anchor="middle" class="i-text sm">=</text>
+      <text x="545" y="240" text-anchor="middle" class="i-text sm">The tune sounds jumbled, yet it repeats</text>
+      <text x="545" y="258" text-anchor="middle" class="i-text sm">exactly for anyone who knows the dial</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 6.1</span> The drum and the music box. Both produce numbers that look random; only the drum produces numbers nobody can predict.</figcaption>
+  </figure>
+  <p class="fig-discussion">The tune is the same on both boxes because the box has no surprise of its own: all the surprise lives in the dial. Set the dial to something guessable, like the time on the kitchen clock, and the whole tune is guessable.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="understanding">Understanding randomness and entropy</h2></div>
+
+  <h3 id="why-unpredictable" class="toc">Why unpredictability matters</h3>
+  <p>In Chapter 4 you met <a href="ch04.html">key space</a>, the set of all possible keys, and brute force, trying them one by one. A 128-bit key space is far too large for any attacker on Earth to search. But that promise holds only if the key could equally well be <em>any</em> of those keys. Attackers try the likely candidates first: birthdays, “password123”, the time a program started. If your key came from a small, guessable corner, the rest of the space protects you not at all.</p>
+  <p>So cryptographers want secrets that are <strong>unpredictable to the attacker</strong>: even someone who knows exactly how your system works, and has seen many earlier outputs, cannot guess the next secret better than blind luck. Kerckhoffs’s principle (Chapter 4) says only the key must be secret. This chapter adds the other half: the key must also be impossible to guess.</p>
+
+  <h3 id="true-vs-apparent" class="toc">Randomness versus apparent randomness</h3>
+  <p><dfn>Randomness</dfn>, in this book’s sense, means outcomes that cannot be predicted in advance, even by someone who knows how the process works. A fair coin, a well-shaken die and the lottery drum qualify. So does the tiny jitter of electrical noise inside a chip.</p>
+  <p>Computers find true randomness awkward, because they are built to repeat themselves exactly. So most programs use a <dfn>random number generator</dfn> (RNG): any mechanism, physical or mathematical, that hands out numbers meant to be unpredictable. Many RNGs are really music boxes. They use <dfn>pseudo-randomness</dfn>: a fixed recipe that turns one starting number into a long stream of numbers that look patternless. That starting number is the <dfn>seed</dfn>. Same seed in, same stream out, every single time. Engineers call such a recipe <em>deterministic</em>: its output is completely decided by its starting point.</p>
+  <p>That repeatability helps a video game rebuild the same level. It is a disaster for secrets, because <em>the entire stream is only as secret as the seed</em>. Ana’s coffee codes failed for exactly this reason.</p>
+  <p>Ordinary pseudo-random output passes casual inspection: each symbol turns up about equally often, with no obvious runs. That is <em>apparent randomness</em>, a statement about how numbers look. Security asks a different question: what can an informed attacker work out? Figure 6.2 separates the two.</p>
+
+  <figure class="fig" id="fig-6-2">
+    <svg viewBox="0 0 720 370" role="img" aria-labelledby="f62t">
+      <title id="f62t">Two-by-two grid comparing how random a value looks with how predictable it is</title>
+      <text x="400" y="22" text-anchor="middle" class="d-label">Does it look random?</text>
+      <text x="270" y="44" text-anchor="middle" class="d-text">Looks patterned</text>
+      <text x="560" y="44" text-anchor="middle" class="d-text">Looks random</text>
+      <text x="22" y="200" text-anchor="middle" class="d-label" transform="rotate(-90 22 200)">Can an informed attacker predict it?</text>
+      <text x="78" y="125" text-anchor="middle" class="d-text">Predictable</text>
+      <text x="78" y="275" text-anchor="middle" class="d-text">Unpredictable</text>
+      <rect x="130" y="56" width="280" height="140" rx="10" class="d-box bad"/>
+      <text x="270" y="92" text-anchor="middle" class="d-text">1234 · password · 14-02-1999</text>
+      <text x="270" y="116" text-anchor="middle" class="d-small">Obvious and guessable.</text>
+      <text x="270" y="134" text-anchor="middle" class="d-small">Attackers try these first.</text>
+      <text x="270" y="170" text-anchor="middle" class="d-attack-text">Weak, and you can see it</text>
+      <rect x="420" y="56" width="280" height="140" rx="10" class="d-box bad"/>
+      <rect x="420" y="56" width="280" height="140" rx="10" class="d-boundary"/>
+      <text x="560" y="92" text-anchor="middle" class="d-text">K7QX-2PDM (clock-seeded)</text>
+      <text x="560" y="116" text-anchor="middle" class="d-small">Passes a glance, fails an attacker.</text>
+      <text x="560" y="134" text-anchor="middle" class="d-small">Debian 2008 keys lived here.</text>
+      <text x="560" y="170" text-anchor="middle" class="d-attack-text">The trap: weak but disguised</text>
+      <rect x="130" y="206" width="280" height="140" rx="10" class="d-box"/>
+      <text x="270" y="242" text-anchor="middle" class="d-text">7777 (from a fair draw)</text>
+      <text x="270" y="266" text-anchor="middle" class="d-small">A truly random source can</text>
+      <text x="270" y="284" text-anchor="middle" class="d-small">sometimes produce a pattern.</text>
+      <text x="270" y="320" text-anchor="middle" class="d-small">Rare, and not a weakness of the source</text>
+      <rect x="420" y="206" width="280" height="140" rx="10" class="d-box good"/>
+      <text x="560" y="242" text-anchor="middle" class="d-text">9f3c…e1 (secure generator)</text>
+      <text x="560" y="266" text-anchor="middle" class="d-small">Looks like noise and</text>
+      <text x="560" y="284" text-anchor="middle" class="d-small">really is unguessable.</text>
+      <text x="560" y="320" text-anchor="middle" class="d-ok-text">What cryptography needs</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 6.2</span> Looking random is not being unpredictable. The dangerous square is top right: values that pass a human glance but fall to an attacker who knows how they were made.</figcaption>
+  </figure>
+  <p class="fig-discussion">Your eyes judge only the horizontal axis, how a value looks. Attackers live on the vertical one. A value carries no label saying which row it came from, which is why the top-right square is so dangerous.</p>
+
+  <h3 id="entropy" class="toc">Entropy: counting surprise in bits</h3>
+  <p>We need a way to say <em>how</em> unpredictable something is. Cryptographers borrow a word from Claude Shannon’s 1948 theory of communication: <dfn>entropy</dfn>. For this book, entropy is the number of fair coin flips it would take to produce the same amount of surprise. We count it in bits, the same 0-or-1 bits you met in Chapter 4.</p>
+  <ul>
+    <li>One fair coin flip: 1 bit. Two equally likely outcomes.</li>
+    <li>Two coin flips: 2 bits. Four outcomes. Every extra bit doubles the possibilities.</li>
+    <li>One roll of a fair die: about 2.6 bits. More than two coin flips, fewer than three.</li>
+    <li>A 4-digit PIN chosen by a fair machine: about 13.3 bits. Ten thousand outcomes.</li>
+  </ul>
+  <p>Here is the idea that trips up even professionals: <strong>entropy describes the process that chose a value, not the value itself</strong>. The string <code>K7QX-2PDM</code> has about 41 bits of entropy if a good generator picked each character, and about 13 bits if it came from Ana’s coffee chain, with only 7,200 possible starting points. Staring at it won’t tell you which.</p>
+  <p>People are poor entropy sources too. Asked to invent coin flips, most of us avoid long runs of heads or tails, though a real coin produces them all the time (you will test this in step 9). Attackers know our habits.</p>
+
+  <h3 id="weak-strong" class="toc">Weak keys and strong keys</h3>
+  <p>Now we can say precisely what makes a key good. A <dfn>strong key</dfn> is chosen fairly (every key equally likely) from the whole key space by an unpredictable source, so its entropy equals its length: a 128-bit strong key has 128 bits of entropy. A <dfn>weak key</dfn>, in this book’s sense, is one whose real entropy is far below its length, because it was made from something guessable or from a source with too little surprise. A weak key can be as long as a strong one; it just lives in a small, searchable corner of the key space.</p>
+  <p>Behind every weak key sits a <dfn>predictable secret</dfn>: any secret, whether key, code or password, that an attacker can guess or rebuild faster than brute-forcing its full length. The coffee codes were predictable secrets; so is a key derived from today’s date.</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>Specialists also use “weak key” for a few rare keys that make particular ciphers misbehave. That narrower meaning, and how secure generators are built and tested, are covered in Volume 2.</div></div>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p>In 1955 the RAND Corporation in California published a book that sounds like a joke: <em>A Million Random Digits with 100,000 Normal Deviates</em>. Page after page of digits, nothing else. RAND made them with an electronic “roulette wheel” driven by a noisy pulse source, then checked and corrected them for statistical flaws. Scientists and engineers bought it because good random numbers were hard to come by. It is still in print. Von Neumann’s quip in our epigraph, about recipe-made random digits, comes from the same years.</p>
+  </div>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-breakdown">Visual breakdown: seeds, surprise and key spaces</h2></div>
+
+  <h3 id="seed-picture" class="toc">How Ana found every code</h3>
+  <p>Figure 6.3 replays the hook. The buttons switch between Eve’s attack on the clock-seeded design and the same attack on a fixed design. (Eve is the eavesdropper from <a href="ch03.html">Chapter 3</a>; here she plays Ana’s role.)</p>
+  <div class="layer-toggles" data-target="svg-6-3" data-exclusive><button data-layer="eve">Show Eve’s attack</button><button data-layer="fix">Show the fix</button></div>
+  <figure class="fig" id="fig-6-3">
+    <svg id="svg-6-3" viewBox="0 0 760 290" role="img" aria-labelledby="f63t">
+      <title id="f63t">A seed feeds a public generator; Eve reproduces the output when the seed is guessable</title>
+      <defs>
+        <marker id="c06-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c06-ah-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+        <marker id="c06-ah-ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <text x="10" y="24" class="d-label">The coffee chain’s system</text>
+      <rect x="10" y="40" width="230" height="74" rx="10" class="d-box key"/>
+      <text x="125" y="60" text-anchor="middle" class="d-label">Seed (the dial)</text>
+      <path d="M240 77 L286 77" class="d-flow" marker-end="url(#c06-ah)"/>
+      <rect x="290" y="40" width="190" height="74" rx="10" class="d-box"/>
+      <text x="385" y="66" text-anchor="middle" class="d-text">Pseudo-random</text>
+      <text x="385" y="82" text-anchor="middle" class="d-text">generator</text>
+      <text x="385" y="100" text-anchor="middle" class="d-small">public recipe, no secrets</text>
+      <path d="M480 77 L526 77" class="d-flow" marker-end="url(#c06-ah)"/>
+      <rect x="530" y="40" width="220" height="74" rx="10" class="d-box"/>
+      <text x="640" y="60" text-anchor="middle" class="d-label">Output</text>
+      <text x="640" y="84" text-anchor="middle" class="d-text">K7QX-2PDM  R4TB-9WQE</text>
+      <text x="640" y="102" text-anchor="middle" class="d-small">about 50,000 codes emailed</text>
+      <text x="10" y="156" class="d-label">Eve’s laptop</text>
+      <g class="layer" data-layer="eve">
+        <text x="125" y="84" text-anchor="middle" class="d-text">Time the email job ran</text>
+        <text x="125" y="102" text-anchor="middle" class="d-small">one of only 7,200 seconds</text>
+        <rect x="10" y="170" width="230" height="80" rx="10" class="d-box bad"/>
+        <circle cx="40" cy="210" r="18" class="i-rose"/><text x="40" y="214" text-anchor="middle" class="i-text sm">Eve</text>
+        <text x="68" y="202" class="d-text">Tries every second</text>
+        <text x="68" y="220" class="d-small">8 to 10 a.m.: 7,200 seeds</text>
+        <path d="M240 210 L286 210" class="d-attack" marker-end="url(#c06-ah-attack)"/>
+        <rect x="290" y="170" width="190" height="80" rx="10" class="d-box"/>
+        <text x="385" y="204" text-anchor="middle" class="d-text">Same public recipe</text>
+        <text x="385" y="222" text-anchor="middle" class="d-small">she can download it too</text>
+        <path d="M480 210 L526 210" class="d-attack" marker-end="url(#c06-ah-attack)"/>
+        <rect x="530" y="170" width="220" height="80" rx="10" class="d-box bad"/>
+        <text x="640" y="198" text-anchor="middle" class="d-attack-text">Attempt 3,247 matches!</text>
+        <text x="640" y="216" text-anchor="middle" class="d-small">every code in the batch</text>
+        <text x="640" y="232" text-anchor="middle" class="d-small">is now known to Eve</text>
+        <path d="M600 114 L600 166" class="d-attack" stroke-dasharray="5 4" marker-end="url(#c06-ah-attack)"/>
+        <text x="610" y="146" class="d-small">matches her own code?</text>
+      </g>
+      <g class="layer" data-layer="fix">
+        <text x="125" y="84" text-anchor="middle" class="d-text">From the OS secure generator</text>
+        <text x="125" y="102" text-anchor="middle" class="d-small">about 2²⁵⁶ possible seeds</text>
+        <rect x="10" y="170" width="230" height="80" rx="10" class="d-box"/>
+        <circle cx="40" cy="210" r="18" class="i-rose"/><text x="40" y="214" text-anchor="middle" class="i-text sm">Eve</text>
+        <text x="68" y="202" class="d-text">Tries every second</text>
+        <text x="68" y="220" class="d-small">7,200 seeds, as before</text>
+        <path d="M240 210 L286 210" class="d-flow" marker-end="url(#c06-ah)"/>
+        <rect x="290" y="170" width="190" height="80" rx="10" class="d-box"/>
+        <text x="385" y="204" text-anchor="middle" class="d-text">Secure recipe too</text>
+        <text x="385" y="222" text-anchor="middle" class="d-small">can’t be run backwards</text>
+        <path d="M480 210 L526 210" class="d-okflow" marker-end="url(#c06-ah-ok)"/>
+        <rect x="530" y="170" width="220" height="80" rx="10" class="d-box good"/>
+        <text x="640" y="198" text-anchor="middle" class="d-ok-text">No seed matches</text>
+        <text x="640" y="216" text-anchor="middle" class="d-small">a full search would need</text>
+        <text x="640" y="232" text-anchor="middle" class="d-small">about 10⁷⁷ guesses</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 6.3</span> Seed, recipe, output. The attacker never breaks the recipe; she only guesses the seed.</figcaption>
+  </figure>
+  <p class="fig-discussion">Between the two layers, the code format and Eve’s effort stay the same. In the fixed design the codes come straight from the computer’s own secure generator (Figure 6.6): its seed has about 2²⁵⁶ possibilities and its recipe cannot be run backwards, so the 7,200 guesses that cracked the first design are a teaspoon taken from an ocean.</p>
+
+  <h3 id="ladder" class="toc">The entropy ladder</h3>
+  <p>Figure 6.4 puts familiar secrets on one scale, assuming each was picked fairly.</p>
+  <figure class="fig" id="fig-6-4">
+    <svg viewBox="0 0 720 360" role="img" aria-labelledby="f64t">
+      <title id="f64t">Bar chart of the entropy, in bits, of nine common secrets</title>
+      <path d="M363 34 L363 312" class="d-flow dash"/>
+      <text x="363" y="26" text-anchor="middle" class="d-small">≈ 40 bits: a home computer can try them all</text>
+      <text x="225" y="60" text-anchor="end" class="d-text">Coin flip</text>
+      <rect x="235" y="48" width="4" height="18" rx="2" class="i-coral"/><text x="245" y="61" class="d-small">1 bit</text>
+      <text x="225" y="92" text-anchor="end" class="d-text">Roll of a die</text>
+      <rect x="235" y="80" width="8" height="18" rx="2" class="i-coral"/><text x="249" y="93" class="d-small">2.6</text>
+      <text x="225" y="124" text-anchor="end" class="d-text">Birthday (day of the year)</text>
+      <rect x="235" y="112" width="27" height="18" rx="2" class="i-coral"/><text x="268" y="125" class="d-small">8.5</text>
+      <text x="225" y="156" text-anchor="end" class="d-text">Clock-seeded coffee code</text>
+      <rect x="235" y="144" width="41" height="18" rx="2" class="i-coral"/><text x="282" y="157" class="d-small">12.8</text>
+      <text x="225" y="188" text-anchor="end" class="d-text">4-digit PIN, fairly chosen</text>
+      <rect x="235" y="176" width="43" height="18" rx="2" class="i-coral"/><text x="284" y="189" class="d-small">13.3</text>
+      <text x="225" y="220" text-anchor="end" class="d-text">6-digit one-time code</text>
+      <rect x="235" y="208" width="64" height="18" rx="2" class="i-sun"/><text x="305" y="221" class="d-small">19.9</text>
+      <text x="225" y="252" text-anchor="end" class="d-text">8 random capitals and digits</text>
+      <rect x="235" y="240" width="133" height="18" rx="2" class="i-sun"/><text x="374" y="253" class="d-small">41.4</text>
+      <text x="225" y="284" text-anchor="end" class="d-text">6-word dice passphrase</text>
+      <rect x="235" y="272" width="248" height="18" rx="2" class="i-leaf"/><text x="489" y="285" class="d-small">77.5</text>
+      <text x="225" y="316" text-anchor="end" class="d-text">Random 128-bit key</text>
+      <rect x="235" y="304" width="410" height="18" rx="2" class="i-leaf"/><text x="651" y="317" class="d-small">128 bits</text>
+      <path d="M235 334 L645 334" class="d-flow"/>
+      <text x="235" y="350" text-anchor="middle" class="d-small">0</text>
+      <text x="337" y="350" text-anchor="middle" class="d-small">32</text>
+      <text x="440" y="350" text-anchor="middle" class="d-small">64</text>
+      <text x="542" y="350" text-anchor="middle" class="d-small">96</text>
+      <text x="645" y="350" text-anchor="middle" class="d-small">128 bits</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 6.4</span> The entropy ladder. Everyday secrets range from 1 bit to 128 bits, and the bottom rungs are far closer to a coin flip than to a strong key.</figcaption>
+  </figure>
+  <p class="fig-discussion">The scale hides a shock: the 128-bit key is not ten times the 13-bit PIN; it has 2¹¹⁵ times as many possibilities. PINs and one-time codes survive only because the bank or app locks you out after a few wrong tries. A key protecting stored data gets no such referee, so it needs the top rung.</p>
+
+  <h3 id="corner" class="toc">A long key in a small corner</h3>
+  <figure class="fig art" id="fig-6-5">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="f65t">
+      <title id="f65t">Two equal key spaces: a strong key could be anywhere, a weak key sits in a tiny corner Eve searches</title>
+      <defs>
+        <pattern id="c06-dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="2.2" class="i-sky"/></pattern>
+      </defs>
+      <text x="180" y="28" text-anchor="middle" class="i-text">Strong key: 128 bits</text>
+      <text x="540" y="28" text-anchor="middle" class="i-text">Weak key: also 128 bits</text>
+      <rect x="30" y="44" width="300" height="200" rx="14" class="i-paper"/>
+      <rect x="30" y="44" width="300" height="200" rx="14" fill="url(#c06-dots)"/>
+      <rect x="30" y="44" width="300" height="200" rx="14" class="i-line thin"/>
+      <circle cx="238" cy="104" r="11" class="i-sun"/><rect x="248" y="101" width="26" height="6" class="i-sun"/><rect x="266" y="107" width="5" height="7" class="i-sun"/>
+      <text x="180" y="270" text-anchor="middle" class="i-text sm">Picked fairly: it could be any dot</text>
+      <rect x="390" y="44" width="300" height="200" rx="14" class="i-paper"/>
+      <rect x="390" y="44" width="300" height="200" rx="14" fill="url(#c06-dots)"/>
+      <rect x="390" y="44" width="300" height="200" rx="14" class="i-line thin"/>
+      <rect x="396" y="196" width="44" height="42" rx="6" class="i-coral"/>
+      <circle cx="412" cy="217" r="7" class="i-sun"/><rect x="418" y="215" width="16" height="4" class="i-sun"/>
+      <circle cx="470" cy="180" r="26" class="i-paper"/><circle cx="470" cy="180" r="26" class="i-line"/>
+      <path d="M452 198 L432 214" class="i-line"/>
+      <circle cx="510" cy="130" r="16" class="i-rose"/><text x="510" y="134" text-anchor="middle" class="i-text sm">Eve</text>
+      <path d="M498 142 L486 160" class="i-line thin"/>
+      <text x="540" y="270" text-anchor="middle" class="i-text sm">Made from a birthday: Eve searches one corner</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 6.5</span> Same length, different strength. Each dot stands for a possible key; the weak key was drawn from a tiny guessable corner.</figcaption>
+  </figure>
+  <p class="fig-discussion">A key-length checker would give both keys the same grade. On the right, though, Eve ignores almost the whole space and searches only the corner where birthdays, dictionary words or clock times land. Chapter 4’s arithmetic counts the whole box; an attacker counts only the corner.</p>
+
+  <h3 id="pool" class="toc">Where a computer finds its surprise</h3>
+  <figure class="fig" id="fig-6-6">
+    <svg viewBox="0 0 760 290" role="img" aria-labelledby="f66t">
+      <title id="f66t">Noise sources feed an entropy pool, which seeds a secure generator that produces keys and codes</title>
+      <defs>
+        <marker id="c06-ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c06-ah2-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+      </defs>
+      <text x="95" y="20" text-anchor="middle" class="d-label">Small surprises</text>
+      <rect x="10" y="30" width="170" height="36" rx="8" class="d-box"/><text x="95" y="52" text-anchor="middle" class="d-small">Keystroke timing</text>
+      <rect x="10" y="80" width="170" height="36" rx="8" class="d-box"/><text x="95" y="102" text-anchor="middle" class="d-small">Mouse and touch movement</text>
+      <rect x="10" y="130" width="170" height="36" rx="8" class="d-box"/><text x="95" y="152" text-anchor="middle" class="d-small">Electrical noise in chips</text>
+      <rect x="10" y="180" width="170" height="36" rx="8" class="d-box"/><text x="95" y="202" text-anchor="middle" class="d-small">Network and disk timing</text>
+      <rect x="10" y="230" width="170" height="36" rx="8" class="d-box"/><text x="95" y="252" text-anchor="middle" class="d-small">Camera noise, lava lamps</text>
+      <path d="M180 48 L228 120" class="d-flow" marker-end="url(#c06-ah2)"/>
+      <path d="M180 98 L228 135" class="d-flow" marker-end="url(#c06-ah2)"/>
+      <path d="M180 148 L228 150" class="d-flow" marker-end="url(#c06-ah2)"/>
+      <path d="M180 198 L228 165" class="d-flow" marker-end="url(#c06-ah2)"/>
+      <path d="M180 248 L228 180" class="d-flow" marker-end="url(#c06-ah2)"/>
+      <rect x="232" y="90" width="176" height="120" rx="16" class="d-zone"/>
+      <text x="320" y="122" text-anchor="middle" class="d-label">Entropy pool</text>
+      <text x="320" y="148" text-anchor="middle" class="d-text">Mixes many small</text>
+      <text x="320" y="166" text-anchor="middle" class="d-text">surprises together</text>
+      <text x="320" y="190" text-anchor="middle" class="d-small">inside the operating system</text>
+      <path d="M408 150 L446 150" class="d-keyflow" marker-end="url(#c06-ah2-key)"/>
+      <rect x="450" y="108" width="150" height="84" rx="10" class="d-box key"/>
+      <text x="525" y="138" text-anchor="middle" class="d-text">Secure random</text>
+      <text x="525" y="156" text-anchor="middle" class="d-text">generator</text>
+      <text x="525" y="176" text-anchor="middle" class="d-small">stretches the surprise</text>
+      <rect x="636" y="44" width="116" height="34" rx="8" class="d-box good"/><text x="694" y="65" text-anchor="middle" class="d-text">Session keys</text>
+      <rect x="636" y="104" width="116" height="34" rx="8" class="d-box good"/><text x="694" y="125" text-anchor="middle" class="d-text">One-time codes</text>
+      <rect x="636" y="164" width="116" height="34" rx="8" class="d-box good"/><text x="694" y="185" text-anchor="middle" class="d-text">New key pairs</text>
+      <rect x="636" y="224" width="116" height="34" rx="8" class="d-box good"/><text x="694" y="245" text-anchor="middle" class="d-text">Password ideas</text>
+      <path d="M600 140 L632 63" class="d-keyflow" marker-end="url(#c06-ah2-key)"/>
+      <path d="M600 146 L632 121" class="d-keyflow" marker-end="url(#c06-ah2-key)"/>
+      <path d="M600 154 L632 180" class="d-keyflow" marker-end="url(#c06-ah2-key)"/>
+      <path d="M600 160 L632 238" class="d-keyflow" marker-end="url(#c06-ah2-key)"/>
+    </svg>
+    <figcaption><span class="fig-num">Figure 6.6</span> Gathering surprise. The operating system mixes tiny unpredictable events in a pool that seeds a secure generator.</figcaption>
+  </figure>
+  <p class="fig-discussion">No single source on the left is impressive; your typing rhythm alone would make a poor key. Mixed together, they give the pool enough surprise to seed a <em>secure</em> generator: a music box whose dial nobody outside can read, and whose tune cannot be run backwards to find the dial. (The lava lamps are real; see step 6.)</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How a secure generator stretches a few hundred bits of surprise into endless output, why ordinary game generators can’t be trusted with secrets, and how standards bodies test entropy sources.</div></div>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="math-corner">Mathematical corner: measuring a secret in bits</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematics without fear</span>
+    <p><strong>Intuition.</strong> If a secret is picked fairly from 2 choices, that is 1 bit; from 4 choices, 2 bits; from 8, 3 bits. So the entropy is simply “how many times do I double, starting from 1, to reach the number of choices?” Mathematicians call that question the base-2 logarithm, written log₂. For a secret made of several symbols picked independently, the bits for each symbol add up.</p>
+    <div class="eq">H = L × log₂(N)</div>
+    <dl class="vars">
+      <dt>H</dt><dd>the entropy of the secret, in bits: how many fair coin flips’ worth of surprise it holds</dd>
+      <dt>N</dt><dd>how many symbols each position can be chosen from (10 for digits, 26 for lowercase letters, 7,776 for words from a dice word list)</dd>
+      <dt>L</dt><dd>how many symbols the secret contains</dd>
+      <dt>log₂(N)</dt><dd>the bits contributed by one symbol: the number of doublings needed to reach N</dd>
+    </dl>
+    <p>The formula has one condition you must never forget: every symbol is picked <em>fairly and independently</em>, by something like the lottery drum. If a person or a clock does the choosing, the real entropy is lower, sometimes dramatically.</p>
+    <p><strong>Worked example 1: a PIN.</strong> A bank machine picks a 4-digit PIN fairly. N = 10, L = 4. Since log₂(10) ≈ 3.32, H ≈ 4 × 3.32 ≈ 13.3 bits. That matches the 10 × 10 × 10 × 10 = 10,000 possible PINs, because 2<sup>13.3</sup> ≈ 10,000.</p>
+    <p><strong>Worked example 2: the coffee code, twice.</strong> On paper, each code has 8 characters from 36 (26 capital letters and 10 digits). log₂(36) ≈ 5.17, so H ≈ 8 × 5.17 ≈ 41 bits, about 2.8 trillion possibilities. In reality the seed decided every code, and it was one of 7,200 seconds: log₂(7,200) ≈ 12.8 bits. Ana needed at most 7,200 guesses, not trillions.</p>
+    <p><strong>The rule to keep:</strong> a secret is only as unpredictable as the least unpredictable thing that went into making it. Long output never adds entropy that the input lacked.</p>
+  </div>
+  <p>On average an attacker finds a fairly chosen secret halfway through the search, after about 2<sup>H−1</sup> guesses. The halving matters little; the exponent protects you.</p>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world">Real-world connection: unpredictability you use every day</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <ul>
+      <li><strong>Every secure chat and web page.</strong> When a student in Lagos opens WhatsApp or a nurse in Toronto logs in to a hospital portal over HTTPS, the device makes fresh session keys (<a href="ch05.html">Chapter 5</a>) with its secure generator. Cryptography contributes <em>confidentiality</em> here, and only because nobody can guess those keys.</li>
+      <li><strong>One-time codes.</strong> A bank in Mumbai or Manchester texts you a 6-digit code to approve a payment (one-time codes return in <a href="ch11.html">Chapter 11</a>). It holds only about 20 bits, so it works only if it is chosen fairly <em>and</em> the bank allows a few tries before it expires. Here the unpredictability supports <em>authentication</em>: proving it is really you.</li>
+      <li><strong>Chip cards.</strong> When you tap or insert a card in São Paulo or Singapore, the payment terminal supplies a fresh value that the EMV specifications literally call the “unpredictable number”. The card mixes it into a one-time code for that payment. If the number could be guessed, a criminal could collect codes in advance and replay them later. Unpredictability gives each payment <em>freshness</em> (proof that this payment message is new, not a replay).</li>
+      <li><strong>Lava lamps, pendulums and a radioactive source.</strong> The internet company Cloudflare films a wall of about a hundred lava lamps in its San Francisco office and feeds the images into its servers’ randomness. Its London office has used swinging pendulums, and Singapore the decay of a small radioactive sample. These are extra ingredients for the pool in Figure 6.6, not the only source.</li>
+    </ul>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The drum and the music box, animated.</b> Spin a virtual lottery drum next to a seeded generator, change the seed and watch the output repeat; then see how many guesses each design takes to crack.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security perspective: when secrets become predictable</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p><strong>The attacker’s view.</strong> Attackers rarely go after a well-designed cipher. It is cheaper to ask: <em>where did the secret come from?</em> If the answer is a clock, a counter, a process number, a birthday or a person’s imagination, they list the likely values and try them in order, checking each guess offline against any output they hold, where nobody counts attempts.</p>
+    <p><strong>The defender’s view.</strong> Make the source boring and strong, and follow the checklist at the end of this step. When a weak source is discovered, replace every secret it ever produced: good and bad outputs look identical.</p>
+  </div>
+  <p>History supplies the evidence. None of the documented cases below involved a broken cipher.</p>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><strong>Netscape’s secure browser, 1995–1996.</strong> Berkeley graduate students Ian Goldberg and David Wagner examined how the early Netscape browser chose keys for its secure connections. The seed came from the time of day and two process ID numbers (labels the computer gives each running program), values an attacker could largely guess or observe, so the possible keys shrank to a range small enough to search quickly. The cipher was fine; the seed was not.</p>
+    <p class="case-src">Source: I. Goldberg and D. Wagner, “Randomness and the Netscape Browser”, <em>Dr. Dobb’s Journal</em>, January 1996.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><strong>Debian’s weak keys, 2006–2008 (CVE-2008-0166).</strong> You met this case in <a href="ch04.html">Chapter 4</a> as a story about key space; here is what caused it. In 2006 a well-meaning change to Debian’s OpenSSL package silenced a warning from a code-checking tool, and also removed nearly every source of surprise feeding the generator except the process ID. Keys thousands of bits long came from about 32,768 possibilities per type and size, about 15 bits of entropy, until Luciano Bello spotted the flaw in May 2008. (A CVE number is the public catalogue number for a security flaw.)</p>
+    <p class="case-src">Source: Debian Security Advisory DSA-1571-1 (May 2008); CVE-2008-0166.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><strong>A games console’s signing key, 2010.</strong> Sony protected PlayStation 3 software with digital signatures (<a href="ch09.html">Chapter 9</a>), a method that needs a fresh random number for every signature. In December 2010 the fail0verflow group showed that Sony had used the same number every time, which let them calculate Sony’s private signing key.</p>
+    <p class="case-src">Source: fail0verflow, “Console Hacking 2010: PS3 Epic Fail”, 27th Chaos Communication Congress (27C3), Berlin, December 2010.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented research</span>
+    <p><strong>Predictable “unpredictable numbers” in card machines, 2014.</strong> A University of Cambridge team found that some cash machines and card terminals produced the EMV unpredictable number in guessable ways, including simple counters. A criminal with brief access to a card could collect payment codes in advance for the numbers a target machine would later produce, then replay them.</p>
+    <p class="case-src">Source: M. Bond, O. Choudary, S. J. Murdoch, S. Skorobogatov and R. Anderson, “Chip and Skim: Cloning EMV Cards with the Pre-Play Attack”, IEEE Symposium on Security and Privacy, 2014.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented research</span>
+    <p><strong>Routers that woke up predictable, 2012.</strong> An internet-wide study led by Nadia Heninger found the same disease in routers and other small devices that create keys moments after first switching on, before gathering much surprise. The researchers could compute private keys for about 64,000 secure web hosts and about 105,000 remote-login (SSH) hosts.</p>
+    <p class="case-src">Source: N. Heninger, Z. Durumeric, E. Wustrow and J. A. Halderman, “Mining Your Ps and Qs”, USENIX Security Symposium, 2012.</p>
+  </div>
+
+  <div class="callout warn"><span class="ct">Misconception</span>
+    <p><strong>“My key is 256 bits long, so it is strong.”</strong> Length tells you the size of the box, not where the key came from; Debian’s 2008 keys were long and held about 15 bits of real entropy. The same goes for “it passed randomness tests”: Ana’s coffee codes would pass simple statistical tests, which check how output looks, not whether an informed attacker can reproduce it.</p>
+  </div>
+  <ul class="checklist" data-key="v1-ch06-defend">
+    <li><label><input type="checkbox"> <span>Secrets come from the operating system’s secure generator, never a clock, counter or ID</span></label></li>
+    <li><label><input type="checkbox"> <span>Secrets are long enough for the guesses an attacker could make</span></label></li>
+    <li><label><input type="checkbox"> <span>Short codes such as PINs allow only a few tries</span></label></li>
+    <li><label><input type="checkbox"> <span>Every secret from a faulty source is replaced</span></label></li>
+  </ul>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-like">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><strong>The disguised dog.</strong> Your friend Priya in Bengaluru proudly shows you her new password: <code>uhaurfnv</code>. “Totally random,” she says. Then she admits how she made it: she took her dog’s name plus a cheer, “rexrocks”, and shifted every letter three places with the Caesar cipher from <a href="ch02.html">Chapter 2</a>.</p>
+    <p>Roughly how many bits of entropy does her password really have? Hints: what would an attacker try first, how many popular names and phrases exist, and how many Caesar shifts?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>On paper, 8 random lowercase letters would give about 8 × 4.7 ≈ 37.6 bits. But Priya’s password was not chosen randomly. An attacker starts with lists of common words, names and phrases, say a generous million candidates (about 20 bits). The Caesar cipher has only 25 useful shifts (under 5 bits). Together that is about 25 bits, or tens of millions of guesses: seconds to minutes for a computer checking a stolen copy. The shift changed how the password <em>looks</em>, not how predictable it is. A disguise adds almost no entropy.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><strong>Lamps in the lobby.</strong> Visitors to Cloudflare’s San Francisco lobby can photograph the lava lamps. Does that make the randomness public and useless?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>No, for two reasons. First, the surprise lies in tiny details: the exact pixels one camera records at one instant, including its own electrical noise. A visitor’s photo from another angle and moment differs in countless ways. Second, the images are one ingredient in a pool already seeded from other sources, so even a perfect copy of one ingredient would not reveal the result. Good designs never rely on a single source staying secret.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-corner">Practical corner: be a coin, then beat one</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="human-coin" class="toc">Activity 1: the human coin (paper and pencil, 10 minutes)</h3>
+    <ol>
+      <li>In <a href="ch04.html">Chapter 4</a> you watched how people choose coin patterns; now test yourself. Without a coin, write a “random” row of 30 H and T letters from your head. Don’t overthink it.</li>
+      <li>Now flip a real coin 30 times and write that row underneath.</li>
+      <li>In each row, find the longest run of the same letter (HHHH is a run of 4).</li>
+    </ol>
+    <p>In 30 real flips, the chance of a run of at least 4 is about 90%, and of at least 5 about 60%. Many hand-made rows stop at 3, because long runs feel wrong to us. If yours did too, you have just met the reason attackers guess human choices so well.</p>
+    <h3 id="dice-words" class="toc">Activity 2: a passphrase from dice</h3>
+    <p>Roll five dice and read them as a number, say 4-1-6-3-2. Look it up in a published dice word list, such as the Electronic Frontier Foundation’s 2016 list of 7,776 words, and write down the word. Repeat until you have six words. Because dice did the picking, the step 5 formula applies honestly: 6 × log₂(7,776) ≈ 77.5 bits.</p>
+    <div data-widget="entropy"></div>
+    <p>Check your sums with the widget, then try a 4-digit PIN.</p>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import random, secrets, time
+
+ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+def music_box_code(seed):
+    rng = random.Random(seed)       # a seeded "music box": same seed, same tune
+    return "".join(rng.choice(ALPHABET) for _ in range(8))
+
+now = int(time.time())
+seed = now - 3000                   # the weak idea: the job ran 50 minutes ago
+leaked = music_box_code(seed)
+print("Clock-seeded code:", leaked)
+
+# Eve tries every second of the last two hours as a seed
+for tries, guess in enumerate(range(now - 7200, now + 1), start=1):
+    if music_box_code(guess) == leaked:
+        print("Eve found the seed after", tries, "tries")
+        break
+
+# The right tool: the operating system's secure generator
+print("Secure code:", "".join(secrets.choice(ALPHABET) for _ in range(8)))
+print("128-bit token:", secrets.token_hex(16))</code></pre>
+      <p>Run it twice: the clock-seeded code changes, but Eve always finds it. Python’s own documentation says to use <code>secrets</code>, not <code>random</code>, for anything security-related.</p>
+    </details>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Printable lab sheets.</b> A coin-run tally sheet for Activity 1, a dice word-list page for Activity 2, and extra entropy exercises with answers.</p></div></div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>A key’s length only protects you if the key was chosen unpredictably; attackers search the likely corner first.</li>
+      <li>“Looks random” describes appearance. “Unpredictable” describes what an informed attacker can work out, and only that matters for security.</li>
+      <li>A pseudo-random generator is a music box: its whole output is exactly as secret as its seed.</li>
+      <li>Entropy counts surprise in bits, belongs to the process rather than the value, and doubles the attacker’s work with every extra bit.</li>
+      <li>A weak key can be as long as a strong one. Strength comes from the source.</li>
+      <li>Real failures, from Netscape to Debian, came from predictable secrets, not broken ciphers.</li>
+    </ul>
+    <h3 id="quick-revision">Quick revision</h3>
+    <ul>
+      <li>What is a seed? → The starting value that decides a pseudo-random generator’s entire output.</li>
+      <li>Entropy of one fair coin flip? → 1 bit.</li>
+      <li>Formula for a fairly chosen secret? → H = L × log₂(N).</li>
+      <li>Can you judge entropy by looking at a value? → No; it depends on how the value was chosen.</li>
+      <li>What went wrong at Debian in 2008? → The generator had almost no surprise, giving about 32,768 possible keys.</li>
+    </ul>
+    <h3 id="terms">Terminology</h3>
+    <dl class="terms">
+      <dt>Randomness</dt><dd>Outcomes that cannot be predicted in advance, even by someone who knows how they are produced.</dd>
+      <dt>Random number generator</dt><dd>Any mechanism, physical or mathematical, that hands out numbers meant to be unpredictable.</dd>
+      <dt>Pseudo-randomness</dt><dd>Patternless-looking numbers produced by a fixed recipe from a starting value.</dd>
+      <dt>Seed</dt><dd>The starting value of a pseudo-random generator; same seed, same output.</dd>
+      <dt>Entropy</dt><dd>How much surprise a secret holds, counted in bits (fair coin flips).</dd>
+      <dt>Predictable secret</dt><dd>A secret an attacker can guess or rebuild faster than its length suggests.</dd>
+      <dt>Weak key</dt><dd>A key whose real entropy is far below its length.</dd>
+      <dt>Strong key</dt><dd>A key chosen fairly from the whole key space by an unpredictable source.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="knowledge-check">Knowledge check</h2></div>
+  <h3 id="quiz">Multiple-choice questions</h3>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>What does it mean that a pseudo-random generator is deterministic?</p>
+      <div class="opts"><button class="opt" data-opt="a">It only produces even numbers</button><button class="opt" data-opt="b">The same seed always gives the same output</button><button class="opt" data-opt="c">It needs an internet connection to work</button><button class="opt" data-opt="d">Its output never looks random to people</button></div>
+      <p class="explain">Same seed in, same stream out. That is why the seed must be secret and unpredictable.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>How much entropy does one fair coin flip have?</p>
+      <div class="opts"><button class="opt" data-opt="a">0 bits</button><button class="opt" data-opt="b">2 bits</button><button class="opt" data-opt="c">Half a bit</button><button class="opt" data-opt="d">1 bit</button></div>
+      <p class="explain">Two equally likely outcomes is the definition of one bit of entropy.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>A system makes a 128-bit key from a seed that is the current second within one known day (86,400 seconds). Roughly how much entropy does the key have?</p>
+      <div class="opts"><button class="opt" data-opt="a">About 16 bits</button><button class="opt" data-opt="b">About 128 bits</button><button class="opt" data-opt="c">About 64 bits</button><button class="opt" data-opt="d">About 256 bits</button></div>
+      <p class="explain">log₂(86,400) ≈ 16.4. The key can never hold more surprise than its seed.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier intermediate">Intermediate</span>Which of these is a weak key in this chapter’s sense?</p>
+      <div class="opts"><button class="opt" data-opt="a">A 256-bit key from the OS secure generator</button><button class="opt" data-opt="b">A 128-bit key built from 128 fair coin flips</button><button class="opt" data-opt="c">A 256-bit key calculated from the owner’s birthday</button><button class="opt" data-opt="d">A 128-bit key that nobody has ever written down</button></div>
+      <p class="explain">There are only a few tens of thousands of plausible birthdays, so the key hides in a tiny corner.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier advanced">Advanced</span>Why can’t you tell how much entropy a key has by examining the key itself?</p>
+      <div class="opts"><button class="opt" data-opt="a">Keys are always stored in encrypted form</button><button class="opt" data-opt="b">Entropy belongs to the process that chose it</button><button class="opt" data-opt="c">Only governments have entropy-measuring tools</button><button class="opt" data-opt="d">Entropy changes each time the key is used</button></div>
+      <p class="explain">The same string can come from a strong or a weak process; the value carries no label.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>Which statement best describes the Debian OpenSSL problem of 2008?</p>
+      <div class="opts"><button class="opt" data-opt="a">The encryption algorithm was mathematically broken</button><button class="opt" data-opt="b">The keys were far too short to be safe</button><button class="opt" data-opt="c">Attackers stole the keys directly from servers</button><button class="opt" data-opt="d">The generator lacked surprise, so few keys existed</button></div>
+      <p class="explain">Keys had normal lengths, but only about 32,768 could ever be produced per type and size.</p></div>
+  </div>
+
+  <h3 id="logical">Logical thinking questions</h3>
+  <ol>
+    <li>A lottery publishes its winning numbers right after the draw. Does that matter? When exactly must the numbers be unpredictable?</li>
+    <li>Why might a new router that creates its key one second after first switching on get a weaker key than a laptop running for an hour?</li>
+    <li>A 4-digit PIN has about 13 bits of entropy, yet banks accept it. An encryption key with 13 bits would be useless. What is different?</li>
+  </ol>
+
+  <h3 id="puzzles">Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <ol>
+      <li><span class="diff easy">Easy</span> A club gives members a door code of three lowercase letters picked fairly. How many codes are possible, and how many bits of entropy is that?</li>
+      <li><span class="diff medium">Medium</span> Which has more entropy: a 10-letter lowercase password picked fairly, or four words picked by dice from a 7,776-word list? By roughly how many bits?</li>
+      <li><span class="diff challenging">Challenging</span> A smart lock makes a 128-bit key, but its generator is seeded with a 32-bit number read from a clock. What is the key’s real entropy? If an attacker can test 100 million seeds a second, about how long does a full search take? What single change fixes it?</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch06">Hints and solutions</a>
+  </div>
+
+  <h3 id="interview">Interview and industry questions</h3>
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>A colleague wants to seed the generator for password-reset links with the current timestamp, “because it changes every second”. How do you respond?</dt>
+      <dd><details><summary>Show a strong answer</summary><p>Changing is not the same as unpredictable. An attacker who knows roughly when a reset was requested can try every timestamp in that window: a few thousand guesses. Reset links should come from the operating system’s secure generator, carry at least 128 bits, expire quickly and work only once.</p></details></dd>
+      <dt>An auditor shows you a key and asks whether it is strong. What can you tell from the key alone?</dt>
+      <dd><details><summary>Show a strong answer</summary><p>Only its length. Strength depends on how it was generated, so I would ask which generator made it, how it was seeded and whether the device had enough entropy at the time. A key from a flawed source must be replaced even if it looks perfect.</p></details></dd>
+      <dt>A company ships 50,000 identical smart cameras that create their keys on first boot. What worries you, and what would you ask for?</dt>
+      <dd><details><summary>Show a strong answer</summary><p>Identical devices with the same software image start with almost the same state and little surprise, so several may produce guessable or even shared keys, as the 2012 router study showed. I would ask for a hardware noise source, key creation delayed until the operating system says its pool is ready, and a per-device secret added at the factory.</p></details></dd>
+      <dt>What is the difference between a value that must be unique and one that must be unpredictable? Give an example of each.</dt>
+      <dd><details><summary>Show a strong answer</summary><p>A unique value only has to differ from others, like an order number; a counter works fine. An unpredictable value must also be impossible to guess, like a session key or reset code; a counter would be a disaster. Confusing the two caused this chapter’s card-terminal weakness.</p></details></dd>
+    </dl>
+  </div>
+
+  <h3 id="flashcards">Flashcards</h3>
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Randomness</span></div><div class="back"><span>Outcomes nobody can predict in advance, even knowing the process</span></div></div>
+    <div class="flashcard"><div class="front"><span>Pseudo-randomness</span></div><div class="back"><span>Random-looking numbers from a fixed recipe and a starting value</span></div></div>
+    <div class="flashcard"><div class="front"><span>Seed</span></div><div class="back"><span>The starting value that decides a generator’s whole output</span></div></div>
+    <div class="flashcard"><div class="front"><span>Entropy</span></div><div class="back"><span>Surprise measured in bits; each bit doubles the guesses needed</span></div></div>
+    <div class="flashcard"><div class="front"><span>Random number generator</span></div><div class="back"><span>A mechanism that hands out numbers meant to be unpredictable</span></div></div>
+    <div class="flashcard"><div class="front"><span>Weak key</span></div><div class="back"><span>A key whose real entropy is far below its length</span></div></div>
+    <div class="flashcard"><div class="front"><span>Strong key</span></div><div class="back"><span>A key picked fairly from the whole key space</span></div></div>
+    <div class="flashcard"><div class="front"><span>H = L × log₂(N)</span></div><div class="back"><span>Entropy of L symbols, each picked fairly from N choices</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p><strong>Public randomness.</strong> Since 2013 the US National Institute of Standards and Technology (NIST) has run a Randomness Beacon that publishes a fresh, signed random value every minute, useful when a choice must be fair <em>and</em> checkable afterwards, such as picking records for an audit. NIST is blunt that beacon values must never be secret keys: everyone can see them. Measuring the entropy of physical sources honestly is still an active research problem; NIST SP 800-90B sets out tests for it.</p>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Randomness failures timeline.</b> A visual timeline of the documented cases in this chapter, with links to the original papers and advisories.</p></div></div>
+  <ul class="sources">
+    <li>C. E. Shannon, “A Mathematical Theory of Communication”, <em>Bell System Technical Journal</em> 27 (1948).</li>
+    <li>J. von Neumann, “Various Techniques Used in Connection with Random Digits”, in <em>Monte Carlo Method</em>, National Bureau of Standards Applied Mathematics Series 12 (1951).</li>
+    <li>RAND Corporation, <em>A Million Random Digits with 100,000 Normal Deviates</em> (1955).</li>
+    <li>D. Eastlake, J. Schiller and S. Crocker, RFC 4086, “Randomness Requirements for Security” (2005).</li>
+    <li>NIST SP 800-90A Rev. 1, <em>Recommendation for Random Number Generation Using Deterministic Random Bit Generators</em> (2015); NIST SP 800-90B, <em>Recommendation for the Entropy Sources Used for Random Bit Generation</em> (2018).</li>
+    <li>I. Goldberg and D. Wagner, “Randomness and the Netscape Browser”, <em>Dr. Dobb’s Journal</em> (January 1996).</li>
+    <li>Debian Security Advisory DSA-1571-1, “openssl: predictable random number generator” (2008); CVE-2008-0166.</li>
+    <li>N. Heninger, Z. Durumeric, E. Wustrow and J. A. Halderman, “Mining Your Ps and Qs: Detection of Widespread Weak Keys in Network Devices”, USENIX Security Symposium (2012).</li>
+    <li>fail0verflow, “Console Hacking 2010: PS3 Epic Fail”, 27th Chaos Communication Congress (2010).</li>
+    <li>M. Bond, O. Choudary, S. J. Murdoch, S. Skorobogatov and R. Anderson, “Chip and Skim: Cloning EMV Cards with the Pre-Play Attack”, IEEE Symposium on Security and Privacy (2014).</li>
+    <li>EMVCo, <em>EMV Integrated Circuit Card Specifications for Payment Systems</em>, Book 2: Security and Key Management.</li>
+    <li>Cloudflare, “LavaRand in Production: The Nitty-Gritty Technical Details”, Cloudflare blog (2017); “Harnessing office chaos”, Cloudflare blog (2024).</li>
+    <li>Electronic Frontier Foundation, EFF Dice-Generated Passphrases and large word list (2016).</li>
+    <li>Python Software Foundation, documentation for the <code>secrets</code> module (Python 3.6 and later).</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch05.html"><small>Previous</small>Chapter 5 · One Key or Two? The Two Worlds of Encryption</a><a class="next" href="ch07.html"><small>Next</small>Chapter 7 · Numbers, Patterns and the Magic of Mathematics</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

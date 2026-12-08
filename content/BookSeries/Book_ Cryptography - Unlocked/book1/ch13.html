@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 13 — When Secrets Are Exposed</title>
+<meta name="description" content="How cryptography fails in real life: weak passwords and keys, poor key management, human mistakes, buggy implementations, and the rare true break of an algorithm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part V · Chapter 13</div>
+  <h1>When Secrets Are Exposed: How Cryptography Fails</h1>
+  <span class="part-tag">Part V · Question &amp; Apply</span>
+  <p class="epigraph">“Cryptography is typically bypassed, not penetrated.” Adi Shamir, Turing Award lecture (2002 award)</p>
+  <div class="opener-meta"><span>About 30 minutes reading</span><span>16 pages</span><span>Light maths: one guessing formula</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <rect x="50" y="90" width="100" height="80" rx="12" fill="none" stroke-width="8"/>
+    <path d="M70 90 V62 a30 30 0 0 1 60 0 V90" fill="none" stroke-width="8"/>
+    <path d="M92 100 L104 124 L94 136 L108 162" fill="none" stroke-width="6"/>
+  </svg>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Keys, key space and brute force (<a href="ch04.html">Chapter 4</a>)</li>
+    <li>Entropy and weak keys (<a href="ch06.html">Chapter 6</a>)</li>
+    <li>Hashing and salt (<a href="ch08.html">Chapter 8</a>)</li>
+    <li>Certificates and HTTPS (<a href="ch12.html">Chapter 12</a>)</li></ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>the five places where real cryptographic systems break</li>
+    <li>why weak passwords and badly made keys undo strong mathematics</li>
+    <li>what key management is, and how it goes wrong</li>
+    <li>how attackers turn human trust into a way in</li>
+    <li>the difference between breaking an algorithm and exploiting an implementation</li></ul></div>
+  <div><h4>New words</h4><ul><li>key management</li><li>human error</li><li>phishing</li><li>implementation weakness</li><li>algorithm break</li><li>implementation exploit</li><li>side channel (preview)</li><li>padding oracle (preview)</li></ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="two-lines">Two lines of code</h2></div>
+  <p class="big-q">If the mathematics is so strong, why do secrets keep escaping?</p>
+  <p>In 2006 a code-checking tool complained about two lines that read memory nobody had filled in. To a busy maintainer that looked like noise, so the lines were switched off and the tool went quiet. But one of those lines was where unpredictable data was stirred into the key-making machine. Without it, every key came from a pool of about 32,768. (You met this story in <a href="ch04.html">Chapter 4</a> and <a href="ch06.html">Chapter 6</a>; this time the question is not <em>what</em> broke but <em>how</em> it got through.)</p>
+  <p>Then the review. The change had been raised on a public developers’ mailing list before it went in, and nobody spotted the danger. Machines running Debian, and systems built on it such as Ubuntu, kept making keys that looked exactly as long and as random as before. Nothing crashed. Nothing looked wrong.</p>
+  <p>Then the clock. The flaw sat in plain sight for about twenty months, until May 2008. Once it was announced, researchers generated every possible key and published the lists, so checking whether a server’s key was one of them became a quick lookup. (Documented incident: Debian Security Advisory DSA-1571-1, CVE-2008-0166.)</p>
+  <p>Notice what did <em>not</em> happen. Nobody broke the mathematics. The damage came from a silenced warning, a review that missed it and twenty months in which nobody looked again.</p>
+  <p>That pattern runs through this whole chapter. When secrets are exposed, the cryptography usually did its job and something around it gave way. In the pages ahead we follow it through passwords, keys, people and code, then meet the rare, genuine break of an algorithm, so you can tell the two apart when the next scary headline arrives.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="perfect-door">The house with the perfect door</h2></div>
+  <div class="eli10"><span class="bt">Explain like I’m 10</span>
+    <p>Your family buys the best front door in the world. It’s made of steel, the lock can’t be picked, and a burglar with a drill would need a week.</p>
+    <p>Then real life happens. Your brother hides a spare key under the doormat. Someone leaves the bathroom window open on a hot day. A man in a delivery cap knocks and says, “Your mum said I can take the spare key,” and your little cousin hands it over.</p>
+    <p>Is the door broken? No. It’s still the best door in the world. The burglar simply walked around it.</p>
+    <p>Cryptography is that door. Breaking the door itself is almost impossible, so attackers look for the key under the mat, the open window and the cousin who wants to be helpful.</p>
+  </div>
+  <figure class="fig art" id="fig-13-1">
+    <svg viewBox="0 0 660 310" role="img" aria-labelledby="f131-t">
+      <title id="f131-t">A house with a strong door, a key under the mat, an open window and a stranger asking for the key</title>
+      <rect x="0" y="262" width="660" height="48" class="i-mint"/>
+      <polygon points="178,112 330,30 482,112" class="i-coral"/>
+      <rect x="196" y="112" width="268" height="150" class="i-sand"/>
+      <rect x="212" y="140" width="62" height="54" class="i-sky"/>
+      <polygon points="212,140 186,150 186,204 212,194" class="i-paper" stroke="currentColor" stroke-width="1"/>
+      <rect x="386" y="140" width="62" height="54" class="i-sky"/>
+      <path d="M417 140 V194 M386 167 H448" class="i-line thin"/>
+      <rect x="300" y="170" width="60" height="92" rx="3" class="i-violet"/>
+      <rect x="306" y="186" width="48" height="6" rx="3" class="i-sun"/>
+      <rect x="306" y="212" width="48" height="6" rx="3" class="i-sun"/>
+      <rect x="306" y="238" width="48" height="6" rx="3" class="i-sun"/>
+      <circle cx="350" cy="225" r="5" class="i-sun"/>
+      <rect x="290" y="262" width="80" height="7" rx="2" class="i-leaf"/>
+      <circle cx="376" cy="268" r="5" class="i-sun"/>
+      <rect x="380" y="266" width="14" height="4" class="i-sun"/>
+      <path d="M182 176 L118 150" class="i-line thin"/>
+      <rect x="8" y="132" width="112" height="24" rx="12" class="i-paper" stroke="currentColor" stroke-width="1"/>
+      <text x="64" y="148" text-anchor="middle" class="i-text sm">Window left open</text>
+      <path d="M376 276 L376 290 L290 290" class="i-line thin"/>
+      <rect x="150" y="278" width="140" height="24" rx="12" class="i-paper" stroke="currentColor" stroke-width="1"/>
+      <text x="220" y="294" text-anchor="middle" class="i-text sm">Key under the mat</text>
+      <text x="330" y="100" text-anchor="middle" class="i-text sm">Unpickable lock</text>
+      <path d="M330 104 L330 168" class="i-line thin"/>
+      <circle cx="530" cy="190" r="14" class="i-sand" stroke="currentColor" stroke-width="1"/>
+      <rect x="512" y="206" width="36" height="52" rx="10" class="i-leaf"/>
+      <text x="530" y="280" text-anchor="middle" class="i-text sm">Cousin</text>
+      <circle cx="612" cy="178" r="16" class="i-sand" stroke="currentColor" stroke-width="1"/>
+      <rect x="594" y="158" width="36" height="10" rx="3" class="i-rose"/>
+      <rect x="592" y="196" width="40" height="62" rx="12" class="i-rose"/>
+      <text x="612" y="280" text-anchor="middle" class="i-text sm">“Courier”</text>
+      <rect x="496" y="96" width="156" height="44" rx="12" class="i-paper" stroke="currentColor" stroke-width="1"/>
+      <text x="574" y="114" text-anchor="middle" class="i-text sm">“Your mum said I can</text>
+      <text x="574" y="130" text-anchor="middle" class="i-text sm">take the spare key.”</text>
+      <path d="M606 140 L612 158" class="i-line thin"/>
+      <circle cx="571" cy="226" r="5" class="i-sun"/>
+      <text x="330" y="22" text-anchor="middle" class="i-text">Burglars rarely fight the door</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 13.1</span> Around the perfect door. The steel door stands for the mathematics; every other route in stands for a way real systems fail.</figcaption>
+  </figure>
+  <p class="fig-discussion">Count the ways in: the window (a mistake in how the house was built), the mat (careless handling of the key) and the cousin (a person tricked into helping). Not one of them involves the lock. Keep this picture in mind; each route has a grown-up name in the next section.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="how-it-fails">Five places where cryptography fails</h2></div>
+  <p>Kerckhoffs’s principle (<a href="ch04.html">Chapter 4</a>) says a system should stay safe even when the enemy knows everything except the key. Modern algorithms are built to that standard and attacked in public for years before anyone trusts them, so beating one head-on is extraordinarily hard. Attackers look for easier routes, which fall into five families, shown as rings in Figure 13.2.</p>
+
+  <figure class="fig art" id="fig-13-2">
+    <svg viewBox="0 0 720 320" role="img" aria-labelledby="f132-t">
+      <title id="f132-t">Five circles of failure: the algorithm at the centre, then implementation, keys and passwords, key management, and people on the outside</title>
+      <circle cx="170" cy="160" r="150" class="i-coral"/>
+      <circle cx="170" cy="160" r="120" class="i-violet"/>
+      <circle cx="170" cy="160" r="90" class="i-mint"/>
+      <circle cx="170" cy="160" r="60" class="i-sky"/>
+      <circle cx="170" cy="160" r="32" class="i-sun"/>
+      <text x="170" y="164" text-anchor="middle" class="i-text sm">maths</text>
+      <text x="170" y="116" text-anchor="middle" class="i-text sm">code</text>
+      <text x="170" y="86" text-anchor="middle" class="i-text sm">keys</text>
+      <text x="170" y="56" text-anchor="middle" class="i-text sm">key care</text>
+      <text x="170" y="26" text-anchor="middle" class="i-text sm">people</text>
+      <circle cx="360" cy="40" r="9" class="i-coral"/><text x="378" y="44" class="i-text sm">People: tricked, rushed or careless</text>
+      <circle cx="360" cy="96" r="9" class="i-violet"/><text x="378" y="100" class="i-text sm">Key management: keys stored or shared badly</text>
+      <circle cx="360" cy="152" r="9" class="i-mint"/><text x="378" y="156" class="i-text sm">Weak passwords and keys: too guessable</text>
+      <circle cx="360" cy="208" r="9" class="i-sky"/><text x="378" y="212" class="i-text sm">Implementation: bugs in the code</text>
+      <circle cx="360" cy="264" r="9" class="i-sun"/><text x="378" y="268" class="i-text sm">Algorithm: the maths itself (rarely broken)</text>
+      <text x="378" y="300" class="i-text sm">Attackers start at the outside and work inwards.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 13.2</span> The failure onion. Each ring is a family of failures; outer rings are usually cheaper for an attacker, and attacks on the centre are the rarest of all.</figcaption>
+  </figure>
+  <p class="fig-discussion">The rings are a rough guide, ordered by how cheap each route usually is for an attacker, not an exact league table. A reviewer starts at the outer ring with the cheap questions: who could be tricked, where do the keys live, how were they made, what does the code do with odd input? The centre comes last.</p>
+
+  <h3 id="weak-secrets">Weak passwords and weak keys</h3>
+  <p>A key is only as strong as the number of guesses it forces (<a href="ch06.html">Chapter 6</a>). Passwords are the everyday case. People choose <i>Summer2024!</i>, a pet’s name or one password for twenty sites, and attackers know it. Forcing everyone to change passwords every few months makes this worse: people step from <i>Summer2024!</i> to <i>Autumn2024!</i>, which is why NIST SP 800-63B now advises changing a password only when there is evidence it has leaked. Trying stolen username-and-password pairs on other sites is called <i>credential stuffing</i>; it works because so many people reuse.</p>
+  <p>Machine-made keys can be weak too, and that is harder to spot: the Debian keys looked perfectly random. So did the keys behind the 2017 ROCA flaw (<a href="ch07.html">Chapters 7</a> and <a href="ch09.html">9</a>), where a widely used chip library built in a hidden structure; Estonia, whose ID cards used those chips, suspended hundreds of thousands of card certificates while new keys were issued.</p>
+
+  <h3 id="key-care">Poor key management</h3>
+  <p><dfn>Key management</dfn> is everything that happens to a key during its life: creation, storage, sharing, use, change and destruction. Cryptography turns protecting a lot of data into protecting a small key. That is a great trade, as long as somebody actually protects the key. Common slips: keeping the key beside the data it locks, writing it into a program’s code, emailing it with the encrypted file, never changing it after staff leave. Poor key management is usually how a key becomes <i>compromised</i> (<a href="ch04.html">Chapter 4</a>).</p>
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>Uber, 2016.</b> Attackers got into a private code repository used by Uber engineers and found a cloud access key written into the code. They got into that repository with passwords leaked in earlier breaches elsewhere, which is credential stuffing. With the key they downloaded personal data on about 57 million riders and drivers.</p>
+    <p class="case-src">Sources: Uber statement by Dara Khosrowshahi, 21 November 2017 (about 57 million users worldwide); US Federal Trade Commission, revised complaint against Uber Technologies, 2018.</p>
+  </div>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p>You met Venona in <a href="ch02.html">Chapter 2</a>. Seen as a key-management failure, two details stand out. The duplicate one-time pad pages date from early in 1942, when the Soviet office producing them was under wartime strain, so the rule “use each page once” was broken before any message was sent. And exploiting the mistake was slow, patient work: analysts such as Meredith Gardner spent years matching messages that shared pages.</p>
+  </div>
+
+  <h3 id="human-error">Human mistakes and phishing</h3>
+  <p><dfn>Human error</dfn> means a person doing the wrong thing without meaning harm: emailing a file to the wrong address, leaving a storage system open to the internet, clicking “yes” on an unread warning. <dfn>Phishing</dfn> is a message or call pretending to come from someone you trust, a bank, a boss or IT support, to make you reveal a secret or click something harmful. It targets the person holding the key, so the cryptography never comes into play. Type your password and one-time code into a fake bank page, and the real bank’s encryption carries the attacker’s login.</p>
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>Twitter, July 2020.</b> Attackers phoned Twitter employees posing as the company’s IT department and talked some into entering their credentials on a fake site. Through internal tools reached that way, they hijacked famous accounts to post a cryptocurrency scam.</p>
+    <p class="case-src">Source: New York State Department of Financial Services, Twitter Investigation Report, October 2020.</p>
+  </div>
+
+  <h3 id="code-bugs">Implementation weaknesses</h3>
+  <p>An algorithm is a recipe on paper; an <i>implementation</i> is the actual program, chip or device that follows it. An <dfn>implementation weakness</dfn> is a mistake in that program or device rather than in the recipe: a missing check, a value that should be random but isn’t, an error message that says too much. Bugs are normal, hence the experts’ blunt rule: don’t invent your own cryptography or write your own version of a known algorithm for real use. Use well-reviewed libraries and keep them updated.</p>
+  <p>Some leaks don’t live in the output at all. A <dfn>side channel</dfn> is information leaked through how a device behaves while it works (the time it takes, the power it draws, even its sound) rather than through what it sends.</p>
+  <div class="teaser"><span class="vol-chip v3">Volume 3</span><div>Side channels, and the <i>padding oracle</i>, where a server that reports “badly formed message” differently from “rejected message” can be questioned again and again until it gives away a secret, belong to Volume 3 on cryptanalysis.</div></div>
+
+  <h3 id="break-vs-exploit">Breaking the algorithm or exploiting the implementation?</h3>
+  <p>This is the most useful distinction in the chapter. An <dfn>algorithm break</dfn> is a weakness in the mathematics itself, so <em>every</em> correct use of that algorithm is affected. An <dfn>implementation exploit</dfn> abuses a flaw in one particular program, product or setup; the algorithm is fine and other products using it are safe.</p>
+  <p>True algorithm breaks happen, slowly and publicly. The old DES standard’s 56-bit key was simply too small: in 1998 the Electronic Frontier Foundation’s “Deep Crack” machine found one by brute force in 56 hours (<a href="ch04.html">Chapter 4</a>) (a design limit, not a mathematical shortcut). MD5 was shown to have collisions in 2004, and in 2012 the Flame spyware used an MD5 collision to forge a certificate that appeared to come from Microsoft. In 2017 Google and CWI Amsterdam published two different PDF files with the same SHA-1 fingerprint (<a href="ch08.html">Chapter 8</a> explains why that matters). Each time, experts had warned for years.</p>
+  <p>Implementation exploits are far more common and far less polite: they arrive without warning, often hit only certain versions, and are fixed by an update. So when a headline says “researchers break encryption”, it usually means “researchers found a bug in a product that uses encryption”.</p>
+
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The failure timeline.</b> An interactive timeline of this chapter’s incidents, from Venona to ROCA, filterable by failure family.</p></div></div>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="attack-map">Seeing the ways in</h2></div>
+
+  <figure class="fig" id="fig-13-3">
+    <div class="layer-toggles" data-target="c13-attackmap">
+      <button data-layer="maths">Attack the maths</button>
+      <button data-layer="code" data-off>Attack the code and setup</button>
+      <button data-layer="keys" data-off>Attack the keys</button>
+      <button data-layer="people" data-off>Attack the person</button>
+    </div>
+    <svg id="c13-attackmap" viewBox="0 0 760 330" role="img" aria-labelledby="f133-t">
+      <title id="f133-t">Alice sends an encrypted message to Bob; attackers can aim at the maths, the code, the keys or the person</title>
+      <defs>
+        <marker id="c13-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+        <marker id="c13-arr-bad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
+        <marker id="c13-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead key"/></marker>
+      </defs>
+      <rect x="20" y="60" width="150" height="56" rx="8" class="d-box hl"/>
+      <text x="95" y="93" text-anchor="middle" class="d-text">Alice’s phone</text>
+      <rect x="300" y="66" width="160" height="44" rx="8" class="d-box store"/>
+      <text x="380" y="93" text-anchor="middle" class="d-text">Q7#k!xP2w9…</text>
+      <text x="380" y="128" text-anchor="middle" class="d-small">encrypted message on the wire</text>
+      <rect x="590" y="60" width="150" height="56" rx="8" class="d-box hl"/>
+      <text x="665" y="93" text-anchor="middle" class="d-text">Bob’s phone</text>
+      <path d="M170 88 H296 M460 88 H586" class="d-flow" marker-end="url(#c13-arr)"/>
+      <rect x="20" y="180" width="150" height="48" rx="8" class="d-box key"/>
+      <text x="95" y="208" text-anchor="middle" class="d-text">Passwords and keys</text>
+      <path d="M95 180 V120" class="d-keyflow" marker-end="url(#c13-arr-key)"/>
+      <rect x="300" y="180" width="160" height="48" rx="8" class="d-box"/>
+      <text x="380" y="208" text-anchor="middle" class="d-text">The app’s code</text>
+      <text x="380" y="244" text-anchor="middle" class="d-small">runs on both phones</text>
+      <rect x="590" y="180" width="150" height="48" rx="8" class="d-box"/>
+      <text x="665" y="208" text-anchor="middle" class="d-text">Servers, settings</text>
+      <path d="M665 180 V120" class="d-flow dash"/>
+      <g class="layer" data-layer="maths">
+        <circle cx="250" cy="26" r="7" class="i-rose"/>
+        <text x="264" y="30" class="d-attack-text">Break the maths (almost never works)</text>
+        <path d="M380 38 V62" class="d-attack" marker-end="url(#c13-arr-bad)"/>
+      </g>
+      <g class="layer" data-layer="code">
+        <circle cx="380" cy="294" r="6" class="i-rose"/>
+        <path d="M380 288 V234" class="d-attack" marker-end="url(#c13-arr-bad)"/>
+        <text x="380" y="318" text-anchor="middle" class="d-attack-text">Exploit a bug in the code</text>
+        <circle cx="665" cy="294" r="6" class="i-rose"/>
+        <path d="M665 288 V234" class="d-attack" marker-end="url(#c13-arr-bad)"/>
+        <text x="665" y="318" text-anchor="middle" class="d-attack-text">Abuse a careless setting</text>
+      </g>
+      <g class="layer" data-layer="keys">
+        <circle cx="95" cy="294" r="6" class="i-rose"/>
+        <path d="M95 288 V234" class="d-attack" marker-end="url(#c13-arr-bad)"/>
+        <text x="95" y="318" text-anchor="middle" class="d-attack-text">Steal or guess the key</text>
+      </g>
+      <g class="layer" data-layer="people">
+        <circle cx="244" cy="152" r="6" class="i-rose"/>
+        <path d="M238 147 L178 116" class="d-attack" marker-end="url(#c13-arr-bad)"/>
+        <text x="254" y="156" class="d-attack-text">Trick Alice (phishing)</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 13.3</span> Four targets, one message. Switch the attack layers on one at a time and notice that only one of them touches the ciphertext.</figcaption>
+  </figure>
+  <p class="fig-discussion">With only “Attack the maths” on, an eavesdropper (the red dot) stares at scrambled text she can’t read. Turn on the other layers: each new arrow avoids the encrypted message and lands somewhere softer, the program, the settings, the key store or Alice herself. Encryption protects the middle arrow; everything else needs its own protection.</p>
+
+  <figure class="fig" id="fig-13-4">
+    <svg viewBox="0 0 780 250" role="img" aria-labelledby="f134-t">
+      <title id="f134-t">The six stages in the life of a key, each with a typical failure and a good practice</title>
+      <defs>
+        <marker id="c13-arr2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
+      </defs>
+      <text x="10" y="20" class="d-label">The life of a key</text>
+      <path d="M585 70 V42 H65 V66" class="d-flow dash" marker-end="url(#c13-arr2)"/>
+      <text x="325" y="36" text-anchor="middle" class="d-small">rotate: make a new key and start again</text>
+      <rect x="10" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="65" y="98" text-anchor="middle" class="d-text">1 Create</text>
+      <rect x="140" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="195" y="98" text-anchor="middle" class="d-text">2 Store</text>
+      <rect x="270" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="325" y="98" text-anchor="middle" class="d-text">3 Share</text>
+      <rect x="400" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="455" y="98" text-anchor="middle" class="d-text">4 Use</text>
+      <rect x="530" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="585" y="98" text-anchor="middle" class="d-text">5 Rotate</text>
+      <rect x="660" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="715" y="98" text-anchor="middle" class="d-text">6 Destroy</text>
+      <path d="M120 93 H136 M250 93 H266 M380 93 H396 M510 93 H526 M640 93 H656" class="d-flow" marker-end="url(#c13-arr2)"/>
+      <g class="d-attack-text" text-anchor="middle">
+        <text x="65" y="138">weak randomness</text><text x="65" y="152">Debian, 2008</text>
+        <text x="195" y="138">key left in code</text><text x="195" y="152">Uber, 2016</text>
+        <text x="325" y="138">emailed beside</text><text x="325" y="152">the locked file</text>
+        <text x="455" y="138">pad pages used twice</text><text x="455" y="152">Venona, 1940s</text>
+        <text x="585" y="138">never changed</text><text x="585" y="152">after staff left</text>
+        <text x="715" y="138">old disk or phone</text><text x="715" y="152">sold unwiped</text>
+      </g>
+      <g class="d-ok-text" text-anchor="middle">
+        <text x="65" y="186">good random</text><text x="65" y="200">source (Ch 6)</text>
+        <text x="195" y="186">a vault, never</text><text x="195" y="200">the code</text>
+        <text x="325" y="186">a different</text><text x="325" y="200">channel</text>
+        <text x="455" y="186">each key used</text><text x="455" y="200">only as intended</text>
+        <text x="585" y="186">on a schedule</text><text x="585" y="200">and after leaks</text>
+        <text x="715" y="186">wipe or destroy,</text><text x="715" y="200">then confirm it</text>
+      </g>
+      <text x="10" y="236" class="d-attack-text">Red: typical failures (named cases are documented)</text>
+      <text x="400" y="236" class="d-ok-text">Green: what good practice looks like</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 13.4</span> Key management from birth to destruction. Each stage has its own way to fail.</figcaption>
+  </figure>
+  <p class="fig-discussion">A key can be ruined before anyone uses it (stage 1), leak from storage (stage 2), be exposed by being shared (stage 3) or be used in a way it was never meant for (stage 4). The “emailed beside the locked file”, “never changed” and “sold unwiped” entries are everyday habits rather than famous incidents. Venona sits under stage 4: duplicate printing made reuse inevitable, but the reuse itself happened when the pages were used. The dashed loop matters most: a system that can swap in a new key quickly turns a leak from a disaster into a bad afternoon.</p>
+
+  <figure class="fig" id="fig-13-5">
+    <svg viewBox="0 0 760 300" role="img" aria-labelledby="f135-t">
+      <title id="f135-t">Side-by-side comparison of breaking an algorithm and exploiting an implementation</title>
+      <rect x="10" y="10" width="360" height="280" rx="12" class="d-zone"/>
+      <rect x="390" y="10" width="360" height="280" rx="12" class="d-zone"/>
+      <text x="30" y="40" class="d-text">Breaking the algorithm</text>
+      <text x="410" y="40" class="d-text">Exploiting the implementation</text>
+      <rect x="318" y="28" width="30" height="24" rx="4" class="d-box"/>
+      <path d="M324 28 V20 a9 9 0 0 1 18 0 V28" class="d-flow"/>
+      <path d="M330 30 L336 40 L330 50" class="d-attack"/>
+      <rect x="698" y="28" width="30" height="24" rx="4" class="d-box"/>
+      <path d="M704 28 V20 a9 9 0 0 1 18 0 V28" class="d-flow"/>
+      <circle cx="684" cy="44" r="6" class="i-rose"/>
+      <g class="d-label">
+        <text x="30" y="76">Target</text><text x="30" y="121">Who is affected</text><text x="30" y="166">How often</text><text x="30" y="211">Example</text><text x="30" y="256">The fix</text>
+        <text x="410" y="76">Target</text><text x="410" y="121">Who is affected</text><text x="410" y="166">How often</text><text x="410" y="211">Example</text><text x="410" y="256">The fix</text>
+      </g>
+      <g class="d-text">
+        <text x="30" y="94">the mathematics itself</text>
+        <text x="30" y="139">everyone using that algorithm</text>
+        <text x="30" y="184">rare; after years of warnings</text>
+        <text x="30" y="229">SHA-1 collision, 2017</text>
+        <text x="30" y="274">move to a new algorithm</text>
+        <text x="410" y="94">one product’s code or setup</text>
+        <text x="410" y="139">users of that product or version</text>
+        <text x="410" y="184">common; new cases every year</text>
+        <text x="410" y="229">Heartbleed in OpenSSL, 2014</text>
+        <text x="410" y="274">update, then replace exposed keys</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 13.5</span> Two very different kinds of failure.</figcaption>
+  </figure>
+  <p class="fig-discussion">Look at the “fix” row. When an algorithm breaks, the world must migrate, which takes years: SHA-1 was retired long after the first warnings. When an implementation is exploited, you install an update, but that is only half the cure: anything the bug may have leaked, especially keys, must be treated as compromised and replaced.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="guessing-maths">How fast a weak secret falls</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p>An attacker who has stolen a password file can guess offline as fast as their hardware allows. What matters is not how many passwords <em>could</em> exist, but how many the attacker must try before hitting yours.</p>
+    <div class="eq">T = N ÷ (2 × R)</div>
+    <dl class="vars">
+      <dt>T</dt><dd>the average time, in seconds, until the attacker finds the password</dd>
+      <dt>N</dt><dd>the number of candidates the attacker must consider to be sure of including yours</dd>
+      <dt>R</dt><dd>the attacker’s guessing rate, in guesses per second</dd>
+      <dt>2</dt><dd>on average the right answer turns up halfway through the list</dd>
+    </dl>
+    <p><b>Worked example.</b> Suppose a hypothetical but realistic machine makes ten billion guesses per second against a fast, unsalted password fingerprint: R = 10<sup>10</sup>.</p>
+    <ul>
+      <li>A truly random 8-character password using all 94 keyboard symbols: N = 94<sup>8</sup> ≈ 6.1 × 10<sup>15</sup>. Then T ≈ 6.1 × 10<sup>15</sup> ÷ (2 × 10<sup>10</sup>) ≈ 3 × 10<sup>5</sup> seconds, about three and a half days.</li>
+      <li>An 8-character password such as <i>Summer24</i> that appears in a list of the million most common passwords: N = 10<sup>6</sup>. Then T = 10<sup>6</sup> ÷ (2 × 10<sup>10</sup>) = 0.00005 seconds.</li>
+    </ul>
+    <p>Same length, same rules, about six billion times faster. The formula shows where defenders push back: make N huge by choosing secrets randomly (<a href="ch06.html">Chapter 6</a>); make R tiny with deliberately slow password storage, and add salt so a single precomputed list cannot crack every account at once (<a href="ch08.html">Chapter 8</a>); or, for online logins, lockouts after a few wrong tries. The widget shows how fast N grows with length.</p>
+    <div data-widget="entropy"></div>
+    <p><b>One more number: the weakest link.</b> If a system has n separate parts and each has its own, independent, small chance p of a fatal flaw, the chance that at least one is flawed is 1 − (1 − p)<sup>n</sup>. With 30 parts at 1% each, that is 1 − 0.99<sup>30</sup> ≈ 26%.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="failures-world">Where failures show up in daily life</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <ul>
+      <li><b>Instant payments, India.</b> UPI payment instructions are encrypted and tied to your phone and UPI PIN, so cryptography contributes confidentiality and proof that you approved the payment. It can’t tell a payment you understood from one you were tricked into, which is why banks and NPCI keep repeating: you never need to enter your UPI PIN to <em>receive</em> money.</li>
+      <li><b>Cards, the UK and Europe.</b> Chip cards make a fresh one-time code for every purchase, which proves the real card is present (authenticity), so copied cards became far less useful in shops. Criminals moved to online card use and, increasingly, to persuading victims to transfer money themselves by bank payment; UK banks call this “authorised push payment” fraud.</li>
+      <li><b>Messaging, worldwide.</b> When you register a phone, apps such as WhatsApp send a six-digit code by SMS. Scammers pose as a friend who “sent a code by mistake”. Hand it over and they register your number on their phone, so new messages go to them: end-to-end encryption working perfectly for the wrong person. Two-step verification adds a PIN that blocks this trick.</li>
+    </ul>
+  </div>
+
+  <figure class="fig art" id="fig-13-6">
+    <svg viewBox="0 0 660 320" role="img" aria-labelledby="f136-t">
+      <title id="f136-t">A fake bank text message with four warning signs pointed out</title>
+      <rect x="230" y="12" width="200" height="296" rx="24" class="i-ink"/>
+      <rect x="242" y="40" width="176" height="244" rx="6" class="i-paper"/>
+      <rect x="306" y="22" width="48" height="6" rx="3" class="i-sand"/>
+      <rect x="246" y="60" width="168" height="170" rx="12" class="i-sky"/>
+      <text x="254" y="82" class="i-text sm">From: BNK-ALERT</text>
+      <text x="254" y="106" class="i-text sm">Your account will be</text>
+      <text x="254" y="122" class="i-text sm">BLOCKED in 2 hours.</text>
+      <text x="254" y="146" class="i-text sm">Verify now:</text>
+      <text x="254" y="162" class="i-text sm">yourbank-secure.example</text>
+      <text x="254" y="188" class="i-text sm">Then reply with the</text>
+      <text x="254" y="204" class="i-text sm">OTP we just sent you.</text>
+      <rect x="14" y="62" width="150" height="28" rx="14" class="i-coral"/>
+      <text x="89" y="80" text-anchor="middle" class="i-text sm">Unknown sender</text>
+      <path d="M164 76 L256 78" class="i-line thin"/>
+      <rect x="14" y="110" width="150" height="28" rx="14" class="i-coral"/>
+      <text x="89" y="128" text-anchor="middle" class="i-text sm">Urgency and fear</text>
+      <path d="M164 124 L256 114" class="i-line thin"/>
+      <rect x="496" y="140" width="150" height="28" rx="14" class="i-sun"/>
+      <text x="571" y="158" text-anchor="middle" class="i-text sm">Look-alike link</text>
+      <path d="M496 154 L412 158" class="i-line thin"/>
+      <rect x="496" y="190" width="150" height="44" rx="14" class="i-sun"/>
+      <text x="571" y="208" text-anchor="middle" class="i-text sm">Asks for a secret</text>
+      <text x="571" y="224" text-anchor="middle" class="i-text sm">no bank ever needs</text>
+      <path d="M496 210 L412 198" class="i-line thin"/>
+      <text x="330" y="262" text-anchor="middle" class="i-text sm">Reply</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 13.6</span> Anatomy of a phishing text. The message is invented for this book; the warning signs are the ones real scams share.</figcaption>
+  </figure>
+  <p class="fig-discussion">The fear stops you thinking, the link only resembles your bank’s, and the last line asks for the one secret that lets the attacker act as you. Your bank’s well-encrypted app will then carry out whatever the attacker does with that code.</p>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="attacker-defender">Attacker, defender and famous failures</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p><b>The attacker’s view.</b> Attackers ask which route is cheapest: a phone call, a leaked password list, an unpatched server, a key in a public code repository. Breaking a modern algorithm is the most expensive route on the map, so it comes last.</p>
+    <p><b>The defender’s view.</b> Defenders must cover every route, so they rely on habits: well-tested, updated libraries; keys in a dedicated vault, away from data and code; regular rotation and a plan for emergency replacement; multi-factor authentication (<a href="ch11.html">Chapter 11</a>) so a stolen password alone isn’t enough; and people trained to pause when a message is urgent.</p>
+
+    <div class="case documented"><span class="case-badge">Documented incident</span>
+      <p><b>Heartbleed, 2014.</b> OpenSSL, the toolkit behind HTTPS on a large share of web servers, had a “heartbeat” feature: send a little data and the server echoes it back. The code trusted the sender’s claim about the data’s length. Claim more than you sent and the server returned up to 64 kilobytes of whatever sat beside it in memory: passwords, cookies (the small tokens that keep you logged in) and, as researchers proved, private keys. The algorithms were untouched. Many servers were patched within days; replacing keys and certificates took far longer.</p>
+      <p class="case-src">Sources: CVE-2014-0160; OpenSSL Security Advisory, 7 April 2014.</p>
+    </div>
+
+    <div class="case documented"><span class="case-badge">Documented incident</span>
+      <p><b>DigiNotar, 2011.</b> You met DigiNotar in <a href="ch05.html">Chapters 5</a> and <a href="ch10.html">10</a>. Here, note the failure family: a break-in at a trusted voucher, which then issued fake certificates, not a broken algorithm.</p>
+      <p class="case-src">Source: Fox-IT, <i>Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach</i>, 2012.</p>
+    </div>
+
+    <div class="case documented"><span class="case-badge">Documented incident</span>
+      <p><b>Adobe, 2013.</b> You met Adobe’s password store in <a href="ch03.html">Chapters 3</a> and <a href="ch08.html">8</a>. In this chapter’s terms it was a key-management and design failure: one key for every password.</p>
+      <p class="case-src">Sources: Adobe customer security alert, October 2013; Sophos Naked Security analysis, November 2013.</p>
+    </div>
+
+    <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+      <p><b>The clinic in Manila.</b> A receptionist sends lab results to a specialist as an encrypted spreadsheet, as policy requires, and helpfully types the password in the same email. A month later the specialist’s mailbox is hacked. Whoever got into the mailbox had the file and its password together. Sending the password by text message or phone call would have kept them apart.</p>
+    </div>
+
+    <div class="callout warn"><span class="ct">Misconception: “If it’s encrypted, it’s safe”</span>
+      <p>Encryption is safe <em>under conditions</em>: the key is strong and secret, the code is correct, and the right people hold the key. Every case above kept the encryption and broke one of those conditions. <a href="ch14.html">Chapter 14</a> examines this and other myths in detail.</p>
+    </div>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-cryptographer">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The same random number twice.</b> <a href="ch06.html">Chapters 6</a> and <a href="ch09.html">9</a> told you that Sony reused the number: its PlayStation 3 signing system used the same “fresh” random number for every signature, and in December 2010 the fail0verflow group recovered the signing key. Now work out why that is fatal.</p>
+    <p><i>Hint:</i> think of each signature as one equation with two unknowns, the secret key and the random number. What happens when you have two equations that share both unknowns?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>One equation with two unknowns has many solutions, which is why the random number protects the key. Two signatures with the <em>same</em> random number give two equations sharing both unknowns, and school algebra solves those. The signature mathematics was sound; the implementation skipped one requirement, and anyone with the key could sign software as Sony. Puzzle 3 below lets you try a toy version.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The “unbreakable” brochure.</b> A company in Nairobi is choosing a cloud backup service. The brochure promises “military-grade encryption that would take a billion years to crack”. What would you ask before signing?</p>
+    <p><i>Hint:</i> the brochure talks about the centre of Figure 13.2. Ask about the rings.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>We would ask: Who holds the keys, and where? Can your staff read our data? Is multi-factor login required? How fast are security updates applied? What happens to our keys when an employee leaves or a key leaks? The billion-year figure is probably true and nearly irrelevant: it answers the one question attackers never ask.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="failure-audit">Practical corner: audit your own rings</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <p><b>Paper and pencil, fifteen minutes.</b> Copy the five rings of Figure 13.2 onto a page. Choose three accounts you really use, say your email, your bank and one social app. For each account, write one honest answer per ring:</p>
+    <ul>
+      <li><i>People:</i> would I spot a fake login page or a fake support call for this account?</li>
+      <li><i>Passwords and keys:</i> is the password long, random and used nowhere else?</li>
+      <li><i>Key care:</i> where are my recovery codes, and who else could reach them?</li>
+      <li><i>Code:</i> are the app and my phone up to date?</li>
+      <li><i>Maths:</i> leave this blank. You can’t improve it, and you don’t need to.</li>
+    </ul>
+    <p>Circle the weakest answer for each account. An attacker would start there.</p>
+    <div data-widget="sorter" data-title="Which kind of failure is it?" data-cats='["Weak password or key","Key management","Human mistake","Implementation bug","Algorithm break"]' data-items='[["An admin password of admin123","Weak password or key","It sits near the top of every attacker’s guessing list."],["The encryption key is saved in the same folder as the encrypted files","Key management","Whoever copies the folder gets the lock and the key together."],["A staff member types a password into a fake login page","Human mistake","Phishing: the person was tricked, the maths was never touched."],["A server bug lets anyone read chunks of its memory","Implementation bug","Heartbleed worked this way. The algorithm was fine; the code was not."],["Two different files are found with the same SHA-1 fingerprint","Algorithm break","A collision is a flaw in the hash function itself, so every use is affected."],["One-time pad pages are printed twice and used twice","Key management","Venona: a key meant for one use was reused."],["A signing device uses the same random number for every signature","Implementation bug","The PS3 failure. The signature method demands a fresh random number."],["A customer reads out a bank OTP to a friendly caller","Human mistake","No bank needs your OTP. The caller wanted to act as you."]]'></div>
+    <ul class="checklist" data-key="v1-ch13-a">
+      <li><label><input type="checkbox"> <span>My email password is used nowhere else.</span></label></li>
+      <li><label><input type="checkbox"> <span>Multi-factor login is on for email and banking.</span></label></li>
+      <li><label><input type="checkbox"> <span>My phone and apps update automatically.</span></label></li>
+      <li><label><input type="checkbox"> <span>I never share an OTP or PIN with a caller.</span></label></li>
+    </ul>
+    <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Spot the phish.</b> A gallery of realistic fake messages from several countries, each with its warning signs revealed after you guess.</p></div></div>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import hashlib, secrets
+
+def fingerprint(pw):          # fast and unsalted: a classic mistake
+    return hashlib.sha256(pw.encode()).hexdigest()
+
+common = ["123456", "password", "qwerty", "iloveyou", "admin123",
+          "Summer2024!", "welcome1", "football", "monkey", "letmein"]
+
+stolen = {                                    # a leaked password file
+    "asha": fingerprint("Summer2024!"),       # chosen by a human
+    "tomas": fingerprint(secrets.token_urlsafe(12)),  # chosen at random
+}
+
+table = {fingerprint(pw): pw for pw in common}  # the attacker's list
+for user, fp in stolen.items():
+    found = table.get(fp)
+    print(f"{user:6}:", "cracked ->" if found else "not in the list", found or "")
+</code></pre>
+      <p>Asha’s password falls instantly because it was on the list; Tomás’s survives because no list contains it.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>Real breaches almost never break the mathematics; they go around it.</li>
+      <li>Human-chosen passwords and badly generated keys collapse because they force so few guesses.</li>
+      <li>Key management covers a key’s whole life, and each stage can fail.</li>
+      <li>Phishing targets the person holding the key, so strong encryption then serves the attacker.</li>
+      <li>Implementation bugs are common; algorithm breaks are rare, slow and announced years ahead.</li>
+      <li>After a leak, patching is half the cure: exposed keys must be replaced.</li>
+      <li>Defence is habits: vetted, updated libraries, key vaults, rotation, multi-factor authentication and a pause before acting on urgency.</li>
+    </ul>
+    <h3 id="quick-revision">Quick revision</h3>
+    <ul>
+      <li>What did the Debian bug of 2006–2008 break? → Key generation, not the algorithm.</li>
+      <li>Six stages of a key’s life? → Create, store, share, use, rotate, destroy.</li>
+      <li>What does phishing steal? → Secrets, by impersonating someone trusted.</li>
+      <li>Heartbleed was what kind of failure? → An implementation exploit.</li>
+      <li>A real algorithm break from 2017? → The first SHA-1 collision.</li>
+      <li>What two things set guessing time? → How many candidates, and how fast they are tried.</li>
+    </ul>
+    <h3 id="terms">Terminology</h3>
+    <dl class="terms">
+      <dt>Key management</dt><dd>Caring for a key from creation to destruction.</dd>
+      <dt>Human error</dt><dd>An unintended mistake by a person that weakens security.</dd>
+      <dt>Phishing</dt><dd>Impersonating someone trusted to get a secret or a harmful action from you.</dd>
+      <dt>Implementation weakness</dt><dd>A flaw in the program or device running an algorithm, not in the algorithm.</dd>
+      <dt>Algorithm break</dt><dd>A weakness in an algorithm’s mathematics, affecting every use of it.</dd>
+      <dt>Implementation exploit</dt><dd>An attack that abuses a flaw in one particular product, version or setup.</dd>
+      <dt>Credential stuffing</dt><dd>Trying username-and-password pairs leaked from one site on other sites.</dd>
+      <dt>Side channel</dt><dd>A leak through a device’s timing, power use or sound (Volume 3).</dd>
+      <dt>Padding oracle</dt><dd>A system whose error replies can be questioned repeatedly to reveal a secret (Volume 3).</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="knowledge-check">Knowledge check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>How do most real cryptographic systems fail?</p>
+      <div class="opts"><button class="opt" data-opt="a">The algorithm’s maths is broken</button><button class="opt" data-opt="b">Something around the maths gives way</button><button class="opt" data-opt="c">Computers suddenly get much faster</button><button class="opt" data-opt="d">Encryption wears out with use</button></div>
+      <p class="explain">Keys, code, settings and people fail far more often than the mathematics.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>What is phishing?</p>
+      <div class="opts"><button class="opt" data-opt="a">Trying every possible key</button><button class="opt" data-opt="b">A bug in encryption code</button><button class="opt" data-opt="c">Listening to network traffic</button><button class="opt" data-opt="d">Tricking a person into revealing a secret</button></div>
+      <p class="explain">Phishing impersonates someone trusted to get a secret or an action from you.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>A key kept in the same database as the data it protects is an example of what?</p>
+      <div class="opts"><button class="opt" data-opt="a">Poor key management</button><button class="opt" data-opt="b">An algorithm break</button><button class="opt" data-opt="c">A side channel</button><button class="opt" data-opt="d">A strong key</button></div>
+      <p class="explain">Whoever steals the database gets the key with it.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier intermediate">Intermediate</span>Heartbleed (2014) was best described as what?</p>
+      <div class="opts"><button class="opt" data-opt="a">A break of the maths behind HTTPS</button><button class="opt" data-opt="b">A phishing campaign against banks</button><button class="opt" data-opt="c">A bug in one widely used implementation</button><button class="opt" data-opt="d">A weak password problem at one firm</button></div>
+      <p class="explain">A missing length check in OpenSSL leaked memory; the algorithms were fine.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>After patching a bug that may have leaked server memory, why replace the keys?</p>
+      <div class="opts"><button class="opt" data-opt="a">New software needs new keys</button><button class="opt" data-opt="b">Old keys expire automatically</button><button class="opt" data-opt="c">Patches delete the old keys</button><button class="opt" data-opt="d">The keys may already be stolen</button></div>
+      <p class="explain">A patch stops future leaks; it can’t recall what already escaped.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>Two signatures made with the same “random” number let an attacker do what?</p>
+      <div class="opts"><button class="opt" data-opt="a">Solve for the secret signing key</button><button class="opt" data-opt="b">Read the messages that were signed</button><button class="opt" data-opt="c">Guess the next random number</button><button class="opt" data-opt="d">Stop anyone verifying signatures</button></div>
+      <p class="explain">Two equations with the same two unknowns can be solved, as in the PS3 case.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier advanced">Advanced</span>Using T = N ÷ (2R), which change helps most against offline guessing?</p>
+      <div class="opts"><button class="opt" data-opt="a">Adding one capital letter to every password</button><button class="opt" data-opt="b">Random passwords and slow, salted storage</button><button class="opt" data-opt="c">Monthly changes plus a longer minimum length</button><button class="opt" data-opt="d">Adding a digit and a symbol at the end</button></div>
+      <p class="explain">Randomness makes N huge and slow storage makes R small; both raise T enormously.</p></div>
+  </div>
+
+  <h3 id="logical-thinking">Logical thinking questions</h3>
+  <ol>
+    <li>Why might a security team worry more about a bug in a popular library than about a new research paper weakening an algorithm?</li>
+    <li>A company’s data is encrypted, but the key sits on the same server. Which attackers does the encryption still stop, and which not?</li>
+    <li>If staff can be phished, should the next budget go on stronger encryption or on something else? Explain.</li>
+  </ol>
+
+  <div class="puzzles">
+    <h3 id="puzzles">Chapter-end puzzles and challenges</h3>
+    <ol>
+      <li><span class="diff easy">Easy</span>Name the failure family for each: (a) a Wi-Fi password printed on the café menu and never changed; (b) an app that crashes and shows its secret key in the error message; (c) a caller who “needs your OTP to stop a fraud”; (d) a hash function for which researchers can build collisions.</li>
+      <li><span class="diff medium">Medium</span>Rank these passwords from first to last cracked by an attacker with good guessing lists: <code>Password1</code>, <code>Mumbai2024</code>, <code>correct horse battery staple</code>, <code>tR7#qL9v!mZ2</code>. One of them is a trap.</li>
+      <li><span class="diff challenging">Challenging</span>A toy signing device (not a real algorithm) computes s = k + m × x, where x is the secret key, k is supposed to be a fresh random number and m is the message number. It signs m = 3 giving s = 50, and m = 7 giving s = 78, reusing the same k. Find x and k.</li>
+    </ol>
+    <a class="answer-link" href="answers.html#ch13">Hints and solutions</a>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>What is the difference between breaking an algorithm and exploiting an implementation? Give an example of each.</dt>
+      <dd><details><summary>Our answer</summary>An algorithm break is a flaw in the mathematics, so every correct use is affected, like the 2017 SHA-1 collision. An implementation exploit abuses one product or version, like Heartbleed. The first needs years of migration; the second needs a patch plus replacement of exposed keys.</details></dd>
+      <dt>A vendor says, “We use military-grade encryption, so we’re secure.” What do you ask?</dt>
+      <dd><details><summary>Our answer</summary>Who creates and stores the keys and who can reach them, how users log in, how fast patches land, how keys are replaced after a leak, and whether staff can read customer data. The phrase describes only the algorithm, the part least likely to fail.</details></dd>
+      <dt>Why does NIST no longer recommend forcing users to change passwords on a fixed schedule?</dt>
+      <dd><details><summary>Our answer</summary>NIST SP 800-63B notes that forced changes push people to predictable patterns (Spring2024, Summer2024), cutting the guesses needed. It advises changing passwords on evidence of compromise and screening new ones against breached-password lists.</details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Key management</span></div><div class="back"><span>Caring for a key from creation to destruction.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Phishing</span></div><div class="back"><span>Impersonating someone trusted to steal a secret.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Human error</span></div><div class="back"><span>An honest mistake that weakens security.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Implementation weakness</span></div><div class="back"><span>A flaw in the code or device, not the maths.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Algorithm break</span></div><div class="back"><span>A flaw in the maths that affects every user.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Side channel</span></div><div class="back"><span>A leak through timing, power or sound.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Credential stuffing</span></div><div class="back"><span>Trying leaked username and password pairs on other sites.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>In 1993 Ross Anderson studied fraud against British cash machines and found nearly all of it came from implementation and management mistakes, not attacks on the cryptography. Two decades later, Lazar and colleagues found that most reported cryptographic vulnerabilities came from applications misusing libraries, and Egele and colleagues found that most of the Android apps they examined that used cryptography misused it at least once. Researchers now design “misuse-resistant” tools that make the safe choice the easy one: libraries such as libsodium offer one “encrypt this” call with safe settings built in.</p>
+  </div>
+  <ul class="sources">
+    <li>Ross Anderson, “Why Cryptosystems Fail”, ACM CCS 1993.</li>
+    <li>D. Lazar, H. Chen, X. Wang and N. Zeldovich, “Why Does Cryptographic Software Fail?”, APSys 2014.</li>
+    <li>M. Egele et al., “An Empirical Study of Cryptographic Misuse in Android Applications”, ACM CCS 2013.</li>
+    <li>Adi Shamir, “Cryptology: A Status Report”, ACM Turing Award lecture for 2002, delivered June 2003.</li>
+    <li>Debian Security Advisory DSA-1571-1, May 2008 (CVE-2008-0166).</li>
+    <li>OpenSSL Security Advisory, 7 April 2014 (CVE-2014-0160, Heartbleed).</li>
+    <li>Fox-IT, <i>Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach</i>, 2012.</li>
+    <li>fail0verflow, “Console Hacking 2010: PS3 Epic Fail”, 27th Chaos Communication Congress, 2010.</li>
+    <li>M. Nemec et al., “The Return of Coppersmith’s Attack”, ACM CCS 2017 (ROCA, CVE-2017-15361).</li>
+    <li>M. Stevens et al., “The First Collision for Full SHA-1”, CRYPTO 2017.</li>
+    <li>Microsoft Security Advisory 2718704, June 2012 (Flame).</li>
+    <li>Electronic Frontier Foundation, <i>Cracking DES</i>, 1998.</li>
+    <li>Dara Khosrowshahi, “2016 Data Security Incident”, Uber statement, 21 November 2017.</li>
+    <li>US Federal Trade Commission, <i>In the Matter of Uber Technologies</i>, revised complaint, 2018.</li>
+    <li>NY Department of Financial Services, <i>Twitter Investigation Report</i>, 2020.</li>
+    <li>Robert L. Benson, <i>The Venona Story</i>, NSA Center for Cryptologic History.</li>
+    <li>P. Ducklin, “Anatomy of a password disaster” (Adobe), Sophos Naked Security, 2013.</li>
+    <li>NIST SP 800-63B-4, <i>Digital Identity Guidelines: Authentication and Authenticator Management</i>, 2025.</li>
+    <li>NIST SP 800-57 Part 1 Rev. 5, <i>Recommendation for Key Management</i>, 2020.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch12.html"><small>Previous</small>Chapter 12 · Behind the Padlock: How the Internet Keeps Secrets</a><a class="next" href="ch14.html"><small>Next</small>Chapter 14 · Cryptography Under the Microscope: Myths, Mistakes and Misconceptions</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

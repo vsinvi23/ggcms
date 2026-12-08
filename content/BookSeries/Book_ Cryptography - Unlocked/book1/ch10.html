@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 10 — The Three Pillars of Digital Trust</title>
+<meta name="description" content="Confidentiality, integrity, authentication and non-repudiation: what each one means, which cryptographic tools support it, and why encryption alone is not enough.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<div class="chapter-opener unl">
+  <div class="ch-label">Part III · Chapter 10</div>
+  <h1>The Three Pillars of Digital Trust</h1>
+  <span class="part-tag">Part III · Explore</span>
+  <p class="epigraph">“A locked box tells you nobody looked inside. It tells you nothing about who packed it.” (the authors)</p>
+  <div class="opener-meta"><span>About 30 minutes</span><span>18 pages</span><span>6 figures</span><span>2 interactive demos</span></div>
+  <svg class="opener-art" viewBox="0 0 200 160" aria-hidden="true">
+    <polygon class="i-sun" points="20,50 100,10 180,50"/>
+    <rect class="i-sand" x="30" y="50" width="20" height="80"/>
+    <rect class="i-sand" x="90" y="50" width="20" height="80"/>
+    <rect class="i-sand" x="150" y="50" width="20" height="80"/>
+    <rect class="i-sun" x="16" y="130" width="168" height="14"/>
+  </svg>
+</div>
+
+<div class="prereq">
+  <div>
+    <h4>Before you start</h4>
+    <ul>
+      <li>Alice, Bob and Eve (<a href="ch03.html">Chapter 3</a>)</li>
+      <li>Public and private keys (<a href="ch05.html">Chapter 5</a>)</li>
+      <li>Hash functions (<a href="ch08.html">Chapter 8</a>)</li>
+      <li>Digital signatures (<a href="ch09.html">Chapter 9</a>)</li>
+      <li>Helpful: XOR (<a href="ch07.html">Chapter 7</a>)</li>
+    </ul>
+  </div>
+  <div>
+    <h4>In this chapter you will learn</h4>
+    <ul>
+      <li>The four questions behind digital trust</li>
+      <li>How the CIA triad differs from authentication and non-repudiation</li>
+      <li>Which tool supports which goal, and which supports none</li>
+      <li>Why an encrypted message can still be changed</li>
+      <li>Why proving who sent something to a judge is harder than proving it to yourself</li>
+    </ul>
+  </div>
+  <div>
+    <h4>New words</h4>
+    <ul>
+      <li>CIA triad · availability</li>
+      <li>authentication · non-repudiation</li>
+      <li>Mallory · active attack</li>
+      <li>message authentication code (MAC)</li>
+      <li>freshness</li>
+    </ul>
+  </div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="ch10-hook">The Hook: the invoice that came from nowhere</h2></div>
+  <p>It is a Tuesday morning in Kumasi, Ghana, and Kwame is drinking his second cup of tea in the office of his small furniture workshop. An email arrives from his timber supplier in Takoradi. Same logo, same polite sign-off, same accountant's name. <i>“Our bank details have changed. Please pay this month's invoice of 18,400 cedis to the new account below.”</i></p>
+  <p>Kwame is more careful than most. He has heard about pasted signatures, so he looks for something harder to fake. Beside the sender's name his email app shows a small grey padlock, and when he taps it a note says the message travelled encrypted. The sender line reads “accounts@” followed by the supplier's company name, a name he has typed a hundred times. A padlock means security, he reasons. He pays before lunch.</p>
+  <p>Two weeks later the real supplier phones, puzzled, about an unpaid invoice. Kwame opens the email again and reads the address slowly this time. Two letters in the company name are swapped. The money is gone.</p>
+  <p>No code was broken. Nobody intercepted and decrypted anything. The encryption worked perfectly: nobody between the mail servers could read that email. The padlock told the truth. It just answered a question Kwame never needed to ask. In <a href="ch09.html">Chapter 9</a>, Rahel in Addis Ababa was nearly fooled by a scanned signature that pretended to say who had written her email. Kwame's padlock never claimed to say that at all.</p>
+  <p class="big-q">If nobody else could read a message on its way to you, does that mean you can trust it?</p>
+  <p>Kwame is our invention, but his story is not. The FBI's Internet Crime Complaint Center reports losses to business email compromise of billions of dollars a year, and police and consumer agencies in many countries warn about it. Kwame's mistake was treating trust as a single yes-or-no. It is really four separate questions: could anyone else read the message, has it changed, who really made it, and could they deny it later? By the end of this chapter you will be able to answer all four for Kwame's email, and you will know which cryptographic tools answer each one. You will also see something that surprises most people: encryption answers only the first.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="ch10-eli10">Explain Like I'm 10: a parcel for Nani</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>It's festival time, and you are sending a box of homemade sweets to your grandmother, Nani, who lives in another city. You care about five things.</p>
+    <ol>
+      <li><b>Nobody peeks.</b> You wrap the box in thick paper so the courier can't see what's inside.</li>
+      <li><b>Nobody swaps anything.</b> You run special tape across the flaps that tears if anyone opens it. Torn tape means “something happened”.</li>
+      <li><b>Nani knows it's from you.</b> She recognises your handwriting on the label.</li>
+      <li><b>You can't pretend later.</b> You sign the courier's booking slip, and the courier keeps it. If you ever say “I never sent sweets!”, anyone in the family can ask the courier to show your signature.</li>
+      <li><b>The box actually arrives.</b> That depends on the courier, the roads and the weather, not on paper or tape.</li>
+    </ol>
+    <p>Now notice something. Thick wrapping paper only gives you the first wish. A sneaky courier can't see inside, but he could still poke a hole and drop a pebble in. When Nani unwraps the box, how would she know the pebble wasn't always there? Wrapping hides things. It doesn't prove anything.</p>
+  </div>
+
+  <figure class="fig art" id="fig-10-1">
+    <svg viewBox="0 0 640 310" role="img" aria-labelledby="fig-10-1-t">
+      <title id="fig-10-1-t">A festival parcel with five protections around it</title>
+      <rect class="i-paper" x="0" y="0" width="640" height="310" rx="16"/>
+      <text class="i-text lg" x="320" y="34" text-anchor="middle">A parcel for Nani</text>
+      <line class="i-line thin" x1="204" y1="54" x2="250" y2="112"/>
+      <line class="i-line thin" x1="204" y1="240" x2="250" y2="190"/>
+      <line class="i-line thin" x1="436" y1="54" x2="390" y2="112"/>
+      <line class="i-line thin" x1="436" y1="240" x2="390" y2="190"/>
+      <line class="i-line thin" x1="320" y1="244" x2="320" y2="205"/>
+      <rect class="i-sand" x="250" y="95" width="140" height="110" rx="8"/>
+      <rect class="i-sun" x="308" y="95" width="24" height="110"/>
+      <rect class="i-sun" x="250" y="140" width="140" height="20"/>
+      <rect class="i-line" x="250" y="95" width="140" height="110" rx="8"/>
+      <rect class="i-paper" x="256" y="166" width="48" height="32" rx="4"/>
+      <rect class="i-line thin" x="256" y="166" width="48" height="32" rx="4"/>
+      <text class="i-text sm" x="280" y="186" text-anchor="middle">To Nani</text>
+      <path class="i-line" d="M308 92 v-16 a12 12 0 0 1 24 0 v16"/>
+      <rect class="i-paper" x="300" y="88" width="40" height="28" rx="5"/>
+      <rect class="i-line" x="300" y="88" width="40" height="28" rx="5"/>
+      <circle class="i-ink" cx="320" cy="101" r="3"/>
+      <rect class="i-sky" x="24" y="26" width="180" height="56" rx="12"/>
+      <text class="i-text" x="114" y="49" text-anchor="middle">Thick wrapping</text>
+      <text class="i-text sm" x="114" y="69" text-anchor="middle">nobody peeks inside</text>
+      <rect class="i-mint" x="24" y="212" width="180" height="56" rx="12"/>
+      <text class="i-text" x="114" y="235" text-anchor="middle">Tear-proof tape</text>
+      <text class="i-text sm" x="114" y="255" text-anchor="middle">nobody swaps the gift</text>
+      <rect class="i-leaf" x="436" y="26" width="180" height="56" rx="12"/>
+      <text class="i-text" x="526" y="49" text-anchor="middle">Your handwriting</text>
+      <text class="i-text sm" x="526" y="69" text-anchor="middle">Nani knows who sent it</text>
+      <rect class="i-violet" x="436" y="212" width="180" height="56" rx="12"/>
+      <text class="i-text" x="526" y="235" text-anchor="middle">Signed receipt</text>
+      <text class="i-text sm" x="526" y="255" text-anchor="middle">you can't deny it later</text>
+      <rect class="i-coral" x="230" y="246" width="180" height="52" rx="12"/>
+      <text class="i-text" x="320" y="268" text-anchor="middle">Courier turns up</text>
+      <text class="i-text sm" x="320" y="287" text-anchor="middle">the box arrives</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 10.1</span> Five wishes for one parcel. Each protection answers a different worry, and no single protection answers them all.</figcaption>
+  </figure>
+  <p class="fig-discussion">Cover the picture with your hand and leave only the blue wrapping showing. That is a message with encryption and nothing else. Keep that picture in mind: the rest of the chapter gives each of the other four boxes its proper name.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="ch10-concept">Understanding the Concept: four questions about every message</h2></div>
+  <p>Trust feels like one thing. When you look closely, it splits into separate questions, and each one can be answered yes or no independently of the others. Security people call the answers <dfn>security objectives</dfn>: the properties we want a message, a file or a system to have. For any message that reaches you, ask:</p>
+  <ol>
+    <li>Could anyone else have read it? (confidentiality)</li>
+    <li>Has it changed since it was created? (integrity)</li>
+    <li>Who really made it, or who am I really talking to? (authentication)</li>
+    <li>Could the sender later deny it, convincingly, to someone else? (non-repudiation)</li>
+  </ol>
+  <p>And one more question about the system as a whole: will it work when I need it? (availability). Let's take them one at a time.</p>
+
+  <h3 id="ch10-conf">Confidentiality</h3>
+  <p>You met confidentiality in <a href="ch01.html">Chapter 1</a> as keeping secrets. The precise version: <dfn>confidentiality</dfn> means only authorised people can learn the content. Encryption (<a href="ch03.html">Chapter 3</a>) is the main tool. One honest caveat: encryption hides <i>what</i> you said, not always <i>that</i> you said something, to whom, when, or roughly how long it was. Eve can still see an envelope go past.</p>
+
+  <h3 id="ch10-integ">Integrity</h3>
+  <p><dfn>Integrity</dfn> means that any change to the data, accidental or deliberate, can be detected. Notice the word <i>detected</i>. Cryptography can't stop someone flipping a bit in a cable or editing a file on a stolen laptop. What it can do is make sure the change doesn't go unnoticed, so the receiver throws the message away instead of acting on it.</p>
+  <p>In <a href="ch08.html">Chapter 8</a> you saw that a hash value works like a fingerprint for data. That catches accidents beautifully: a scratched disc or a dropped network packet changes the fingerprint. Against a deliberate attacker it is not enough on its own, because an attacker who changes the message can simply compute a fresh fingerprint for the new version. Hold that thought; it comes back in Step 8.</p>
+
+  <h3 id="ch10-auth">Authentication</h3>
+  <p><dfn>Authentication</dfn> means confirming who you are dealing with. It comes in two flavours. <i>Entity authentication</i> checks who is on the other end right now: you typing a password, or your phone proving it is your phone to your bank. <i>Message authentication</i> (also called data-origin authentication) checks who created a particular message, even if it arrived hours ago. Kwame needed the second kind.</p>
+  <p>Integrity and message authentication travel together in practice. A message that might have been changed by anyone can't be pinned to a sender, and a check that proves the sender almost always proves the content is unchanged too. One more distinction, because the two words get mixed up at work: authentication answers <i>who are you?</i>; <i>authorisation</i> answers <i>what are you allowed to do?</i> This book is about the first.</p>
+
+  <h3 id="ch10-nonrep">Non-repudiation</h3>
+  <p>You met <dfn>non-repudiation</dfn> briefly in <a href="ch09.html">Chapter 9</a>: it means the sender can't credibly deny having sent something. It sounds like authentication, but there is a real difference in <i>who</i> needs convincing. Authentication convinces <b>you</b>. Non-repudiation must convince <b>a third party</b>, such as a judge, an auditor or a bank's dispute team, who wasn't there.</p>
+  <p>That raises the bar. The evidence must be something only the sender could have produced. A digital signature can qualify, because only the holder of the private key can make it. But even a signature only supports non-repudiation; it doesn't guarantee it. The signer can say “my phone was stolen” or “that key leaked months ago”, and then the argument turns on how well the key was protected, when the signature was made, and what the law says. Non-repudiation is half cryptography, half process and law.</p>
+
+  <h3 id="ch10-cia">The CIA triad, and the pillar cryptography can't build</h3>
+  <p>If you ever take a security course, you'll meet the <dfn>CIA triad</dfn> (nothing to do with spies): <b>c</b>onfidentiality, <b>i</b>ntegrity and <b>a</b>vailability. Together they are the classic three pillars of information security, used in standards such as the US government's FIPS 199 and in countless textbooks. (Some standards, FIPS 199 among them, tuck authenticity and non-repudiation inside their definition of integrity. We keep them separate because cryptography supports them with different tools and different evidence.) Two of its letters match our list. The third does not. In the triad, A stands for <dfn>availability</dfn>: information and systems are there, working, when authorised people need them.</p>
+  <p>Cryptography is excellent at the first two pillars and does almost nothing to build the third. Spare servers, backups, extra network links and good engineering keep systems available. Cryptography can even damage availability: lose a key and your encrypted data is gone for good; forget to renew a website's certificate and visitors see a scary warning instead of your shop. Ransomware criminals, as you'll see in Step 7, use encryption <i>as a weapon</i> against availability.</p>
+
+  <figure class="fig art" id="fig-10-2">
+    <svg viewBox="0 0 640 330" role="img" aria-labelledby="fig-10-2-t">
+      <title id="fig-10-2-t">The CIA triad drawn as three pillars, with authentication and non-repudiation as two extra supports</title>
+      <rect class="i-paper" x="0" y="0" width="640" height="330" rx="16"/>
+      <polygon class="i-sun" points="40,92 230,34 420,92"/>
+      <text class="i-text lg" x="230" y="80" text-anchor="middle">DIGITAL TRUST</text>
+      <rect class="i-sand" x="36" y="92" width="388" height="20"/>
+      <rect class="i-sky" x="70" y="112" width="56" height="150"/>
+      <rect class="i-mint" x="202" y="112" width="56" height="150"/>
+      <rect class="i-paper" x="334" y="112" width="56" height="150"/>
+      <rect class="i-line" x="334" y="112" width="56" height="150" stroke-dasharray="6 5"/>
+      <text class="i-text" x="98" y="196" text-anchor="middle" transform="rotate(-90 98 196)">Confidentiality</text>
+      <text class="i-text" x="230" y="196" text-anchor="middle" transform="rotate(-90 230 196)">Integrity</text>
+      <text class="i-text" x="362" y="196" text-anchor="middle" transform="rotate(-90 362 196)">Availability</text>
+      <circle class="i-sun" cx="92" cy="128" r="7"/><rect class="i-sun" x="97" y="126" width="16" height="4"/>
+      <circle class="i-sun" cx="224" cy="128" r="7"/><rect class="i-sun" x="229" y="126" width="16" height="4"/>
+      <rect class="i-sand" x="30" y="262" width="400" height="16"/>
+      <rect class="i-sand" x="18" y="278" width="424" height="14"/>
+      <text class="i-text sm" x="98" y="312" text-anchor="middle">crypto: strong</text>
+      <text class="i-text sm" x="230" y="312" text-anchor="middle">crypto: strong</text>
+      <text class="i-text sm" x="362" y="312" text-anchor="middle">crypto: can harm it</text>
+      <text class="i-text sm" x="542" y="100" text-anchor="middle">Not in the triad, but</text>
+      <text class="i-text sm" x="542" y="114" text-anchor="middle">trust needs them too</text>
+      <line class="i-line thin" x1="460" y1="150" x2="424" y2="104" stroke-dasharray="4 4"/>
+      <line class="i-line thin" x1="460" y1="230" x2="424" y2="108" stroke-dasharray="4 4"/>
+      <rect class="i-leaf" x="460" y="124" width="165" height="60" rx="10"/>
+      <text class="i-text" x="542" y="150" text-anchor="middle">Authentication</text>
+      <text class="i-text sm" x="542" y="170" text-anchor="middle">who made it?</text>
+      <rect class="i-violet" x="460" y="204" width="165" height="60" rx="10"/>
+      <text class="i-text" x="542" y="230" text-anchor="middle">Non-repudiation</text>
+      <text class="i-text sm" x="542" y="250" text-anchor="middle">can they deny it?</text>
+      <circle class="i-sun" cx="608" cy="138" r="6"/><circle class="i-sun" cx="608" cy="218" r="6"/>
+    </svg>
+    <figcaption><span class="fig-num">Figure 10.2</span> Three pillars and two supports. The CIA triad is the classic trio of information security; authentication and non-repudiation are separate objectives that digital trust also needs. Small gold keys mark where cryptography does the heavy lifting.</figcaption>
+  </figure>
+  <p class="fig-discussion">Look at the dashed pillar. Availability is a real pillar of security, but it is poured from different concrete: engineering, redundancy and planning. When someone says “cryptography gives you CIA”, they are right about two letters out of three. The two supports on the right are where cryptography quietly contributes a lot, which is why we keep them distinct from the triad rather than squeezing them into it.</p>
+
+  <h3 id="ch10-mallory">Meet Mallory, the attacker who touches things</h3>
+  <p>Eve, from <a href="ch03.html">Chapter 3</a>, is a <i>passive</i> attacker. She listens and copies, but never touches. Real attackers are often bolder. Cryptographers call the bolder one <dfn>Mallory</dfn> (from “malicious”), and an attack in which someone alters, blocks, inserts or replays messages is an <dfn>active attack</dfn>. Mallory can:</p>
+  <ul>
+    <li>change a message in transit (“pay 100” becomes “pay 900”);</li>
+    <li>delete or delay it;</li>
+    <li>invent a message and pretend to be Alice;</li>
+    <li>record a genuine message and send it again later: a replay, which you met in Kofi's payment puzzle in <a href="ch09.html">Chapter 9</a>.</li>
+  </ul>
+  <p>Encryption keeps Eve in the dark. Against Mallory, it is the wrong tool. Try the diagram below: switch on each attacker, then switch on the seal.</p>
+
+  <figure class="fig" id="fig-10-3">
+    <div class="layer-toggles" data-target="fig-10-3-svg">
+      <button data-layer="eve">Show Eve</button>
+      <button data-layer="mallory" data-off>Show Mallory</button>
+      <button data-layer="seal" data-off>Show the seal</button>
+    </div>
+    <svg id="fig-10-3-svg" viewBox="0 0 680 290" role="img" aria-labelledby="fig-10-3-t">
+      <title id="fig-10-3-t">Alice sends a message to Bob; Eve copies it, Mallory changes it, and a seal lets Bob detect the change</title>
+      <defs>
+        <marker id="c10-m3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
+        <marker id="c10-m3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead attack" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+      <rect class="d-box" x="20" y="110" width="110" height="60" rx="10"/>
+      <circle class="i-sky" cx="48" cy="140" r="13"/>
+      <text class="d-text" x="92" y="145" text-anchor="middle">Alice</text>
+      <rect class="d-box" x="550" y="110" width="110" height="60" rx="10"/>
+      <circle class="i-leaf" cx="578" cy="140" r="13"/>
+      <text class="d-text" x="622" y="145" text-anchor="middle">Bob</text>
+      <line class="d-flow" x1="130" y1="140" x2="548" y2="140" marker-end="url(#c10-m3)"/>
+      <text class="d-small" x="250" y="130" text-anchor="middle">“Pay Bob 100” (encrypted)</text>
+      <g class="layer" data-layer="eve">
+        <line class="d-flow dash" x1="250" y1="144" x2="250" y2="206" marker-end="url(#c10-m3)"/>
+        <circle class="i-rose" cx="250" cy="226" r="18"/>
+        <text class="d-text" x="250" y="262" text-anchor="middle">Eve copies it</text>
+        <text class="d-small" x="250" y="278" text-anchor="middle">sees only scrambled bytes</text>
+      </g>
+      <g class="layer" data-layer="mallory">
+        <circle class="i-coral" cx="430" cy="64" r="16"/>
+        <text class="d-text" x="454" y="68">Mallory</text>
+        <path class="d-attack" d="M385 140 Q430 92 475 140" marker-end="url(#c10-m3a)"/>
+        <text class="d-attack-text" x="430" y="162" text-anchor="middle">changed to “Pay 900”</text>
+        <text class="d-small" x="430" y="30" text-anchor="middle">can change, block, invent or replay</text>
+      </g>
+      <g class="layer" data-layer="seal">
+        <circle class="i-sun" cx="168" cy="140" r="9"/>
+        <text class="d-key-text" x="168" y="166" text-anchor="middle">seal added</text>
+        <text class="d-ok-text" x="605" y="192" text-anchor="middle">Bob checks the seal</text>
+        <text class="d-small" x="605" y="208" text-anchor="middle">any change means reject</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 10.3</span> Eve versus Mallory. Eve reads but never touches; Mallory alters, blocks, invents and replays. Encryption defeats Eve. Only an integrity and authentication check (the seal) lets Bob notice Mallory.</figcaption>
+  </figure>
+  <p class="fig-discussion">With only Eve switched on, the encrypted message is safe. Switch Mallory on and nothing about the encryption changes, yet Bob receives “Pay 900”. Now add the seal: Mallory can still tamper, but Bob's check fails and he refuses the message. Notice that the seal doesn't stop Mallory deleting the message altogether. That is availability again, and no seal can fix it.</p>
+
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Eve or Mallory? An animated walkthrough.</b> Watch both attackers work on the same message, step by step, and see which protections stop each one.</p></div></div>
+
+  <h3 id="ch10-notenough">Why encryption alone is not enough</h3>
+  <p>So encryption answers question 1. It says nothing about questions 2, 3 or 4. Worse, with many simple ciphers Mallory can change an encrypted message <i>in a predictable way without being able to read it</i>, rather like the pebble pushed through Nani's wrapping. You'll do exactly that, with pencil and paper, in the Mathematical Corner.</p>
+  <p>The fix is a separate check designed for integrity and authentication. The simplest kind is a <dfn>message authentication code</dfn>, or <dfn>MAC</dfn>: a short tag computed from the message <i>and a secret key</i> that Alice and Bob share. Think of it as a hash with a key mixed in. Mallory can change the message, but without the key he can't produce a matching tag, so Bob's check fails. For non-repudiation, a digital signature does the job a MAC cannot, as Step 4 shows.</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How keyed hashes and signature algorithms are actually built, and how modern ciphers bundle encryption and a tag into a single operation so developers can't forget the second half.</div></div>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="ch10-visual">Visual Breakdown: which tool answers which question?</h2></div>
+  <p>Here is the whole chapter in one grid. Read it row by row: each row is a tool you have met in this book, and each column is one of the objectives.</p>
+
+  <figure class="fig" id="fig-10-4">
+    <svg viewBox="0 0 680 330" role="img" aria-labelledby="fig-10-4-t">
+      <title id="fig-10-4-t">A grid showing which security tools support which security objectives</title>
+      <rect class="d-zone" x="10" y="18" width="660" height="40" rx="8"/>
+      <text class="d-label" x="24" y="43">Tool</text>
+      <text class="d-small" x="244" y="43" text-anchor="middle">Confidentiality</text>
+      <text class="d-small" x="340" y="43" text-anchor="middle">Integrity</text>
+      <text class="d-small" x="436" y="43" text-anchor="middle">Authentication</text>
+      <text class="d-small" x="532" y="43" text-anchor="middle">Non-repudiation</text>
+      <text class="d-small" x="628" y="43" text-anchor="middle">Availability</text>
+      <line class="d-flow dash" x1="10" y1="104" x2="670" y2="104"/>
+      <line class="d-flow dash" x1="10" y1="148" x2="670" y2="148"/>
+      <line class="d-flow dash" x1="10" y1="192" x2="670" y2="192"/>
+      <line class="d-flow dash" x1="10" y1="236" x2="670" y2="236"/>
+      <line class="d-flow dash" x1="10" y1="280" x2="670" y2="280"/>
+      <text class="d-text" x="24" y="80">Encryption</text><text class="d-small" x="24" y="95">Chapters 3 and 5</text>
+      <circle class="i-leaf" cx="244" cy="80" r="9"/>
+      <line class="d-flow" x1="332" y1="80" x2="348" y2="80"/><line class="d-flow" x1="428" y1="80" x2="444" y2="80"/><line class="d-flow" x1="524" y1="80" x2="540" y2="80"/>
+      <text class="d-attack-text" x="628" y="84" text-anchor="middle">can harm</text>
+      <text class="d-text" x="24" y="124">Plain hash</text><text class="d-small" x="24" y="139">Chapter 8</text>
+      <line class="d-flow" x1="236" y1="124" x2="252" y2="124"/>
+      <circle class="i-sun" cx="340" cy="120" r="9"/><text class="d-small" x="340" y="142" text-anchor="middle">accidents only</text>
+      <line class="d-flow" x1="428" y1="124" x2="444" y2="124"/><line class="d-flow" x1="524" y1="124" x2="540" y2="124"/><line class="d-flow" x1="620" y1="124" x2="636" y2="124"/>
+      <text class="d-text" x="24" y="168">MAC (keyed hash)</text><text class="d-small" x="24" y="183">this chapter</text>
+      <line class="d-flow" x1="236" y1="168" x2="252" y2="168"/>
+      <circle class="i-leaf" cx="340" cy="168" r="9"/>
+      <circle class="i-leaf" cx="436" cy="164" r="9"/><text class="d-small" x="436" y="186" text-anchor="middle">key holders</text>
+      <text class="d-attack-text" x="532" y="172" text-anchor="middle">no</text>
+      <line class="d-flow" x1="620" y1="168" x2="636" y2="168"/>
+      <text class="d-text" x="24" y="212">Digital signature</text><text class="d-small" x="24" y="227">Chapter 9</text>
+      <line class="d-flow" x1="236" y1="212" x2="252" y2="212"/>
+      <circle class="i-leaf" cx="340" cy="212" r="9"/>
+      <circle class="i-leaf" cx="436" cy="212" r="9"/>
+      <circle class="i-sun" cx="532" cy="208" r="9"/><text class="d-small" x="532" y="230" text-anchor="middle">with key care</text>
+      <line class="d-flow" x1="620" y1="212" x2="636" y2="212"/>
+      <text class="d-text" x="24" y="256">Backups, spare servers</text><text class="d-small" x="24" y="271">engineering, not crypto</text>
+      <line class="d-flow" x1="236" y1="256" x2="252" y2="256"/><line class="d-flow" x1="332" y1="256" x2="348" y2="256"/><line class="d-flow" x1="428" y1="256" x2="444" y2="256"/><line class="d-flow" x1="524" y1="256" x2="540" y2="256"/>
+      <circle class="i-leaf" cx="628" cy="256" r="9"/>
+      <circle class="i-leaf" cx="30" cy="306" r="7"/><text class="d-small" x="44" y="310">supports it</text>
+      <circle class="i-sun" cx="140" cy="306" r="7"/><text class="d-small" x="154" y="310">partly, or under conditions</text>
+      <line class="d-flow" x1="330" y1="306" x2="346" y2="306"/><text class="d-small" x="354" y="310">no help</text>
+      <text class="d-attack-text" x="430" y="310">red text: a weakness or a risk</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 10.4</span> The tool-to-objective grid. No row is green all the way across. Each tool supports some objectives, and availability comes from engineering rather than from cryptography.</figcaption>
+  </figure>
+  <p class="fig-discussion">Three things jump out. First, encryption's row has exactly one green dot. Second, the MAC and the signature look almost identical until the non-repudiation column, where they part ways; that red “no” is the key contrast of this chapter. Third, the only full dot under availability belongs to something that isn't cryptography at all. Real systems stack several rows together to cover the columns they care about.</p>
+
+  <h3 id="ch10-macsig">A MAC and a signature, side by side</h3>
+  <p>Why does a MAC fail the non-repudiation test when a signature can pass it? It comes down to who holds the key.</p>
+  <figure class="fig" id="fig-10-5">
+    <svg viewBox="0 0 680 300" role="img" aria-labelledby="fig-10-5-t">
+      <title id="fig-10-5-t">With a MAC, Alice and Bob share one key so either could have made the tag; with a signature, only Alice holds the private key</title>
+      <defs>
+        <marker id="c10-m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
+      </defs>
+      <rect class="d-zone" x="10" y="14" width="325" height="272" rx="12"/>
+      <text class="d-label" x="24" y="36">MAC: one shared key</text>
+      <circle class="i-sky" cx="55" cy="100" r="16"/><text class="d-text" x="55" y="136" text-anchor="middle">Alice</text>
+      <circle class="i-leaf" cx="290" cy="100" r="16"/><text class="d-text" x="290" y="136" text-anchor="middle">Bob</text>
+      <rect class="d-box" x="110" y="80" width="124" height="40" rx="6"/><text class="d-text" x="172" y="105" text-anchor="middle">message + tag</text>
+      <line class="d-flow" x1="73" y1="100" x2="108" y2="100" marker-end="url(#c10-m5)"/>
+      <line class="d-flow" x1="234" y1="100" x2="272" y2="100" marker-end="url(#c10-m5)"/>
+      <circle class="i-sun" cx="55" cy="170" r="8"/><rect class="i-sun" x="60" y="168" width="18" height="4"/>
+      <circle class="i-sun" cx="282" cy="170" r="8"/><rect class="i-sun" x="287" y="168" width="18" height="4"/>
+      <text class="d-key-text" x="172" y="174" text-anchor="middle">the same secret key</text>
+      <text class="d-small" x="172" y="214" text-anchor="middle">Tag checks out? Alice or Bob made it.</text>
+      <text class="d-small" x="172" y="232" text-anchor="middle">Mallory, without the key, cannot.</text>
+      <text class="d-attack-text" x="172" y="262" text-anchor="middle">A judge can't tell which of the two</text>
+      <rect class="d-zone" x="345" y="14" width="325" height="272" rx="12"/>
+      <text class="d-label" x="359" y="36">Signature: one private key</text>
+      <circle class="i-sky" cx="390" cy="100" r="16"/><text class="d-text" x="390" y="136" text-anchor="middle">Alice</text>
+      <circle class="i-leaf" cx="625" cy="100" r="16"/><text class="d-text" x="625" y="136" text-anchor="middle">Bob</text>
+      <rect class="d-box" x="436" y="80" width="150" height="40" rx="6"/><text class="d-text" x="511" y="105" text-anchor="middle">message + signature</text>
+      <line class="d-flow" x1="408" y1="100" x2="434" y2="100" marker-end="url(#c10-m5)"/>
+      <line class="d-flow" x1="586" y1="100" x2="607" y2="100" marker-end="url(#c10-m5)"/>
+      <circle class="i-sun" cx="372" cy="170" r="8"/><rect class="i-sun" x="377" y="168" width="10" height="4"/>
+      <text class="d-key-text" x="392" y="174">private: Alice</text>
+      <circle class="i-line" cx="622" cy="170" r="8"/><rect class="i-line" x="630" y="168" width="18" height="4"/>
+      <text class="d-key-text" x="608" y="174" text-anchor="end">public: anyone</text>
+      <text class="d-small" x="507" y="214" text-anchor="middle">Signature checks out? Only Alice's key made it.</text>
+      <text class="d-small" x="507" y="232" text-anchor="middle">Anyone holding the public key can check.</text>
+      <text class="d-ok-text" x="507" y="262" text-anchor="middle">Evidence a third party can test</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 10.5</span> Shared key versus private key. A valid MAC proves the message came from one of the key holders; a valid signature points to the one holder of the private key.</figcaption>
+  </figure>
+  <p class="fig-discussion">On the left, Bob is convinced: he didn't make the tag, so Alice must have. But if Alice later denies it, Bob can't prove to a judge that he didn't make it himself, because he holds the same key. On the right, Bob never had Alice's private key, so the signature is evidence that someone outside the pair can test.</p>
+
+  <h3 id="ch10-oneorder">One payment instruction, every question answered</h3>
+  <p>Suppose a cooperative in Nairobi sends its bank “Pay supplier 50,000 shillings”. A careful system layers the protections like this:</p>
+  <ol>
+    <li><b>Encrypt</b> the instruction so nobody on the network learns the amount or the supplier (confidentiality).</li>
+    <li><b>Add a tag or a signature</b> so the bank detects any change and knows which customer sent it (integrity and authentication).</li>
+    <li><b>Include a date, time and serial number</b> inside the protected part. This gives <dfn>freshness</dfn>: proof that the message is new, so Mallory can't replay last week's genuine instruction and get the supplier paid twice (the fix Kofi's app needed in Chapter 9).</li>
+    <li><b>Use a signature from a well-protected key</b>, with records kept, if the bank may one day need to prove the order to a court (support for non-repudiation).</li>
+  </ol>
+  <p>Notice step 3. A replayed message is perfectly genuine and perfectly unchanged, so a tag alone will happily accept it unless something inside it proves it is new.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="ch10-math">Mathematical Corner: changing a secret you can't read</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p><b>Intuition first.</b> In <a href="ch07.html">Chapter 7</a> you met XOR (written ⊕): a 1 in the key flips the matching message bit, and a 0 leaves it alone. Some simple ciphers encrypt by XOR-ing the message with a secret, random key. Without the key, the result looks like noise. Eve learns nothing.</p>
+    <p>But Mallory doesn't want to <i>read</i>. He wants to <i>change</i>. If he flips a bit of the ciphertext, the same bit flips in the message Bob decrypts. He doesn't need the key. He only needs to guess where the interesting bit sits, and message formats are often public.</p>
+    <div class="eq">C′ ⊕ K = (C ⊕ D) ⊕ K = M ⊕ D</div>
+    <dl class="vars">
+      <dt>M</dt><dd>Alice's message, as bits.</dd>
+      <dt>K</dt><dd>The secret key, known only to Alice and Bob.</dd>
+      <dt>C</dt><dd>The ciphertext, C = M ⊕ K. This is what travels.</dd>
+      <dt>D</dt><dd>Mallory's chosen flip pattern: a 1 wherever he wants a bit changed.</dd>
+      <dt>C′</dt><dd>The tampered ciphertext Mallory forwards, C ⊕ D.</dd>
+      <dt>⊕</dt><dd>XOR. Doing it twice with the same value cancels out, which is why K disappears and M ⊕ D is left.</dd>
+    </dl>
+    <p>In words: whatever Mallory XORs into the ciphertext comes out XOR-ed into Bob's message, and the key cancels itself.</p>
+    <p><b>Worked example.</b> Alice sends the digit 1 as part of “Pay 100”. In the standard computer code for text, the character “1” is the byte 00110001 and “9” is 00111001. They differ in one bit, so Mallory's flip pattern is D = 00001000. Follow the rows in Figure 10.6.</p>
+  </div>
+
+  <figure class="fig" id="fig-10-6">
+    <svg viewBox="0 0 680 262" role="img" aria-labelledby="fig-10-6-t">
+      <title id="fig-10-6-t">Bit-by-bit: Mallory flips one ciphertext bit and Bob decrypts 9 instead of 1</title>
+      <rect class="d-box" x="278" y="23" width="172" height="24" rx="4"/>
+      <rect class="d-box key" x="278" y="59" width="172" height="24" rx="4"/>
+      <rect class="d-box" x="278" y="95" width="172" height="24" rx="4"/>
+      <line class="d-boundary" x1="10" y1="134" x2="670" y2="134"/>
+      <text class="d-label" x="20" y="129">After Mallory touches it (below)</text>
+      <rect class="d-box bad" x="278" y="141" width="172" height="24" rx="4"/>
+      <rect class="d-box" x="278" y="177" width="172" height="24" rx="4"/>
+      <rect class="d-box bad" x="278" y="213" width="172" height="24" rx="4"/>
+      <rect class="d-box hl" x="366" y="141" width="20" height="96" rx="3"/>
+      <text class="d-text" x="20" y="40">Alice's digit “1” (M)</text>
+      <text class="d-text" x="20" y="76">Secret key (K)</text>
+      <text class="d-text" x="20" y="112">Ciphertext C = M ⊕ K</text>
+      <text class="d-attack-text" x="20" y="158">Mallory's flip D (no key!)</text>
+      <text class="d-text" x="20" y="194">Tampered C′ = C ⊕ D</text>
+      <text class="d-text" x="20" y="230">Bob decrypts C′ ⊕ K</text>
+      <text class="d-text" y="40" text-anchor="middle" x="290 310 330 350 376 396 416 436">00110001</text>
+      <text class="d-text" y="76" text-anchor="middle" x="290 310 330 350 376 396 416 436">10110110</text>
+      <text class="d-text" y="112" text-anchor="middle" x="290 310 330 350 376 396 416 436">10000111</text>
+      <text class="d-text" y="158" text-anchor="middle" x="290 310 330 350 376 396 416 436">00001000</text>
+      <text class="d-text" y="194" text-anchor="middle" x="290 310 330 350 376 396 416 436">10001111</text>
+      <text class="d-text" y="230" text-anchor="middle" x="290 310 330 350 376 396 416 436">00111001</text>
+      <text class="d-small" x="468" y="40">= “1”</text>
+      <text class="d-small" x="468" y="76">random, shared by Alice and Bob</text>
+      <text class="d-small" x="468" y="112">looks like noise to Eve</text>
+      <text class="d-small" x="468" y="158">he only knows the message format</text>
+      <text class="d-small" x="468" y="194">what Bob receives</text>
+      <text class="d-attack-text" x="468" y="230">= “9”: Pay 900, not 100</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 10.6</span> Changing a secret without reading it. Mallory never learns the key, yet one flipped bit turns “1” into “9”. The highlighted column is the bit he targeted.</figcaption>
+  </figure>
+  <p class="fig-discussion">Check one column yourself. In the highlighted position, M has 0 and K has 0, so C has 0. Mallory's D has 1, so C′ has 1. Bob XORs with K's 0 and gets 1. The encryption was never broken; it just has no way to notice changes.</p>
+
+  <div class="mathcorner"><span class="bt">The number worth remembering</span>
+    <p>How hard is it for Mallory to fake a MAC tag instead? Without the key, and provided the MAC is well designed (Volume 2 explains what that means), his best move is to guess. If the tag is <i>n</i> bits long, each guess has a tiny chance of being right.</p>
+    <div class="eq">P(one guess succeeds) = 1 / 2<sup>n</sup></div>
+    <dl class="vars">
+      <dt>P</dt><dd>The probability that a single forged tag is accepted.</dd>
+      <dt>n</dt><dd>The tag length in bits. Each extra bit halves Mallory's chances.</dd>
+    </dl>
+    <p><b>Worked example.</b> A 32-bit tag gives odds of 1 in about 4.3 billion per guess. That sounds safe, but a determined attacker could send billions of guesses at a busy system. Real systems typically use tags of 128 bits or more: at 128 bits the odds are 1 in roughly 3.4 × 10<sup>38</sup>, far beyond any attacker's patience.</p>
+    <p><b>Try it.</b> In the XOR demo below, type 00110001 as the message and 10110110 as the key to get the ciphertext. Then XOR that ciphertext with 00001000 (Mallory's flip), and finally XOR the result with the key again.</p>
+  </div>
+  <div data-widget="xor-bits"></div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="ch10-real">Real-World Connection: the pillars in your pocket</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p>Every service below uses cryptography, but for different objectives. The useful habit is to ask which ones.</p>
+    <ul>
+      <li><b>UPI payments, India.</b> When a shopkeeper in Chennai is paid by UPI, cryptography helps keep the UPI PIN secret on its way (confidentiality), stops the amount being altered (integrity), and ties the request to a registered phone and the PIN (authentication). If the bank's servers are down, no cryptography can help: that's availability. In <a href="ch11.html">Chapter 11</a> we return to UPI in more depth.</li>
+      <li><b>Chip cards, worldwide.</b> An EMV chip card creates a fresh cryptogram for every purchase, a short code computed with a secret key inside the chip. It shows the card is genuine and the transaction details are unchanged, and because it is new every time, a recorded old one is useless. That's authentication, integrity and freshness together.</li>
+      <li><b>Estonia's ID card.</b> As you saw in <a href="ch09.html">Chapter 9</a>, Estonians have signed documents with a private key on their national ID card since 2002. Under the EU's eIDAS Regulation, a qualified electronic signature has the same legal effect as a handwritten one. This is non-repudiation done properly: cryptography <i>plus</i> law <i>plus</i> careful key protection.</li>
+      <li><b>Cloud storage, everywhere.</b> Services that store your photos and files encrypt them on their disks (confidentiality, if a drive is stolen). Copies kept in several data centres give availability, and that part is engineering, not cryptography.</li>
+      <li><b>WhatsApp, everywhere.</b> Since 2016 messages have been end-to-end encrypted by default (confidentiality), with checks that detect tampering (integrity). Comparing “security codes” with a friend confirms you're talking to the right person (authentication). Its design aims at private conversation, not at producing signed evidence for a court.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="ch10-security">Security Perspective: when one pillar falls</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p>Attackers rarely attack the strongest pillar. They look for the one the designers forgot. A defender's first job is therefore to write down which objectives a system needs, then check that some tool covers each one. The cases below show each pillar failing on its own.</p>
+    <div class="callout warn"><span class="ct">Misconception</span><p>“If it's encrypted, nobody can tamper with it.” Not true. Encryption without an integrity check can be altered blindly, as the Mathematical Corner showed. Tamper-detection is a separate job.</p></div>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented case · 2001</span>
+    <p><b>WEP: encrypted, yet changeable.</b> Wi-Fi's first protection, WEP, encrypted by XOR-ing data with a key stream and added a checksum designed to catch accidents. In 2001 Nikita Borisov, Ian Goldberg and David Wagner showed that an attacker could flip chosen bits of an encrypted packet and fix the checksum to match, without knowing the key. That is exactly the trick in our Mathematical Corner. Wi-Fi security was redesigned.</p>
+    <p class="case-src">Source: N. Borisov, I. Goldberg, D. Wagner, “Intercepting Mobile Communications: The Insecurity of 802.11”, ACM MobiCom 2001.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented case · 2011</span>
+    <p><b>DigiNotar: authentication fails, so confidentiality follows.</b> You met DigiNotar in <a href="ch05.html">Chapter 5</a>; seen through this chapter's four questions, the lesson is sharper. Fake certificates from the hacked Dutch authority let an attacker pose as google.com, mainly to users in Iran, and their connections stayed encrypted: to the attacker. Once “who am I talking to?” got the wrong answer, encryption protected the conversation with Mallory (more in <a href="ch12.html">Chapter 12</a>).</p>
+    <p class="case-src">Source: Fox-IT, <i>Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach</i> (2012).</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented case · 2017</span>
+    <p><b>WannaCry: encryption turned against availability.</b> In May 2017 the WannaCry ransomware spread across computers in many countries, encrypting files and demanding payment for the key. In the UK it disrupted parts of the National Health Service, and thousands of appointments and operations were cancelled. The encryption was strong; that was the problem. A perfect confidentiality tool, in a criminal's hands, became an attack on the third pillar.</p>
+    <p class="case-src">Source: UK National Audit Office, <i>Investigation: WannaCry cyber attack and the NHS</i> (2017).</p>
+  </div>
+
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><b>The smart lock that trusted an echo.</b> A nurse in Toronto opens her flat with a phone app that sends an encrypted, tagged “unlock” command to the door. One evening Mallory sits in the corridor with a radio recorder. Days later he plays the recording back. The lock decrypts it, checks the tag, finds a genuine, unaltered command, and opens. Nothing was broken except the assumption that genuine means new. The fix is freshness: a counter, a timestamp, or a random challenge from the lock. Car key fobs use changing “rolling” codes for exactly this reason.</p>
+  </div>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p><b>Mallory in 1586.</b> You met Thomas Phelippes's forged postscript in <a href="ch01.html">Chapter 1</a>, and his codebreaking in <a href="ch02.html">Chapter 2</a>. Now it has a name: Phelippes was Mallory. Mary's cipher was meant to give confidentiality and offered no authentication at all, so once Phelippes could read it he could also write in it.</p>
+  </div>
+
+  <h3 id="ch10-kwame">Back to Kwame</h3>
+  <p>Now answer the four questions for Kwame's email. Could anyone else read it? No: confidentiality held. Had it changed? Nobody can say; nothing checked. Who made it? A lookalike address, not his supplier, and he never checked. Could the sender deny it? Irrelevant, since the fraudster was never going to own up. Even a perfectly authenticated email only tells you who sent it. Kwame still had to notice that who was not his supplier. The cheap, reliable fix: phone the supplier on a number you already have before changing any bank details.</p>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="ch10-think">Think Like a Cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The honest fingerprint, with a padlock.</b> A website offers a free app and shows the file's hash value beside the download link. You met a version of this with Amara in <a href="ch08.html">Chapter 8</a>: if Mallory controls the network, he swaps both the app and the hash. Now the website and its hash are served over an encrypted connection with a padlock. Does that settle it?</p>
+    <p><i>Hints:</i> Which Mallory does the padlock stop? What if the website itself, or a mirror that hosts the file, has been hacked?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>It settles part of it. A secure web connection checks that you reached the right website and seals what travels, so a Mallory on the network can no longer alter the app or its hash. But if an attacker breaks into the website or a download mirror, he replaces both files at the source, and the padlock faithfully delivers his versions. Only a signature made with the developer's private key ties the file to its author. This is Kwame's lesson again: a padlock answers “could anyone read it on the way?”, not “who made it?”.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><b>The courtroom tag.</b> Alice and Bob share a MAC key for their business messages. Bob takes Alice to court with a message, “Alice owes Bob 5,000”, carrying a valid tag. Alice says she never sent it. Who should the judge believe?</p>
+    <p><i>Hints:</i> Who, besides Alice, could have computed that tag? What would a judge need to see that only Alice could have produced?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>The tag can't decide it. Both Alice and Bob hold the key, so either could have made it. Each one is convinced by tags the <i>other</i> sends, but neither can convince an outsider. If they had wanted evidence for a third party, Alice should have signed with a private key only she holds, and even then the judge would ask how well that key was guarded.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="ch10-practical">Practical Corner: audit your own morning</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <p><b>Paper and pencil (10 minutes).</b> Draw a table with five columns headed C, I, Au, NR and Av. In the rows, write three digital things you did today: perhaps a payment, a message, a login. For each row, put a star in the column that would hurt most if it failed, and write one sentence on what Mallory or plain bad luck could do there. You may find that integrity, not secrecy, is the star for payments. Then redo Figure 10.6 for a new tamper: Mallory wants “5” (00110101) to arrive as “7” (00110111). Write down D, and check it with any key you like.</p>
+  </div>
+  <div data-widget="sorter" data-title="Which objective is at stake?" data-cats='["Confidentiality","Integrity","Authentication","Non-repudiation","Availability"]' data-items='[["A stranger reads your medical results","Confidentiality","The problem is who learned the content."],["A delivery address is changed on the way","Integrity","The content was altered after it was created."],["A fake bank website asks for your password","Authentication","You are talking to the wrong party. Once you type the password, confidentiality is lost too: one problem can hit more than one objective."],["A seller denies agreeing to a signed contract","Non-repudiation","The question is whether a third party can be convinced."],["A storm knocks the payment system offline","Availability","Nothing was read or changed; the service is simply not there."],["The amount on a bank transfer is quietly raised","Integrity","The content was changed; a tag or signature would reveal it."],["A caller pretends to be your manager","Authentication","The claim about who is speaking is false."]]'></div>
+
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Printable pillar cards.</b> A deck of scenario cards for classrooms and family game nights: draw a card, name the objective at risk, then name a tool that protects it.</p></div></div>
+
+  <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import secrets
+
+msg = b"PAY 100"
+key = secrets.token_bytes(len(msg))           # random key shared by Alice and Bob
+ct = bytes(m ^ k for m, k in zip(msg, key))   # Alice encrypts with XOR
+print("ciphertext:", ct.hex())               # looks like noise
+
+# Mallory has no key, but knows the first digit sits at position 4
+flip = bytearray(len(msg))
+flip[4] = ord("1") ^ ord("9")                 # the bits that differ
+tampered = bytes(c ^ d for c, d in zip(ct, flip))
+
+plain = bytes(c ^ k for c, k in zip(tampered, key))
+print("Bob reads:", plain.decode())           # PAY 900
+</code></pre>
+  </details>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="ch10-summary">Chapter Summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>Trust splits into separate questions: can others read it, has it changed, who made it, and can they deny it.</li>
+      <li>The CIA triad's A means availability, which cryptography can't provide and can even damage.</li>
+      <li>Encryption gives confidentiality only. An encrypted message can still be altered, sometimes predictably.</li>
+      <li>A plain hash catches accidents; a MAC or signature is needed to catch Mallory.</li>
+      <li>A MAC convinces the two key holders; a signature can convince outsiders, which is why only a signature supports non-repudiation.</li>
+      <li>Genuine is not the same as new: freshness stops replays.</li>
+      <li>Non-repudiation also depends on protecting keys and on the law.</li>
+    </ul>
+    <h3 id="ch10-revision">Quick revision</h3>
+    <ul>
+      <li>Who is Mallory? → An active attacker who changes, blocks, invents or replays messages.</li>
+      <li>What does encryption protect? → Confidentiality.</li>
+      <li>Why isn't a hash enough against Mallory? → He can recompute it for his new message.</li>
+      <li>What does a MAC add to a hash? → A secret key, so only key holders can make the tag.</li>
+      <li>Which tool supports non-repudiation? → A digital signature with a well-protected private key.</li>
+      <li>What stops a replay? → Freshness: a counter, timestamp or random challenge.</li>
+    </ul>
+    <h3 id="ch10-terms">Terminology</h3>
+    <dl class="terms">
+      <dt>Security objective</dt><dd>A property we want data or a system to have.</dd>
+      <dt>Confidentiality</dt><dd>Only authorised people can learn the content.</dd>
+      <dt>Integrity</dt><dd>Any change to the data can be detected.</dd>
+      <dt>Authentication</dt><dd>Confirming who you are dealing with or who made a message.</dd>
+      <dt>Non-repudiation</dt><dd>The sender can't credibly deny the message to a third party.</dd>
+      <dt>Availability</dt><dd>Systems and data work when authorised people need them.</dd>
+      <dt>CIA triad</dt><dd>Confidentiality, integrity and availability: the classic three pillars.</dd>
+      <dt>Mallory</dt><dd>The traditional name for an active attacker.</dd>
+      <dt>Active attack</dt><dd>An attack that alters, blocks, inserts or replays messages.</dd>
+      <dt>MAC</dt><dd>A tag made from a message and a shared secret key.</dd>
+      <dt>Freshness</dt><dd>Proof that a message is new, so an old genuine one can't be replayed.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="ch10-check">Knowledge Check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>In the CIA triad, what does the A stand for?</p>
+      <div class="opts"><button class="opt" data-opt="a">Authentication</button><button class="opt" data-opt="b">Authorisation</button><button class="opt" data-opt="c">Availability</button><button class="opt" data-opt="d">Anonymity</button></div>
+      <p class="explain">Availability. Authentication is a separate objective, which is exactly why people mix them up.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier basic">Basic</span>Eve and Mallory differ because…</p>
+      <div class="opts"><button class="opt" data-opt="a">Mallory can change messages; Eve only reads</button><button class="opt" data-opt="b">Eve can change messages; Mallory only reads</button><button class="opt" data-opt="c">Mallory always knows the secret key</button><button class="opt" data-opt="d">Eve only attacks stored files</button></div>
+      <p class="explain">Eve is passive; Mallory is active. Neither is assumed to hold the key.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>A message is encrypted but carries no tag or signature. What can Mallory still do?</p>
+      <div class="opts"><button class="opt" data-opt="a">Read it easily</button><button class="opt" data-opt="b">Nothing at all</button><button class="opt" data-opt="c">Work out the secret key from it</button><button class="opt" data-opt="d">Alter it without reading it</button></div>
+      <p class="explain">As in Figure 10.6, flipped ciphertext bits become flipped message bits.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>Why can't a MAC give non-repudiation?</p>
+      <div class="opts"><button class="opt" data-opt="a">Its tags are too short to be trusted</button><button class="opt" data-opt="b">Both parties hold the same key</button><button class="opt" data-opt="c">It doesn't detect any changes</button><button class="opt" data-opt="d">It only works on encrypted data</button></div>
+      <p class="explain">Either key holder could have made the tag, so an outsider can't tell which one did.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier advanced">Advanced</span>A lock accepts a recorded, genuine, unaltered “unlock” command. Which ingredient is missing?</p>
+      <div class="opts"><button class="opt" data-opt="a">Stronger encryption</button><button class="opt" data-opt="b">A longer tag</button><button class="opt" data-opt="c">Freshness</button><button class="opt" data-opt="d">Availability</button></div>
+      <p class="explain">The command passes every check except “is this new?”. A counter or challenge fixes it.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier advanced">Advanced</span>In the DigiNotar case, why didn't encryption protect users?</p>
+      <div class="opts"><button class="opt" data-opt="a">Users were encrypting to the attacker</button><button class="opt" data-opt="b">The encryption algorithm was broken</button><button class="opt" data-opt="c">The websites had stopped using encryption</button><button class="opt" data-opt="d">Users' passwords were too short</button></div>
+      <p class="explain">A fake certificate broke authentication, so the encrypted line led to Mallory.</p></div>
+  </div>
+
+  <h3 id="ch10-logic">Logical thinking questions</h3>
+  <ol>
+    <li>A public library's catalogue needs no confidentiality at all. Which objectives does it still need, and why?</li>
+    <li>Can a message have integrity but not authenticity? Describe one.</li>
+  </ol>
+
+  <h3 id="ch10-puzzles">Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <ol>
+      <li><span class="diff easy">Easy</span> Name the main objective at risk: (a) a hospital's records server crashes; (b) someone reads your diary; (c) an email claims to be from your school but isn't.</li>
+      <li><span class="diff medium">Medium</span> Alice XOR-encrypts the digit “3” (00110011). Mallory wants Bob to read “8” (00111000). What flip pattern D must he use?</li>
+      <li><span class="diff medium">Medium</span> Design two different ways a door lock could make sure an “unlock” command is fresh.</li>
+      <li><span class="diff challenging">Challenging</span> Twelve colleagues each share a separate MAC key with every other colleague. (a) How many keys are there? (b) One colleague leaves and may have copied her keys: how many keys must be replaced? (c) Answer both again for signatures, and say what else signatures give them.</li>
+    </ol>
+    <p><a class="answer-link" href="answers.html#ch10">Hints and solutions</a></p>
+  </div>
+
+  <h3 id="ch10-interview">Interview and industry questions</h3>
+  <div class="interview"><span class="bt">Interview and industry</span>
+    <dl>
+      <dt>“Our payment messages are encrypted. Isn't that enough?”</dt>
+      <dd><details><summary>Our answer</summary><p>No. Encryption gives confidentiality only. Payment messages also need integrity, authentication of the sender and freshness against replays, usually from a MAC or signature plus a counter or timestamp.</p></details></dd>
+      <dt>“When would you choose a signature over a MAC?”</dt>
+      <dd><details><summary>Our answer</summary><p>When someone outside the two parties must be able to verify the message, or when the sender must not be able to deny it later. A MAC is fine when only two parties need to convince each other.</p></details></dd>
+      <dt>“Is availability a cryptographic property?”</dt>
+      <dd><details><summary>Our answer</summary><p>No. It comes from redundancy, backups and capacity. Cryptography can harm it, through lost keys, expired certificates or ransomware, so designs must plan for that.</p></details></dd>
+      <dt>“What's the difference between authentication and authorisation?”</dt>
+      <dd><details><summary>Our answer</summary><p>Authentication establishes who someone is; authorisation decides what that identity may do. A system can authenticate you perfectly and still must refuse actions you aren't allowed. Mixing them up is a common source of security bugs.</p></details></dd>
+    </dl>
+  </div>
+
+  <h3 id="ch10-cards">Flashcards</h3>
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Confidentiality</span></div><div class="back"><span>Only authorised people can learn the content.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Integrity</span></div><div class="back"><span>Any change can be detected.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Authentication</span></div><div class="back"><span>Who am I dealing with? Who made this?</span></div></div>
+    <div class="flashcard"><div class="front"><span>Non-repudiation</span></div><div class="back"><span>Evidence a third party accepts, so the sender can't credibly deny it.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Availability</span></div><div class="back"><span>It works when needed. Engineering, not cryptography.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Mallory</span></div><div class="back"><span>The active attacker: changes, blocks, invents, replays.</span></div></div>
+    <div class="flashcard"><div class="front"><span>MAC</span></div><div class="back"><span>A tag from the message plus a shared secret key.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="ch10-reading">Research and Further Reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p><b>When you don't want non-repudiation.</b> In 2004 Nikita Borisov, Ian Goldberg and Eric Brewer published “Off-the-Record Communication, or, Why Not To Use PGP”. They argued that private chats should behave like a conversation in a room, not like a signed letter: your friend should be sure it's you while you talk, but should not walk away with proof a stranger would accept. Their idea of <i>deniable</i> authentication shaped later messaging designs, including the Signal Protocol that WhatsApp uses (Step 6).</p>
+  </div>
+  <ul class="sources">
+    <li>NIST, FIPS 199, <i>Standards for Security Categorization of Federal Information and Information Systems</i> (2004).</li>
+    <li>NIST SP 800-12 Rev. 1, <i>An Introduction to Information Security</i> (2017).</li>
+    <li>R. Shirey, RFC 4949, <i>Internet Security Glossary, Version 2</i> (2007).</li>
+    <li>A. Menezes, P. van Oorschot, S. Vanstone, <i>Handbook of Applied Cryptography</i>, Chapter 1 (CRC Press, 1996).</li>
+    <li>N. Borisov, I. Goldberg, D. Wagner, “Intercepting Mobile Communications: The Insecurity of 802.11”, ACM MobiCom (2001).</li>
+    <li>FBI Internet Crime Complaint Center (IC3), <i>Internet Crime Report</i> (annual), on business email compromise losses.</li>
+    <li>Fox-IT, <i>Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach</i> (2012).</li>
+    <li>UK National Audit Office, <i>Investigation: WannaCry cyber attack and the NHS</i> (2017).</li>
+    <li>Regulation (EU) No 910/2014 (eIDAS) on electronic identification and trust services.</li>
+    <li>WhatsApp, <i>WhatsApp Encryption Overview</i>, technical white paper.</li>
+    <li>N. Borisov, I. Goldberg, E. Brewer, “Off-the-Record Communication, or, Why Not To Use PGP”, ACM Workshop on Privacy in the Electronic Society (2004).</li>
+    <li>S. Singh, <i>The Code Book</i> (1999), on Phelippes and the Babington plot.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch09.html"><small>Previous</small>Chapter 9 · The Digital Signature: Proving Who You Are</a><a class="next" href="ch11.html"><small>Next</small>Chapter 11 · Invisible Guardians: Cryptography in Everyday Life</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 11 — Invisible Guardians</title>
+<meta name="description" content="Where cryptography quietly protects your messages, payments, bank cards, logins, cloud files and identity, and which security properties it contributes to each.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<div class="chapter-opener unl">
+  <div class="ch-label">Part IV · Chapter 11</div>
+  <h1>Invisible Guardians: Cryptography in Everyday Life</h1>
+  <span class="part-tag">Part IV · Experience</span>
+  <p class="epigraph">"The best guardians never ask to be thanked. Most days, you will not even know they were on duty." (the authors)</p>
+  <div class="opener-meta"><span>About 26 minutes of reading</span><span>18 pages</span><span>7 figures</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true">
+    <path d="M100 20 L160 45 L160 100 C160 140 130 165 100 180 C70 165 40 140 40 100 L40 45 Z" fill="none" stroke-width="6"/>
+    <rect x="78" y="92" width="44" height="36" rx="6"/>
+    <path d="M86 92 V80 a14 14 0 0 1 28 0 V92" fill="none" stroke-width="6"/>
+  </svg>
+</div>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>Encryption and keys (<a href="ch03.html">Chapter 3</a>, <a href="ch04.html">Chapter 4</a>)</li>
+    <li>Public and private keys, session keys (<a href="ch05.html">Chapter 5</a>)</li>
+    <li>Hashing and salted password storage (<a href="ch08.html">Chapter 8</a>)</li>
+    <li>Digital signatures and the security objectives (<a href="ch09.html">Chapter 9</a>, <a href="ch10.html">Chapter 10</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>What end-to-end encryption hides, and what it cannot hide</li>
+    <li>How cryptography guards a UPI, Pix or card payment</li>
+    <li>Why a chip card beats a magnetic stripe, and what a token is</li>
+    <li>How PINs, one-time codes and passkeys prove it is really you</li>
+    <li>Who holds the key to your cloud files, and why that matters</li>
+    <li>Which security property each guardian actually provides</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>end-to-end encryption · encryption at rest</li>
+    <li>PIN · OTP · multi-factor authentication</li>
+    <li>passkey · tokenization · digital identity</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="h-hook">A day of quiet protection</h2></div>
+  <p class="big-q">How many times did cryptography protect you today, and how many of those moments did you notice?</p>
+  <p>At 7.10 on a Tuesday morning in Chennai, Lakshmi records a voice note for her grandson Arjun, who is studying in Toronto. She presses send, puts the phone in her sari pocket and walks to the vegetable stall at the end of her street. There she scans a small printed QR code taped to a crate of tomatoes, types four digits, and hears the seller's speaker announce the payment out loud. Eighty-two rupees, done in six seconds.</p>
+  <p>Half a world away, Arjun finds her voice note when he wakes. He listens, smiles, then logs in to his bank to pay rent. The bank's app asks for his fingerprint. Later, in a café, he taps his phone on a card reader for a coffee. His phone never reveals his real card number to the café.</p>
+  <p>In Lagos, Tunde's phone uploads last night's wedding photos to the cloud while he sleeps. In São Paulo, Ana splits a restaurant bill with three friends using Pix, Brazil's instant payment system. Each payment arrives in seconds. In Tallinn, Kristjan signs a rental contract with his national ID card without printing a single page.</p>
+  <p>None of these people thought about cryptography once. That is the point. The systems guarding them were designed to be invisible: no codebooks, no rotor machines. Yet every action leaned on ideas from the last ten chapters.</p>
+  <p>This chapter walks through an ordinary day and stops at six places where cryptography stands guard: messages, payments, bank cards, logins, cloud files and identity. At each stop we ask two questions. <em>What exactly is being protected?</em> And <em>which part of that protection comes from cryptography, and which part comes from something else?</em></p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="h-eli10">Six guardians at school</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>Picture a school with six helpful guardians nobody ever sees.</p>
+    <p>The first guardian seals every note you pass to your best friend in a special envelope. Only your friend's key opens it. Even the class monitor who carries the note across the room cannot peek inside. That is <strong>end-to-end encryption</strong>.</p>
+    <p>The second guardian runs the canteen till. To pay from your lunch account you whisper a secret number that only the cashier's office can check, so a nosy queue learns nothing useful. That is the <strong>PIN</strong> guarding a payment.</p>
+    <p>The third guardian hands out paper tokens. A token buys lunch, but if someone steals it, it is worthless anywhere else. That is <strong>tokenization</strong>.</p>
+    <p>The fourth guardian stands at the library door and asks for two things: the secret word <em>and</em> your library card. Knowing the word is not enough on its own. That is <strong>multi-factor authentication</strong>.</p>
+    <p>The fifth guardian locks the cupboard where everyone's homework is kept overnight, so a burglar who carries off the cupboard gets only scrambled pages. That is <strong>encryption at rest</strong>.</p>
+    <p>The sixth checks that your school ID really belongs to you and that the head teacher's stamp on your report card is real. That is your <strong>digital identity</strong> guardian.</p>
+  </div>
+  <figure class="fig art" id="fig-11-1">
+    <svg viewBox="0 0 760 250" role="img" aria-label="A day with six invisible guardians: message, payment, card, login, cloud, identity">
+      <rect x="0" y="0" width="760" height="250" class="i-paper"/>
+      <circle cx="690" cy="48" r="26" class="i-sun"/>
+      <path d="M30 150 C150 110 250 190 380 150 S610 110 730 150" class="i-line"/>
+      <g>
+        <circle cx="70" cy="140" r="34" class="i-sky"/>
+        <rect x="50" y="122" width="40" height="28" rx="6" class="i-paper"/>
+        <path d="M58 150 L54 160 L68 150" class="i-paper"/>
+        <rect x="62" y="132" width="16" height="12" rx="2" class="i-ink"/>
+        <path d="M65 132 v-4 a5 5 0 0 1 10 0 v4" class="i-line thin"/>
+        <text x="70" y="200" text-anchor="middle" class="i-text sm">7.10 Message</text>
+      </g>
+      <g>
+        <circle cx="190" cy="150" r="34" class="i-mint"/>
+        <rect x="172" y="132" width="36" height="36" rx="3" class="i-paper"/>
+        <rect x="176" y="136" width="10" height="10" class="i-ink"/><rect x="194" y="136" width="10" height="10" class="i-ink"/>
+        <rect x="176" y="154" width="10" height="10" class="i-ink"/><rect x="192" y="152" width="5" height="5" class="i-ink"/><rect x="199" y="159" width="5" height="5" class="i-ink"/>
+        <text x="190" y="210" text-anchor="middle" class="i-text sm">8.05 QR payment</text>
+      </g>
+      <g>
+        <circle cx="310" cy="160" r="34" class="i-coral"/>
+        <rect x="285" y="144" width="50" height="32" rx="5" class="i-paper"/>
+        <rect x="292" y="152" width="12" height="10" rx="2" class="i-sun"/>
+        <path d="M292 168 h34" class="i-line thin"/>
+        <text x="310" y="218" text-anchor="middle" class="i-text sm">12.30 Card</text>
+      </g>
+      <g>
+        <circle cx="440" cy="140" r="34" class="i-violet"/>
+        <circle cx="428" cy="140" r="10" class="i-sun"/>
+        <path d="M438 140 h22 M452 140 v8 M458 140 v6" class="i-line"/>
+        <text x="440" y="200" text-anchor="middle" class="i-text sm">14.00 Log in</text>
+      </g>
+      <g>
+        <circle cx="565" cy="135" r="34" class="i-leaf"/>
+        <path d="M545 145 a12 12 0 0 1 6 -22 a16 16 0 0 1 30 4 a10 10 0 0 1 4 18 Z" class="i-paper"/>
+        <rect x="559" y="133" width="12" height="9" rx="2" class="i-ink"/>
+        <text x="565" y="195" text-anchor="middle" class="i-text sm">18.40 Photo backup</text>
+      </g>
+      <g>
+        <circle cx="685" cy="150" r="34" class="i-rose"/>
+        <rect x="660" y="134" width="50" height="34" rx="5" class="i-paper"/>
+        <circle cx="674" cy="148" r="7" class="i-sky"/>
+        <path d="M686 144 h16 M686 152 h12" class="i-line thin"/>
+        <rect x="693" y="157" width="10" height="7" rx="1" class="i-sun"/>
+        <text x="685" y="210" text-anchor="middle" class="i-text sm">21.00 Sign with ID</text>
+      </g>
+      <text x="380" y="36" text-anchor="middle" class="i-text lg">One ordinary day, six guardians</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.1</span> A day with invisible guardians. Each stop on the path is a moment when cryptography works for you without asking for attention.</figcaption>
+  </figure>
+  <p class="fig-discussion">Notice how different the stops look: a chat bubble, a printed QR code, a plastic card, a key, a cloud, an ID card. Underneath, they reuse a small toolkit. Encryption keeps things secret, signatures and hashes keep them honest, and keys prove who is who. As you read on, try to name which tool is working at each stop before we tell you.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="h-concept">Understanding the six guardians</h2></div>
+  <p>Every guardian here is built from parts you already own: encryption and keys (<a href="ch03.html">Chapter 3</a>), key pairs and session keys (<a href="ch05.html">Chapter 5</a>), randomness (<a href="ch06.html">Chapter 6</a>), hashes (<a href="ch08.html">Chapter 8</a>), signatures (<a href="ch09.html">Chapter 9</a>) and the security objectives (<a href="ch10.html">Chapter 10</a>).</p>
+
+  <h3 id="msg" class="toc">Messages: end-to-end encryption</h3>
+  <p>Lakshmi's voice note passes through WhatsApp's servers on its way to Arjun. It can be protected in two ways. It can be encrypted on each <em>leg</em> (phone to server, server to phone), with the server unlocking and reading it in the middle. Or it can be locked on Lakshmi's phone and unlocked only on Arjun's.</p>
+  <p>The second way is <dfn>end-to-end encryption</dfn> (E2EE): only the two ends of a conversation hold the keys, so every machine in between, including the service's own servers, carries ciphertext it cannot read. WhatsApp turned it on by default for all users in 2016, using the Signal Protocol; Signal and Apple's iMessage also encrypt end to end.</p>
+  <p>How do two phones agree on keys without meeting? As in <a href="ch05.html">Chapter 5</a>: each phone makes a key pair and publishes the public half through the service; the sender uses it to set up fresh session keys. Private keys never leave the phones. A <em>security code</em> (a short fingerprint of the keys) lets you and your contact check in person that nobody slipped in a fake key.</p>
+  <div class="layer-toggles" data-target="svg-11-2" data-exclusive>
+    <button data-layer="leg">Encrypted on each leg</button>
+    <button data-layer="e2e" data-off>End-to-end encrypted</button>
+  </div>
+  <div class="layer-toggles" data-target="svg-11-2">
+    <button data-layer="eve" data-off>Show Eve on the network</button>
+    <button data-layer="meta" data-off>Show what still leaks</button>
+  </div>
+  <figure class="fig" id="fig-11-2">
+    <svg id="svg-11-2" viewBox="0 0 760 300" role="img" aria-label="Message path from Alice through a server to Bob, comparing per-leg encryption with end-to-end encryption">
+      <defs>
+        <marker id="c11-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead"/></marker>
+        <marker id="c11-arr-key" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead key"/></marker>
+        <marker id="c11-arr-att" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <rect x="20" y="90" width="150" height="90" rx="12" class="d-box"/>
+      <circle cx="40" cy="112" r="11" class="i-sky"/>
+      <text x="105" y="122" text-anchor="middle" class="d-text">Alice's phone</text>
+      <text x="95" y="160" text-anchor="middle" class="d-small">"See you at 6"</text>
+      <rect x="305" y="90" width="150" height="90" rx="12" class="d-box store"/>
+      <text x="380" y="114" text-anchor="middle" class="d-text">Service's server</text>
+      <rect x="590" y="90" width="150" height="90" rx="12" class="d-box"/>
+      <circle cx="620" cy="118" r="14" class="i-leaf"/>
+      <text x="675" y="122" text-anchor="middle" class="d-text">Bob's phone</text>
+      <text x="665" y="160" text-anchor="middle" class="d-small">"See you at 6"</text>
+      <path d="M170 135 H300" class="d-flow" marker-end="url(#c11-arr)"/>
+      <path d="M455 135 H585" class="d-flow" marker-end="url(#c11-arr)"/>
+      <g class="layer" data-layer="leg">
+        <text x="237" y="126" text-anchor="middle" class="d-key-text">lock 1</text>
+        <text x="522" y="126" text-anchor="middle" class="d-key-text">lock 2</text>
+        <rect x="318" y="132" width="124" height="38" rx="6" class="d-box bad"/>
+        <text x="380" y="149" text-anchor="middle" class="d-attack-text">readable here:</text>
+        <text x="380" y="164" text-anchor="middle" class="d-small">"See you at 6"</text>
+        <text x="380" y="215" text-anchor="middle" class="d-small">The server unlocks, reads, then locks again.</text>
+      </g>
+      <g class="layer" data-layer="e2e">
+        <path d="M60 70 H700" class="d-keyflow" marker-end="url(#c11-arr-key)"/>
+        <text x="380" y="62" text-anchor="middle" class="d-key-text">one lock from Alice's phone to Bob's phone</text>
+        <rect x="318" y="132" width="124" height="38" rx="6" class="d-box good"/>
+        <text x="380" y="149" text-anchor="middle" class="d-ok-text">carries only:</text>
+        <text x="380" y="164" text-anchor="middle" class="d-small">"Q7#vL2x9…"</text>
+        <text x="380" y="215" text-anchor="middle" class="d-small">The server has no key. It forwards ciphertext.</text>
+      </g>
+      <g class="layer" data-layer="eve">
+        <circle cx="237" cy="245" r="14" class="i-rose"/>
+        <path d="M237 230 V142" class="d-attack" marker-end="url(#c11-arr-att)"/>
+        <text x="262" y="250" class="d-attack-text">Eve sees only ciphertext</text>
+      </g>
+      <g class="layer" data-layer="meta">
+        <rect x="470" y="228" width="270" height="56" rx="8" class="d-zone"/>
+        <text x="605" y="250" text-anchor="middle" class="d-text">Still visible to the service</text>
+        <text x="605" y="270" text-anchor="middle" class="d-small">who talks to whom, when, how often, size</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.2</span> Two ways to protect a chat. Switch between per-leg and end-to-end encryption, then add Eve and the leftover metadata.</figcaption>
+  </figure>
+  <p class="fig-discussion">In both modes Eve, tapping the network, sees nothing useful. The difference is the middle box. With per-leg encryption the server is a trusted reader: hack it, or order it by court, and your words are exposed. With E2EE it is a postman holding sealed envelopes. Now press "Show what still leaks". Sealed envelopes still have addresses and postmarks. That leftover <em>metadata</em> is not hidden by E2EE.</p>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Check your security code.</b> A short illustrated walkthrough showing where to find and compare the security code in popular messaging apps, and what a "security code changed" notice really means.</p></div></div>
+
+  <h3 id="pay" class="toc">Payments: UPI, Pix and the four digits</h3>
+  <p>India's Unified Payments Interface (UPI), launched in 2016 and operated by the National Payments Corporation of India (NPCI), lets Lakshmi pay from her bank account by scanning a QR code. Brazil's Pix, launched by the Banco Central do Brasil in 2020, does a similar job. Each is a set of rules, companies and computers, with cryptography guarding every door.</p>
+  <p>Three guards matter most. First, <em>device binding</em>: at setup, the UPI app checked that the SIM with Lakshmi's registered number was inside this phone and tied her account to it, so a thief on another phone starts with nothing. Second, the <dfn>PIN</dfn> (personal identification number), a short secret number proving that whoever approves the payment knows what the account holder knows. Her UPI PIN is encrypted the moment she types it, resealed by NPCI inside secure hardware for her bank, and checked only by her bank; the seller and the app company never see it. Third, every message between app, banks and NPCI travels over encrypted, authenticated connections, so it cannot be read or quietly changed.</p>
+  <p>Banks also send an <dfn>OTP</dfn> (one-time password): a short code, usually six digits, valid for one login or transaction and a few minutes. A code overheard tomorrow is useless, but one read out to a caller today is not.</p>
+
+  <h3 id="bank" class="toc">ATMs, cards and online banking</h3>
+  <p>A magnetic-stripe card shows the same data every swipe, so a hidden "skimmer" on a cash machine can copy it and print a clone. A chip card (built to the EMV standard run by EMVCo) holds a secret key that never leaves the chip. For every payment it computes a fresh <em>cryptogram</em> from that key and the transaction's details, including the amount and a random number from the terminal. The bank, which knows the key, checks it. A copied cryptogram is a ticket for a payment that has already happened. At a cash machine, the PIN pad encrypts your PIN as soon as you type it, so it never crosses the wire in readable form.</p>
+  <p>Arjun's phone wallet (Apple Pay and Google Pay both work this way) adds <dfn>tokenization</dfn>: the real card number is replaced by a stand-in number, a token, that is useless outside the device and context it was issued for. The café sees the token and a one-time cryptogram. Hack the café, and the thieves get tokens they cannot spend elsewhere.</p>
+  <p>Online banking adds the padlock connection of <a href="ch12.html">Chapter 12</a> plus extra checks for risky actions. Adding a payee or sending a large sum brings up a confirmation screen, and idle sessions log themselves out. The EU's payment rules (PSD2) require two independent proofs of identity for many online payments.</p>
+  <div class="history"><span class="bt">From the history books</span>
+    <p>On 27 June 1967 a Barclays branch in Enfield, north London, unveiled one of the world's first cash machines, designed by a team led by John Shepherd-Barron. Customers fed in special paper vouchers and typed a personal number. Shepherd-Barron later told the BBC he had wanted six digits, but his wife Caroline said she could only remember four. Around the same time the Scottish engineer James Goodfellow patented a card-plus-personal-number system, often credited as the birth of the PIN. The pairing of "something you have" and "something you know" still guards most cards on Earth.</p>
+  </div>
+
+  <h3 id="auth" class="toc">Passwords, factors and passkeys</h3>
+  <p>A well-run service stores a salted hash of your password, not the password (<a href="ch08.html">Chapter 8</a>). That protects the stored list, but not you if you type your password into a fake page. That trick is <em>phishing</em>: luring you into handing over secrets through a fake website, message or call (<a href="ch13.html">Chapter 13</a> studies it).</p>
+  <p><dfn>Multi-factor authentication</dfn> (MFA) asks for evidence from at least two different categories: something you <em>know</em> (password, PIN), something you <em>have</em> (your phone, a card, a security key) and something you <em>are</em> (fingerprint, face). Two passwords are still one factor. A stolen password alone no longer opens the door.</p>
+  <p>Second factors differ. An SMS code can be intercepted if a criminal persuades your mobile operator to move your number to their SIM (a <em>SIM swap</em>), which is why the US standard NIST SP 800-63B-4 treats SMS as a "restricted" option. An authenticator app is better: phone and server share a secret and each computes the same short code from it and the current time. But a fake page can still ask for that code and use it within seconds.</p>
+  <p>A <dfn>passkey</dfn> removes the thing to steal. It is a key pair your device creates for one website, which stores only the public key. To log in, the site sends a random challenge; you unlock your device with a fingerprint, face or PIN, and it signs the challenge with the private key (the signature idea of <a href="ch09.html">Chapter 9</a>). The browser uses the passkey only on the site it was made for, so a look-alike site gets nothing. Passkeys, standardised by the FIDO Alliance and the W3C, have been supported by Apple, Google and Microsoft since around 2022.</p>
+
+  <h3 id="cloud" class="toc">Cloud storage: who holds the key?</h3>
+  <p>Tunde's photos travel up over an encrypted connection, then sit on the provider's disks in encrypted form. That second protection is <dfn>encryption at rest</dfn>: data is encrypted while stored, so someone who steals a disk or backup tape sees only ciphertext.</p>
+  <p>The real question is <em>who holds the key</em>. Usually the provider does, so its systems can decrypt your files to show previews, search them or answer a legal order. Some services offer an end-to-end option, such as Apple's Advanced Data Protection for iCloud (2022), where keys live only on your devices. The price: lose every device and every recovery method you set up (a recovery key or a trusted recovery contact), and nobody can bring the photos back.</p>
+
+  <h3 id="identity" class="toc">Digital identity</h3>
+  <p>Your <dfn>digital identity</dfn> is the set of credentials that lets systems recognise you and lets others check that claims about you are genuine. A password account is a thin one; a chip-based government ID card is a thick one.</p>
+  <p>Estonia has issued chip ID cards since 2002. The chip's private keys never leave the card, and with a PIN the holder can log in to services and make digital signatures with legal weight under the EU's eIDAS Regulation. Electronic passports, built to the International Civil Aviation Organization's Doc 9303 standard, carry chip data signed by the issuing country, so a forger who swaps the photo stored on the chip breaks the signature. Trust in that signature rests on certificates (<a href="ch12.html">Chapter 12</a>).</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="h-visual">The guardians, drawn</h2></div>
+  <p>Pictures show where each guardian stands, what it holds and who it keeps out. Read each figure, then cover the caption and explain it aloud.</p>
+
+  <figure class="fig" id="fig-11-3">
+    <svg viewBox="0 0 760 320" role="img" aria-label="Conceptual UPI payment: phone, payment app bank, NPCI switch, payer's bank and seller's bank, with the PIN sealed on the phone, resealed by NPCI and checked by the payer's bank">
+      <defs>
+        <marker id="c11-arr3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead"/></marker>
+        <marker id="c11-arr3k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead key"/></marker>
+      </defs>
+      <text x="380" y="22" text-anchor="middle" class="d-key-text">UPI PIN: sealed on the phone, resealed by NPCI, checked by Lakshmi's bank</text>
+      <path d="M95 110 V48 H410 V106" class="d-keyflow" marker-end="url(#c11-arr3k)"/>
+      <path d="M530 110 V68 H586" class="d-keyflow" marker-end="url(#c11-arr3k)"/>
+      <text x="470" y="80" text-anchor="middle" class="d-small">reseals PIN inside</text>
+      <text x="470" y="94" text-anchor="middle" class="d-small">secure hardware</text>
+      <rect x="20" y="110" width="150" height="90" rx="12" class="d-box key"/>
+      <circle cx="38" cy="128" r="10" class="i-sky"/>
+      <text x="105" y="150" text-anchor="middle" class="d-text">Lakshmi's phone</text>
+      <text x="95" y="178" text-anchor="middle" class="d-small">UPI app + PIN pad</text>
+      <rect x="215" y="110" width="140" height="90" rx="12" class="d-box"/>
+      <text x="285" y="148" text-anchor="middle" class="d-text">App provider's</text>
+      <text x="285" y="166" text-anchor="middle" class="d-text">bank</text>
+      <rect x="400" y="110" width="140" height="90" rx="12" class="d-box hl"/>
+      <text x="470" y="148" text-anchor="middle" class="d-text">UPI switch</text>
+      <text x="470" y="166" text-anchor="middle" class="d-small">run by NPCI</text>
+      <rect x="590" y="52" width="150" height="80" rx="12" class="d-box"/>
+      <text x="665" y="84" text-anchor="middle" class="d-text">Lakshmi's bank</text>
+      <text x="665" y="104" text-anchor="middle" class="d-small">checks PIN, debits ₹82</text>
+      <rect x="590" y="185" width="150" height="80" rx="12" class="d-box"/>
+      <text x="665" y="217" text-anchor="middle" class="d-text">Seller's bank</text>
+      <text x="665" y="237" text-anchor="middle" class="d-small">credits, confirms</text>
+      <path d="M170 155 H210" class="d-flow" marker-end="url(#c11-arr3)"/>
+      <path d="M355 155 H395" class="d-flow" marker-end="url(#c11-arr3)"/>
+      <path d="M540 140 L586 110" class="d-flow" marker-end="url(#c11-arr3)"/>
+      <path d="M540 170 L586 205" class="d-flow" marker-end="url(#c11-arr3)"/>
+      <text x="95" y="225" text-anchor="middle" class="d-label">device binding</text>
+      <text x="95" y="242" text-anchor="middle" class="d-small">this phone + this SIM</text>
+      <rect x="150" y="280" width="460" height="28" rx="8" class="d-zone"/>
+      <text x="380" y="299" text-anchor="middle" class="d-small">Every arrow: an encrypted, authenticated connection</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.3</span> A UPI payment, conceptually. The PIN rides inside its own sealed envelope from the phone, via NPCI, to Lakshmi's bank, while each hop also has its own protected connection. Real message formats are not shown.</figcaption>
+  </figure>
+  <p class="fig-discussion">Follow the dashed gold line. The app company and the seller never see the PIN: it is sealed inside NPCI's own software on the phone. NPCI's switch reseals it, inside tamper-resistant hardware, for Lakshmi's bank, and only her bank checks it. The phone's thick border is device binding. Cryptography supplies confidentiality (the PIN), integrity (nobody turns ₹82 into ₹8,200) and authentication (this phone, this person). It cannot keep the system running during an outage.</p>
+
+  <figure class="fig" id="fig-11-4">
+    <svg viewBox="0 0 760 290" role="img" aria-label="Magnetic stripe, chip card and phone wallet compared">
+      <rect x="15" y="15" width="230" height="260" rx="12" class="d-zone"/>
+      <rect x="265" y="15" width="230" height="260" rx="12" class="d-zone"/>
+      <rect x="515" y="15" width="230" height="260" rx="12" class="d-zone"/>
+      <text x="130" y="42" text-anchor="middle" class="d-text">Magnetic stripe</text>
+      <text x="380" y="42" text-anchor="middle" class="d-text">Chip card (EMV)</text>
+      <text x="630" y="42" text-anchor="middle" class="d-text">Phone wallet</text>
+      <rect x="60" y="60" width="140" height="86" rx="8" class="i-sky"/>
+      <rect x="60" y="76" width="140" height="16" class="i-ink"/>
+      <text x="130" y="170" text-anchor="middle" class="d-small">same data every swipe</text>
+      <path d="M130 180 V206" class="d-attack"/>
+      <rect x="45" y="210" width="170" height="40" rx="8" class="d-box bad"/>
+      <text x="130" y="235" text-anchor="middle" class="d-attack-text">skimmed copy works</text>
+      <rect x="310" y="60" width="140" height="86" rx="8" class="i-leaf"/>
+      <rect x="326" y="84" width="28" height="22" rx="4" class="i-sun"/>
+      <text x="380" y="170" text-anchor="middle" class="d-small">fresh cryptogram each time</text>
+      <text x="380" y="192" text-anchor="middle" class="d-key-text">pay 1: 8F3A 91C2…</text>
+      <text x="380" y="210" text-anchor="middle" class="d-key-text">pay 2: 21CE 07B5…</text>
+      <rect x="295" y="222" width="170" height="40" rx="8" class="d-box good"/>
+      <text x="380" y="247" text-anchor="middle" class="d-ok-text">copy = used ticket</text>
+      <rect x="595" y="56" width="70" height="100" rx="12" class="i-violet"/>
+      <rect x="603" y="70" width="54" height="66" rx="4" class="i-paper"/>
+      <text x="630" y="98" text-anchor="middle" class="i-text sm">token</text>
+      <text x="630" y="114" text-anchor="middle" class="i-text sm">…7731</text>
+      <text x="630" y="178" text-anchor="middle" class="d-small">real card number stays hidden</text>
+      <text x="630" y="198" text-anchor="middle" class="d-small">token + one-time cryptogram</text>
+      <rect x="545" y="222" width="170" height="40" rx="8" class="d-box good"/>
+      <text x="630" y="247" text-anchor="middle" class="d-ok-text">stolen token: useless</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.4</span> Three generations of card protection. A stripe repeats itself, a chip proves itself afresh every time, and a wallet adds a stand-in number on top.</figcaption>
+  </figure>
+  <p class="fig-discussion">The left panel fails because anything shown the same way every time can be recorded. The middle panel turns the card into a tiny computer that answers a new question for each payment. The right panel tackles a different risk: a leaked shop database holds tokens, not card numbers. Chips give authentication and integrity; tokens limit the damage when confidentiality fails elsewhere.</p>
+
+  <figure class="fig" id="fig-11-5">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Three authentication factors, and a passkey that works only on the real website">
+      <defs>
+        <marker id="c11-arr5ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead ok"/></marker>
+        <marker id="c11-arr5at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" class="d-arrowhead attack"/></marker>
+      </defs>
+      <circle cx="120" cy="120" r="62" class="i-sky" opacity="0.8"/>
+      <circle cx="200" cy="120" r="62" class="i-sun" opacity="0.8"/>
+      <circle cx="160" cy="185" r="62" class="i-mint" opacity="0.8"/>
+      <text x="95" y="110" text-anchor="middle" class="i-text">Know</text>
+      <text x="95" y="128" text-anchor="middle" class="i-text sm">PIN</text>
+      <text x="228" y="110" text-anchor="middle" class="i-text">Have</text>
+      <text x="228" y="128" text-anchor="middle" class="i-text sm">phone</text>
+      <text x="160" y="215" text-anchor="middle" class="i-text">Are</text>
+      <text x="160" y="232" text-anchor="middle" class="i-text sm">fingerprint</text>
+      <text x="160" y="285" text-anchor="middle" class="d-small">MFA = proof from two or more circles</text>
+      <line x1="330" y1="30" x2="330" y2="280" class="d-flow dash"/>
+      <rect x="370" y="105" width="110" height="90" rx="12" class="d-box key"/>
+      <circle cx="400" cy="140" r="12" class="i-sun"/>
+      <path d="M410 140 h28 M430 140 v9" class="i-line"/>
+      <text x="425" y="178" text-anchor="middle" class="d-small">passkey for</text>
+      <text x="425" y="191" text-anchor="middle" class="d-small">bank.example</text>
+      <rect x="575" y="40" width="165" height="70" rx="12" class="d-box good"/>
+      <text x="657" y="70" text-anchor="middle" class="d-text">bank.example</text>
+      <text x="657" y="90" text-anchor="middle" class="d-ok-text">signature accepted</text>
+      <rect x="575" y="190" width="165" height="70" rx="12" class="d-box bad"/>
+      <text x="657" y="220" text-anchor="middle" class="d-text">bank-login.example</text>
+      <text x="657" y="240" text-anchor="middle" class="d-attack-text">no key offered</text>
+      <path d="M480 130 L570 80" class="d-okflow" marker-end="url(#c11-arr5ok)"/>
+      <path d="M480 170 L570 220" class="d-attack" marker-end="url(#c11-arr5at)"/>
+      <text x="515" y="195" text-anchor="middle" class="d-attack-text">✗</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.5</span> Factors and passkeys. Left: multi-factor authentication combines different kinds of evidence. Right: a passkey is tied to one website and stays silent on a look-alike.</figcaption>
+  </figure>
+  <p class="fig-discussion">MFA forces an attacker to steal from two different worlds, say your memory and your pocket. On the right, the key actor is your browser: it reads the real web address and offers only the passkey made for it, so even a pixel-perfect fake gets nothing. Phishing resistance moves from human attention, which tires, to a machine check, which does not.</p>
+
+  <figure class="fig" id="fig-11-6">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Three levels of cloud storage protection and who can read the files at each level">
+      <text x="110" y="30" text-anchor="middle" class="d-label">Protection</text>
+      <text x="320" y="30" text-anchor="middle" class="d-label">Network</text>
+      <text x="460" y="30" text-anchor="middle" class="d-label">Provider storage</text>
+      <text x="640" y="30" text-anchor="middle" class="d-label">Who can read it?</text>
+      <rect x="15" y="45" width="730" height="70" rx="10" class="d-box"/>
+      <rect x="15" y="125" width="730" height="70" rx="10" class="d-box"/>
+      <rect x="15" y="205" width="730" height="70" rx="10" class="d-box hl"/>
+      <text x="110" y="85" text-anchor="middle" class="d-text">In transit only</text>
+      <text x="110" y="157" text-anchor="middle" class="d-text">+ encryption at rest</text>
+      <text x="110" y="175" text-anchor="middle" class="d-small">provider holds key</text>
+      <text x="110" y="237" text-anchor="middle" class="d-text">End-to-end</text>
+      <text x="110" y="255" text-anchor="middle" class="d-small">only you hold key</text>
+      <path d="M313 72 v-5 a7 7 0 0 1 14 0 v5" class="i-line thin"/>
+      <rect x="308" y="72" width="24" height="18" rx="3" class="i-ink"/>
+      <path d="M313 152 v-5 a7 7 0 0 1 14 0 v5" class="i-line thin"/>
+      <rect x="308" y="152" width="24" height="18" rx="3" class="i-ink"/>
+      <path d="M313 232 v-5 a7 7 0 0 1 14 0 v5" class="i-line thin"/>
+      <rect x="308" y="232" width="24" height="18" rx="3" class="i-ink"/>
+      <rect x="430" y="68" width="60" height="26" rx="4" class="i-paper"/>
+      <text x="460" y="86" text-anchor="middle" class="d-small">photo.jpg</text>
+      <rect x="430" y="148" width="60" height="26" rx="4" class="i-ink"/>
+      <text x="460" y="188" text-anchor="middle" class="d-small">ciphertext</text>
+      <circle cx="510" cy="161" r="9" class="i-sun"/>
+      <rect x="430" y="228" width="60" height="26" rx="4" class="i-ink"/>
+      <text x="460" y="268" text-anchor="middle" class="d-small">ciphertext</text>
+      <circle cx="225" cy="241" r="9" class="i-sun"/>
+      <text x="640" y="85" text-anchor="middle" class="d-attack-text">provider, disk thief</text>
+      <text x="640" y="165" text-anchor="middle" class="d-attack-text">provider's systems</text>
+      <text x="640" y="245" text-anchor="middle" class="d-ok-text">only your devices</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.6</span> Follow the gold key. Each row adds protection by moving the key closer to you, and shrinks the list of who can read your files.</figcaption>
+  </figure>
+  <p class="fig-discussion">The network carries ciphertext in every row. The rows differ in storage. Top: the file sits readable. Middle: it is locked, but the key sits beside the lock inside the provider, which stops a disk thief, not the provider. Bottom: the key has moved to your side, and the provider can no longer help if you lose it.</p>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="h-math">Why four digits can be enough</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p>A four-digit PIN has only 10,000 possibilities, and <a href="ch04.html">Chapter 4</a> showed computers trying billions of keys per second. So how can four digits protect a bank account? The attacker is not allowed to try them all: the card or bank blocks after a few wrong attempts. The question becomes the chance of guessing right within the allowed tries.</p>
+    <div class="eq">P = a ÷ N,&nbsp;&nbsp;where N = 10<sup>d</sup></div>
+    <dl class="vars">
+      <dt>P</dt><dd>the probability that a random guesser succeeds before being blocked</dd>
+      <dt>a</dt><dd>the number of attempts the system allows</dd>
+      <dt>N</dt><dd>the number of possible codes</dd>
+      <dt>d</dt><dd>the number of digits in the code (each digit has 10 choices)</dd>
+    </dl>
+    <p><strong>Worked example.</strong> A four-digit PIN with three attempts: N = 10<sup>4</sup> = 10,000, so P = 3 ÷ 10,000 = 0.0003, or 0.03%. A six-digit OTP that allows five attempts: N = 1,000,000, so P = 5 ÷ 1,000,000 = 0.0005%. The OTP is sixty times harder to guess, and it expires within minutes anyway.</p>
+    <p>Two conditions sit behind this formula. It assumes a random code: machines pick OTPs randomly (<a href="ch06.html">Chapter 6</a>), but people pick 1234 or their birth year, and attackers try those first. And it assumes the attempt counter cannot be bypassed, which is why PINs are checked inside the chip or the bank. Try hashed four-digit PINs offline, and all 10,000 guesses take a blink.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="h-real">Guardians around the world</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p>The same few ideas protect people on every continent, wrapped in different local systems.</p>
+    <ul>
+      <li><strong>India.</strong> UPI carries billions of payments a month, many at street stalls like Lakshmi's, guarded by a PIN, a bound device and protected bank-to-bank messages.</li>
+      <li><strong>Brazil.</strong> Pix lives inside each bank's app and inherits its login, device checks and encrypted connections; the QR code itself is not the secret.</li>
+      <li><strong>Kenya.</strong> Safaricom's M-Pesa, launched in 2007, turned a basic phone and a PIN into something that works like a bank account for millions.</li>
+      <li><strong>Europe and Australia.</strong> Tap-to-pay cards and phone wallets are the norm; each tap sends a one-time cryptogram.</li>
+      <li><strong>Estonia.</strong> Citizens sign contracts with their ID card, with legal weight across the EU.</li>
+      <li><strong>Everywhere.</strong> End-to-end encrypted chat links families split across countries.</li>
+    </ul>
+    <p>Figure 11.7 pulls these together and answers the question we promised in the hook: which property does cryptography actually contribute?</p>
+  </div>
+  <figure class="fig" id="fig-11-7">
+    <svg viewBox="0 0 760 340" role="img" aria-label="Grid of six everyday systems against five security properties, showing how much cryptography contributes to each">
+      <text x="285" y="34" text-anchor="middle" class="d-small">confidentiality</text>
+      <text x="390" y="34" text-anchor="middle" class="d-small">integrity</text>
+      <text x="495" y="34" text-anchor="middle" class="d-small">authentication</text>
+      <text x="600" y="34" text-anchor="middle" class="d-small">non-repudiation</text>
+      <text x="705" y="34" text-anchor="middle" class="d-small">availability</text>
+      <rect x="10" y="46" width="740" height="34" rx="6" class="d-box"/>
+      <text x="22" y="67" class="d-text">Encrypted messaging</text>
+      <circle cx="285" cy="63" r="9" class="i-leaf"/>
+      <circle cx="390" cy="63" r="9" class="i-leaf"/>
+      <circle cx="495" cy="63" r="9" class="i-leaf"/>
+      <circle cx="600" cy="63" r="8" class="d-box"/>
+      <circle cx="705" cy="63" r="8" class="d-box"/>
+      <rect x="10" y="86" width="740" height="34" rx="6" class="d-box store"/>
+      <text x="22" y="107" class="d-text">UPI / Pix payment</text>
+      <circle cx="285" cy="103" r="9" class="i-leaf"/>
+      <circle cx="390" cy="103" r="9" class="i-leaf"/>
+      <circle cx="495" cy="103" r="9" class="i-leaf"/>
+      <circle cx="600" cy="103" r="9" class="i-sun"/>
+      <circle cx="705" cy="103" r="8" class="d-box"/>
+      <rect x="10" y="126" width="740" height="34" rx="6" class="d-box"/>
+      <text x="22" y="147" class="d-text">Chip card and wallet</text>
+      <circle cx="285" cy="143" r="9" class="i-sun"/>
+      <circle cx="390" cy="143" r="9" class="i-leaf"/>
+      <circle cx="495" cy="143" r="9" class="i-leaf"/>
+      <circle cx="600" cy="143" r="9" class="i-sun"/>
+      <circle cx="705" cy="143" r="8" class="d-box"/>
+      <rect x="10" y="166" width="740" height="34" rx="6" class="d-box store"/>
+      <text x="22" y="187" class="d-text">Login: MFA, passkey</text>
+      <circle cx="285" cy="183" r="9" class="i-sun"/>
+      <circle cx="390" cy="183" r="9" class="i-sun"/>
+      <circle cx="495" cy="183" r="9" class="i-leaf"/>
+      <circle cx="600" cy="183" r="8" class="d-box"/>
+      <circle cx="705" cy="183" r="8" class="d-box"/>
+      <rect x="10" y="206" width="740" height="34" rx="6" class="d-box"/>
+      <text x="22" y="227" class="d-text">Cloud storage</text>
+      <circle cx="285" cy="223" r="9" class="i-leaf"/>
+      <circle cx="390" cy="223" r="9" class="i-sun"/>
+      <circle cx="495" cy="223" r="9" class="i-sun"/>
+      <circle cx="600" cy="223" r="8" class="d-box"/>
+      <circle cx="705" cy="223" r="8" class="d-box"/>
+      <rect x="10" y="246" width="740" height="34" rx="6" class="d-box store"/>
+      <text x="22" y="267" class="d-text">Digital ID card signature</text>
+      <circle cx="285" cy="263" r="9" class="i-sun"/>
+      <circle cx="390" cy="263" r="9" class="i-leaf"/>
+      <circle cx="495" cy="263" r="9" class="i-leaf"/>
+      <circle cx="600" cy="263" r="9" class="i-leaf"/>
+      <circle cx="705" cy="263" r="8" class="d-box"/>
+      <circle cx="200" cy="315" r="8" class="i-leaf"/><text x="214" y="319" class="d-small">strong contribution</text>
+      <circle cx="360" cy="315" r="8" class="i-sun"/><text x="374" y="319" class="d-small">partial, with rules and records</text>
+      <circle cx="590" cy="315" r="7" class="d-box"/><text x="604" y="319" class="d-small">not from cryptography</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 11.7</span> What cryptography contributes. Our summary of typical deployments of each guardian against the five objectives of Chapter 10. Real systems vary, and a full circle means "cryptography does the heavy lifting", not "guaranteed".</figcaption>
+  </figure>
+  <p class="fig-discussion">Scan the last column: every circle is empty. When a payment system or cloud service goes down, no cipher can fix it; availability comes from spare servers and good engineering. In the non-repudiation column only digital ID is full, because a qualified ID-card signature is built to be legal evidence. An e-passport's signature proves the country issued the data, not that you agreed to anything. For payments, bank records and the law do most of that work.</p>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Payments around the world.</b> An interactive map comparing UPI, Pix, M-Pesa and card wallets, with the security property each step provides and short safety tips in several languages.</p></div></div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="h-security">When guardians are tricked</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p>Attackers rarely break the mathematics. They go around it, at the edges: the human who reads out a code, the phone company that moves a number, the backup stored elsewhere, the phone left unlocked on a café table.</p>
+    <p><strong>The attacker's view.</strong> Mallory (the active attacker of <a href="ch10.html">Chapter 10</a>) does not attack the encryption. He calls pretending to be the bank and asks for the OTP "to stop a fraudulent payment", sends a payment request labelled "refund", or talks a mobile shop into issuing a new SIM for the victim's number. Each trick turns the victim's own credentials into the weapon.</p>
+    <p><strong>The defender's view.</strong> Make credentials harder to hand over: passkeys bound to the real site, app approvals showing amount and payee, SIM-change alerts, PIN try counters and plain "never share this code" warnings.</p>
+  </div>
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><strong>Reddit, 2018: when the second factor was a text message.</strong> In August 2018 Reddit disclosed that, in June, an attacker had broken into a few employee accounts at its cloud and source-code providers, which were protected by passwords plus SMS codes. Reddit said the main attack intercepted the SMS messages, and that SMS-based authentication was "not nearly as secure as we would hope". The attacker reached an old backup with early users' salted, hashed passwords. Reddit moved its staff to token-based two-factor authentication and urged users to do the same.</p>
+    <p><em>Lesson:</em> MFA raised the bar, but the second factor travelled over the phone network, which the attacker could reach.</p>
+    <p class="case-src">Source: Reddit, "We had a security incident. Here's what you need to know", r/announcements, 1 August 2018.</p>
+  </div>
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><strong>The friendly refund.</strong> Meena, a retired teacher in Pune, sells a sewing machine online. A "buyer" says he overpaid and needs a refund. A request pops up in her payment app and she enters her UPI PIN "to receive" it. Every cryptographic guard works perfectly: her PIN is encrypted and her bank verifies it. The money leaves her account, because a PIN <em>authorises a payment</em>. In UPI, as in most systems, receiving money never needs a PIN.</p>
+    <p><em>Lesson:</em> cryptography proved it was Meena. It cannot prove Meena understood what she approved.</p>
+  </div>
+  <div class="callout warn"><span class="ct">Misconception</span>
+    <p><strong>"End-to-end encrypted means nobody can ever see my chats."</strong> Not quite. E2EE protects messages <em>between</em> devices. It does not hide metadata (who you talk to and when), it does not protect a phone that someone else unlocks, and it does not stop the recipient from taking a screenshot. Backups are a separate question: until 2021, WhatsApp chat backups stored in Google Drive or iCloud were not end-to-end encrypted, and the end-to-end encrypted backup WhatsApp then introduced is an option you must switch on.</p>
+  </div>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How do messaging apps keep changing keys so one stolen key does not unlock past or future chats? Volume 2 opens up the protocols behind encrypted messaging and the ciphers inside chip cards.</div></div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="h-think">Think like a cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><strong>Challenge 1: two OTP messages.</strong> Bank A texts: <em>"Your OTP is 482913."</em> Bank B texts: <em>"482913 is your code to pay ₹25,000 to Sunrise Traders. Bank staff will never ask for it."</em> Both codes are equally random. Which design is safer, and why?</p>
+    <p>Hint: what might a scammer on the phone claim the code is for?</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Bank B's, though the code is no stronger. It binds the code to <em>one action</em>: this amount, this payee. If a scammer says it is "to cancel a fraud", the message contradicts him; Bank A's bare code can be passed off as anything. Bank B also warns at the exact moment it matters. Stronger still: approve inside the bank's app, which shows the details, so there is no code to read out at all.</p>
+    </details>
+  </div>
+  <div class="think"><span class="bt">Think like a cryptographer</span>
+    <p><strong>Challenge 2: "military-grade encryption".</strong> A cloud service advertises that your files are protected by military-grade encryption. Before you trust it with your passport scans, what questions would you ask?</p>
+    <p>Hint: the strength of the cipher is rarely the problem. Think about keys.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Are files encrypted in transit <em>and</em> at rest? Who holds the key? Can staff or a legal order get files decrypted? And the giveaway: <em>if I forget my password, can you restore my files?</em> If yes, someone else holds a working key. That may be a sensible trade-off, but it is not end-to-end encryption, whatever the advert says.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="h-practical">Audit your own guardians</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <h3 id="audit" class="toc">Paper and pencil: a guardian audit</h3>
+    <p>Draw five columns: <em>Action</em>, <em>What was protected</em>, <em>Which guardian</em>, <em>Who holds the key</em>, <em>Which property</em>. List five things you did on a screen yesterday. A row might read: "Paid for groceries by card · my money · chip cryptogram and PIN · the card and my bank · authentication and integrity".</p>
+    <p>You will probably write "I don't know" under <em>Who holds the key</em> at least once. That blank is the most useful result; look it up in the service's help pages.</p>
+    <div data-widget="sorter" data-title="Which guardian is at work?" data-cats='["End-to-end encryption","Multi-factor authentication","Tokenization","Encryption at rest"]' data-items='[["A stolen laptop disk shows only scrambled files","Encryption at rest","The data is locked while it sits in storage, so carrying off the disk is not enough."],["Your phone pays with a stand-in card number","Tokenization","The token replaces the real card number and is useless outside your wallet."],["The bank wants your password and a code from your app","Multi-factor authentication","Something you know plus something you have: two different kinds of evidence."],["The chat server forwards messages it cannot read","End-to-end encryption","Only the two phones hold the keys, so the server just carries ciphertext."],["A shop database leak holds numbers that cannot be spent elsewhere","Tokenization","The shop only ever saw tokens, so the leak exposes no real card numbers."],["Logging in needs your fingerprint on the phone you carry","Multi-factor authentication","The phone is something you have and the fingerprint is something you are."],["Lost backup tapes from the provider are unreadable","Encryption at rest","The tapes hold ciphertext; the key is kept elsewhere."],["Only you and your sister can read your family chat","End-to-end encryption","The keys live only on your devices, not on the service."]]'></div>
+    <p>Then tick the habits you already have.</p>
+    <ul class="checklist" data-key="v1-ch11-guardians">
+      <li><label><input type="checkbox"> <span>My phone has a screen lock (PIN, fingerprint or face)</span></label></li>
+      <li><label><input type="checkbox"> <span>My email and bank accounts use a second factor, ideally an app or passkey rather than SMS</span></label></li>
+      <li><label><input type="checkbox"> <span>I have compared the security code with at least one important contact</span></label></li>
+      <li><label><input type="checkbox"> <span>I know whether my chat backups are end-to-end encrypted</span></label></li>
+      <li><label><input type="checkbox"> <span>I will never read out an OTP or enter a PIN to receive money</span></label></li>
+      <li><label><input type="checkbox"> <span>I have stored my cloud recovery key somewhere safe and offline</span></label></li>
+    </ul>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python">import secrets
+
+def make_code(digits=6):
+    """Pick a code uniformly at random, as a bank's server would."""
+    return str(secrets.randbelow(10**digits)).zfill(digits)
+
+def guess_chance(digits, attempts):
+    return attempts / 10**digits
+
+print("Three sample OTPs:", [make_code() for _ in range(3)])
+for d, a in [(4, 3), (6, 3), (6, 5), (8, 5)]:
+    p = guess_chance(d, a)
+    print(f"{d}-digit code, {a} tries: {p:.6%} chance, 1 in {round(1/p):,}")
+
+# Simulate 100,000 attackers, each allowed 3 random guesses at a 4-digit PIN
+trials, wins = 100_000, 0
+for _ in range(trials):
+    pin = make_code(4)
+    guesses = {make_code(4) for _ in range(3)}
+    wins += pin in guesses
+print(f"{wins} of {trials:,} attackers got in (expected about {trials * 3 / 10**4:.0f})")
+</code></pre>
+    </details>
+    <p>Run it a few times. The simulated count wobbles around 30, which is the formula from the Mathematical Corner coming to life. Now imagine the try counter were missing: an attacker could simply walk through all 10,000 PINs in order and always win. The counter, not the code, is what keeps you safe.</p>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="h-summary">Chapter summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>End-to-end encryption keeps the service itself from reading your messages, but metadata, unlocked phones and some backups remain exposed.</li>
+      <li>In UPI the PIN is encrypted the moment you type it; the app and the shop never see it, and only your own bank checks it.</li>
+      <li>Chip cards prove themselves afresh for every payment, and tokens make stolen card data far less useful.</li>
+      <li>Multi-factor authentication needs different <em>kinds</em> of evidence; passkeys go further by refusing to work on fake sites.</li>
+      <li>For cloud storage, always ask who holds the key; a provider that can restore your files after a forgotten password holds one too.</li>
+      <li>Cryptography strongly supports confidentiality, integrity and authentication, but never availability, and it cannot stop you approving the wrong thing.</li>
+    </ul>
+    <h3 id="revision">Quick revision</h3>
+    <ul>
+      <li>What does "end-to-end" add? → The service's own servers cannot read the content.</li>
+      <li>Who checks your UPI PIN? → Your own bank; the app and the shop never see it.</li>
+      <li>Why can't a copied chip cryptogram be reused? → Each one is computed for a single transaction.</li>
+      <li>What is a payment token? → A stand-in card number that is useless elsewhere.</li>
+      <li>Why is SMS a weaker second factor? → The phone network can be tricked into redirecting your number.</li>
+      <li>Why can a four-digit PIN be safe? → A try counter limits guesses to a handful.</li>
+    </ul>
+    <h3 id="terms">Terminology</h3>
+    <dl class="terms">
+      <dt>End-to-end encryption</dt><dd>Encryption where only the communicating devices hold the keys, so servers in between see only ciphertext.</dd>
+      <dt>PIN</dt><dd>A short secret number proving that the person approving an action knows what the account holder knows.</dd>
+      <dt>OTP</dt><dd>A one-time password: a short code valid for a single login or transaction and a few minutes.</dd>
+      <dt>Multi-factor authentication</dt><dd>Login that requires evidence from at least two categories: know, have, are.</dd>
+      <dt>Passkey</dt><dd>A key pair made for one website; the device signs a challenge and the site stores only the public key.</dd>
+      <dt>Tokenization</dt><dd>Replacing a sensitive value, such as a card number, with a stand-in that is useless elsewhere.</dd>
+      <dt>Encryption at rest</dt><dd>Encrypting data while it sits in storage, protecting against stolen disks and backups.</dd>
+      <dt>Digital identity</dt><dd>The credentials that let systems recognise you and let others check claims about you.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="h-check">Knowledge check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>Which statement describes end-to-end encryption?</p><div class="opts">
+      <button class="opt" data-opt="a">Data is encrypted only while it is stored on the server</button>
+      <button class="opt" data-opt="b">The server decrypts and re-encrypts each message on the way</button>
+      <button class="opt" data-opt="c">Only the sender's and recipient's devices hold the keys</button>
+      <button class="opt" data-opt="d">Messages are hashed so that nobody can ever read them</button></div>
+      <p class="explain">Keys live only at the two ends. Option b is per-leg encryption, where the server can read.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier basic">Basic</span>Your phone wallet gives a café a token instead of your card number. What is the main benefit?</p><div class="opts">
+      <button class="opt" data-opt="a">A stolen token cannot be spent elsewhere</button>
+      <button class="opt" data-opt="b">The payment clears faster than any cash or card payment could</button>
+      <button class="opt" data-opt="c">The café no longer needs any network connection</button>
+      <button class="opt" data-opt="d">Your bank no longer needs to check the payment</button></div>
+      <p class="explain">The café never holds your real card number.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Which pair is genuinely two-factor authentication?</p><div class="opts">
+      <button class="opt" data-opt="a">A password and a memorable word you also chose yourself</button>
+      <button class="opt" data-opt="b">A PIN and your date of birth</button>
+      <button class="opt" data-opt="c">Two different passwords</button>
+      <button class="opt" data-opt="d">A password and a code from an app on your phone</button></div>
+      <p class="explain">Only d combines two categories: know and have.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>Why is a copied chip-card cryptogram of little use to a criminal?</p><div class="opts">
+      <button class="opt" data-opt="a">It is encrypted with the shop's own secret key</button>
+      <button class="opt" data-opt="b">It was computed for one transaction and cannot approve another</button>
+      <button class="opt" data-opt="c">The chip erases all of the card's data after every payment</button>
+      <button class="opt" data-opt="d">Cryptograms only work in the country that issued the card</button></div>
+      <p class="explain">Each cryptogram depends on that payment's details and a fresh random number.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>A cloud service can restore your files after you forget your password. What follows?</p><div class="opts">
+      <button class="opt" data-opt="a">Someone other than you holds a key that can decrypt them</button>
+      <button class="opt" data-opt="b">The files must already be protected with end-to-end encryption</button>
+      <button class="opt" data-opt="c">The files cannot be encrypted at rest</button>
+      <button class="opt" data-opt="d">Your password was stored in plain text</button></div>
+      <p class="explain">Recovery without you means a working key exists outside your devices.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier advanced">Advanced</span>A badly built app allows three PIN tries but resets the counter every day. Roughly what chance does a random guesser have over 30 days?</p><div class="opts">
+      <button class="opt" data-opt="a">3 in 10,000</button>
+      <button class="opt" data-opt="b">30 in 10,000</button>
+      <button class="opt" data-opt="c">About 9 in 1,000</button>
+      <button class="opt" data-opt="d">About 1 in 30</button></div>
+      <p class="explain">30 days × 3 tries = 90 guesses, so P ≈ 90 ÷ 10,000, about 0.9%. A counter that resets quietly multiplies the attacker's chances.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier advanced">Advanced</span>Why does a passkey resist phishing better than a one-time code?</p><div class="opts">
+      <button class="opt" data-opt="a">It is much longer than six digits</button>
+      <button class="opt" data-opt="b">It works only on the site it was made for</button>
+      <button class="opt" data-opt="c">It arrives by SMS from a verified bank number</button>
+      <button class="opt" data-opt="d">It is kept on the bank's server, not your phone</button></div>
+      <p class="explain">People can be fooled by a fake page; the browser checks the real web address.</p></div>
+  </div>
+
+  <h3 id="logic" class="toc">Logical thinking questions</h3>
+  <ol>
+    <li>Arjun's phone was switched off all night, yet Lakshmi's voice note reached him in the morning, and the server never could read it. How can both be true?</li>
+    <li>If tokens are useless on their own, why must the system that maps them back to card numbers be guarded more heavily than any shop?</li>
+  </ol>
+
+  <h3 id="puzzles" class="toc">Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <ol>
+      <li><span class="diff easy">Easy</span> Card A has a four-digit PIN and allows three tries. Login B uses a six-digit OTP and allows five tries. For a random guesser, how many times harder is B than A?</li>
+      <li><span class="diff medium">Medium</span> Three messages arrive. (i) "Enter your UPI PIN to receive your ₹2,000 refund." (ii) "557120 is your login code. Never share it," just after you tried to log in. (iii) A caller: "I'm from your bank. Read me the code we just sent." Which are scams, and which rule exposes each?</li>
+      <li><span class="diff challenging">Challenging</span> Tunde turns on end-to-end encrypted cloud backup; months later his phone is stolen. What can he recover? Design two recovery methods that never give the provider his key.</li>
+    </ol>
+    <p><a class="answer-link" href="answers.html#ch11">Hints and solutions</a></p>
+  </div>
+
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <dl>
+      <dt>1. A product manager says, "Our app uses HTTPS (the padlock connection of Chapter 12), so our chat is end-to-end encrypted." How do you respond?</dt>
+      <dd><details><summary>Our reasoning</summary><p>HTTPS protects each leg, but the server decrypts. Ask where messages are decrypted and who holds the keys; if the server can read them, it is not end to end.</p></details></dd>
+      <dt>2. Why might a bank prefer in-app approval that shows the amount and payee over an SMS code?</dt>
+      <dd><details><summary>Our reasoning</summary><p>It removes the phone network, so SIM swaps fail, shows exactly what is being approved, and leaves no code to read out to a scammer.</p></details></dd>
+      <dt>3. What does tokenization protect against, and what does it not protect against?</dt>
+      <dd><details><summary>Our reasoning</summary><p>It protects against leaks from shops and other systems that hold only tokens. It does not stop someone using your unlocked phone, and the token vault (which maps tokens back to card numbers) becomes a prize target.</p></details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>End-to-end encryption</span></div><div class="back"><span>Only the communicating devices hold the keys; servers carry ciphertext.</span></div></div>
+    <div class="flashcard"><div class="front"><span>OTP</span></div><div class="back"><span>A one-time code, valid for one action and a few minutes.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Multi-factor authentication</span></div><div class="back"><span>Proof from two or more of: know, have, are.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Passkey</span></div><div class="back"><span>A per-website key pair; the device signs a challenge, the site keeps the public key.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Tokenization</span></div><div class="back"><span>A stand-in value replaces the real card number.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Encryption at rest</span></div><div class="back"><span>Stored data kept as ciphertext; the question is who holds the key.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Digital identity</span></div><div class="back"><span>Credentials that let systems recognise you and verify claims about you.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="h-reading">Research and further reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>In 1999 Alma Whitten and J. D. Tygar published "Why Johnny Can't Encrypt", in which most volunteers could not use an email encryption program correctly within ninety minutes. The lesson shaped this chapter's guardians: modern messaging hides the keys entirely. Research now targets the remaining weak spot, trust in the server that hands out public keys. One answer is <em>key transparency</em>, a tamper-evident public log of keys that apps check automatically; WhatsApp has described deploying a version since 2023.</p>
+  </div>
+  <ul class="sources">
+    <li>WhatsApp, <em>WhatsApp Encryption Overview</em> (technical white paper), and <em>WhatsApp End-to-End Encrypted Backups</em> (2021).</li>
+    <li>M. Marlinspike and T. Perrin, <em>The X3DH Key Agreement Protocol</em> and <em>The Double Ratchet Algorithm</em>, Signal specifications, 2016 (for readers heading to Volume 2).</li>
+    <li>National Payments Corporation of India, <em>UPI Procedural Guidelines</em>, and customer safety guidance.</li>
+    <li>Banco Central do Brasil, <em>Pix</em> official information pages.</li>
+    <li>EMVCo, <em>EMV Integrated Circuit Card Specifications for Payment Systems</em> and <em>EMV Payment Tokenisation Specification: Technical Framework</em>.</li>
+    <li>NIST Special Publication 800-63B-4, <em>Digital Identity Guidelines: Authentication and Authenticator Management</em> (2025).</li>
+    <li>W3C, <em>Web Authentication (WebAuthn)</em> Recommendation; FIDO Alliance, passkey resources.</li>
+    <li>Directive (EU) 2015/2366 on payment services (PSD2), and Regulation (EU) No 910/2014 (eIDAS).</li>
+    <li>International Civil Aviation Organization, <em>Doc 9303: Machine Readable Travel Documents</em>.</li>
+    <li>Apple, <em>Advanced Data Protection for iCloud</em> (Apple Platform Security guide).</li>
+    <li>Reddit, "We had a security incident. Here's what you need to know", r/announcements, 1 August 2018.</li>
+    <li>BBC News, "The man who invented the cash machine", 25 June 2007.</li>
+    <li>A. Whitten and J. D. Tygar, "Why Johnny Can't Encrypt: A Usability Evaluation of PGP 5.0", <em>Proceedings of the 8th USENIX Security Symposium</em>, 1999.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch10.html"><small>Previous</small>Chapter 10 · The Three Pillars of Digital Trust</a><a class="next" href="ch12.html"><small>Next</small>Chapter 12 · Behind the Padlock: How the Internet Keeps Secrets</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

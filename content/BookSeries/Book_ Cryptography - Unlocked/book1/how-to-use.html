@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How to Use This Book</title>
+<meta name="description" content="The twelve-step chapter blueprint, a field guide to every kind of box, three reading paths, puzzles and answers, QR codes, optional Python and the cast of characters.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="chapter-opener unl">
+  <div class="ch-label">Front matter</div>
+  <h1>How to use this book</h1>
+  <span class="part-tag">A short guide</span>
+  <p class="epigraph">“Read it in order once. After that, read it in any order you like.” · The authors</p>
+  <div class="opener-meta"><span>About 4 minutes</span><span>3 pages</span></div>
+  <svg class="opener-art" viewBox="0 0 200 200" aria-hidden="true"><circle cx="80" cy="90" r="34" fill="none" stroke-width="12"/><rect x="104" y="84" width="70" height="12"/><rect x="150" y="96" width="10" height="20"/></svg>
+</section>
+
+<h2 id="blueprint">Every chapter follows the same twelve steps</h2>
+<p>Read one chapter and you know where everything lives in the others. Each step has a numbered gold badge.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>#</th><th>Step</th><th>What it gives you</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>The Hook</b></td><td>A question or true story that shows why it matters.</td></tr>
+<tr><td>2</td><td><b>Explain Like I'm 10</b></td><td>The idea through an everyday analogy, with no jargon.</td></tr>
+<tr><td>3</td><td><b>Understanding the Concept</b></td><td>Definitions and principles; the longest step.</td></tr>
+<tr><td>4</td><td><b>Visual Breakdown</b></td><td>Diagrams, flows and worked examples.</td></tr>
+<tr><td>5</td><td><b>Mathematical Corner</b></td><td>Intuition, then the equation, every symbol explained.</td></tr>
+<tr><td>6</td><td><b>Real-World Connection</b></td><td>Where you meet it: banking, payments, messaging, cloud.</td></tr>
+<tr><td>7</td><td><b>Security Perspective</b></td><td>How it fails, how attackers exploit it, how defenders respond.</td></tr>
+<tr><td>8</td><td><b>Think Like a Cryptographer</b></td><td>A problem to reason through before you read our answer.</td></tr>
+<tr><td>9</td><td><b>Practical Corner</b></td><td>Paper and pencil, a demo, optional Python.</td></tr>
+<tr><td>10</td><td><b>Chapter Summary</b></td><td>Takeaways, quick revision and the new terms.</td></tr>
+<tr><td>11</td><td><b>Knowledge Check</b></td><td>Quizzes, puzzles, interview questions and flashcards.</td></tr>
+<tr><td>12</td><td><b>Research and Further Reading</b></td><td>Where the ideas came from and where to read more.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="boxes">A field guide to the boxes</h2>
+<p>Coloured boxes tell you what kind of reading is ahead. Each below is a real example.</p>
+<div class="grid">
+  <div>
+    <p class="small muted"><b>The Hook</b> · step 1</p>
+    <div class="bp-hook"><p class="big-q">What if everyone could read your private messages?</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Explain like I'm 10</b> · step 2</p>
+    <div class="eli10"><span class="bt">Explain like I'm 10</span><p>A key is like the key to your bicycle lock. Everyone can see the lock. Only the person with the key can open it.</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Think like a cryptographer</b> · step 8</p>
+    <div class="think"><span class="bt">Think like a cryptographer</span><p>You must send a secret to someone you have never met. How could you make sure only they can read it?</p>
+      <details class="reveal"><summary>Reveal our reasoning</summary><p>You need either a safe way to agree on a key in public, or a lock anyone can close but only they can open. Chapter 5 shows both.</p></details></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Mathematical corner</b> · step 5</p>
+    <div class="mathcorner"><span class="bt">Mathematical corner</span><div class="eq">N = 2<sup>n</sup></div>
+      <dl class="vars"><dt>N</dt><dd>how many different keys exist</dd><dt>n</dt><dd>the key length in bits</dd></dl>
+      <p>Worked example: with n = 3 there are 2 × 2 × 2 = 8 keys.</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Real-world connection</b> · step 6</p>
+    <div class="realworld"><span class="bt">Real-world connection</span><p>Since 2016, WhatsApp has encrypted chats end to end by default. Property: confidentiality.</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Security perspective</b> · step 7</p>
+    <div class="secpersp"><span class="bt">Security perspective</span><p>Encryption hides what a message says. On its own, it does not prove who sent it.</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Case study</b> · real</p>
+    <div class="case documented"><span class="case-badge">Documented incident</span><p>In 1998 the EFF's purpose-built machine, nicknamed Deep Crack, found a DES key by brute force in 56 hours.</p><div class="case-src">Source: Electronic Frontier Foundation, <i>Cracking DES</i> (1998).</div></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Case study</b> · invented</p>
+    <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span><p>A café prints its Wi-Fi password on every receipt and never changes it. Who can join its network?</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Practical corner</b> · step 9</p>
+    <div class="practical"><span class="bt">Practical corner</span><p>Shift each letter of your name three places along the alphabet. Can a friend undo it?</p>
+      <details class="optional-code"><summary>Optional: try it in Python</summary><pre><code class="language-python">msg = "HELLO"
+print("".join(chr((ord(c) - 65 + 3) % 26 + 65) for c in msg))  # KHOOR</code></pre></details></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Chapter summary</b> · step 10</p>
+    <div class="summary"><span class="bt">Chapter summary</span><ul><li>The method can be public; the key must stay secret.</li><li>Each extra key bit doubles the work for a guesser.</li></ul></div>
+  </div>
+  <div>
+    <p class="small muted"><b>History</b> · anywhere</p>
+    <div class="history"><span class="bt">From the history books</span><p>The Roman historian Suetonius records that Julius Caesar wrote private letters by replacing each letter with the one three places further on.</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Research corner</b> · step 12</p>
+    <div class="research"><span class="bt">Research and innovation corner</span><p>Claude Shannon's 1949 paper “Communication Theory of Secrecy Systems” was among the first to treat secrecy mathematically.</p></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Interview and industry questions</b> · step 11</p>
+    <div class="interview"><span class="bt">Interview and industry questions</span><dl><dt>Why is it safe to publish an encryption method?</dt><dd><details><summary>Our answer</summary>Because security should rest on the secret key, not on hiding the method. This is Kerckhoffs's principle (1883), in Chapter 4.</details></dd></dl></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Unlock more knowledge</b> · QR code</p>
+    <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Caesar wheel.</b> A demo to spin by hand.</p></div></div>
+  </div>
+  <div>
+    <p class="small muted"><b>Coming later</b> · teaser</p>
+    <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How a modern cipher such as AES scrambles bits, round by round.</div></div>
+  </div>
+</div>
+
+<h2 id="paths">Three ways to read</h2>
+<div class="grid">
+  <div class="card"><h3>The curious reader</h3><p>Read in order and enjoy the hooks, analogies, history and real-world boxes. Skim the Mathematical Corner on a first pass if you like, and try at least the easy puzzle in each chapter.</p></div>
+  <div class="card"><h3>The student</h3><p>Read every step. Work each Think Like a Cryptographer problem before opening the reveal, attempt all three puzzle levels, and revise with the flashcards. Chapter 15 makes a good final test.</p></div>
+  <div class="card"><h3>The professional</h3><p>Start with the Security Perspective, case studies and interview questions, then read Chapters 10 to 14 closely. The further reading leads to the standards themselves.</p></div>
+</div>
+
+<h2 id="extras">Puzzles, answers and the extras</h2>
+<p><b>Puzzles and answers.</b> Each chapter ends with puzzles marked easy, medium and challenging. Solutions are kept apart so you aren't tempted: follow the <i>Hints and solutions</i> link to the <a href="answers.html">answers section</a>. Quizzes tell you at once whether you were right, and why.</p>
+<p><b>QR codes.</b> Boxes titled <i>Unlock more knowledge</i> point to demos and extra exercises. In this draft the codes are placeholders until the links are assigned.</p>
+<p><b>Optional Python.</b> Short programs sit in folded boxes, use only the standard library and run on Python 3.10 or later. Skip them freely.</p>
+
+<h2 id="cast">Meet the cast</h2>
+<p>Cryptographers have used these characters since the late 1970s. You will meet them gradually.</p>
+<figure class="fig art" id="fig-h-1">
+  <svg viewBox="0 0 760 240" role="img" aria-labelledby="fig-h-1-t">
+    <title id="fig-h-1-t">The cast: Alice, Bob, Eve, Mallory and Trent</title>
+    <!-- Alice -->
+    <path d="M54 170 Q54 104 80 104 Q106 104 106 170 Z" class="i-sky"/>
+    <circle cx="80" cy="74" r="24" class="i-sand" stroke="currentColor" stroke-width="1"/>
+    <circle cx="73" cy="72" r="2.2" class="i-ink"/><circle cx="87" cy="72" r="2.2" class="i-ink"/>
+    <path d="M73 82 Q80 88 87 82" class="i-line thin"/>
+    <rect x="98" y="124" width="30" height="20" rx="2" class="i-paper" stroke="currentColor" stroke-width="1.2"/>
+    <path d="M98 124 L113 136 L128 124" class="i-line thin"/>
+    <text x="80" y="194" text-anchor="middle" class="i-text lg">Alice</text>
+    <text x="80" y="212" text-anchor="middle" class="d-small">sends the message</text>
+    <text x="80" y="228" text-anchor="middle" class="d-small">from Chapter 3</text>
+    <!-- Bob -->
+    <path d="M204 170 Q204 104 230 104 Q256 104 256 170 Z" class="i-leaf"/>
+    <circle cx="230" cy="74" r="24" class="i-sand" stroke="currentColor" stroke-width="1"/>
+    <circle cx="223" cy="72" r="2.2" class="i-ink"/><circle cx="237" cy="72" r="2.2" class="i-ink"/>
+    <path d="M223 82 Q230 88 237 82" class="i-line thin"/>
+    <circle cx="264" cy="132" r="8" class="i-sun" stroke="currentColor" stroke-width="1.2"/>
+    <rect x="270" y="129" width="18" height="6" rx="2" class="i-sun" stroke="currentColor" stroke-width="1.2"/>
+    <text x="230" y="194" text-anchor="middle" class="i-text lg">Bob</text>
+    <text x="230" y="212" text-anchor="middle" class="d-small">receives and reads it</text>
+    <text x="230" y="228" text-anchor="middle" class="d-small">from Chapter 3</text>
+    <!-- Eve -->
+    <path d="M354 170 Q354 104 380 104 Q406 104 406 170 Z" class="i-rose"/>
+    <circle cx="380" cy="74" r="24" class="i-sand" stroke="currentColor" stroke-width="1"/>
+    <circle cx="373" cy="72" r="2.2" class="i-ink"/><circle cx="387" cy="72" r="2.2" class="i-ink"/>
+    <path d="M374 84 L386 84" class="i-line thin"/>
+    <path d="M354 70 Q380 26 406 70" class="i-line"/>
+    <rect x="349" y="64" width="9" height="18" rx="3" class="i-ink"/>
+    <rect x="402" y="64" width="9" height="18" rx="3" class="i-ink"/>
+    <text x="380" y="194" text-anchor="middle" class="i-text lg">Eve</text>
+    <text x="380" y="212" text-anchor="middle" class="d-small">listens, cannot change</text>
+    <text x="380" y="228" text-anchor="middle" class="d-small">from Chapter 3</text>
+    <!-- Mallory -->
+    <path d="M504 170 Q504 104 530 104 Q556 104 556 170 Z" class="i-coral"/>
+    <circle cx="530" cy="74" r="24" class="i-sand" stroke="currentColor" stroke-width="1"/>
+    <path d="M520 68 L527 72 M540 68 L533 72" class="i-line thin"/>
+    <circle cx="523" cy="74" r="2.2" class="i-ink"/><circle cx="537" cy="74" r="2.2" class="i-ink"/>
+    <path d="M523 86 Q530 82 537 86" class="i-line thin"/>
+    <g transform="rotate(-35 572 130)">
+      <rect x="566" y="108" width="11" height="38" rx="2" class="i-sun" stroke="currentColor" stroke-width="1.2"/>
+      <path d="M566 146 L571.5 158 L577 146 Z" class="i-ink"/>
+    </g>
+    <text x="530" y="194" text-anchor="middle" class="i-text lg">Mallory</text>
+    <text x="530" y="212" text-anchor="middle" class="d-small">active attacker, alters</text>
+    <text x="530" y="228" text-anchor="middle" class="d-small">from Chapter 10</text>
+    <!-- Trent -->
+    <path d="M654 170 Q654 104 680 104 Q706 104 706 170 Z" class="i-violet"/>
+    <circle cx="680" cy="74" r="24" class="i-sand" stroke="currentColor" stroke-width="1"/>
+    <circle cx="673" cy="72" r="2.2" class="i-ink"/><circle cx="687" cy="72" r="2.2" class="i-ink"/>
+    <path d="M673 82 Q680 88 687 82" class="i-line thin"/>
+    <circle cx="680" cy="134" r="13" class="i-sun" stroke="currentColor" stroke-width="1.2"/>
+    <path d="M674 134 L679 139 L687 129" class="i-line thin"/>
+    <text x="680" y="194" text-anchor="middle" class="i-text lg">Trent</text>
+    <text x="680" y="212" text-anchor="middle" class="d-small">trusted third party</text>
+    <text x="680" y="228" text-anchor="middle" class="d-small">from Chapter 12</text>
+  </svg>
+  <figcaption><span class="fig-num">Figure H.1</span> The cast. Alice and Bob want to talk privately; Eve only listens; Mallory can change messages; Trent vouches for who is who.</figcaption>
+</figure>
+<p class="fig-discussion">The Eve–Mallory difference matters. Hiding a message defeats Eve, who only reads. Mallory can alter or replace messages, so Chapter 10 shows why hiding alone is not enough. The people in our chapter openings, from Chennai to Toronto, are invented for each story.</p>
+
+    <nav class="chapter-nav"><a class="prev" href="preface.html"><small>Previous</small>Preface and introduction</a><a class="next" href="ch01.html"><small>Next</small>Chapter 1 · The Secret Behind Every Secret</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>

@@ -1,0 +1,457 @@
+--- page 1 ---
+Cryptography General Guidelines
+User-chosen passwords should not be used directly as cryptographic keys
+Crypto algorithms and key length must provide at least 112 bits security strength
+Security strength of a wrapping key must be greater than or equal to the strength of the protected key
+Obsolete algorithms must not be used
+RSA operations must use secure padding schemes
+Protect private key according to the risk level
+Symmetric key encryption's ECB mode of operation shall not be used
+Symmetric key encryption's OCB mode of operation shall not be used
+Obsolete Cryptographic hash algorithms shall not be used
+Must use a Cryptographically Secure Pseudo-Random Number Generator (CSPRNG)
+Message authentication code shall be computed using a secure message authentication algorithm
+A key-derivation method must be non-reversible
+A cryptographic key should only be used for a single purpose
+Initialization Vector (IV) should be random and used only once
+Symmetric key encryption should use a proper padding
+Encrypt then MAC
+A key-derivation function should be iterated a sufficient number of times
+References
+User-chosen passwords should not be used directly as cryptographic keys 
+Category Cryptography Requirements / Key Derivation Requirements Relates to Baseline requirement:  SEC_CRYPT_KEY_DER
+ID SEC_CRYPT_KEY_DER Criticity: HIGH
+Title User-chosen passwords should not be used directly as cryptographic keys
+Requirement User-chosen passwords shouldn't be used directly as cryptographic keys. If a password is the only secret information that is 
+available to the cryptographic algorithm, a Password-based Key Derivation (PBKDF) method should be used.
+Motivation Most user-chosen passwords have low entropy and weak randomness properties. When passwords are used to generate 
+cryptographic keys, it is assumed that an attacker is able to perform an offline search attack on the key derivation process using a 
+system which may be much more powerful than the system used by the authorized user to generate the key from the password.
+Therefore, the amount of entropy (i.e. the number of guesses an attacker requires, on average, to determine a password) in the 
+password is critical.
+Implementation A Password-based Key Derivation (PBKDF) method should be used, when user-chosen passwords must be used for generating 
+cryptographic keys.
+KDFs are deterministic algorithms that are used to derive cryptographic keying material from a secret value, such as a password. 
+PBKDF are defined by the choice of a Pseudorandom Function (e.g. HMAC) and a fixed iteration count. The input to an execution 
+of PBKDF includes a password, number of iterations, a salt, and the desired length of the derived key. It applies the 
+pseudorandom function, to the input password or passphrase along with a salt value and repeats the process many times to 
+produce a derived key, which can then be used as a cryptographic key in subsequent operations. The added computational work 
+makes password cracking much more difficult, and is known as key stretching.
+Use of a modern PBKDF, such as PBKDF2 ( ), which use cryptographic hash functions, long salt, and a high iteration RFC 8018
+count is recommended.
+Various other algorithms have been designed specifically for key-derivation purpose, including bcrypt, scrypt and, more recently, 
+argon2.
+If compliance with NIST is required, you should use at least 128 bits of random salt and a NIST-approved cryptographic function, 
+such as the SHA series or AES (MD5 is not approved).
+Test procedure Code review
+References , NIST SP 800-132, December 2010"Recommendation for Password-Based Key Derivation: Part 1: Storage Applications"
+" ", RFC 8018, January 2017 PKCS #5: Password-Based Cryptography Specification Version 2.1
+https://en.wikipedia.org/wiki/PBKDF2
+https://en.wikipedia.org/wiki/Key_derivation_function
+A key-derivation method must be non-reversible
+Reference to " "A key-derivation function should be iterated a sufficient number of times
+Crypto algorithms and key length must provide at least 112 bits security strength 
+--- page 2 ---
+Category Cryptography Guidelines / General Guidelines Relates to Baseline requirement:  SEC_CRYPT_MIN_KEY_ST
+ID SEC_CRYPT_MIN_KEY_ST Criticity: HIGH
+Title Crypto algorithms and key length must provide at least 112 bits security strength
+Requirements Minimum requirements for the security strength of different algorithms and key lengths before 2030 are the following. All numbers are in bits.
+Date Security 
+Strength
+Symmetric key
+algorithm 
+Hash for 
+signature 
+and hash only 
+Hash for HMAC,
+KDF, RNG 
+RSA Discrete Logarithm 
+(DL), 
+e.g. DH, DSA
+DL on  (ECC-Elliptic Curve
+DL), 
+e.g. ECDH, ECDSA
+Modulus Key (N) Group (L) f
+now - 2030* 112 AES-256
+(key size 256bits)
+SHA-256 2048 224 2048 224-255
+now -2030
+& beyond
+128 AES-256
+(key size 256bits)
+SHA-384 SHA-1 3072 256 3072 256-383
+Note 1: The table above is based on  (cf. ). It consider newly updated NIST recommendation NIST SP 800-131A three-key TDEA deprecated through 2023 and 
+, so that it can no more be considered for protection until 2030 but only until 2023. Based on SOG-IS recommendation, the deadline for 112 security disalowed after
+strength is 12/31/2020.
+Note 2: The notation in the table is also based on the NIST notation. For the DL column, L is the size of the public key, and N is the size of the private key. For the Elliptic 
+curve column,  is the size of , which is the order of the base point on the elliptic curve. The value of  is commonly considered to be the key size.f n f
+Motivation The security strength . The security strength is different from the key of  means that the complexity of the best known attacks to recover the secret or private key is n 2n
+length, even though both are measured in the number of bits. Using a cryptographic algorithm with a low security strength is unsafe because the key can be cracked by 
+brute force. For example, 3DES has a key size of 168 bits. It provides at most 112 bits of security, since an attack of complexity 2 exists.112
+Implementation N/A
+Test procedure Code review
+Reference " ", Thales DIS, 2021. ()Cryptographic algorithms and key sizes recommendations - a world-wide tour pdf
+" ", NIST SP 800-57 Part 1, Revision 4, January 2016 Recommendation for Key Management, Part1: General (  is available in draft version)Revision 5
+, NIST SP 800-131A, Revision 2, March 2019"Transitioning the Use of Cryptographic Algorithms and Key Lengths"  
+ projectNIST Key-Management ,  projectNIST Cryptographic Standards and Guidelines
+" ", SOG-IS Crypto Working Group, v1.1, June 2018.SOG-IS Crypto Evaluation Scheme Agreed Cryptographic Mechanisms
+https://www.keylength.com/
+" ", Diego F. Aranha and Felipe Rodrigues Novaes and Akira Takahashi and Mehdi Tibouchi LadderLeak: Breaking ECDSA With Less Than One Bit Of Nonce Leakage
+and Yuval Yarom, May 2020.
+Security strength of a wrapping key must be greater than or equal to the strength of the 
+protected key 
+Category Cryptography Guidelines / General Guidelines Relates to Baseline requirement:  SEC_CRYPT_WRAP_KEY
+ID SEC_CRYPT_WRAP_KEY Criticity: HIGH
+Title Security strength of a wrapping key must be greater than or equal to the strength of the protected key
+Requirement The key strength of the wrapping key (the key that is used to protect the other key, also called Key Encyrption Key or ) must KEK
+be greater than or equal to the strength of the protected key.
+Explanation Examples of a wrapping key or key encryption key are transport key and storage key. Note, the storage key in this context is the 
+key that is used to protect the data encryption key.
+Using 'greater' or 'equal' should depend on the risk level of the application. For example, if the key to be protected is a long term 
+key, then the strength of wrapping key should be greater (not equal) to that of the protected key. For another example, if the 
+wrapping key is to protect a large number of keys, then the strength of the wrapping key should be greater (not equal) to that of the 
+protected keys.
+Motivation If the wrapping key is weaker than a wrapped key, an attacker would better attack the wrapping key then use it to obtain the 
+wrapped key.
+Implementation N/A
+Test procedure Code review
+--- page 3 ---
+1.  
+2.  
+Reference
+Obsolete algorithms must not be used 
+Category  Cryptography Guidelines / General Guidelines  Relates to Baseline requirement:  SEC_CRYPT_OA
+ID SEC_CRYPT_OA Criticity: HIGH
+Title Obsolete algorithms must not be used
+Requirement The following are examples of obsolete algorithms that must not be used. The list is not exhaustive.
+Single DES and TDES with two keys shall not be used anymore, unless the standard, e.g. EMV, requires using it.
+SHA-1 shall not be used to hash a message for signature purpose.
+MD5 shall not be used for cryptographic purpose.
+TDES-ECB, AES-ECB shall not be used for messages longer than one block size.
+Motivation Attacks exist for these algorithms.
+Implementation N/A
+Test procedure Code review
+Reference
+RSA operations must use secure padding schemes 
+Category Cryptography Guidelines / Asymmetric Key Cryptography Relates to Baseline requirement:  SEC_CRYPT_RSA_PAD
+ID SEC_CRYPT_RSA_PAD Criticity: HIGH
+Title RSA operations must use secure padding schemes
+Recommendation For RSA encryption, the Optimal Asymmetric Encryption Padding (OAEP) be used. must For RSA signature, Probabilistic 
+Signature Scheme (RSA-PSS)  be used.should
+Note, there is no attack know on PKCS1 v1.5 RSA signature, although there was an attack on specific implementations with 
+public exponent e=3. However, in the following cases, PSS must be used:
+When we use a 3rd party provider for the crypto implementation and we don’t know if e=3 will be used or not as a public 
+RSA exponent.
+When we need to certify the product, e.g. through a common criteria process where the compliance with SOG-IS crypto 
+is expected ( . RSA-PSS signature is the recommendations RSA signature PKCS1 v1.5 is accepted up to 31/12/2022
+mechanism that is recommended).
+Motivation Using RSA without padding is vulnerable to various attacks. That's why padding schemes are used. In 1998 and 2000, 
+researchers found padding schemes, such as PKCS#1 v1.5 and earlier, were also vulnerable to attacks, e.g. the ROBOT attack 
+(see reference). New secure padding schemes were then developed to prevent the attacks.
+Implementation Note, some software may not support these paddings yet. In this case, use the best padding available.
+Test Procedure Code review
+Reference " "SOG-IS Crypto Evaluation Scheme Agreed Cryptographic Mechanisms, SOG-IS Crypto Working Group, v1.1, June 2018.
+"PKCS #1: RSA Cryptography Specification Version 2.2", RFC 8017, November 2016
+"The ROBOT Attack - Return Of Bleichenbacher's Oracle Threat"
+ Protect private key according to the risk level
+Category Cryptography Guidelines / Asymmetric Key Cryptography Relates to Baseline requirement:  SEC_CRYPT_PRIV_KEY
+ID SEC_CRYPT_PRIV_KEY Criticity: HIGH
+--- page 4 ---
+Title Protect private key according to the risk level
+Requirement The owner of the private key must treat the key as a secret and make sure that the key is securely protected from unauthorized 
+access, disclosure, modification, and deletion.
+Motivation A private key is a secret. It is used for digital signature or decryption. Digital signature provides authenticity. Encryption provides 
+confidentiality. A disclosed or stolen private key can be used to impersonate the owner of the key or decrypt the message intended 
+to the key owner.
+Implementation The level or kind of protection should depend on the level of trust that the product must provide and the risk of disclosing the key 
+material. The following are three types of implementations ordered from weaker to stronger protections.
+Simple software protection, for example, Java Key Store (JKS) in Java.
+Advance software protection, for example, a key management system (KMS) with a software security module (SSM).
+Secure hardware protection (using a tamper resistant hardware), for example, a smart card or a KMS with hardware security 
+module (HSM).
+Test Procedure Architecture analysis; code review.
+Reference
+Symmetric key encryption's ECB mode of operation shall not be used 
+Category Cryptography / Symmetric Key CryptographyGuidelines Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_SYM_KEY Criticity: HIGH
+Title Symmetric key encryption's ECB mode of operation shall not be used
+Requirement The Electronic Codebook (ECB) mode of operation should not be used for any data whose length is longer than the ciphertext 
+block size. For example, when using AES128 for data encryption, if the data length is longer than 128 bits, ECB must not be used.
+Motivation The ECB mode of operation encrypts identical plaintext blocks into identical ciphertext blocks. This enables detection of whether 
+two encrypted messages are identical, share a common prefix, or share common sub-strings, and whether the original plaintext 
+message has repeated patterns. As such, the ECB mode of operation does not really provide message confidentiality. Wikipedia 
+has a graphical illustration of the weakness of the ECB mode of operation (https://en.wikipedia.org/wiki
+)./Block_cipher_mode_of_operation
+Implementation N/A
+Test procedure Code review
+Reference
+ Symmetric key encryption's OCB mode of operation shall not be used
+Category Cryptography / Symmetric Key CryptographyGuidelines Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_SYM_KEY_OCB Criticity: HIGH
+Title Symmetric key encryption's OCB mode of operation shall not be used
+Requirement The Offset Codebook (OCB) mode of operation should not be used as it has been .patented by external agency
+Motivation The OCB mode of operation encrypts provides authentication and encryption in one pass.
+N/A
+Test procedure Code review
+Reference
+Obsolete Cryptographic hash algorithms shall not be used 
+Category Cryptography / Cryptographic HashGuidelines Relates to Baseline requirement:  SEC_CRYPT_OBS_HASH
+--- page 5 ---
+ID SEC_CRYPT_OBS_HASH Criticity: HIGH
+Title Obsolete Cryptographic hash algorithms shall not be used
+Requirement All the MD family (i.e. MD2, MD4 and MD5) should not be used alone for any purpose.
+SHA-1 should not be used  as a cryptographic hash, e.g. for digital signature.alone
+MD5 and SHA-1 can still be used in HMAC according to context such as in TLS before v1.2. Results of MD5 and SHA-1 should not 
+be disclosed.
+SHA-1 can be used for HMAC, KDF, RNG. (See SEC_CRYPT_MIN_KEY_ST )
+Motivation Cryptographic hash provides integrity on the data. By using obsolete algorithms, an attacker is able to find collisions on the hash 
+and so update the content of the data without modifying the hash value.
+Implementation N/A
+Test procedure Code review
+Reference Hash collisions :
+SHA-1 https://shattered.io/
+MD5 : https://natmchugh.blogspot.fr/2015/02/create-your-own-md5-collisions.html
+CSPRNGMust use a Cryptographically Secure Pseudo-Random Number Generator ( ) 
+Category Cryptography Guidelines Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_RNG Criticity: HIGH
+Title Must use a Cryptographically Secure Pseudo-Random Number Generator (CSPRNG)
+Requirement If using a software random number generator, use a Cryptographically Secure Pseudo-Random Number Generator (CSPRNG ) to 
+generate a random used in a cryptographic operations such as:
+key generation
+nonce
+one-time pad
+salt
+Motivation When software generates predictable values in a context requiring unpredictability, it may be possible for an attacker to guess the 
+next value that will be generated, and use this guess to impersonate another user or access sensitive information. Insecure 
+randomness errors occur when a function that can produce predictable values is used as a source of randomness in security-
+sensitive context.
+--- page 6 ---
+Implementation
+In Windows (C++/C#) use the CryptGenRandom function
+In Java use the  (instead of the java.security.SecureRandom )java.util.Random
+In Linux, use  or /dev/random/dev/urandom. Warning: /dev/random blocks the thread if there isn’t enough randomness 
+available, but /dev/urandom will never block.
+FIPS Compliancy:
+FIPS Compliant secure random generators must support DRBG based algorithms.
+1) Use Bouncy castle Libraries
+1.1) Use  or higher versions Bouncy castle Libraries provide support for DRBG based algorithms.1.55  https://www.bouncycastle.org
+/docs/docs1.5on/org/bouncycastle/crypto/prng/SP800SecureRandomBuilder.html
+The code is not FIPS certified and has not been tested for this, but it should produce the same results as the FIPS project.
+1.2) Use FIPS API 
+Separate project from Bouncy Castle With the FIPS API, it's available via early access program which is part of the BC support 
+program. A Bronze level BC support contract is 3100 USD and includes 10 hour of consulting time as well. Unused consulting time 
+is donated back to the BC project on the anniversary of the contract. The support contracts are managed through https://www.
+cryptoworkshop.com
+FIPS User Guide https://www.bouncycastle.org/fips/BCUserGuide.pdf
+FIPS Security Policy https://www.bouncycastle.org/fips/BCSecurityPolicy.pdf
+2) NSS Option from Mozilla
+Uses JNI interface and native libs to support FIPS compliant algorithms. https://docs.oracle.com/javase/6/docs/technotes/guides
+/security/p11guide.html
+Available in Linux/Solaris(32 and 64 but) but on windows only 32 bit are supported.
+NSS Native libraries should be installed in the system.
+3) Test the implementation with FIPS compliant vector.
+https://csrc.nist.gov/projects/cryptographic-algorithm-validation-program/random-number-generators
+Test procedure Code review
+Reference https://csrc.nist.gov/Projects/Random-Bit-Generation
+https://www.owasp.org/index.php/Insecure_Randomness
+https://en.wikipedia.org/wiki/Cryptographically_secure_pseudorandom_number_generator
+https://tersesystems.com/2015/12/17/the-right-way-to-use-securerandom/
+https://www.2uo.de/myths-about-urandom/
+Message authentication code shall be computed using a secure message authentication 
+algorithm 
+Category  Cryptography / Message Authentication CodeGuidelines Relates to Baseline requirement:  SEC_CRYPT_MAC
+ID SEC_CRYPT_MAC Criticity: HIGH
+Title Message authentication code (MAC) shall be computed using a secure message authentication algorithm
+--- page 7 ---
+1.  
+2.  
+Requirement The message authentication code shall be computed using a secure MAC algorithms, based on a block-cipher or a cryptographic 
+hash function. For examples:
+Cipher-based MAC: CMAC-AES
+Crypto hash function: HMAC-SHA-256
+Note:
+It is important for security that there is no IV for the block cipher when using CMAC.
+Do not use CBC-MAC for variable length messages due to a security vulnerability. One single key shall only be used for 
+messages of one fixed length.
+Motivation A message authentication code (MAC) is used to authenticate a message for the message's authenticity and data integrity. The 
+authenticity is to confirm that the message came from the specified sender. The integrity is to confirm that the message has not 
+been changed. A MAC computed using a secure MAC algorithm allows to check both of the authenticity and integrity of the 
+message.
+The CBC-MAC (cipher block chaining message authentication code) is only secure for fixed length messages, but it is not secure 
+for variable-length messages. CMAC (Cipher-based message authentication code) or HMAC address the security deficiencies of 
+CBC-MAC and protect the integrity of variable length messages.
+Implementation When comparing MACs it is a best practice to use constant-time byte array comparison to prevent timing attacks. A constant time 
+comparison always compares the whole content of a byte array (byte by byte) to each other to prevent guessing at which position 
+is a MAC code different - that information could be used to break the MAC code.
+Test procedure Code review
+Reference Cryptography Basics (A few “Keys” to understand rules and recommendations on cryptographic primitives and protocols), from 
+Gemalto Security Labs, November 2015
+M. Bellare, J. Kilian and P. Rogaway. .The security of the cipher block chaining message authentication code
+NIST SP 800-38B, .Recommendation for Block Cipher Modes of Operation: The CMAC Mode for Authentication
+ A key-derivation method must be non-reversible
+Category Cryptography / Key Derivation RequirementsGuidelines Relates to Baseline requirement:  SEC_CRYPT_NON_REV
+ID SEC_CRYPT_NON_REV Criticity: HIGH
+Title A  key-derivation method must be non-reversible
+Requirement A key-derivation method shall resist brute-force cracking attacks.
+Motivation The secret value cannot be determined from the derived keys. In addition, it shall not be possible to determine a derived key from 
+other derived keys
+Implementation Use of modern password-based key derivation functions, such as  (RFC 8018), which use cryptographic hash functions, PBKDF2
+long salt, and a high iteration count is recommended.
+Various other algorithms have been designed specifically for key-derivation purpose, including ,  and, more recently, bcrypt scrypt a
+rgon2
+If compliance with NIST is required, you should use at least 128 bits of random salt and a NIST-approved cryptographic function, 
+such as the SHA series or AES (MD5 is not approved).
+Test procedure Code review
+Reference " ", NIST SP 800-57 Part 1, Revision 4, January 2016 Recommendation for Key Management, Part1: General (  is Revision 5
+available in draft version)
+" ", RFC 8018, January 2017 PKCS #5: Password-Based Cryptography Specification Version 2.1
+https://en.wikipedia.org/wiki/Bcrypt
+https://en.wikipedia.org/wiki/Scrypt
+https://www.cryptolux.org/images/0/0d/Argon2.pdf
+A cryptographic key should only be used for a single purpose 
+Category Cryptography Guidelines Relates to Baseline requirement:  SEC_CRYPT_SP
+--- page 8 ---
+ID SEC_CRYPT_SP Criticity: MEDIUM
+Title A cryptographic key should only be used for a single purpose
+Recommendations A cryptographic key should not be used for more than one purpose. For example, an encryption key pair should not be used for 
+signature.
+A given RSA key pair should only be used in one scheme. For example, an RSA key pair should not be used for both signature 
+and encryption.
+Motivation There are several reasons for this requirement.
+Security. For example, if the cryptographic module does raw RSA (e.g. Smart Card or HSM), Alice uses the same RSA 
+private key for decryption and for signing, and if an attacker has obtained an encrypted message to Alice, then the 
+attacker may be able to trick Alice to sign the encrypted message (with some manipulation) and obtain the plain text 
+message.
+Key management. Typically the encryption key has a shorter time-frame and signature key has a much longer time-frame.
+Key escrow. Enterprises often escrow encryption keys so that older data can be recovered. Signing key should only be 
+with the owner for non-repudiation.
+Implementation N/A
+Test procedure Code review
+Reference "PKCS #1: RSA Cryptography Specification Version 2.2", RFC 8017, November 2016
+Initialization Vector (IV)  be random and used only onceshould  
+Category Cryptography / Symmetric Key CryptographyGuidelines Relates to Baseline requirement:  SEC_CRYPT_IV
+ID SEC_CRYPT_IV Criticity: MEDIUM
+Title Initialization Vector (IV) should be random and used only once for .CBC, CFB and OFB modes
+Recommendations Initialization Vector (IV) should be random and used only once for CBC, CFB and OFB modes.
+The IV should be generated from a .PRNG
+For CTR and GCM mode, the IV should be unique. The randomness may not be required depending on the IV construction 
+method.
+Motivation An IV is an unpredictable random number used to make sure that when a same message is encrypted twice, the resulting 
+ciphertexts are different. The IV may be exchanged, in public, as a prefix to the ciphertext. It usually does not need to be a 
+secret. In some situations, one may want to keep IV private or secret.
+In most cases, it is important that an initialization vector is never reused under the same key, because reusing a key and IV pair 
+breaks the semantic security of the chosen mode.
+Implementation N/A
+Test procedure Code review
+Reference http://www.cryptofails.com/post/70059609995/crypto-noobs-1-initialization-vectors
+NIST SP 800-38D, NIST SP 800-38D, Recommendationfor Block Cipher Modes of Operation: Galois/Counter Mode (GCM) 
+,  "Appendix A: Importance of the Uniqueness Requirement on IVs".and GMAC
+Symmetric key encryption  use a proper paddingshould  
+Category Cryptography / Symmetric Key CryptographyGuidelines Relates to Baseline requirement:  SEC_CRYPT_PADDING
+ID SEC_CRYPT_PADDING Criticity: MEDIUM
+Title Symmetric key encryption should use a proper padding
+Recommendation Applications may use the following Padding Schemes
+Motivation ECB, CBC and CFB modes requires the plaintext to be available in 1 or more blocks. If the plaintext is lesser then the block size, 
+it needs to be padded.
+--- page 9 ---
+1.  
+2.  
+Implementation
+If you are using a crypto library, the library deals with the padding. You need to specify what kind of padding to use.
+Most of the HSMs expects the data to be padded already when using symmetric encryption. In this case, custom padding 
+needs to be applied. Use one of PKCS7/PKCS5/ISO-7816/IS0-9797-1 padding mechanisms.
+Even if the plain text size is of block size, you may choose to add a padding block to avoid padding error during decryption, but it 
+depends on which ISO standard you follow.
+Test procedure Code review
+Reference
+Padding Scheme Encryption 
+Algorithm
+Common Usage
+PKCS5/PKCS7 Padding 3DES/AES  JCE / Custom Implementations
+Note: 
+Sun JCE uses the string PKCS5Padding to cover both PKCS5 and PKCS7 implementations.
+Bouncy castle accepts both padding strings "PKCS7Padding" and "PKCS5Padding" and still 
+checks the cipher block size internally.
+ISO-7816 Padding EMV MasterCard/ Smart cards
+Zero Padding on right/ ISO-9797-
+1 Pad Method 1
+Legacy EMV VISA. Use only for legacy purposes.
+There is a probability of misuse of data bytes as padding bytes
+ISO-9797-1 Padding Method 2 DES/AES Used for MACing in financial messages/ key derivations in Cloud Based Payments
+ISO-9797-1 Padding Method 3 DES/AES Legacy EMV
+Padding Method 3 is not suitable for use in situations where the length of the data string is not 
+available prior
+to the start of the MAC calculation.
+ISO-9797-1 Padding Method 4 DES/AES For CMAC or Encryption with ICV
+Encrypt then MAC 
+Category Cryptography / Message Authentication CodeGuidelines Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_ENC_MAC Criticity: MEDIUM
+Title Encrypt then MAC
+Recommendation To provide the confidentiality, authenticity, and integrity, the data should be encrypted first. The MAC is then computed over the 
+ciphertext.
+Motivation With encrypt-then-MAC, any modification to the ciphertext can be detected by an invalid MAC before decryption. The MAC 
+cannot be used to infer any information of the plaintext data.
+Implementation Encrypt first, then MAC on ciphertext. The IV (used for encryption)  also be included in the  computation.may MAC
+Test procedure Code review
+Reference M. Bellare and C. Namprempre, "Authenticated Encryption: Relations among notion sand analysis of the generic composition 
+paradigm", http://cseweb.ucsd.edu/~mihir/papers/oem.pdf
+ A key-derivation function should be iterated a sufficient number of times
+Category Cryptography / Key Derivation RequirementsGuidelines Relates to Baseline requirement:  ##Not a baseline##
+ID SEC_CRYPT_ITER Criticity: MEDIUM
+--- page 10 ---
+1.  
+a.  
+b.  
+c.  
+a.  
+b.  
+c.  
+d.  
+2.  
+a.  
+b.  
+c.  
+d.  
+e.  
+Title A key-derivation function should be iterated a sufficient number of times
+Recommendation When using key-derivation functions, such as PBKDF2 / BCRYPT/ SCRYPT, the number of iterations should be a large number 
+in order to increase the difficulty of a brute-force attack.
+Motivation Defending against brute-force cracking is a primary concern in key-derivation. One mitigation method consists in iterating the 
+key-derivation function several times, in order to slow down the throughput and make brute-force cracking impractical.
+Implementation "You should use the , performance-wise, in your application. The number of maximum number of rounds which is tolerable
+rounds is a slowdown factor, which you use on the basis that under normal usage conditions, such a slowdown has negligible 
+impact for you (the user will not see it, the extra CPU cost does not imply buying a bigger server, and so on). This heavily 
+depends on the operational context: what machines are involved, how many user authentications per second... so there is no 
+one-size-fits-all response". Reference [2]
+The number of rounds also depends on the context, e.g. the impact if this key is compromised, the trustworthiness of the 
+operational environment, lifetime of the key usage, the sensitivity and the size of the data that the key intends to protect, and so 
+on.
+For example:
+no less than 50,000 (RFC3962)
+10,000 for iOS 4 to iOS 9 (PBKDF2  SHA-1) but
+1 for iOS 10 (PBKDF2  SHA256)
+10,000 for OWASP
+Test procedure Code review
+Reference http://csrc.nist.gov/publications/nistpubs/800-57/sp800-57_part1_rev3_general.pdf
+https://security.stackexchange.com/questions/3959/recommended-of-iterations-when-using-pkbdf2-sha256
+http://thehackernews.com/2016/09/apple-ios10-encryption.html
+https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html
+References
+Cryptography
+Cryptography Basics (A few “Keys” to understand rules and recommendations on cryptographic primitives and protocols), from Gemalto 
+Security Labs, November 2015
+Recommendation for Key Management, Part 1: General, from NIST Special Publication 800-57 Part 1 Revision 4, January 2016 
+Guidelines on Cryptographic Algorithms Usage and Key Management (EPC342-08 v6.0), from the European Payments Council,  
+December 2016
+Project Wycheproof tests crypto libraries against known attacks, from Google
+, SafeCurves: choosing safe curves for elliptic-curve cryptographyby Daniel J. Bernstein, University of Illinois at Chicago, USA, and 
+Technische Universiteit Eindhoven, Netherlands; and Tanja Lange, Technische Universiteit Eindhoven, Netherlands.
+"SOG-IS Crypto Evaluation Scheme Agreed Cryptographic Mechanisms", SOG-IS Crypto Working Group, v1.0, May 2016.
+ - it is a collection of standards and guidance.NIST Cryptographic Toolkit
+SSL/TLS
+SSL/TLS Deployment Best Practices from  ( )Qualys SSL Labsmust-read
+ from OWASP ( )Transport Layer Protection Cheat Sheet must-read
+Migrating from SSL and Early TLS from PCI Security Standards Council, April 2015
+Date Change for Migrating from SSL and Early TLS, from Payment Card Industry Security Standards Council (PCI SSC)
+Guidelines for the Selection, Configuration, and Use of Transport Layer Security (TLS) Implementations, from NIST SP 800-52 v1, April 
+2014

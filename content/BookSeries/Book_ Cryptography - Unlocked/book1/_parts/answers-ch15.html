@@ -1,0 +1,41 @@
+<section id="ch15"><h2>Chapter 15 · Your First Cryptography Lab: Think, Solve and Unlock</h2>
+
+<h3>Chapter-end puzzles and challenges</h3>
+<ol>
+  <li><span class="diff easy">Easy</span> <b>The one-letter clue.</b>
+    <p><i>Hint:</i> the single letter N must stand for A or I. Try both.</p>
+    <p><b>Solution.</b> The one-letter word N gave the key away: it can only stand for A or I. If N = I, the shift is 5 and the rest turns to nonsense. If N = A, the shift is 13: <b>A SECRET IS ONLY AS SAFE AS ITS KEY</b>. A shift of 13 is half the alphabet, so encrypting twice gets you back where you started; this version is nicknamed ROT13 and is used online to hide spoilers, never secrets.</p></li>
+  <li><span class="diff easy">Easy</span> <b>Three outputs.</b>
+    <p><i>Hint:</i> ask the three questions of Figure 15.4 in order.</p>
+    <p><b>Solution.</b> (a) <b>Encoding.</b> <code>TUVFVCBBVCBOT09O</code> is Base64 for MEET AT NOON; public rules reverse it with no key. (b) <b>Hashing.</b> Fixed length for any input and no way back. (c) <b>Encryption.</b> Only the key holder can read it, and the changing jumble shows fresh randomness mixed in each time.</p></li>
+  <li><span class="diff medium">Medium</span> <b>The keyboard cryptogram.</b>
+    <p><i>Hint:</i> LTEKTZ has the SECRET shape (second and fifth letters match).</p>
+    <p><b>Solution.</b> LTEKTZ = SECRET gives L=s, T=e, E=c, K=r, Z=t. Then ATNL = ?es? → KEYS (A=k, N=y). QKT = ?re → ARE (Q=a); QFR → AND (F=n); KQFRGD → RANDOM (R=d, G=o, D=m); SGFU → LONG (S=l, U=g); the rest follows: <b>GOOD KEYS ARE RANDOM AND LONG BUT GOOD HABITS KEEP THEM SECRET</b>. Seven plaintext letters (F, J, Q, V, W, X, Z) never appear, so the message alone recovers only <code>Q W E R T _ U I O _ A S D F G H _ K L Z X _ _ _ N _</code>. The pattern is a keyboard row, and spotting it fills every gap: <code>QWERTYUIOPASDFGHJKLZXCVBNM</code>, the letter rows of a QWERTY keyboard, read left to right, top to bottom. It is easy to remember and therefore easy to guess, which is exactly the weakness of human-chosen secrets in Chapter 6.</p></li>
+  <li><span class="diff medium">Medium</span> <b>Whose key?</b>
+    <p><i>Hint:</i> secrecy uses the receiver's pair; signatures use the sender's.</p>
+    <p><b>Solution.</b> (a) The hospital locks the results with the <b>patient's public key</b>; only the <b>patient's private key</b> opens them. (b) The hospital signs with <b>its own private key</b>; the patient checks with the <b>hospital's public key</b>. (c) An impostor would need the <b>hospital's private key</b>. It should never leave the hospital's protected systems, and it cannot be worked out from the public key: the "easy one way, hard the other" idea of Chapter 7. So an impostor must steal it, misuse the hospital's own systems, or trick the patient into trusting a fake "hospital" public key, which is what certificates and Trent (Chapter 12) are there to stop. That is why key management (Chapter 13) matters so much.</p></li>
+  <li><span class="diff challenging">Challenging</span> <b>The strip around the rod.</b>
+    <p><i>Hint:</i> write each group of four letters as a column, top to bottom, then read across the rows.</p>
+    <p><b>Solution.</b></p>
+<pre><code>M E E T A T T
+H E O L D W E
+L L A T M I D
+N I G H T X X</code></pre>
+    <p>Reading the rows: <b>MEET AT THE OLD WELL AT MIDNIGHT</b>; the two Xs are padding to fill the last turn. The letter count gives transposition away: T (5) and E (4) top the list. E and T are the two commonest letters in English; in this 28-letter sample their order is a small-sample accident. Transposition only moves letters and never changes them, so the English profile survives. A substitution would have replaced E and T with other symbols, so the most common ciphertext letters would not be English's most common letters.</p></li>
+</ol>
+
+<h3>Station 6: the final challenge</h3>
+<p><b>Lock 1.</b> The shift is 6 (ZNK appears twice and must be THE): <b>THE SECOND LOCK OPENS WITH THE FIRST LETTERS OF FIVE ANSWERS</b>.</p>
+<p><b>Lock 2.</b> Trent (Chapter 12), Rotation (key rotation, Chapter 4), UPI (Chapter 11), Salt (Chapter 8), TLS (Chapter 12; not SSL, its retired predecessor). The first letters spell <b>TRUST</b>.</p>
+<p><b>Lock 3.</b> You met Trent in Chapter 12, so shift each letter forward by 12 using C = (P + 12) mod 26: T (19) → 31 mod 26 = 5 = F; R (17) → 29 mod 26 = 3 = D; U (20) → 32 mod 26 = 6 = G; S (18) → 30 mod 26 = 4 = E; T → F. The code is <b>FDGEF</b>, a combination rather than a word; shift it back 12 and TRUST returns. Behind it sits the word this whole book has been about: cryptography turns mathematics into trust.</p>
+
+<h3>Logical thinking questions</h3>
+<ol>
+  <li>The cipher alphabet stays the same, so every extra letter adds evidence: the letter counts settle towards the familiar English profile, and more pattern words, doubled letters and cribs appear. Each new word is one more test that a wrong guess must survive.</li>
+  <li>Feed in inputs of very different lengths, such as one word and a whole page. The hash output stays the same length; ciphertext grows with the message. A second check: the same input always gives the same hash, while many encryption schemes give a different result each time. Only the key holder can turn ciphertext back; nobody can reverse the hash.</li>
+  <li>Kerckhoffs's principle says a system must stay secure even when everything except the key is known. One customer worked out the method from a single code, and once the method is known nothing secret remains: the "key" (a shift of 7) sits in a 25-key space and the input is the customer's own name. Security should come from unpredictable codes drawn from a huge space and checked on the server.</li>
+</ol>
+
+<h3>Think Like a Cryptographer</h3>
+<p>Both challenges (the double Caesar shift and the website that emails your password back) are revealed with full reasoning inside the chapter. Station 1, Station 2 and the six real-world scenarios of Station 5 are also worked through in the chapter.</p>
+</section>

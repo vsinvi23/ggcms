@@ -1,0 +1,856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 7 — Numbers, Patterns and the Magic of Mathematics</title>
+<meta name="description" content="Binary, clock arithmetic, prime numbers and the one idea behind mathematical security, explained from first principles without fear.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="assets/book.css">
+<link rel="stylesheet" href="assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">In this chapter</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<header class="chapter-opener unl">
+  <div class="ch-label">Part III · Chapter 7</div>
+  <h1>Numbers, Patterns and the Magic of Mathematics</h1>
+  <span class="part-tag">Explore · The Mathematics Behind the Magic</span>
+  <p class="epigraph">“The numbers you learned at school are the same numbers guarding your bank account. They have simply learned a few new tricks.” — the authors</p>
+  <div class="opener-meta"><span>About 30 minutes of reading</span><span>18 pages</span><span>7 figures · 3 interactive demos</span></div>
+</header>
+
+<div class="prereq">
+  <div><h4>Before you start</h4><ul>
+    <li>What a key is and why its length matters (<a href="ch04.html">Chapter 4</a>)</li>
+    <li>Public and private keys, in outline (<a href="ch05.html">Chapter 5</a>)</li>
+    <li>Why secrets must be unpredictable (<a href="ch06.html">Chapter 6</a>)</li>
+    <li>The Caesar cipher (<a href="ch02.html">Chapter 2</a>)</li>
+  </ul></div>
+  <div><h4>In this chapter you will learn</h4><ul>
+    <li>Why cryptography is built from mathematics rather than cleverness</li>
+    <li>How computers turn every message into binary bits and bytes</li>
+    <li>How clock arithmetic works, and where you already use it</li>
+    <li>What prime numbers are and why they matter</li>
+    <li>Why some problems are easy one way and hard the other</li>
+  </ul></div>
+  <div><h4>New words</h4><ul>
+    <li>binary · byte · XOR</li>
+    <li>modular arithmetic · modulus</li>
+    <li>prime number · factoring</li>
+    <li>hard problem</li>
+  </ul></div>
+</div>
+
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="hook-title">The Hook: a party trick that never fails</h2></div>
+  <p class="big-q">How can a handful of ordinary numbers keep a stranger out of your bank account?</p>
+  <p>It is a Sunday afternoon in Quezon City, and Lola Remedios has her grandchildren gathered round the dining table. “Think of a number,” she tells Paolo, who is nine. “Don’t tell me. Double it. Add ten. Now cut it in half. Take away the number you first thought of.” Paolo screws up his face, counts on his fingers and looks up. “Your answer is five,” says Lola. It is. His cousin tries 312 and gets five. His uncle tries a million and, after some muttering, gets five.</p>
+  <p>There is no magic, of course. Doubling and halving cancel out, the original number is subtracted away, and only half of the ten survives. Numbers obey patterns, whichever number you start with.</p>
+  <p>Hold on to that thought. Something similar happens whenever a student in Pune approves a UPI payment, a shopkeeper in Recife accepts a Pix transfer, or a nurse in Toronto opens her banking app on the bus home. Behind each tap, numbers combine according to patterns that never fail. The difference is direction. Lola’s trick is easy to run backwards: spot the pattern and you can explain it. The patterns guarding your money run forwards in a blink. Running them backwards would, as far as anyone knows, take every computer on Earth far longer than recorded history. Guessing a 256-bit key one try at a time is worse still: even a trillion guesses a second would need far longer than the universe has existed.</p>
+  <p>This chapter is about those patterns: binary, the 0s and 1s every computer speaks; clock arithmetic, where numbers wrap round like a watch’s hands; and prime numbers, the indivisible atoms of arithmetic.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="eli10-title">Explain Like I’m 10: a row of light switches</h2></div>
+  <div class="eli10"><span class="bt">Explain like I'm 10</span>
+    <p>Look at the row of light switches by your classroom door. Each one is either up or down. One switch can show two things: on or off. Two switches can show four patterns. Four switches can show sixteen. Computers keep everything, from your photos to your favourite songs, as enormously long rows of tiny switches like these. That is <b>binary</b>.</p>
+    <p>Everything else in this chapter builds on that one idea.</p>
+  </div>
+
+  <figure class="fig art" id="fig-7-1">
+    <svg viewBox="0 0 720 300" role="img" aria-labelledby="fig-7-1-t">
+      <title id="fig-7-1-t">Four switches set to 1, 0, 1, 1, worth 8, 4, 2 and 1, which makes 11</title>
+      <!-- panel 1: switches -->
+      <g transform="translate(235,0)">
+      <rect x="15" y="20" width="220" height="265" rx="18" class="i-sand"/>
+      <text x="125" y="50" text-anchor="middle" class="i-text">Switches = bits</text>
+      <g>
+        <rect x="38" y="90" width="34" height="70" rx="8" class="i-paper" stroke="currentColor" stroke-width="1.2"/><rect x="44" y="96" width="22" height="26" rx="5" class="i-sun"/>
+        <rect x="82" y="90" width="34" height="70" rx="8" class="i-paper" stroke="currentColor" stroke-width="1.2"/><rect x="88" y="128" width="22" height="26" rx="5" class="i-ink"/>
+        <rect x="126" y="90" width="34" height="70" rx="8" class="i-paper" stroke="currentColor" stroke-width="1.2"/><rect x="132" y="96" width="22" height="26" rx="5" class="i-sun"/>
+        <rect x="170" y="90" width="34" height="70" rx="8" class="i-paper" stroke="currentColor" stroke-width="1.2"/><rect x="176" y="96" width="22" height="26" rx="5" class="i-sun"/>
+      </g>
+      <text x="55" y="185" text-anchor="middle" class="i-text lg">1</text>
+      <text x="99" y="185" text-anchor="middle" class="i-text lg">0</text>
+      <text x="143" y="185" text-anchor="middle" class="i-text lg">1</text>
+      <text x="187" y="185" text-anchor="middle" class="i-text lg">1</text>
+      <text x="55" y="210" text-anchor="middle" class="i-text sm">8</text>
+      <text x="99" y="210" text-anchor="middle" class="i-text sm">4</text>
+      <text x="143" y="210" text-anchor="middle" class="i-text sm">2</text>
+      <text x="187" y="210" text-anchor="middle" class="i-text sm">1</text>
+      <text x="125" y="248" text-anchor="middle" class="i-text">8 + 2 + 1 = 11</text>
+      </g>
+    </svg>
+    <figcaption><span class="fig-num">Figure 7.1</span> Four switches read as bits. The pattern shown is 11.</figcaption>
+  </figure>
+  <p class="fig-discussion">Each switch is worth double the one to its right, so “up, down, up, up” means 8 + 2 + 1, which is 11.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="concept-title">Understanding the Concept</h2></div>
+
+  <h3 id="why-maths">Why secrets need mathematics</h3>
+  <p>For most of history, a cipher was only as good as its inventor’s cleverness. The Caesar shift from <a href="ch02.html">Chapter 2</a> fell to anyone patient enough to try 25 keys; even Enigma fell to mathematicians in Poland and at Bletchley Park. Modern cryptography asks questions with numerical answers instead. How many keys are there (<a href="ch04.html">Chapter 4</a>)? How unpredictable is this secret (<a href="ch06.html">Chapter 6</a>)? And, new in this chapter: how much work would an attacker need to undo this calculation? Claude Shannon put secrecy on this footing in 1949, making it something you can measure.</p>
+
+  <h3 id="patterns">Patterns: friend and enemy</h3>
+  <p>A cipher <em>needs</em> rules, or Bob could never reverse what Alice did. Yet patterns that leak into the ciphertext are an attacker’s gift, as al-Kindi showed by counting letters. The craft is to use precise patterns on the inside while showing the world something that looks like noise.</p>
+
+  <h3 id="binary">Binary: counting with only two digits</h3>
+  <p>You count in tens because you have ten fingers: in 352, the 3 means three hundreds. Computers are built from two-state switches, so they count in twos. <dfn>Binary</dfn> is the number system that uses only the digits 0 and 1, where each position is worth double the one to its right: 1, 2, 4, 8, 16 and so on. So 1101 in binary means 8 + 4 + 0 + 1, which is 13.</p>
+  <p>Each binary digit is a <b>bit</b>, the 0-or-1 choice from <a href="ch04.html">Chapter 4</a>. Bits travel in groups of eight called a <dfn>byte</dfn>. Eight switches give 2 × 2 × 2 × 2 × 2 × 2 × 2 × 2 = 256 patterns, so a byte holds any whole number from 0 to 255. Gottfried Wilhelm Leibniz described binary arithmetic in print in 1703.</p>
+  <p>How does a letter become bits? By agreement. Computers share a numbering of characters, the Unicode standard, a single catalogue that gives every character a number. In that catalogue capital A is 65 and lowercase a is 97. So “A” is stored as 65, and 65 as the byte 01000001. In UTF-8, a scheme that stores each number in one to four bytes, an Arabic letter takes two, a Devanagari or Chinese character usually three, and a skin-toned thumbs-up eight. By the time a message reaches a cipher, it is just a long row of bits.</p>
+
+  <figure class="fig" id="fig-7-2">
+    <svg viewBox="0 0 720 250" role="img" aria-labelledby="fig-7-2-t">
+      <title id="fig-7-2-t">The letter A becomes the number 65 and then the byte 01000001</title>
+      <defs><marker id="c07-a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead"/></marker></defs>
+      <text x="55" y="30" text-anchor="middle" class="d-label">Letter</text>
+      <text x="145" y="30" text-anchor="middle" class="d-label">Number</text>
+      <text x="431" y="30" text-anchor="middle" class="d-label">One byte = eight bits</text>
+      <rect x="20" y="88" width="70" height="50" rx="8" class="d-box"/><text x="55" y="119" text-anchor="middle" class="d-text">A</text>
+      <path d="M92,113 L106,113" class="d-flow" marker-end="url(#c07-a2)"/>
+      <rect x="110" y="88" width="70" height="50" rx="8" class="d-box"/><text x="145" y="119" text-anchor="middle" class="d-text">65</text>
+      <path d="M182,113 L204,113" class="d-flow" marker-end="url(#c07-a2)"/>
+      <g text-anchor="middle">
+        <text x="235" y="76" class="d-small">128</text><text x="291" y="76" class="d-small">64</text><text x="347" y="76" class="d-small">32</text><text x="403" y="76" class="d-small">16</text>
+        <text x="459" y="76" class="d-small">8</text><text x="515" y="76" class="d-small">4</text><text x="571" y="76" class="d-small">2</text><text x="627" y="76" class="d-small">1</text>
+        <rect x="210" y="88" width="50" height="50" rx="6" class="d-box"/><text x="235" y="119" class="d-text">0</text>
+        <rect x="266" y="88" width="50" height="50" rx="6" class="d-box hl key"/><text x="291" y="119" class="d-text">1</text>
+        <rect x="322" y="88" width="50" height="50" rx="6" class="d-box"/><text x="347" y="119" class="d-text">0</text>
+        <rect x="378" y="88" width="50" height="50" rx="6" class="d-box"/><text x="403" y="119" class="d-text">0</text>
+        <rect x="434" y="88" width="50" height="50" rx="6" class="d-box"/><text x="459" y="119" class="d-text">0</text>
+        <rect x="490" y="88" width="50" height="50" rx="6" class="d-box"/><text x="515" y="119" class="d-text">0</text>
+        <rect x="546" y="88" width="50" height="50" rx="6" class="d-box"/><text x="571" y="119" class="d-text">0</text>
+        <rect x="602" y="88" width="50" height="50" rx="6" class="d-box hl key"/><text x="627" y="119" class="d-text">1</text>
+      </g>
+      <text x="431" y="166" text-anchor="middle" class="d-key-text">64 + 1 = 65</text>
+      <path d="M210,186 L210,196 L652,196 L652,186" class="d-flow"/>
+      <text x="431" y="226" text-anchor="middle" class="d-small">8 bits make 1 byte: 256 patterns, from 00000000 (0) to 11111111 (255)</text>
+      <text x="100" y="186" text-anchor="middle" class="d-small">agreed numbering</text>
+      <text x="100" y="202" text-anchor="middle" class="d-small">(Unicode)</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 7.2</span> From letter to bits. A shared numbering turns “A” into 65; binary place values turn 65 into one byte.</figcaption>
+  </figure>
+  <p class="fig-discussion">Only the boxes worth 64 and 1 are switched on, and 64 + 1 = 65.</p>
+
+  <div data-widget="binary" data-text="Pix"></div>
+
+  <p>One operation on bits deserves a name now. <dfn>XOR</dfn> (“exclusive or”) compares two bits and outputs 1 if they differ and 0 if they match. It undoes itself: XOR a message with a key and you get scrambled bits; XOR again with the same key and the message returns. Vernam’s 1917 cipher for teleprinters (machines that sent typed text down a wire) combined bits exactly like this. It became a one-time pad (<a href="ch02.html">Chapter 2</a>) when its key was truly random, at least as long as the message, and never reused. Joseph Mauborgne is often credited with that rule, but Steven Bellovin argues that Vernam most likely saw the need for non-repetition, and that Mauborgne contributed substantially to the two-tape design (Bellovin, 2016).</p>
+  <div data-widget="xor-bits"></div>
+
+  <h3 id="clock-arithmetic">Clock arithmetic</h3>
+  <p>Five hours after 9 o’clock, nobody says “14 o’clock” on a twelve-hour clock. You say 2: without thinking, you divided 14 by 12 and kept the remainder. <dfn>Modular arithmetic</dfn> is arithmetic in which numbers wrap round after reaching a fixed size, keeping only the remainder after division. The fixed size is the <dfn>modulus</dfn>, the number of positions on the clock.</p>
+  <p>You already use several moduli. Weekdays run modulo 7: a hundred days after a Monday is a Wednesday, because 100 leaves remainder 2 when divided by 7. With today’s 26-letter alphabet, the Caesar cipher is clock arithmetic on a 26-position clock: shift Y by three and you wrap past Z to B (Figure 7.4).</p>
+  <p>The wrap-around is what interests cryptographers. The clock can’t tell whether you added 5 hours, 17 or 29: all three land on 2. A twelve-seat roundabout works the same way: five seats on from seat 9 is seat 2, because there is no seat 14. Wrapping round by itself is easy to undo: subtract the key, exactly as Bob reverses a Caesar shift. What the clock throws away is size. Multiply over and over on a clock hundreds of digits long and the results hop about with no ‘bigger’ or ‘smaller’ to guide you back: raw material for the hard problems of Volume 2.</p>
+
+  <h3 id="primes">Prime numbers: the atoms of arithmetic</h3>
+  <p>Twelve counters make neat rectangles: 3 rows of 4, 2 rows of 6, or 1 row of 12. Thirteen counters, however you shuffle them, only make a single line (Figure 7.5). A <dfn>prime number</dfn> is a whole number greater than 1 that can be divided exactly only by 1 and itself: 2, 3, 5, 7, 11, 13 and so on. Numbers that do split, like 12, are called composite.</p>
+  <p>Every whole number above 1 can be built by multiplying primes, and in exactly one way, apart from the order (the fundamental theorem of arithmetic): 60 is 2 × 2 × 3 × 5 and nothing else. Finding those prime building blocks is called <dfn>factoring</dfn>. Around 300 BCE Euclid proved that the primes never run out, and Eratosthenes, a scholar in Alexandria, is credited with a simple way to list them (Figure 7.6).</p>
+
+  <h3 id="one-way">Easy one way, hard the other</h3>
+  <p>Multiply 61 by 53: with pencil and paper it takes under a minute, giving 3,233. Now go the other way. Someone hands you 3,233 and asks which two primes made it. There is no column method for that, so you start trying: 7? 11? 13? A four-digit number gives in over a cup of tea. For a number hundreds of digits long, nobody knows a way to finish in a human lifetime, or many of them.</p>
+  <p>Mathematicians call this a <dfn>hard problem</dfn>: one for which no one knows a fast method, despite generations of serious effort, even though checking an answer is easy. Multiplication and factoring form a <b>one-way</b> pair: quick forwards, impractically slow backwards. Stirring sugar into lemonade is the same kind of step: a moment’s work, and practically impossible to un-stir.</p>
+  <p>“Hard” means <em>no fast method is known</em>, not proven impossible. This is what lets public-key cryptography (<a href="ch05.html">Chapter 5</a>) exist: a public key can be printed on a billboard because recovering the private key from it would mean solving a hard problem.</p>
+  <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>Volume 2 shows how the RSA scheme of Rivest, Shamir and Adleman rests on factoring, how Diffie–Hellman agrees a secret on a giant clock, and how elliptic curves do the same job with shorter keys.</div></div>
+
+  <div class="history"><span class="bt">From the history books</span>
+    <p>In 1940 the Cambridge mathematician G. H. Hardy wrote <i>A Mathematician’s Apology</i>, defending mathematics done for its beauty. “No one has yet discovered any warlike purpose to be served by the theory of numbers or relativity,” he wrote, “and it seems very unlikely that anyone will do so for many years.”</p>
+    <p>Hardy was wrong on both counts. Relativity fed into nuclear physics, and within a few decades his beloved primes and clock arithmetic had become the foundation of public-key cryptography, published by Whitfield Diffie and Martin Hellman in 1976 and by Ron Rivest, Adi Shamir and Leonard Adleman the following year.</p>
+  </div>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-title">Visual Breakdown</h2></div>
+  <p>Here are the ideas as pictures, in the order you met them.</p>
+
+  <figure class="fig" id="fig-7-3">
+    <div class="layer-toggles" data-target="c07-clock-svg">
+      <button data-layer="p5">Add 5 hours</button>
+      <button data-layer="p17" data-off>Add 17 hours</button>
+      <button data-layer="p29" data-off>Add 29 hours</button>
+    </div>
+    <svg id="c07-clock-svg" viewBox="0 0 720 350" role="img" aria-labelledby="fig-7-3-t">
+      <title id="fig-7-3-t">Starting at 9 on a twelve-position clock and adding 5, 17 or 29 hours always lands on 2</title>
+      <defs>
+        <marker id="c07-a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead"/></marker>
+        <marker id="c07-a3k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead key"/></marker>
+        <marker id="c07-a3o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead ok"/></marker>
+      </defs>
+      <circle cx="190" cy="180" r="104" class="d-box"/>
+      <g text-anchor="middle">
+        <circle cx="190" cy="90" r="13" class="d-box store"/><text x="190" y="94" class="d-small">0</text>
+        <circle cx="235" cy="102.1" r="13" class="d-box store"/><text x="235" y="106.1" class="d-small">1</text>
+        <circle cx="267.9" cy="135" r="13" class="d-box hl good"/><text x="267.9" y="139" class="d-ok-text">2</text>
+        <circle cx="280" cy="180" r="13" class="d-box store"/><text x="280" y="184" class="d-small">3</text>
+        <circle cx="267.9" cy="225" r="13" class="d-box store"/><text x="267.9" y="229" class="d-small">4</text>
+        <circle cx="235" cy="257.9" r="13" class="d-box store"/><text x="235" y="261.9" class="d-small">5</text>
+        <circle cx="190" cy="270" r="13" class="d-box store"/><text x="190" y="274" class="d-small">6</text>
+        <circle cx="145" cy="257.9" r="13" class="d-box store"/><text x="145" y="261.9" class="d-small">7</text>
+        <circle cx="112.1" cy="225" r="13" class="d-box store"/><text x="112.1" y="229" class="d-small">8</text>
+        <circle cx="100" cy="180" r="13" class="d-box key"/><text x="100" y="184" class="d-text">9</text>
+        <circle cx="112.1" cy="135" r="13" class="d-box store"/><text x="112.1" y="139" class="d-small">10</text>
+        <circle cx="145" cy="102.1" r="13" class="d-box store"/><text x="145" y="106.1" class="d-small">11</text>
+        <text x="190" y="176" class="d-label">mod 12</text>
+        <text x="190" y="194" class="d-small">start at 9</text>
+      </g>
+      <g class="layer" data-layer="p5"><path d="M72,180 A118,118 0 0 1 292.2,121" class="d-flow" marker-end="url(#c07-a3)"/></g>
+      <g class="layer" data-layer="p17"><path d="M56,180 A134,134 0 0 1 324,180 A134,134 0 0 1 56,180 A134,134 0 0 1 306,113" class="d-keyflow" marker-end="url(#c07-a3k)"/></g>
+      <g class="layer" data-layer="p29"><path d="M40,180 A150,150 0 0 1 340,180 A150,150 0 0 1 40,180 A150,150 0 0 1 340,180 A150,150 0 0 1 40,180 A150,150 0 0 1 319.9,105" class="d-okflow" marker-end="url(#c07-a3o)"/></g>
+      <rect x="380" y="34" width="320" height="290" rx="12" class="d-zone"/>
+      <text x="400" y="64" class="d-label">Twelve positions, numbered 0 to 11</text>
+      <g class="layer" data-layer="p5">
+        <text x="400" y="104" class="d-text">+5:  9 + 5 = 14</text>
+        <text x="400" y="124" class="d-small">14 = one lap of 12, plus 2 → lands on 2</text>
+      </g>
+      <g class="layer" data-layer="p17">
+        <text x="400" y="164" class="d-key-text">+17:  9 + 17 = 26</text>
+        <text x="400" y="184" class="d-small">from 9: one full lap, then 5 more → lands on 2</text>
+      </g>
+      <g class="layer" data-layer="p29">
+        <text x="400" y="224" class="d-ok-text">+29:  9 + 29 = 38</text>
+        <text x="400" y="244" class="d-small">38 = three laps of 12, plus 2 → lands on 2</text>
+      </g>
+      <text x="400" y="284" class="d-text">Different trips, same answer.</text>
+      <text x="400" y="304" class="d-small">It keeps the remainder and forgets the laps.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 7.3</span> Clock arithmetic with modulus 12. Switch on the extra journeys: adding 5, 17 or 29 hours from 9 always lands on 2.</figcaption>
+  </figure>
+  <p class="fig-discussion">Mathematicians write 0 where a wall clock says 12, so the positions run from 0 to 11. If all you know is “the hand ended on 2”, you can’t say which trip was taken. The clock remembers where you are but forgets how far you travelled, and that forgetting is one ingredient cryptographers build on.</p>
+<figure class="fig" id="fig-7-4">
+<svg viewBox="0 0 720 320" role="img" aria-labelledby="fig-7-4-t">
+<title id="fig-7-4-t">The Caesar cipher drawn as two rings of letters on a 26-position clock</title>
+<defs><marker id="c07-a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead key"/></marker></defs>
+<circle cx="200" cy="160" r="140" class="d-box"/>
+<circle cx="200" cy="160" r="104" class="d-box hl"/>
+<circle cx="200" cy="160" r="70" class="d-box"/>
+<text x="200.0" y="42.0" text-anchor="middle" class="d-text">A</text>
+<text x="200.0" y="77.0" text-anchor="middle" class="d-small">D</text>
+<text x="229.2" y="45.5" text-anchor="middle" class="d-text">B</text>
+<text x="220.8" y="79.5" text-anchor="middle" class="d-small">E</text>
+<text x="256.7" y="56.0" text-anchor="middle" class="d-text">C</text>
+<text x="240.4" y="87.0" text-anchor="middle" class="d-small">F</text>
+<text x="280.9" y="72.7" text-anchor="middle" class="d-text">D</text>
+<text x="257.7" y="98.9" text-anchor="middle" class="d-small">G</text>
+<text x="300.4" y="94.7" text-anchor="middle" class="d-text">E</text>
+<text x="271.6" y="114.6" text-anchor="middle" class="d-small">H</text>
+<text x="314.1" y="120.7" text-anchor="middle" class="d-text">F</text>
+<text x="281.3" y="133.1" text-anchor="middle" class="d-small">I</text>
+<text x="321.1" y="149.3" text-anchor="middle" class="d-text">G</text>
+<text x="286.4" y="153.5" text-anchor="middle" class="d-small">J</text>
+<text x="321.1" y="178.7" text-anchor="middle" class="d-text">H</text>
+<text x="286.4" y="174.5" text-anchor="middle" class="d-small">K</text>
+<text x="314.1" y="207.3" text-anchor="middle" class="d-text">I</text>
+<text x="281.3" y="194.9" text-anchor="middle" class="d-small">L</text>
+<text x="300.4" y="233.3" text-anchor="middle" class="d-text">J</text>
+<text x="271.6" y="213.4" text-anchor="middle" class="d-small">M</text>
+<text x="280.9" y="255.3" text-anchor="middle" class="d-text">K</text>
+<text x="257.7" y="229.1" text-anchor="middle" class="d-small">N</text>
+<text x="256.7" y="272.0" text-anchor="middle" class="d-text">L</text>
+<text x="240.4" y="241.0" text-anchor="middle" class="d-small">O</text>
+<text x="229.2" y="282.5" text-anchor="middle" class="d-text">M</text>
+<text x="220.8" y="248.5" text-anchor="middle" class="d-small">P</text>
+<text x="200.0" y="286.0" text-anchor="middle" class="d-text">N</text>
+<text x="200.0" y="251.0" text-anchor="middle" class="d-small">Q</text>
+<text x="170.8" y="282.5" text-anchor="middle" class="d-text">O</text>
+<text x="179.2" y="248.5" text-anchor="middle" class="d-small">R</text>
+<text x="143.3" y="272.0" text-anchor="middle" class="d-text">P</text>
+<text x="159.6" y="241.0" text-anchor="middle" class="d-small">S</text>
+<text x="119.1" y="255.3" text-anchor="middle" class="d-text">Q</text>
+<text x="142.3" y="229.1" text-anchor="middle" class="d-small">T</text>
+<text x="99.6" y="233.3" text-anchor="middle" class="d-text">R</text>
+<text x="128.4" y="213.4" text-anchor="middle" class="d-small">U</text>
+<text x="85.9" y="207.3" text-anchor="middle" class="d-text">S</text>
+<text x="118.7" y="194.9" text-anchor="middle" class="d-small">V</text>
+<text x="78.9" y="178.7" text-anchor="middle" class="d-text">T</text>
+<text x="113.6" y="174.5" text-anchor="middle" class="d-small">W</text>
+<text x="78.9" y="149.3" text-anchor="middle" class="d-text">U</text>
+<text x="113.6" y="153.5" text-anchor="middle" class="d-small">X</text>
+<text x="85.9" y="120.7" text-anchor="middle" class="d-text">V</text>
+<text x="118.7" y="133.1" text-anchor="middle" class="d-small">Y</text>
+<text x="99.6" y="94.7" text-anchor="middle" class="d-text">W</text>
+<text x="128.4" y="114.6" text-anchor="middle" class="d-small">Z</text>
+<text x="119.1" y="72.7" text-anchor="middle" class="d-text">X</text>
+<text x="142.3" y="98.9" text-anchor="middle" class="d-small">A</text>
+<circle cx="143.3" cy="52.0" r="11" class="d-box key"/>
+<circle cx="159.6" cy="83.0" r="11" class="d-box key"/>
+<text x="143.3" y="56.0" text-anchor="middle" class="d-text">Y</text>
+<text x="159.6" y="87.0" text-anchor="middle" class="d-key-text">B</text>
+<text x="170.8" y="45.5" text-anchor="middle" class="d-text">Z</text>
+<text x="179.2" y="79.5" text-anchor="middle" class="d-small">C</text>
+<text x="200" y="154" text-anchor="middle" class="d-label">shift = key</text>
+<text x="200" y="172" text-anchor="middle" class="d-text">+3</text>
+<text x="190" y="314" text-anchor="middle" class="d-small">outer ring: plaintext · inner ring: ciphertext</text>
+<rect x="390" y="40" width="310" height="240" rx="12" class="d-zone"/>
+<text x="410" y="76" class="d-label">A Caesar shift is clock arithmetic</text>
+<text x="410" y="106" class="d-text">Number the letters A = 0 … Z = 25</text>
+<text x="410" y="136" class="d-text">Y is 24. Add the key 3: 24 + 3 = 27</text>
+<text x="410" y="166" class="d-text">There is no letter 27, so wrap round:</text>
+<text x="410" y="196" class="d-key-text">27 − 26 = 1, which is B</text>
+<text x="410" y="226" class="d-small">Modulus = 26 (positions on the clock)</text>
+<text x="410" y="256" class="d-small">Key = 3 (how far the inner ring turns)</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.4</span> The Caesar cipher as a 26-letter clock. Turning the inner ring by the key is the same as adding the key and wrapping round after Z.</figcaption>
+</figure>
+<p class="fig-discussion">Find Y on the outer ring and look straight inwards: B. There is no 27th letter, so the count wraps round like an hour hand passing 12. Caesar never framed it this way, and his Latin alphabet had fewer than 26 letters. On the modern 26-letter clock, a shift of 0 changes nothing, so there are 25 useful keys.</p>
+<figure class="fig art" id="fig-7-5">
+<svg viewBox="0 0 720 300" role="img" aria-labelledby="fig-7-5-t">
+<title id="fig-7-5-t">Twelve counters make three rectangles; thirteen counters make only a single line</title>
+<rect x="15" y="15" width="370" height="270" rx="18" class="i-mint"/>
+<rect x="400" y="15" width="305" height="270" rx="18" class="i-sand"/>
+<text x="200" y="44" text-anchor="middle" class="i-text">12 counters: composite</text>
+<text x="552" y="44" text-anchor="middle" class="i-text">13 counters: prime</text>
+<circle cx="50" cy="80" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="72" cy="80" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="94" cy="80" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="116" cy="80" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="50" cy="102" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="72" cy="102" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="94" cy="102" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="116" cy="102" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="50" cy="124" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="72" cy="124" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="94" cy="124" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="116" cy="124" r="8" class="i-sky" stroke="currentColor" stroke-width="0.8"/>
+<text x="83" y="160" text-anchor="middle" class="i-text sm">3 × 4</text>
+<circle cx="170" cy="80" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="192" cy="80" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="214" cy="80" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="236" cy="80" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="258" cy="80" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="280" cy="80" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="170" cy="102" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="192" cy="102" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="214" cy="102" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="236" cy="102" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="258" cy="102" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="280" cy="102" r="8" class="i-leaf" stroke="currentColor" stroke-width="0.8"/>
+<text x="225" y="160" text-anchor="middle" class="i-text sm">2 × 6</text>
+<circle cx="50" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="76" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="102" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="128" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="154" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="180" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="206" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="232" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="258" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="284" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="310" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="336" cy="200" r="8" class="i-violet" stroke="currentColor" stroke-width="0.8"/>
+<text x="193" y="240" text-anchor="middle" class="i-text sm">1 × 12</text>
+<text x="200" y="272" text-anchor="middle" class="i-text sm">12 = 2 × 2 × 3</text>
+<circle cx="430" cy="100" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="452" cy="100" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="474" cy="100" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="496" cy="100" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="430" cy="122" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="452" cy="122" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="474" cy="122" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="496" cy="122" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="430" cy="144" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="452" cy="144" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="474" cy="144" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="496" cy="144" r="8" class="i-paper" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="518" cy="100" r="8" class="i-coral" stroke="currentColor" stroke-width="0.8"/>
+<text x="555" y="104" class="i-text sm">one left over</text>
+<path d="M420,90 l90,56 M510,90 l-90,56" class="i-line i-stroke-coral"/>
+<circle cx="424" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="445" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="466" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="487" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="508" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="529" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="550" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="571" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="592" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="613" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="634" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="655" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<circle cx="676" cy="200" r="8" class="i-sun" stroke="currentColor" stroke-width="0.8"/>
+<text x="552" y="240" text-anchor="middle" class="i-text sm">1 × 13: the only rectangle</text>
+<text x="552" y="272" text-anchor="middle" class="i-text sm">13 cannot be split</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.5</span> Primes refuse to make rectangles. Twelve counters can be arranged three ways; thirteen only ever make a single line.</figcaption>
+</figure>
+<p class="fig-discussion">Each rectangle is a way of writing 12 as a multiplication. Thirteen has none: try 3 rows of 4 and one counter is left over. That is all “prime” means.</p>
+<figure class="fig" id="fig-7-6">
+<svg viewBox="0 0 720 330" role="img" aria-labelledby="fig-7-6-t">
+<title id="fig-7-6-t">The sieve of Eratosthenes applied to the numbers 1 to 50</title>
+<rect x="40" y="40" width="50" height="38" rx="6" class="d-box store"/>
+<text x="65" y="64" text-anchor="middle" class="d-small">1</text>
+<rect x="96" y="40" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="121" y="64" text-anchor="middle" class="d-ok-text">2</text>
+<rect x="152" y="40" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="177" y="64" text-anchor="middle" class="d-ok-text">3</text>
+<rect x="208" y="40" width="50" height="38" rx="6" class="d-box store"/>
+<text x="233" y="64" text-anchor="middle" class="d-small">4</text>
+<path d="M216,72 L250,48" class="d-flow dash"/>
+<rect x="264" y="40" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="289" y="64" text-anchor="middle" class="d-ok-text">5</text>
+<rect x="320" y="40" width="50" height="38" rx="6" class="d-box store"/>
+<text x="345" y="64" text-anchor="middle" class="d-small">6</text>
+<path d="M328,72 L362,48" class="d-flow dash"/>
+<rect x="376" y="40" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="401" y="64" text-anchor="middle" class="d-ok-text">7</text>
+<rect x="432" y="40" width="50" height="38" rx="6" class="d-box store"/>
+<text x="457" y="64" text-anchor="middle" class="d-small">8</text>
+<path d="M440,72 L474,48" class="d-flow dash"/>
+<rect x="488" y="40" width="50" height="38" rx="6" class="d-box store"/>
+<text x="513" y="64" text-anchor="middle" class="d-small">9</text>
+<path d="M496,72 L530,48" class="d-flow dash"/>
+<rect x="544" y="40" width="50" height="38" rx="6" class="d-box store"/>
+<text x="569" y="64" text-anchor="middle" class="d-small">10</text>
+<path d="M552,72 L586,48" class="d-flow dash"/>
+<rect x="40" y="84" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="65" y="108" text-anchor="middle" class="d-ok-text">11</text>
+<rect x="96" y="84" width="50" height="38" rx="6" class="d-box store"/>
+<text x="121" y="108" text-anchor="middle" class="d-small">12</text>
+<path d="M104,116 L138,92" class="d-flow dash"/>
+<rect x="152" y="84" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="177" y="108" text-anchor="middle" class="d-ok-text">13</text>
+<rect x="208" y="84" width="50" height="38" rx="6" class="d-box store"/>
+<text x="233" y="108" text-anchor="middle" class="d-small">14</text>
+<path d="M216,116 L250,92" class="d-flow dash"/>
+<rect x="264" y="84" width="50" height="38" rx="6" class="d-box store"/>
+<text x="289" y="108" text-anchor="middle" class="d-small">15</text>
+<path d="M272,116 L306,92" class="d-flow dash"/>
+<rect x="320" y="84" width="50" height="38" rx="6" class="d-box store"/>
+<text x="345" y="108" text-anchor="middle" class="d-small">16</text>
+<path d="M328,116 L362,92" class="d-flow dash"/>
+<rect x="376" y="84" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="401" y="108" text-anchor="middle" class="d-ok-text">17</text>
+<rect x="432" y="84" width="50" height="38" rx="6" class="d-box store"/>
+<text x="457" y="108" text-anchor="middle" class="d-small">18</text>
+<path d="M440,116 L474,92" class="d-flow dash"/>
+<rect x="488" y="84" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="513" y="108" text-anchor="middle" class="d-ok-text">19</text>
+<rect x="544" y="84" width="50" height="38" rx="6" class="d-box store"/>
+<text x="569" y="108" text-anchor="middle" class="d-small">20</text>
+<path d="M552,116 L586,92" class="d-flow dash"/>
+<rect x="40" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="65" y="152" text-anchor="middle" class="d-small">21</text>
+<path d="M48,160 L82,136" class="d-flow dash"/>
+<rect x="96" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="121" y="152" text-anchor="middle" class="d-small">22</text>
+<path d="M104,160 L138,136" class="d-flow dash"/>
+<rect x="152" y="128" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="177" y="152" text-anchor="middle" class="d-ok-text">23</text>
+<rect x="208" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="233" y="152" text-anchor="middle" class="d-small">24</text>
+<path d="M216,160 L250,136" class="d-flow dash"/>
+<rect x="264" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="289" y="152" text-anchor="middle" class="d-small">25</text>
+<path d="M272,160 L306,136" class="d-flow dash"/>
+<rect x="320" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="345" y="152" text-anchor="middle" class="d-small">26</text>
+<path d="M328,160 L362,136" class="d-flow dash"/>
+<rect x="376" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="401" y="152" text-anchor="middle" class="d-small">27</text>
+<path d="M384,160 L418,136" class="d-flow dash"/>
+<rect x="432" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="457" y="152" text-anchor="middle" class="d-small">28</text>
+<path d="M440,160 L474,136" class="d-flow dash"/>
+<rect x="488" y="128" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="513" y="152" text-anchor="middle" class="d-ok-text">29</text>
+<rect x="544" y="128" width="50" height="38" rx="6" class="d-box store"/>
+<text x="569" y="152" text-anchor="middle" class="d-small">30</text>
+<path d="M552,160 L586,136" class="d-flow dash"/>
+<rect x="40" y="172" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="65" y="196" text-anchor="middle" class="d-ok-text">31</text>
+<rect x="96" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="121" y="196" text-anchor="middle" class="d-small">32</text>
+<path d="M104,204 L138,180" class="d-flow dash"/>
+<rect x="152" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="177" y="196" text-anchor="middle" class="d-small">33</text>
+<path d="M160,204 L194,180" class="d-flow dash"/>
+<rect x="208" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="233" y="196" text-anchor="middle" class="d-small">34</text>
+<path d="M216,204 L250,180" class="d-flow dash"/>
+<rect x="264" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="289" y="196" text-anchor="middle" class="d-small">35</text>
+<path d="M272,204 L306,180" class="d-flow dash"/>
+<rect x="320" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="345" y="196" text-anchor="middle" class="d-small">36</text>
+<path d="M328,204 L362,180" class="d-flow dash"/>
+<rect x="376" y="172" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="401" y="196" text-anchor="middle" class="d-ok-text">37</text>
+<rect x="432" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="457" y="196" text-anchor="middle" class="d-small">38</text>
+<path d="M440,204 L474,180" class="d-flow dash"/>
+<rect x="488" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="513" y="196" text-anchor="middle" class="d-small">39</text>
+<path d="M496,204 L530,180" class="d-flow dash"/>
+<rect x="544" y="172" width="50" height="38" rx="6" class="d-box store"/>
+<text x="569" y="196" text-anchor="middle" class="d-small">40</text>
+<path d="M552,204 L586,180" class="d-flow dash"/>
+<rect x="40" y="216" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="65" y="240" text-anchor="middle" class="d-ok-text">41</text>
+<rect x="96" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="121" y="240" text-anchor="middle" class="d-small">42</text>
+<path d="M104,248 L138,224" class="d-flow dash"/>
+<rect x="152" y="216" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="177" y="240" text-anchor="middle" class="d-ok-text">43</text>
+<rect x="208" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="233" y="240" text-anchor="middle" class="d-small">44</text>
+<path d="M216,248 L250,224" class="d-flow dash"/>
+<rect x="264" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="289" y="240" text-anchor="middle" class="d-small">45</text>
+<path d="M272,248 L306,224" class="d-flow dash"/>
+<rect x="320" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="345" y="240" text-anchor="middle" class="d-small">46</text>
+<path d="M328,248 L362,224" class="d-flow dash"/>
+<rect x="376" y="216" width="50" height="38" rx="6" class="d-box hl good"/>
+<text x="401" y="240" text-anchor="middle" class="d-ok-text">47</text>
+<rect x="432" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="457" y="240" text-anchor="middle" class="d-small">48</text>
+<path d="M440,248 L474,224" class="d-flow dash"/>
+<rect x="488" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="513" y="240" text-anchor="middle" class="d-small">49</text>
+<path d="M496,248 L530,224" class="d-flow dash"/>
+<rect x="544" y="216" width="50" height="38" rx="6" class="d-box store"/>
+<text x="569" y="240" text-anchor="middle" class="d-small">50</text>
+<path d="M552,248 L586,224" class="d-flow dash"/>
+<rect x="610" y="40" width="96" height="214" rx="10" class="d-zone"/>
+<text x="620" y="62" class="d-label" xml:space="preserve">Steps</text>
+<text x="620" y="83" class="d-small" xml:space="preserve">1. Skip 1</text>
+<text x="620" y="104" class="d-small" xml:space="preserve">2. Keep 2,</text>
+<text x="620" y="125" class="d-small" xml:space="preserve">  cross its</text>
+<text x="620" y="146" class="d-small" xml:space="preserve">  multiples</text>
+<text x="620" y="167" class="d-small" xml:space="preserve">3. Then do</text>
+<text x="620" y="188" class="d-small" xml:space="preserve">  3, 5 and 7</text>
+<text x="620" y="209" class="d-small" xml:space="preserve">4. The rest</text>
+<text x="620" y="230" class="d-small" xml:space="preserve">  are prime</text>
+<rect x="40" y="276" width="20" height="16" rx="4" class="d-box hl good"/><text x="68" y="289" class="d-small">prime (15 of them up to 50)</text>
+<rect x="260" y="276" width="20" height="16" rx="4" class="d-box store"/><path d="M262,290 L278,278" class="d-flow dash"/><text x="288" y="289" class="d-small">crossed out: a multiple of a smaller prime</text>
+<text x="40" y="318" class="d-small">You only need to sieve with primes up to 7, because 7 × 7 = 49 is the last square below 50.</text>
+</svg>
+<figcaption><span class="fig-num">Figure 7.6</span> The sieve of Eratosthenes, more than 2,000 years old and still the friendliest way to find small primes. Cross out multiples; whatever survives is prime.</figcaption>
+</figure>
+<p class="fig-discussion">There are 15 primes below 50, with no obvious rhythm. Primes thin out as numbers grow but never run out.</p>
+
+  <figure class="fig" id="fig-7-7">
+    <svg viewBox="0 0 720 340" role="img" aria-labelledby="fig-7-7-t">
+      <title id="fig-7-7-t">Multiplying 61 by 53 is one quick step; finding the factors of 3,233 takes sixteen trial divisions</title>
+      <defs>
+        <marker id="c07-a7o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead ok"/></marker>
+        <marker id="c07-a7k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="d-arrowhead key"/></marker>
+      </defs>
+      <text x="20" y="38" class="d-label">Forwards: multiply</text>
+      <rect x="20" y="52" width="120" height="44" rx="8" class="d-box"/><text x="80" y="79" text-anchor="middle" class="d-text">61 × 53</text>
+      <path d="M142,74 L546,74" class="d-okflow" marker-end="url(#c07-a7o)"/>
+      <text x="344" y="64" text-anchor="middle" class="d-ok-text">one short column multiplication</text>
+      <rect x="552" y="52" width="140" height="44" rx="8" class="d-box good"/><text x="622" y="79" text-anchor="middle" class="d-text">3,233</text>
+
+      <text x="20" y="148" class="d-label">Backwards: factor</text>
+      <path d="M140,185 L626,185 L626,240 L148,240 L148,295 L466,295" class="d-keyflow" marker-end="url(#c07-a7k)"/>
+      <rect x="20" y="163" width="120" height="44" rx="8" class="d-box"/><text x="80" y="190" text-anchor="middle" class="d-text">3,233</text>
+      <g text-anchor="middle">
+        <rect x="160" y="170" width="62" height="30" rx="6" class="d-box store"/><text x="191" y="189" class="d-small">÷2 no</text>
+        <rect x="232" y="170" width="62" height="30" rx="6" class="d-box store"/><text x="263" y="189" class="d-small">÷3 no</text>
+        <rect x="304" y="170" width="62" height="30" rx="6" class="d-box store"/><text x="335" y="189" class="d-small">÷5 no</text>
+        <rect x="376" y="170" width="62" height="30" rx="6" class="d-box store"/><text x="407" y="189" class="d-small">÷7 no</text>
+        <rect x="448" y="170" width="62" height="30" rx="6" class="d-box store"/><text x="479" y="189" class="d-small">÷11 no</text>
+        <rect x="520" y="170" width="62" height="30" rx="6" class="d-box store"/><text x="551" y="189" class="d-small">÷13 no</text>
+        <rect x="520" y="225" width="62" height="30" rx="6" class="d-box store"/><text x="551" y="244" class="d-small">÷17 no</text>
+        <rect x="448" y="225" width="62" height="30" rx="6" class="d-box store"/><text x="479" y="244" class="d-small">÷19 no</text>
+        <rect x="376" y="225" width="62" height="30" rx="6" class="d-box store"/><text x="407" y="244" class="d-small">÷23 no</text>
+        <rect x="304" y="225" width="62" height="30" rx="6" class="d-box store"/><text x="335" y="244" class="d-small">÷29 no</text>
+        <rect x="232" y="225" width="62" height="30" rx="6" class="d-box store"/><text x="263" y="244" class="d-small">÷31 no</text>
+        <rect x="160" y="225" width="62" height="30" rx="6" class="d-box store"/><text x="191" y="244" class="d-small">÷37 no</text>
+        <rect x="160" y="280" width="62" height="30" rx="6" class="d-box store"/><text x="191" y="299" class="d-small">÷41 no</text>
+        <rect x="232" y="280" width="62" height="30" rx="6" class="d-box store"/><text x="263" y="299" class="d-small">÷43 no</text>
+        <rect x="304" y="280" width="62" height="30" rx="6" class="d-box store"/><text x="335" y="299" class="d-small">÷47 no</text>
+        <rect x="376" y="280" width="62" height="30" rx="6" class="d-box good"/><text x="407" y="299" class="d-ok-text">÷53 yes</text>
+      </g>
+      <rect x="472" y="276" width="140" height="38" rx="8" class="d-box good"/><text x="542" y="300" text-anchor="middle" class="d-text">= 53 × 61</text>
+      <text x="20" y="334" class="d-small">16 tries for a 4-digit number. For a number hundreds of digits long, no known method finishes in any useful time.</text>
+    </svg>
+    <figcaption><span class="fig-num">Figure 7.7</span> The one-way street. Multiplying two primes is a single short step; recovering them from the product means searching.</figcaption>
+  </figure>
+  <p class="fig-discussion">The top lane is one line of school arithmetic. The bottom lane is a hunt that ends at the sixteenth prime, 53. Cleverer methods exist, yet at real-world sizes even the best known one falls hopelessly behind multiplication.</p>
+
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Prime spotter.</b> An interactive sieve up to 1,000, plus a timer showing how factoring slows as numbers grow.</p></div></div>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="math-title">Mathematical Corner: remainders, powers of two and a square-root shortcut</h2></div>
+  <div class="mathcorner"><span class="bt">Mathematical corner</span>
+    <p><b>Intuition.</b> Clock arithmetic is ordinary arithmetic followed by one extra step: throw away whole laps and keep what is left over. Mathematicians call that leftover the <em>remainder</em> and write the step with the word “mod”.</p>
+    <div class="eq">a mod n = r &nbsp;&nbsp; where &nbsp;&nbsp; a = q × n + r &nbsp; and &nbsp; 0 ≤ r &lt; n</div>
+    <dl class="vars">
+      <dt>a</dt><dd>the ordinary number you start with, such as 14 hours</dd>
+      <dt>n</dt><dd>the modulus: how many positions the clock has (12 for hours, 7 for weekdays)</dd>
+      <dt>q</dt><dd>the number of whole laps, which we throw away</dd>
+      <dt>r</dt><dd>the remainder: where the hand actually stops, always between 0 and n − 1</dd>
+      <dt>≡</dt><dd>“lands on the same position as”. We write 2 ≡ 14 ≡ 26 (mod 12) because all three stop at 2, as in Figure 7.3.</dd>
+    </dl>
+    <p><b>Worked example.</b> Today is Friday. What day will it be in 45 days? Weekdays repeat every 7, so n = 7. Divide: 45 = 6 × 7 + 3, so q = 6 full weeks and r = 3. Count three days on from Friday: Saturday, Sunday, Monday. The six weeks simply vanish.</p>
+    <p><b>Powers of two.</b> Each extra bit doubles the number of possible patterns:</p>
+    <div class="eq">patterns = 2<sup>b</sup></div>
+    <dl class="vars">
+      <dt>b</dt><dd>the number of bits</dd>
+      <dt>2</dt><dd>the two states each bit can take, 0 or 1</dd>
+    </dl>
+    <p>Eight bits give 2<sup>8</sup> = 256, one byte. A 128-bit key (<a href="ch04.html">Chapter 4</a>) gives 2<sup>128</sup>, about 3.4 × 10<sup>38</sup>.</p>
+    <p><b>The square-root shortcut.</b> To test whether a number N is prime, you only need to try dividing by primes up to √N. If N = p × q, the two parts can’t both exceed √N, or their product would exceed N. Is 97 prime? √97 is just under 10, so try 2, 3, 5 and 7. None divides 97, so it is prime. But for a 600-digit number, √N still has about 300 digits: far too many to try.</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-title">Real-World Connection: maths in your pocket</h2></div>
+  <div class="realworld"><span class="bt">Real-world connection</span>
+    <p><b>Every message becomes bytes.</b> A grandmother’s voice note in Tamil from Chennai and a student’s text in Yoruba from Lagos both become bytes before encryption scrambles them.</p>
+    <p><b>Clock arithmetic is printed on your cards.</b> A payment card number ends in a Luhn check digit, a sum taken modulo 10. International bank account numbers (IBANs), used across Europe and beyond, carry two check digits from a calculation modulo 97. Book barcodes (ISBN-13) use modulo 10 too. These protect against <em>accidents</em>, not criminals: anyone can compute a check digit.</p>
+    <p><b>Your six-digit login code is a remainder.</b> Authenticator apps on phones in Berlin, Bengaluru and Buenos Aires compute a large number from a shared secret and the current 30-second time window, then cut it down modulo 1,000,000 to get six digits (the method is published as RFC 4226 and RFC 6238). You’ll meet these one-time passwords properly in <a href="ch11.html">Chapter 11</a>.</p>
+    <p><b>Hard problems guard first meetings.</b> When your browser or your UPI, Pix or banking app connects to its servers, the two sides have often never shared a secret. Public-key methods built on hard problems let them agree on fresh keys (supporting <b>confidentiality</b>) and check that the server is genuine (supporting <b>authentication</b>). Estonia’s national ID card, which citizens have used for legally binding digital signatures since 2002 (<a href="ch09.html">Chapter 9</a>), rests on the same kind of hard problem.</p>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-title">Security Perspective: when the maths holds and the numbers don’t</h2></div>
+  <div class="secpersp"><span class="bt">Security perspective</span>
+    <p>A hard problem is only as strong as the way it is used. Attackers rarely beat the mathematics head-on; they look for numbers that are too small, patterned or poorly randomised. Defenders answer with generous sizes, well-tested libraries and good randomness.</p>
+    <p><b>Misconception: “Mathematics proves my encryption can never be broken.”</b> For almost every system in daily use, there is no such proof. There is strong evidence: famous problems attacked for decades without a fast method appearing. Experts trust it, but it remains a bet, so key sizes keep being revised.</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>The magic words (1977–1994).</b> In August 1977 Martin Gardner’s column in <i>Scientific American</i> introduced a new public-key system and printed a challenge: a message protected by a 129-digit number, with a reward for whoever could read it. In 1994 Derek Atkins, Michael Graff, Arjen Lenstra and Paul Leyland, with hundreds of volunteers’ computers working for months, factored it. The message read “THE MAGIC WORDS ARE SQUEAMISH OSSIFRAGE”.</p>
+    <p>The maths held. Better methods and many computers shrank the effort, and real keys are now far longer.</p>
+    <p class="case-src">Sources: Gardner, <i>Scientific American</i>, August 1977; Atkins et al., “The Magic Words Are Squeamish Ossifrage”, ASIACRYPT ’94 (published 1995).</p>
+  </div>
+
+  <div class="case documented"><span class="case-badge">Documented incident</span>
+    <p><b>Primes with a pattern: ROCA (2017).</b> Researchers at Masaryk University in the Czech Republic found that a widely used software library in Infineon security chips generated its primes with a hidden structure. That pattern let anyone holding a public key work out the private key far faster than intended. Affected devices included smart cards, security tokens and Estonian national ID cards. Estimates of the Estonian count range from about 740,000 to 800,000, depending on the source and date. Their certificates (signed records tying each card to its keys; <a href="ch12.html">Chapter 12</a>) were suspended, and many cards were then renewed through an online update that, reports say, generated new keys on the card. The flaw is catalogued as CVE-2017-15361, a public identifier for a known vulnerability.</p>
+    <p>Primes must be large <em>and</em> chosen at random, because a pattern in how they are picked can undo the hard problem entirely. In 2012 researchers found that weak randomness (<a href="ch06.html">Chapter 6</a>) had made many devices share primes, and they recovered private keys for tens of thousands of TLS and SSH hosts.</p>
+    <p class="case-src">Sources: Nemec et al., ACM CCS 2017; CVE-2017-15361; Estonian Information System Authority (RIA), “ROCA Vulnerability and eID: Lessons Learned” (2018); Heninger et al., USENIX Security 2012.</p>
+  </div>
+
+  <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
+    <p><b>The homemade “PrimeLock”.</b> A small team in Nairobi building a school-fees app decides to write its own cipher. Each letter becomes a number, is multiplied by a secret key on a 101-position clock, and the result is sent. 101 is prime, so it sounds impressive. But with only 100 possible keys, an attacker who captures one receipt can try them all in under a second.</p>
+    <p>A prime in the design is not a hard problem. Professionals use published, peer-reviewed algorithms at generous sizes, so many experts can check them and secrecy rests only in the key (Kerckhoffs’s principle, <a href="ch04.html">Chapter 4</a>).</p>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-title">Think Like a Cryptographer</h2></div>
+  <div class="think"><span class="bt">Think like a cryptographer · 1</span>
+    <p><b>The multiplying cipher.</b> Your friend Tomás in Lisbon proposes an upgrade to Caesar: number the letters A = 0 to Z = 25, <em>multiply</em> each by 4, and wrap round the 26-letter clock. Can Bob always decrypt what Alice sends?</p>
+    <p><i>Hints:</i> work out where A (0) and N (13) go. Then try B (1) and O (14).</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>A becomes 0 × 4 = 0, which is A. N becomes 13 × 4 = 52, and 52 is exactly two laps of 26, so it also lands on 0: A again. B goes to 4 (E), and O goes to 56, which is 2 laps plus 4: E again. Two letters share one ciphertext letter, so Bob can’t tell whether “A” meant A or N. Information is destroyed.</p>
+      <p>The trouble is that 4 and 26 share a factor, 2. Cryptographers call this a multiplicative cipher. Any multiplier sharing a factor with 26 causes collisions: two letters landing on the same ciphertext letter. Multipliers such as 3, 5 or 7 send every letter somewhere different and can be undone. On a prime-sized clock every non-zero multiplier works, one reason cryptographers keep reaching for primes.</p>
+    </details>
+  </div>
+
+  <div class="think"><span class="bt">Think like a cryptographer · 2</span>
+    <p><b>The confident sales pitch (hypothetical).</b> Suppose a vendor tells a bank in Johannesburg: “Our login system is secure because the key is built from a 20-digit prime. The mathematics is unbreakable.” You have five minutes. What would you ask?</p>
+    <p><i>Hints:</i> think about size, about how the prime was chosen, and about who has checked the design.</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p>Size first: a product of two 20-digit primes falls quickly to an ordinary laptop; real systems use hundreds of digits. Then randomness: how is the prime generated, and has that been tested? ROCA shows a pattern can be fatal. Then scrutiny: published and peer-reviewed, or homemade? Finally, “unbreakable” is itself a warning sign; no one can honestly promise it.</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-title">Practical Corner: pencil first, then play</h2></div>
+  <div class="practical"><span class="bt">Practical corner</span>
+    <p><b>Activity 1: your birthday in binary.</b> Draw five boxes and label them 16, 8, 4, 2, 1. Write the day of the month you were born (1 to 31) by putting a 1 under the values that add up to it and 0 elsewhere. Someone born on the 23rd writes 10111, because 16 + 4 + 2 + 1 = 23. Why do five boxes always suffice for a day of the month?</p>
+    <p><b>Activity 2: a weekday calculator.</b> Count the days until your next birthday, divide by 7 and keep the remainder. Count that many days on from today: that is your birthday’s weekday.</p>
+    <p><b>Activity 3: sieve to 100.</b> Write 1 to 100 in a ten-by-ten grid. Cross out multiples of 2, 3, 5 and 7 (but not those primes themselves), and skip 1. You should find 25 primes. Why could you stop at 7?</p>
+    <ul class="checklist" data-key="v1-ch07-lab">
+      <li><label><input type="checkbox"> <span>I wrote my birth date in binary</span></label></li>
+      <li><label><input type="checkbox"> <span>I found my next birthday’s weekday using mod 7</span></label></li>
+      <li><label><input type="checkbox"> <span>I sieved the 25 primes below 100</span></label></li>
+    </ul>
+    <p>Now check your clock work: try a 7-position clock for weekdays and a 26-position clock for the Caesar cipher.</p>
+    <div data-widget="clock"></div>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+<pre><code class="language-python"># Binary, clocks and primes using only the standard library
+import math, time
+
+def is_prime(n):
+    if n &lt; 2:
+        return False
+    for d in range(2, math.isqrt(n) + 1):   # the square-root shortcut
+        if n % d == 0:
+            return False
+    return True
+
+def smallest_factor(n):
+    for d in range(2, math.isqrt(n) + 1):
+        if n % d == 0:
+            return d
+    return n
+
+print("A ->", ord("A"), "->", format(ord("A"), "08b"))
+print("9 + 5 on a 12-hour clock:", (9 + 5) % 12)
+print("Primes below 50:", [n for n in range(50) if is_prime(n)])
+for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
+    start = time.perf_counter()
+    f = smallest_factor(n)
+    print(n, "=", f, "x", n // f, f"({time.perf_counter() - start:.2f} s)")
+</code></pre>
+    <p>Watch the last two lines: making the product two digits longer multiplies the search time by roughly ten, while multiplying takes no measurable time.</p>
+    </details>
+  </div>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Clock and binary worksheet.</b> A printable page of switch boxes, blank clocks and a 1-to-200 sieve grid, with extra practice puzzles for classrooms and families.</p></div></div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-title">Chapter Summary</h2></div>
+  <div class="summary"><span class="bt">Key takeaways</span>
+    <ul>
+      <li>Mathematics turns security from cleverness into measurement: how many keys, how much randomness, how much work.</li>
+      <li>Every message, in every language, is stored as bits grouped into bytes, so one cipher can protect any data.</li>
+      <li>Clock arithmetic keeps only the remainder and forgets the laps; repeated multiplication on a huge clock is the raw material of the hard problems in Volume 2.</li>
+      <li>Every whole number above 1 is built from primes in exactly one way, and finding those primes is called factoring.</li>
+      <li>Multiplying primes is quick; factoring their product is, for big enough numbers, impractically slow. That gap makes public keys possible.</li>
+      <li>“Hard” means no fast method is known, not that one is impossible. Sizes must be generous and primes must be chosen at random.</li>
+      <li>Check digits use clock arithmetic to catch typing mistakes. They do nothing to stop a deliberate attacker.</li>
+    </ul>
+    <p><b>Quick revision</b></p>
+    <ul>
+      <li>What is 1101 in binary? → 8 + 4 + 1 = 13.</li>
+      <li>How many values fit in one byte? → 256 (0 to 255).</li>
+      <li>What is 14 mod 12? → 2.</li>
+      <li>What does XOR give for two equal bits? → 0.</li>
+      <li>Is 51 prime? → No: 3 × 17.</li>
+      <li>Why stop trial division at √N? → Any factor pair has one member no larger than √N.</li>
+    </ul>
+    <p><b>Terminology</b></p>
+    <dl class="terms">
+      <dt>Binary</dt><dd>Counting with only 0 and 1.</dd>
+      <dt>Byte</dt><dd>A group of eight bits, able to hold 256 different values.</dd>
+      <dt>XOR</dt><dd>Gives 1 if two bits differ and 0 if they match; repeating it with the same key undoes it.</dd>
+      <dt>Modular arithmetic</dt><dd>Clock arithmetic: numbers wrap round and only the remainder is kept.</dd>
+      <dt>Modulus</dt><dd>The size of the clock: the number at which counting wraps back to 0.</dd>
+      <dt>Prime number</dt><dd>A whole number greater than 1 divisible exactly only by 1 and itself.</dd>
+      <dt>Factoring</dt><dd>Breaking a number down into the primes that multiply to make it.</dd>
+      <dt>Hard problem</dt><dd>No known fast solution despite long study, though answers are easy to check.</dd>
+    </dl>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-title">Knowledge Check</h2></div>
+  <div class="quiz-set">
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier basic">Basic</span>What is the binary number 1010 in ordinary numbers?</p>
+      <div class="opts"><button class="opt" data-opt="a">8</button><button class="opt" data-opt="b">12</button><button class="opt" data-opt="c">10</button><button class="opt" data-opt="d">1,010</button></div>
+      <p class="explain">The 1s sit under the places worth 8 and 2, so 1010 is 10.</p></div>
+    <div class="quiz" data-answer="a"><p class="q"><span class="tier basic">Basic</span>On a twelve-hour clock, what time is it 8 hours after 7 o’clock?</p>
+      <div class="opts"><button class="opt" data-opt="a">3 o’clock</button><button class="opt" data-opt="b">15 o’clock</button><button class="opt" data-opt="c">1 o’clock</button><button class="opt" data-opt="d">5 o’clock</button></div>
+      <p class="explain">7 + 8 = 15, one lap of 12 plus 3.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Which of these numbers is prime?</p>
+      <div class="opts"><button class="opt" data-opt="a">21</button><button class="opt" data-opt="b">27</button><button class="opt" data-opt="c">51</button><button class="opt" data-opt="d">53</button></div>
+      <p class="explain">21 = 3 × 7, 27 = 3 × 9 and 51 = 3 × 17. No prime up to 7 divides 53, and √53 is just over 7.</p></div>
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>Why is the check digit on a payment card not a security feature?</p>
+      <div class="opts"><button class="opt" data-opt="a">It is too short to be counted as a key</button><button class="opt" data-opt="b">Anyone can compute it; it only catches typing mistakes</button><button class="opt" data-opt="c">It is stored in binary, which attackers can read</button><button class="opt" data-opt="d">It changes with every new card transaction</button></div>
+      <p class="explain">The Luhn formula is public and uses no secret, so it stops accidents, not attackers.</p></div>
+    <div class="quiz" data-answer="c"><p class="q"><span class="tier advanced">Advanced</span>What do cryptographers mean when they call factoring a “hard problem”?</p>
+      <div class="opts"><button class="opt" data-opt="a">Someone has proved that no fast method can ever exist</button><button class="opt" data-opt="b">The method for factoring is kept secret by governments</button><button class="opt" data-opt="c">No fast method is known for large numbers despite long study</button><button class="opt" data-opt="d">Checking a proposed factorisation needs a supercomputer</button></div>
+      <p class="explain">A well-founded belief, not a proof. Checking is easy (just multiply); finding is the slow part.</p></div>
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>The ROCA flaw let attackers recover private keys. What went wrong?</p>
+      <div class="opts"><button class="opt" data-opt="a">The primes used were far too small to be useful</button><button class="opt" data-opt="b">Factoring was proved easy by new mathematics</button><button class="opt" data-opt="c">Users chose weak passwords for their ID cards</button><button class="opt" data-opt="d">The primes were generated with a hidden pattern</button></div>
+      <p class="explain">The primes were big, but a structure in how they were picked gave attackers a shortcut.</p></div>
+  </div>
+
+  <h3 id="logical-thinking">Logical thinking questions</h3>
+  <ol>
+    <li>A 12-position clock shows the hand on 4. Name three numbers of hours that could have passed since it showed 0. Why might this ambiguity help someone keeping secrets?</li>
+    <li>Would you rather multiply two three-digit primes by hand, or find the two primes behind a six-digit number? Why does the gap grow as numbers get longer?</li>
+    <li>If “hard” problems are not proven hard, why do banks still trust them?</li>
+  </ol>
+
+  <h3 id="puzzles-title">Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <ol>
+      <li><span class="diff easy">Easy</span>Decode these two bytes into letters, using A = 65 and a = 97: <code>01001000 01101001</code>.</li>
+      <li><span class="diff easy">Easy</span>Write 100 in binary using seven boxes worth 64, 32, 16, 8, 4, 2 and 1.</li>
+      <li><span class="diff medium">Medium</span>Today is Saturday. What day of the week will it be in 1,000 days?</li>
+      <li><span class="diff medium">Medium</span>Is 221 prime? Use the square-root shortcut and show which divisions you tried.</li>
+      <li><span class="diff challenging">Challenging</span>Factor 8,051 without trying every prime in turn. Hint: it is very close to a perfect square.</li>
+      <li><span class="diff challenging">Challenging</span>In Tomás’s multiplying cipher, which multipliers from 1 to 25 give a cipher that Bob can always decrypt? How many are there?</li>
+    </ol>
+    <p><a class="answer-link" href="answers.html#ch07">Hints and solutions</a></p>
+  </div>
+
+  <h3 id="interview-title">Interview and industry questions</h3>
+  <div class="interview"><span class="bt">Interview and industry</span>
+    <dl>
+      <dt>In plain words, why does public-key cryptography depend on hard problems?</dt>
+      <dd><details><summary>How we would answer</summary>A public key is shared with everyone, including attackers. It must be linked to the private key yet useless for working it out. Hard problems provide that: the link is easy to create and, as far as anyone knows, impractical to reverse.</details></dd>
+      <dt>A brochure claims its product is “mathematically proven unbreakable”. How do you respond?</dt>
+      <dd><details><summary>How we would answer</summary>Politely, with suspicion. Apart from the one-time pad, practical systems rest on problems believed hard, not proven hard. Ask which published algorithm, what key sizes, how keys are generated, and who has independently reviewed it.</details></dd>
+      <dt>What is the difference between a check digit and a cryptographic integrity check?</dt>
+      <dd><details><summary>How we would answer</summary>A check digit uses a public formula, so a tamperer can simply recompute it. Cryptographic integrity checks (Chapters 8 and 10) are designed to expose deliberate changes.</details></dd>
+      <dt>Why do recommended key sizes rise over time?</dt>
+      <dd><details><summary>How we would answer</summary>Machines get faster and factoring methods improve, so the safety gap shrinks. NIST SP 800-57 Part 1 Rev. 5 (2020) puts 2048-bit RSA at about 112 bits of security strength, and the 829-bit RSA-250 was factored in 2020.</details></dd>
+    </dl>
+  </div>
+
+  <div class="flashcards">
+    <div class="flashcard"><div class="front"><span>Binary</span></div><div class="back"><span>Counting with 0 and 1 only; each place is worth double the one to its right.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Byte</span></div><div class="back"><span>Eight bits; 256 possible values.</span></div></div>
+    <div class="flashcard"><div class="front"><span>XOR</span></div><div class="back"><span>1 if two bits differ, 0 if they match. Doing it twice with the same key undoes it.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Modular arithmetic</span></div><div class="back"><span>Clock arithmetic: wrap round and keep the remainder.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Modulus</span></div><div class="back"><span>The size of the clock, such as 12 for hours or 26 for letters.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Prime number</span></div><div class="back"><span>Greater than 1 and divisible only by 1 and itself.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Factoring</span></div><div class="back"><span>Finding the primes that multiply to make a number.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Hard problem</span></div><div class="back"><span>Easy to check, no known fast way to solve.</span></div></div>
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-title">Research and Further Reading</h2></div>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <p>How hard is factoring, really? In 2019 and 2020 an international team factored the challenge numbers RSA-240 and RSA-250 (240 and 250 digits), using about 1,000 core-years for RSA-240 and roughly 2,700 for RSA-250 (one processor core working for a year). Boudot et al. give about 1,000 for RSA-240 in their introduction, and their own tables total 953. In September 2026 a company blog post reported that RSA-260 had been factored by sieving on graphics processors. Its cost and timeline are self-reported, and the work is not yet peer-reviewed. The records remain far below the 2,048-bit moduli (about 617 digits) in common use. Quantum computers are a separate threat to these problems, and Volume 5 takes it up.</p>
+  </div>
+  <ul class="sources">
+    <li>Hardy, G. H. (1940). <i>A Mathematician’s Apology</i>. Cambridge University Press.</li>
+    <li>Leibniz, G. W. (1703). “Explication de l’arithmétique binaire”. <i>Mémoires de l’Académie royale des sciences</i>, Paris.</li>
+    <li>Euclid (c. 300 BCE). <i>Elements</i>, Book IX, Proposition 20 (the infinitude of primes).</li>
+    <li>Shannon, C. E. (1949). “Communication Theory of Secrecy Systems”. <i>Bell System Technical Journal</i>, 28(4).</li>
+    <li>Bellovin, S. M. (2016). “Vernam, Mauborgne, and Friedman: The One-Time Pad and the Index of Coincidence”. <i>The New Codebreakers</i>, LNCS 9100, Springer. https://doi.org/10.1007/978-3-662-49301-4_4</li>
+    <li>Diffie, W. and Hellman, M. (1976). “New Directions in Cryptography”. <i>IEEE Transactions on Information Theory</i>, 22(6).</li>
+    <li>Rivest, R., Shamir, A. and Adleman, L. (1977; published 1978). “A Method for Obtaining Digital Signatures and Public-Key Cryptosystems”. <i>Communications of the ACM</i>, 21(2).</li>
+    <li>Gardner, M. (1977). “Mathematical Games: A new kind of cipher that would take millions of years to break”. <i>Scientific American</i>, August 1977.</li>
+    <li>Atkins, D., Graff, M., Lenstra, A. K. and Leyland, P. C. (1995). “The Magic Words Are Squeamish Ossifrage”. ASIACRYPT ’94, LNCS 917, Springer.</li>
+    <li>Nemec, M., Sýs, M., Švenda, P., Klinec, D. and Matyáš, V. (2017). “The Return of Coppersmith’s Attack: Practical Factorization of Widely Used RSA Moduli”. ACM CCS 2017. CVE-2017-15361.</li>
+    <li>Estonian Information System Authority (RIA) (2018). “ROCA Vulnerability and eID: Lessons Learned”. https://www.ria.ee/sites/default/files/documents/2022-11/Roca-vulnerability-and-eID-lessons-learned-2018.pdf</li>
+    <li>Heninger, N., Durumeric, Z., Wustrow, E. and Halderman, J. A. (2012). “Mining Your Ps and Qs: Detection of Widespread Weak Keys in Network Devices”. USENIX Security Symposium.</li>
+    <li>Boudot, F., Gaudry, P., Guillevic, A., Heninger, N., Thomé, E. and Zimmermann, P. (2020). “Comparing the Difficulty of Factorization and Discrete Logarithm: a 240-digit Experiment”. CRYPTO 2020.</li>
+    <li>Lu, E. (2026). “Factoring RSA-260”. Cognition blog, 9 September 2026, https://cognition.com/blog/factoring-rsa-260. Self-reported; not peer-reviewed.</li>
+    <li>NIST SP 800-57 Part 1 Rev. 5 (2020). <i>Recommendation for Key Management</i> (security strengths and key-size guidance).</li>
+    <li>IETF RFC 4226 (2005, HOTP), RFC 6238 (2011, TOTP) and RFC 3629 (2003, UTF-8). The Unicode Consortium, <i>The Unicode Standard</i> (current version).</li>
+    <li>ISO/IEC 7812-1, identification card numbering (Luhn check digit); ISO 13616, IBAN.</li>
+    <li>General reading, not primary sources: du Sautoy, M. (2003). <i>The Music of the Primes</i>. HarperCollins. Singh, S. (1999). <i>The Code Book</i>. Fourth Estate.</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch06.html"><small>Previous</small>Chapter 6 · The Unpredictable Secret</a><a class="next" href="ch08.html"><small>Next</small>Chapter 8 · Digital Fingerprints</a></nav>
+    <div class="footer">© 2026 Vivek Kumar Singh, Mayank Raj Jaiswal, Chanchal Goyal · Cryptography: Unlocked · Volume 1: The Foundations · Manuscript draft v1</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="assets/book.js"></script>
+<script src="assets/widgets.js"></script>
+</body>
+</html>
