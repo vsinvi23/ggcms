@@ -75,3 +75,4 @@ relink.sql
 content/dist/
 server.exe
 logs/
+*.jpeg
