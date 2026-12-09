@@ -51,14 +51,14 @@
     <li>how privacy, confidentiality and trust differ</li>
     <li>what cryptography is, in one sentence</li>
     <li>where it already guards your day</li></ul></div>
-  <div><h4>New words</h4><ul><li>secret</li><li>privacy</li><li>confidentiality</li><li>trust</li><li>cryptography</li></ul></div>
+  <div><h4>New words</h4><ul><li>secret</li><li>privacy</li><li>confidentiality</li><li>trust</li><li>cryptography</li><li>salt</li></ul></div>
 </div>
 
 <section class="bp bp-hook" id="hook">
   <div class="bp-head"><span class="bp-step">1</span><h2 id="everyone-reads">A Tuesday with no secrets</h2></div>
   <p class="big-q">What if everyone could read your private messages?</p>
   <p>Not hackers in hoodies. Everyone. Your neighbour, your boss, your ex, and the company that sold you your phone.</p>
-  <p>Let’s run the experiment for a single Tuesday. At 7:10 in Chennai, Meera, who is seventy-three, pays the milkman by scanning a QR code with her phone. Today the amount, her bank and the four digits she typed are visible to anyone who cares to look. By lunchtime someone has tried those digits on her account.</p>
+  <p>Let’s run the experiment for a single Tuesday, in an imagined world where nothing is protected. At 7:10 in Chennai, Meera, who is seventy-three, pays the milkman by scanning a QR code with her phone. In real life her UPI PIN is typed into a protected screen and travels encrypted; in our experiment it doesn’t. The amount, her bank and the PIN she typed are visible to anyone on the route. By lunchtime a thief who also gets hold of her phone, perhaps lifted at the market, can pay himself from her account.</p>
   <p>In Lagos, Tunde texts his sister that he failed one exam and is scared to tell their father. His father reads it before she does. In Toronto, Claire, a night-shift nurse, opens a patient’s chart; the patient’s employer opens it too, and by Friday the patient’s promised promotion has gone to someone else. In São Paulo, Rafael’s bakery receives a payment, and a rival down the street reads his whole price list and every supplier he uses.</p>
   <p>By evening, reading is no longer the worst of it. Anyone who can see Meera’s payment can copy it and send it again. Anyone who can read Tunde’s messages can write one that looks exactly like his, and his sister would have no way to tell.</p>
   <p>Nobody in this story did anything wrong. They paid, worried, healed and traded, as people do every day. What vanished was a quiet promise they never had to think about: that what they said to one person would stay with that person.</p>
@@ -137,11 +137,11 @@
   <p><dfn>Trust</dfn> is your willingness to rely on someone or something you can’t fully check. You trust the bank clerk not to photograph your passbook and the postal service not to steam open your letters. Trust is necessary, but every person you must trust is one more place a secret can leak.</p>
 
   <h3 id="wrong-hands" class="toc">When information falls into the wrong hands</h3>
-  <p>Leaked information hurts in three distinct ways. Someone can <strong>read</strong> it, and learn your salary, your illness or your PIN. Someone can <strong>change</strong> it, so “pay 500” becomes “pay 5,000”. Someone can <strong>fake</strong> it, sending a message that looks like it came from you or your bank. Hold on to those three; cryptography is organised around them. Professionals call the three protections confidentiality (no reading), integrity (no undetected changes) and authenticity (no fakes); Chapters 8 to 10 treat them properly.</p>
+  <p>Leaked information hurts in three distinct ways. Someone can <strong>read</strong> it, and learn your salary, your illness or your PIN. Someone can <strong>change</strong> it, so “pay 500” becomes “pay 5,000”. Someone can <strong>fake</strong> it, sending a message that looks like it came from you or your bank. Hold on to those three; they are the best starting map of what cryptography protects (Chapter 10 adds more). Professionals call the three protections confidentiality (no reading), integrity (no undetected changes) and authenticity (no fakes); Chapters 8 to 10 treat them properly.</p>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p>In 1586 Mary, Queen of Scots, was a prisoner in England. Her letters to supporters plotting to free her, and to kill Queen Elizabeth I, were smuggled in and out of her prison inside beer barrels and written in cipher. She believed the cipher made them safe.</p>
-    <p>It didn’t. The courier was working for Elizabeth’s spymaster, Francis Walsingham, and every letter was copied before delivery. The code-breaker Thomas Phelippes read them. Historians record that he even added a forged postscript to one of Mary’s letters, asking the plotters to name their companions. Read, then faked. Mary was tried in October 1586 and executed in February 1587, condemned largely by her own deciphered words.</p>
+    <p>In 1586 Mary, Queen of Scots, was a prisoner in England, held at Chartley Manor. Her letters to supporters, among them the plotters around Anthony Babington who planned to free her and to kill Queen Elizabeth I, were smuggled in and out of her prison in a waterproof packet hidden in the stopper of a beer barrel, and written in cipher, a secret writing system. She believed the cipher made them safe.</p>
+    <p>It didn’t. The go-between, Gilbert Gifford, had been turned and was working for Elizabeth’s spymaster, Francis Walsingham, so every letter went to Walsingham’s people to be copied before it was delivered. The cipher-breaker Thomas Phelippes read them all. Phelippes is also widely believed to have added a forged postscript to Mary’s reply to Babington, asking him to name the six gentlemen who would carry out the deed; historians still debate how much it mattered, since the letter already approved the plot. Read, then probably faked. Mary was tried in October 1586 and executed on 8 February 1587, condemned largely by her own deciphered words.</p>
     <p>Her mistake was trusting a protection that only <em>felt</em> strong. <a href="ch02.html">Chapter 2</a> shows how such ciphers were broken.</p>
   </div>
 
@@ -149,8 +149,8 @@
 
   <h3 id="what-is-cryptography" class="toc">So what is cryptography?</h3>
   <p>The word comes from Greek: <i>kryptós</i>, hidden, and <i>graphein</i>, to write. Hidden writing. That was the job for thousands of years. Today the job is bigger, so here is our working definition:</p>
-  <p><dfn>Cryptography</dfn> is the science of protecting information with mathematics, so that the wrong people can’t read it, and can’t change or fake it without being caught, even when it travels through places you don’t control.</p>
-  <p>That last clause matters most. You can’t guard every cable and server your messages cross, so cryptography doesn’t try. It makes the message carry its own protection. And because so much of life now runs through such routes, cryptography is everywhere: in your phone, your bank card, your car key and the padlock in your browser.</p>
+  <p><dfn>Cryptography</dfn> is the science of protecting information with mathematics, even when it travels through places you don’t control. It offers three different kinds of protection, each with its own tools: <em>encryption</em> (scrambling information so only the right people can read it) keeps the wrong people from reading it (confidentiality); <em>integrity checks</em> expose any change made to it (integrity); and <em>proofs of origin</em>, such as digital signatures, expose a fake (authenticity). They are separate promises. Encryption alone does not catch a change, and a signature alone does not hide a word.</p>
+  <p>That clause about places you don’t control matters most. You can’t guard every cable and server your messages cross, so cryptography doesn’t try. It makes the message carry its own protection. And because so much of life now runs through such routes, cryptography is everywhere: in your phone, your bank card, your car key and the padlock in your browser.</p>
 </section>
 
 <section class="bp bp-visual" id="visual">
@@ -205,7 +205,8 @@
     </svg>
     <figcaption><span class="fig-num">Figure 1.2</span> Who handles a chat message. Switch between the two views: the route is identical; only the number of people who can read it changes.</figcaption>
   </figure>
-  <p class="fig-discussion">Tunde’s message crosses at least four machines between the two phones, each a classmate who could unfold the note. With <em>end-to-end encryption</em>, where the message is scrambled on your phone and only your friend’s phone holds the secret to unscramble it (<a href="ch03.html">Chapter 3</a>), the number of places that can read it drops from six to two. Encryption that stops at the company’s servers would leave them able to read it. The middle stops still see that a message passed, when, and between whom; hiding the words doesn’t hide the conversation.</p>
+  <p class="fig-discussion">Tunde’s message crosses at least four machines between the two phones, each a classmate who could unfold the note. With <em>end-to-end encryption</em>, where the message is scrambled on your phone and only your friend’s phone holds the secret to unscramble it (<a href="ch03.html">Chapter 3</a>), the number of places that can read it drops from six to two. Encryption that stops at the company’s servers would leave them able to read it. </p>
+  <p class="fig-discussion">End-to-end encryption has limits, though. It protects the message in transit, not the ends: malware on either phone, a stranger glancing at the screen, an unprotected backup or a screenshot all expose the words after they are unscrambled. And it hides the words, not the conversation: the middle stops still see that a message passed, when, how large it was, and usually between whom. That information about the message, rather than its words, is called <em>metadata</em>.</p>
 
   <figure class="fig" id="fig-1-3">
     <svg viewBox="0 0 720 250" role="img" aria-labelledby="fig13-t">
@@ -320,7 +321,7 @@
 <section class="bp bp-math" id="math">
   <div class="bp-head"><span class="bp-step">5</span><h2 id="one-number">The one number worth remembering</h2></div>
   <div class="mathcorner"><span class="bt">Mathematical corner</span>
-    <p>This chapter needs almost no maths, but one idea starts here: a secret’s strength can be <em>measured</em>. Think of Meera’s four-digit UPI PIN. A thief who doesn’t know it has to guess, and her bank locks the PIN after a few wrong tries.</p>
+    <p>This chapter needs almost no maths, but one idea starts here: a secret’s strength can be <em>measured</em>. Think of Meera’s four-digit UPI PIN. A thief who doesn’t know it has to guess, and banks typically block the PIN for a while after a few wrong tries (commonly three; rules differ between banks and apps).</p>
     <div class="eq">P = t ÷ N</div>
     <dl class="vars">
       <dt>P</dt><dd>the chance a guesser gets in before being locked out</dd>
@@ -328,7 +329,8 @@
       <dt>N</dt><dd>the number of possible secrets, all equally likely</dd>
     </dl>
     <p><b>Worked example.</b> Four digits give 0000 to 9999, so N = 10,000. With t = 3, P = 3 ÷ 10,000 = 0.0003, or 0.03%: about one chance in 3,333. Six digits make N = 1,000,000 and shrink the chance a hundredfold.</p>
-    <p>The catch hides in “equally likely”. People pick 1234, birthdays and years far more often than chance predicts (see Further reading), so a thief tries those first and the real odds are much worse. <a href="ch04.html">Chapter 4</a> turns counting possibilities into the idea of key strength, and <a href="ch06.html">Chapter 6</a> explains why only randomly chosen secrets live up to their numbers.</p>
+    <p><b>Assumptions behind the formula.</b> It holds only if (1) the PIN was picked uniformly at random, so every value is equally likely; (2) the thief never repeats a guess, so each try tests a new value; (3) the thief can only guess through the bank’s own checking, so the try limit really applies; and (4) the count covers one lockout period. If the block lifts after a day, the thief can try again tomorrow and the total chance grows. Break any assumption and the number is wrong.</p>
+    <p>The first assumption is the weakest. People pick 1234, birthdays and years far more often than chance predicts (see Further reading): in one public analysis of millions of leaked PINs, 1234 alone made up roughly one in ten. A thief tries those first, so the real odds are much worse. <a href="ch04.html">Chapter 4</a> turns counting possibilities into the idea of key strength, and <a href="ch06.html">Chapter 6</a> explains why only randomly chosen secrets live up to their numbers.</p>
   </div>
 </section>
 
@@ -356,7 +358,7 @@
     </div>
 
     <div class="case documented"><span class="case-badge">Documented incident</span>
-      <p><b>LinkedIn, 2012.</b> Millions of LinkedIn password records were posted online. They were stored as one-way fingerprints of each password, but without the extra random ingredient that forces attackers to crack each one separately, so many were soon cracked (<a href="ch08.html">Chapter 8</a> tells the full story). Because many people reuse passwords, the leak unlocked doors far beyond LinkedIn.</p>
+      <p><b>LinkedIn, 2012.</b> Millions of LinkedIn password records were posted online. They were stored as one-way fingerprints (hashes) of each password, but without a <dfn>salt</dfn>: a random value, different for every user, mixed in before the fingerprint is made. Without salts, identical passwords give identical fingerprints and one cracking effort covers everyone, so a large share were soon cracked (<a href="ch08.html">Chapter 8</a> tells the full story). A first batch of about 6.5 million records appeared in 2012; in 2016 a far larger set, around 117 million, surfaced. Because many people reuse passwords, the leak unlocked doors far beyond LinkedIn.</p>
       <p class="case-src">Sources: LinkedIn official blog, statements on member passwords (June 2012) and “Protecting Our Members” (May 2016); Troy Hunt, “Observations and thoughts on the LinkedIn data breach”, troyhunt.com (May 2016).</p>
     </div>
 
@@ -381,7 +383,7 @@
     <p><b>The hotel safe.</b> Your hotel room safe opens with a four-digit code you choose. The manager has a master code that opens every safe in the building. Is your passport confidential?</p>
     <p><i>Hint:</i> list everyone who could open the door, not just everyone who knows your code.</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>Only as confidential as the manager, and anyone they share the master code with, is honest. You chose a secret, yet you still depend on people you can’t check, and that gap is where secrets leak.</p>
+      <p>Only as confidential as the manager is honest, and the same goes for anyone the manager shares the master code with. You chose a secret, yet you still depend on people you can’t check, and that gap is where secrets leak.</p>
     </details>
   </div>
 </section>
@@ -395,7 +397,7 @@
     <details class="optional-code"><summary>Optional: try it in Python</summary>
 <pre><code class="language-python">import random, secrets
 
-TRIES = 3          # banks and cards typically lock after three wrong PINs
+TRIES = 3          # a common limit; real banks and apps differ
 ROUNDS = 200_000
 FAVOURITES = ["1234", "1111", "0000", "1212", "7777",   # a simplified list of popular PINs,
               "2000", "4444", "2222", "1004", "2580"]   # loosely after DataGenetics (2012)
@@ -413,7 +415,7 @@ for name, make in [("random PIN", random_pin), ("popular PIN", human_pin)]:
     wins = sum(thief_wins(make()) for _ in range(ROUNDS))
     print(f"{name:12}: thief succeeds {100 * wins / ROUNDS:.2f}% of the time")
 </code></pre>
-      <p>Expect about 0.03% for the random PIN and about 30% for the simplified “popular” chooser. The mathematics is identical; only the way the secret was chosen changed.</p>
+      <p>Expect about 0.03% for the random PIN and about 30% for the simplified “popular” chooser. The 30% is an artefact of this toy: it assumes everyone picks uniformly from ten popular PINs. Real people are spread more widely, so real success rates are lower than 30% yet still far above 0.03%. The demo also ignores real lockout timing, delays and device checks. Its point is only that the same formula gives very different results when the secret is not chosen at random.</p>
     </details>
   </div>
 </section>
@@ -437,6 +439,8 @@ for name, make in [("random PIN", random_pin), ("popular PIN", human_pin)]:
       <li>What does “kryptós” mean? → Hidden.</li>
       <li>Does encryption protect you from a member of your own group? → No; it keeps outsiders out.</li>
       <li>Why do people’s PIN choices weaken them? → Humans favour predictable numbers.</li>
+      <li>What can a server still see with end-to-end encryption? → Who talked to whom, when and how much (metadata).</li>
+      <li>Name one assumption behind P = t ÷ N. → Every PIN is equally likely.</li>
     </ul>
     <h3 id="terms">Terminology</h3>
     <dl class="terms">
@@ -444,7 +448,8 @@ for name, make in [("random PIN", random_pin), ("popular PIN", human_pin)]:
       <dt>Privacy</dt><dd>A person’s ability, and often legal right, to decide who learns what about them.</dd>
       <dt>Confidentiality</dt><dd>The property that information is seen only by those allowed to see it.</dd>
       <dt>Trust</dt><dd>Willingness to rely on someone or something you can’t fully check.</dd>
-      <dt>Cryptography</dt><dd>The science of protecting information with mathematics so it can’t be read by the wrong people, or changed or faked without detection.</dd>
+      <dt>Cryptography</dt><dd>The science of protecting information with mathematics: encryption against reading, integrity checks against changes, proofs of origin against fakes.</dd>
+      <dt>Salt</dt><dd>A random value, different for every user, mixed into a password before it is fingerprinted, so identical passwords no longer look identical.</dd>
     </dl>
   </div>
 </section>
@@ -505,6 +510,8 @@ for name, make in [("random PIN", random_pin), ("popular PIN", human_pin)]:
     <div class="flashcard"><div class="front"><span>Confidentiality</span></div><div class="back"><span>Information seen only by those allowed to see it.</span></div></div>
     <div class="flashcard"><div class="front"><span>Trust</span></div><div class="back"><span>Relying on someone you can’t fully check.</span></div></div>
     <div class="flashcard"><div class="front"><span>Cryptography</span></div><div class="back"><span>Protecting information with mathematics: hiding it, and catching changes and fakes.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Metadata</span></div><div class="back"><span>Information about a message (who, when, how big), not its words.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Salt</span></div><div class="back"><span>A random value mixed into a password before fingerprinting.</span></div></div>
     <div class="flashcard"><div class="front"><span>Read, changed, faked</span></div><div class="back"><span>The three harms of information in the wrong hands.</span></div></div>
   </div>
 </section>

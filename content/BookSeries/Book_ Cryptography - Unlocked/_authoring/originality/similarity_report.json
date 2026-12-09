@@ -1,0 +1,211 @@
+{
+ "developer_book1/appendix-a.html": {
+  "runs": 1,
+  "longest_words": 11,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 4860,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "tls aes 128 gcm sha256 tls aes 256 gcm sha384 tls"
+   }
+  ]
+ },
+ "developer_book1/appendix-b.html": {
+  "runs": 2,
+  "longest_words": 11,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 10618,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 7919 negotiated finite field diffie hellman ephemeral parameters for tls"
+   },
+   {
+    "start_word": 10630,
+    "length": 10,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 8017 pkcs 1 rsa cryptography specifications version 2 2"
+   }
+  ]
+ },
+ "developer_book1/ch01.html": {
+  "runs": 1,
+  "longest_words": 11,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 14910,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "security flaws induced by cbc padding applications to ssl ipsec wtls"
+   }
+  ]
+ },
+ "developer_book1/ch05.html": {
+  "runs": 1,
+  "longest_words": 11,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 14642,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "this poodle bites exploiting the ssl 3 0 fallback google security"
+   }
+  ]
+ },
+ "developer_book1/ch06.html": {
+  "runs": 4,
+  "longest_words": 13,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 14885,
+    "length": 10,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 8017 pkcs 1 rsa cryptography specifications version 2 2"
+   },
+   {
+    "start_word": 14920,
+    "length": 12,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 5280 internet x 509 public key infrastructure certificate and crl profile"
+   },
+   {
+    "start_word": 14934,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 7919 negotiated finite field diffie hellman ephemeral parameters for tls"
+   },
+   {
+    "start_word": 15079,
+    "length": 13,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "chosen ciphertext attacks against protocols based on the rsa encryption standard pkcs 1"
+   }
+  ]
+ },
+ "developer_book1/ch07.html": {
+  "runs": 2,
+  "longest_words": 13,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)",
+   "CISSP all-in-one excerpt (copyrighted textbook)"
+  ],
+  "examples": [
+   {
+    "start_word": 15913,
+    "length": 10,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 8017 pkcs 1 rsa cryptography specifications version 2 2"
+   },
+   {
+    "start_word": 16271,
+    "length": 13,
+    "source": "CISSP all-in-one excerpt (copyrighted textbook)",
+    "text": "defective sign encrypt in s mime pkcs 7 moss pem pgp and xml"
+   }
+  ]
+ },
+ "developer_book1/ch09.html": {
+  "runs": 4,
+  "longest_words": 15,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 6599,
+    "length": 12,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "ecdhe ecdsa aes128 gcm sha256 ecdhe rsa aes128 gcm sha256 ecdhe ecdsa"
+   },
+   {
+    "start_word": 8941,
+    "length": 12,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "hkdf expand label secret label context length hkdf expand secret hkdflabel length"
+   },
+   {
+    "start_word": 8979,
+    "length": 15,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "derive secret secret label messages hkdf expand label secret label transcript hash messages hash length"
+   },
+   {
+    "start_word": 14303,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "this poodle bites exploiting the ssl 3 0 fallback google security"
+   }
+  ]
+ },
+ "developer_book1/ch10.html": {
+  "runs": 6,
+  "longest_words": 16,
+  "sources": [
+   "Author notes: developer bible request",
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 2320,
+    "length": 12,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "subject public key info public key algorithm rsaencryption public key 2048 bit"
+   },
+   {
+    "start_word": 2350,
+    "length": 16,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "x509v3 key usage critical digital signature key encipherment x509v3 extended key usage tls web server authentication"
+   },
+   {
+    "start_word": 10371,
+    "length": 13,
+    "source": "Author notes: developer bible request",
+    "text": "openssl req new newkey ec pkeyopt ec paramgen curve p 256 nodes keyout"
+   },
+   {
+    "start_word": 17488,
+    "length": 12,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "rfc 5280 internet x 509 public key infrastructure certificate and crl profile"
+   }
+  ]
+ },
+ "developer_book1/ch13.html": {
+  "runs": 2,
+  "longest_words": 13,
+  "sources": [
+   "Bulletproof TLS and PKI (reference book, copyrighted)"
+  ],
+  "examples": [
+   {
+    "start_word": 17374,
+    "length": 11,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "security flaws induced by cbc padding applications to ssl ipsec wtls"
+   },
+   {
+    "start_word": 17389,
+    "length": 13,
+    "source": "Bulletproof TLS and PKI (reference book, copyrighted)",
+    "text": "chosen ciphertext attacks against protocols based on the rsa encryption standard pkcs 1"
+   }
+  ]
+ }
+}

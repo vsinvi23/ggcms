@@ -270,6 +270,7 @@
   <p>So encryption answers question 1. It says nothing about questions 2, 3 or 4. Worse, with many simple ciphers Mallory can change an encrypted message <i>in a predictable way without being able to read it</i>, rather like the pebble pushed through Nani's wrapping. You'll do exactly that, with pencil and paper, in the Mathematical Corner.</p>
   <p>The fix is a separate check designed for integrity and authentication. The simplest kind is a <dfn>message authentication code</dfn>, or <dfn>MAC</dfn>: a short tag computed from the message <i>and a secret key</i> that Alice and Bob share. Think of it as a hash with a key mixed in. Mallory can change the message, but without the key he can't produce a matching tag, so Bob's check fails. For non-repudiation, a digital signature does the job a MAC cannot, as Step 4 shows.</p>
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How keyed hashes and signature algorithms are actually built, and how modern ciphers bundle encryption and a tag into a single operation so developers can't forget the second half.</div></div>
+
 </section>
 
 <section class="bp bp-visual" id="visual">

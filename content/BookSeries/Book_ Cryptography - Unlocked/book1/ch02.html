@@ -61,8 +61,8 @@
   <p class="big-q">Would you trust a secret code with your life?</p>
   <p>You met Mary, Queen of Scots, in <a href="ch01.html">Chapter 1</a>, a prisoner in England in 1586 whose secret letters to the Babington plotters were read by her enemies. Here is the part we skipped. What did her cipher actually look like, and why did it fall?</p>
   <p>Her key sheet mixed symbols for letters with dozens of symbols for common words such as “and”, “the” and “of”, and added <i>nulls</i>, meaningless signs meant to confuse an interceptor. A mix of letter cipher and word code like this is called a <i>nomenclator</i>, and European diplomats relied on such sheets for centuries.</p>
-  <p>It looked formidable on the page. Thomas Phelippes, Walsingham's codebreaker, relied partly on counting which symbols turned up most often, and partly on repeated groups, guessed names and context to fill in the rest. You already met his forgery in <a href="ch01.html">Chapter 1</a>; here we look at how he read the cipher itself. A symbol that appears again and again is a clue, and a clue is all a patient reader needs. Each symbol stood for the same letter or word every time it appeared, so each repeat gave Phelippes another handle on the message. Breaking a cipher like this needed no machine, only paper, a pencil and a willingness to guess.</p>
-  <p>Her mistake was not using a cipher. It was trusting one more than it deserved. That pattern runs through this chapter: someone builds a clever way to hide words, someone else finds a cleverer way to read them. The story spans about two and a half thousand years, from a Spartan stick to a German machine to the birth of a science. By the end you'll know what it takes for a cipher to deserve your trust.</p>
+  <p>It looked formidable on the page. Thomas Phelippes, Walsingham's codebreaker, relied partly on counting which symbols turned up most often, and partly on repeated groups, guessed names and context to fill in the rest. Here we look at how he read the cipher itself. A symbol that appears again and again is a clue, and a clue is all a patient reader needs. Each symbol stood for the same letter or word every time it appeared, so each repeat gave Phelippes another handle on the message. Breaking a cipher like this needed no machine, only paper, a pencil and a willingness to guess.</p>
+  <p>The cipher was not her mistake. Believing it could not be read was. That pattern runs through this chapter: someone builds a clever way to hide words, someone else finds a cleverer way to read them. The story spans about two and a half thousand years, from a Spartan stick to a German machine to the birth of a science. By the end you'll know what it takes for a cipher to deserve your trust.</p>
 </section>
 
 <section class="bp bp-eli10" id="eli10">
@@ -116,13 +116,13 @@
 <section class="bp bp-concept" id="concept">
   <div class="bp-head"><span class="bp-step">3</span><h2 id="understanding-the-concept">Understanding the Concept</h2></div>
   <h3 id="codes-and-ciphers" class="toc">Codes and ciphers</h3>
-  <p>People use these words interchangeably; cryptographers don't. A <dfn>code</dfn> replaces whole words or phrases using a shared codebook, like Aanya's “pizza”. A <dfn>cipher</dfn> transforms each letter (today, each bit, one of the 0s and 1s a computer stores; <a href="ch04.html">Chapter 4</a>) by a fixed rule, so it can hide any message.</p>
+  <p>People use these words interchangeably; cryptographers don't. A <dfn>code</dfn> replaces whole words or phrases, meaningful units, with other words, numbers or symbols listed in a shared codebook, like Aanya's “pizza”. A <dfn>cipher</dfn> works on the letters themselves (today, on bits, the 0s and 1s a computer stores; <a href="ch04.html">Chapter 4</a>), whatever the message means, using a general rule steered by a secret key. Because a cipher needs no book of meanings, it can hide any message. Real systems often mix the two, as Mary's did.</p>
   <p>In 1917 British codebreakers in Room 40 read Germany's Zimmermann telegram, which proposed an alliance with Mexico (Kahn, 1996). The US Marine Corps' Navajo Code Talkers of the Second World War used their language plus agreed code words: “tortoise” meant a tank. But a code can only say what its book contains, and books get captured.</p>
 
   <h3 id="substitution-transposition" class="toc">The two oldest moves: substitution and transposition</h3>
-  <p>A <dfn>substitution cipher</dfn> replaces each letter with another while keeping its position. A <dfn>transposition cipher</dfn> keeps the letters but rearranges their order. Aanya's trick one is substitution; trick two is transposition.</p>
+  <p>A <dfn>substitution cipher</dfn> replaces each letter (or group of letters) with another symbol and leaves the order alone; if one letter always becomes the same symbol, the cipher uses a single alphabet (it is called <em>monoalphabetic</em>), as in Caesar's cipher. A <dfn>transposition cipher</dfn> leaves every letter as it is and rearranges the order. Aanya's trick one is substitution; trick two is transposition. Reordering alone changes <em>where</em> letters sit; swapping alone changes <em>which</em> letters appear.</p>
   <p>The most famous substitution is the <dfn>Caesar cipher</dfn>. The Roman historian Suetonius wrote that Julius Caesar replaced each letter with the one three places further along: A becomes D. On a modern 26-letter alphabet, X, Y and Z wrap round to A, B and C. The shift is the secret both sides share, which <a href="ch03.html">Chapter 3</a> calls the key.</p>
-  <p>The best-known early transposition device is the Spartan <dfn>scytale</dfn>, known mainly from one account written centuries later. Plutarch, in his life of Lysander, describes a narrow strip of parchment, shaped like a leather strap, wound round a rod, written on along its length and unwound into a jumble that lines up again only on a rod of the same thickness. Historians debate whether Spartans used it for secrecy or to prove who sent a message, so treat the details with care.</p>
+  <p>The best-known early transposition device is the Spartan <dfn>scytale</dfn>, described most fully by Plutarch centuries after the Spartans, with earlier brief mentions. Plutarch, in his life of Lysander, describes a narrow strip of parchment, shaped like a leather strap, wound round a rod, written on along its length and unwound into a jumble that lines up again only on a rod of the same thickness. Historians debate whether Spartans used it for secrecy or to prove who sent a message, so treat the details with care.</p>
   <figure class="fig art" id="fig-2-2">
     <svg viewBox="0 0 640 250" role="img" aria-labelledby="t02-2">
       <title id="t02-2">A strip wound round a rod carries the rows HOLD, THEP, ASSX; unwound, it reads HTAOHSLESDPX.</title>
@@ -158,24 +158,27 @@
   <h3 id="frequency-analysis" class="toc">The earliest known codebreaker: al-Kindi and frequency analysis</h3>
   <p><dfn>Cryptanalysis</dfn> is the other half of the story: recovering a hidden message without being given the secret.</p>
   <p>The earliest known description of a general method comes from al-Kindi, a scholar in ninth-century Baghdad. He described <dfn>frequency analysis</dfn>: some letters appear far more often than others, so count the symbols in a long hidden message, match the commonest to the commonest letters of the language, and work outwards. In English, E is roughly one letter in eight.</p>
+  <p><b>A tiny worked example.</b> Suppose you intercept <code>LIPPS XLIVI</code>, ten letters. Count them: I appears three times, L and P twice each, the rest once. In English the commonest letter is E, so guess that I stands for E. E to I is four places along the alphabet, so try a shift of four: slide every letter back four places and L becomes H, I becomes E, P becomes L, S becomes O, giving HELLO THERE. Ten letters were barely enough, and the guess could have failed. Real messages need hundreds of letters before the counts settle.</p>
+  <p><b>Limits of the method.</b> Frequency analysis needs enough text; short notes are dominated by chance. It works best when each original letter always becomes the same symbol. It struggles against polyalphabetic ciphers, which spread one letter over several symbols, and against nomenclators that give common letters several different symbols (called homophones) or hide words in a codebook. Unusual text, a different language or deliberate avoidance of a common letter shifts the counts. And it is useless against a cipher whose output has no letter pattern, which is the goal of modern cryptography.</p>
   <p>A general substitution cipher, where any letter may stand for any other, has about 4 × 10<sup>26</sup> possible alphabets, far too many to try. Frequency analysis ignores that number: each letter always becomes the same symbol, so the language's pattern survives. Phelippes relied partly on this kind of counting against Mary seven centuries later.</p>
 
   <h3 id="polyalphabetic" class="toc">Many alphabets: the polyalphabetic cipher</h3>
-  <p>The fix was to stop using a single alphabet. A <dfn>polyalphabetic cipher</dfn> switches between several, so the same letter is hidden differently in different places. Leon Battista Alberti described a cipher disk that did this in his treatise <i>De cifris</i>, written in the 1460s. In 1553 Giovan Battista Bellaso published the idea behind a neater version: a keyword picks a different Caesar shift for each letter. It was later credited, wrongly, to Blaise de Vigenère, and nicknamed “the indecipherable cipher”.</p>
-  <p>It wasn't. A repeating keyword makes patterns repeat at regular distances. Charles Babbage broke it in the 1850s but never published; Friedrich Kasiski published a general attack in 1863.</p>
+  <p>The fix was to stop using a single alphabet. A <dfn>polyalphabetic cipher</dfn> switches between several, so the same letter is hidden differently in different places. Leon Battista Alberti described a cipher disk that did this in his treatise <i>De cifris</i>, written around 1467, with the alphabet changed at points the sender chose. In 1553 Giovan Battista Bellaso published a neater idea: a repeating keyword picks a different Caesar shift for each letter. Blaise de Vigenère, in 1586, described a different and stronger system, in which the message itself helps to supply the key. Later writers attached Vigenère's name to Bellaso's keyword method, wrongly. The credit fits Alberti for the polyalphabetic idea, Bellaso for the repeating-keyword cipher and Vigenère for the stronger version. The keyword method was nicknamed “the indecipherable cipher”.</p>
+  <p>It was not indecipherable. A repeating keyword makes patterns repeat at regular distances. Charles Babbage broke it in the 1850s but never published; Friedrich Kasiski published a general attack in 1863.</p>
 
   <h3 id="one-time-pad" class="toc">A perfect cipher, if you can afford it</h3>
-  <p>The obvious fix is a key that never repeats. Around 1917 Gilbert Vernam, an AT&amp;T engineer, built a teleprinter cipher that combined each character with one from a key tape. Joseph Mauborgne of the US Army is usually credited with insisting that the key be truly random, as long as the message and never reused, though accounts differ on how much of that insight was his. This is the <dfn>one-time pad</dfn>, and in 1949 Claude Shannon proved it perfectly secret under exactly those conditions. The catch: both sides need mountains of fresh random key, delivered secretly. Venona, below, shows what happens when that corner is cut.</p>
+  <p>The obvious fix is a key that never repeats. Around 1917 Gilbert Vernam, an AT&amp;T engineer, built a teleprinter cipher that combined each character with one from a key tape. Joseph Mauborgne of the US Army is usually credited with insisting that the key be truly random, as long as the message and never reused, though accounts differ on how much of that insight was his. This is the <dfn>one-time pad</dfn>, and in 1949 Claude Shannon proved it perfectly secret, meaning the hidden message tells an eavesdropper nothing about the original except its length, under four conditions: the key is truly random, at least as long as the message, used once only, and kept secret by both sides. Break any one and the guarantee is gone. Even when kept, a pad hides the content only: it does not detect tampering, because an attacker can alter the hidden message and the receiver gets an altered message with no warning. The catch: both sides need mountains of fresh random key, delivered secretly. Venona, below, shows what happens when a condition is broken.</p>
 
   <h3 id="enigma" class="toc">Machines take over: Enigma</h3>
   <p><dfn>Enigma</dfn> was an electro-mechanical cipher machine patented by the German engineer Arthur Scherbius in 1918 and later adopted, in modified forms, by the German armed forces.</p>
-  <p>Inside, current passed through a plugboard that swapped pairs of letters, then through three <dfn>rotors</dfn>, wired wheels that each act as a substitution alphabet you can turn. A reflector sent the current back by a different route to a lamp. Every key press also turned the fastest rotor, the one the current meets first, one step, like an odometer. Take rotors I, II and III, with III (the fast one) nearest the keyboard and I beside the reflector, reflector B, every rotor at A, rings unshifted and no plugboard cables. Pressing A five times then lights B, D, Z, G and O, in that order. The daily setting (rotor choice and order, starting positions, plugboard cables) gave about 159 million million million possibilities, by one commonly quoted count.</p>
-  <p>In late 1932 Marian Rejewski, a 27-year-old mathematician at the Polish Cipher Bureau, reconstructed the military Enigma's rotor wiring using permutations, helped by spy documents passed on by French intelligence. In July 1939, five weeks before Germany invaded Poland, the Poles shared their methods with British and French codebreakers near Warsaw. That gift went to <dfn>Bletchley Park</dfn>, Britain's wartime codebreaking centre north-west of London. There Alan Turing and Gordon Welchman designed the bombe, a machine that tested possible settings at high speed; Harold “Doc” Keen, chief engineer of the British Tabulating Machine Company, engineered it, and the company built it at Letchworth. Two weaknesses helped. Enigma never encrypted a letter to itself, and operators sent predictable phrases, such as weather reports, which codebreakers used as guessed fragments called <i>cribs</i>. Historians still argue over how much Bletchley shortened the war.</p>
+  <p>Inside, current passed through a plugboard that swapped pairs of letters, then through three <dfn>rotors</dfn>, wired wheels that each act as a substitution alphabet you can turn. A <dfn>reflector</dfn>, a fixed wheel that wired the 26 letters in 13 pairs, sent the current back through the rotors by a different route to a lamp. Because the reflector never pairs a letter with itself, the returning current can never end at the key that was pressed. It also made the machine symmetrical: at the same settings, if A lights G then G lights A, so one machine both scrambled and unscrambled. Every key press also turned the fastest rotor, the one the current meets first, one step, like an odometer. The daily setting (rotor choice and order, starting positions, plugboard cables) gave about 159 million million million possibilities, by one commonly quoted count (three rotors chosen from five, ten plugboard cables, ring settings not counted).</p>
+  <p>The first break was Polish. In late 1932 Marian Rejewski, a 27-year-old mathematician at the Polish Cipher Bureau, used the mathematics of permutations (the different ways a set of letters can be shuffled) to reconstruct the wiring of the military Enigma, helped by spy documents passed on by French intelligence. With Jerzy Różycki and Henryk Zygalski he then found daily settings by exploiting a flaw in how operators sent their message keys (the three-letter setting chosen for each message and, fatally, typed twice at its start), using an electro-mechanical device called the <i>bomba</i> and perforated sheets. In July 1939, five weeks before Germany invaded Poland, the Poles shared their methods and replicas with British and French codebreakers near Warsaw. That gift went to <dfn>Bletchley Park</dfn>, Britain's wartime codebreaking centre north-west of London, By then Germany's changed procedures had already made the Polish methods obsolete, so Bletchley had to build new ones. The Bletchley contribution was new: Alan Turing and Gordon Welchman designed the <dfn>bombe</dfn>, built by the British Tabulating Machine Company at Letchworth under chief engineer Harold “Doc” Keen.</p>
+  <p>The bombe worked from a <i>crib</i>, a guessed fragment of the message, such as a weather report's “WETTER”. Because Enigma never encrypted a letter to itself, a crib could be slid along the intercept to rule out impossible positions. The bombe ran through rotor orders and starting positions, using electrical circuits to drop any setting that led to a contradiction. A few candidates remained, and the plugboard was then deduced and checked by hand. Operators' predictable phrases and habits supplied the cribs. Historians still argue over how much Bletchley shortened the war.</p>
 
   <h3 id="classical-to-modern" class="toc">From classical to modern cryptography</h3>
   <p><dfn>Classical cryptography</dfn> means everything up to about the Second World War: ciphers on letters, often relying partly on a hidden method. <dfn>Modern cryptography</dfn> differs in three ways.</p>
   <ul>
-    <li><b>It works on bits</b> (<a href="ch07.html">Chapter 7</a>), so it protects pictures, voices and money, not just text.</li>
+    <li><b>It works on bits</b> (<a href="ch04.html">Chapter 4</a>), so it protects pictures, voices and money, not just text.</li>
     <li><b>Its methods are published; only the key is secret.</b> Auguste Kerckhoffs argued for this in 1883 (<a href="ch04.html">Chapter 4</a>).</li>
     <li><b>It is a science.</b> Shannon's 1949 paper gave secrecy a mathematical footing. In 1976 Whitfield Diffie and Martin Hellman showed how strangers could agree on a secret over an open line (<a href="ch05.html">Chapter 5</a>), and in 1977 the United States published the Data Encryption Standard (DES).</li>
   </ul>
@@ -342,7 +345,7 @@
 <section class="bp bp-real" id="real">
   <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world-connection">Real-World Connection</h2></div>
   <div class="realworld"><span class="bt">Where this history lives today</span>
-    <p>A WhatsApp chat in Jakarta, a UPI payment in Pune, a Pix transfer in São Paulo: each is protected on its way across the network, and WhatsApp chats also use end-to-end encryption, so only the people in the conversation hold the keys. That gives <b>confidentiality</b>: only the intended parties can read the content. Payments also need proof of who sent an instruction and that nobody changed it (<a href="ch09.html">Chapters 9</a> and <a href="ch10.html">10</a>). Health data follows the same pattern. Illustratively, where a lab result travels from a clinic to a patient's phone app to a patient's phone app over an encrypted connection, its contents stay confidential on the way, and an integrity check lets the app notice if they were changed.</p>
+    <p>A WhatsApp chat in Jakarta, a UPI payment in Pune, a Pix transfer in São Paulo: each is protected on its way across the network, and WhatsApp chats also use end-to-end encryption, so only the people in the conversation hold the keys. That gives <b>confidentiality</b>: only the intended parties can read the content. Payments also need proof of who sent an instruction and that nobody changed it (<a href="ch08.html">Chapters 8</a> and <a href="ch09.html">9</a>). Health data follows the same pattern. Illustratively, when a lab result travels from a clinic to a patient's phone app over an encrypted connection, its contents stay confidential on the way, and an integrity check lets the app notice if they were changed.</p>
     <p>Classical ciphers survive as curtains rather than locks. Online forums use ROT13, a Caesar shift of 13, to hide spoilers: anyone can undo it, which is the point. And the crib lives on. Attackers still hunt for predictable fragments, such as a standard greeting or a file's fixed opening bytes, just as Bletchley used weather reports.</p>
   </div>
 </section>
@@ -358,7 +361,7 @@
     <p><b>Misconception:</b> “Old ciphers failed because people back then weren't clever.” They were brilliant. They failed because nobody could yet measure a cipher's strength, so designers judged by how confusing it looked, and what confuses its designer rarely stops an attacker.</p>
   </div>
   <div class="case documented"><span class="case-badge">Documented case</span>
-    <p><b>Venona: a perfect cipher, used twice.</b> From 1943 the US Army's Signal Intelligence Service studied encrypted Soviet cables protected by one-time pads. Under wartime pressure some pad pages were produced twice, and the duplicates used. Over the following decades American and British analysts read parts of roughly three thousand messages, which helped identify spies including the physicist Klaus Fuchs. The NSA began releasing the translations in 1995.</p>
+    <p><b>Venona: a perfect cipher, used twice.</b> From 1943 the US Army's Signal Intelligence Service studied encrypted Soviet intelligence cables protected by one-time pads. Under wartime pressure some pad pages had been produced twice, and the duplicates were used for different messages, which is exactly the reuse the pad forbids. Each message was also turned into numbers with a codebook first, so reading even the reused ones took years. American and British analysts eventually read parts of about three thousand messages. The messages helped narrow the search for spies, including the physicist Klaus Fuchs; the evidence against other people named in them is still debated by historians. The NSA began releasing the translations in 1995.</p>
     <p class="case-src">Source: NSA, Venona documents release (1995–96); R. L. Benson and M. Warner (eds.), <i>Venona: Soviet Espionage and the American Response, 1939–1957</i>, NSA/CIA (1996).</p>
   </div>
   <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
@@ -426,10 +429,10 @@ print(counts.most_common(3))
   <div class="summary"><span class="bt">Key takeaways</span>
     <ul>
       <li>A code swaps whole words from a book; a cipher transforms letters (now bits) by a rule: substituting, transposing or both, and each move leaks something.</li>
-      <li>Frequency analysis, whose earliest known description is al-Kindi's, beat single-alphabet substitution however many alphabets were possible.</li>
+      <li>Frequency analysis, whose earliest known description is al-Kindi's, beat single-alphabet substitution however many keys were possible.</li>
       <li>Polyalphabetic ciphers hid letter frequencies for centuries, until their repeating keywords gave them away.</li>
       <li>Enigma changed its alphabet with every key press; Polish mathematicians, then Bletchley Park, broke it using mathematics, machines and operators' habits.</li>
-      <li>A one-time pad is perfect only if the key is random, as long as the message and never reused; Venona shows what reuse costs.</li>
+      <li>A one-time pad is perfect only if the key is random, as long as the message, never reused and kept secret; Venona shows what reuse costs.</li>
       <li>Modern cryptography works on bits, publishes its methods, keeps only the key secret and rests on mathematics.</li>
     </ul>
     <h3 id="quick-revision">Quick revision</h3>
@@ -438,21 +441,25 @@ print(counts.most_common(3))
       <li>Is the scytale substitution or transposition? → Transposition.</li>
       <li>Who gave the earliest known description of frequency analysis? → Al-Kindi, ninth-century Baghdad.</li>
       <li>What could Enigma never do? → Turn a letter into itself.</li>
-      <li>When is a one-time pad unbreakable? → Random key, as long as the message, never reused.</li>
+      <li>When is a one-time pad unbreakable? → Random key, as long as the message, used once and kept secret.</li>
     </ul>
     <h3 id="terminology">Terminology</h3>
     <dl class="terms">
       <dt>Code</dt><dd>Replaces whole words or phrases using a shared codebook.</dd>
-      <dt>Cipher</dt><dd>Transforms each letter or bit by a fixed rule.</dd>
+      <dt>Cipher</dt><dd>Hides a message by substituting and/or rearranging its letters or bits by a general rule steered by a secret key.</dd>
       <dt>Substitution cipher</dt><dd>Swaps each letter for another, keeping positions.</dd>
       <dt>Transposition cipher</dt><dd>Keeps the letters, changes their order.</dd>
       <dt>Caesar cipher</dt><dd>Shifts every letter the same number of places.</dd>
       <dt>Scytale</dt><dd>Spartan rod used for transposition.</dd>
       <dt>Cryptanalysis</dt><dd>Recovering hidden messages without the secret.</dd>
       <dt>Frequency analysis</dt><dd>Breaking a cipher by counting how often symbols appear.</dd>
-      <dt>Polyalphabetic cipher</dt><dd>Switches between several substitution alphabets.</dd>
+      <dt>Polyalphabetic cipher</dt><dd>Switches between several substitution alphabets; the repeating-keyword form is Bellaso's, often called the Vigenère cipher.</dd>
+      <dt>Nomenclator</dt><dd>A mix of letter cipher and word codebook, often with meaningless “nulls” added.</dd>
+      <dt>Homophone</dt><dd>One of several symbols that all stand for the same letter.</dd>
       <dt>One-time pad</dt><dd>A random, never-reused key as long as the message.</dd>
       <dt>Enigma / rotor</dt><dd>German cipher machine; its turning wired wheels.</dd>
+      <dt>Reflector</dt><dd>Enigma's fixed wheel that sent current back by a different path, so no letter became itself.</dd>
+      <dt>Bombe</dt><dd>Bletchley Park machine that used a crib to rule out Enigma settings.</dd>
       <dt>Crib</dt><dd>A guessed piece of the hidden message, used to find the key.</dd>
       <dt>Classical vs modern cryptography</dt><dd>Letters and hidden methods, versus bits, published methods and mathematics.</dd>
     </dl>
@@ -474,13 +481,13 @@ print(counts.most_common(3))
       <button class="opt" data-opt="c">a Caesar shift of thirteen letters</button>
       <button class="opt" data-opt="d">a one-time pad printed on paper tape</button></div>
       <p class="explain">Whole words were replaced, which makes it a code, not a cipher.</p></div>
-    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Why did frequency analysis beat substitution ciphers despite their huge number of alphabets?</p><div class="opts">
+    <div class="quiz" data-answer="d"><p class="q"><span class="tier intermediate">Intermediate</span>Why did frequency analysis beat substitution ciphers even though they had about 4 × 10<sup>26</sup> possible keys?</p><div class="opts">
       <button class="opt" data-opt="a">Codebreakers tried every alphabet very quickly</button>
       <button class="opt" data-opt="b">The alphabets were usually stolen from couriers</button>
       <button class="opt" data-opt="c">Substitution ciphers only ever had 25 keys</button>
       <button class="opt" data-opt="d">Each letter always became the same symbol</button></div>
       <p class="explain">The language's letter pattern survives the swap.</p></div>
-    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>What finally exposed the “indecipherable” Vigenère cipher?</p><div class="opts">
+    <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>What finally exposed the “indecipherable” keyword cipher (the one wrongly named after Vigenère)?</p><div class="opts">
       <button class="opt" data-opt="a">Its inventor published the keyword</button>
       <button class="opt" data-opt="b">The repeating keyword left regularly spaced patterns</button>
       <button class="opt" data-opt="c">It never turned a letter into itself</button>
@@ -528,11 +535,12 @@ print(counts.most_common(3))
 
   <div class="flashcards">
     <div class="flashcard"><div class="front"><span>Code</span></div><div class="back"><span>Whole words replaced using a codebook.</span></div></div>
-    <div class="flashcard"><div class="front"><span>Cipher</span></div><div class="back"><span>A rule that transforms each letter or bit of any message.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Cipher</span></div><div class="back"><span>A general rule, steered by a secret key, that transforms the letters or bits of any message.</span></div></div>
     <div class="flashcard"><div class="front"><span>Substitution</span></div><div class="back"><span>Letters change; positions stay. Caesar is the classic example.</span></div></div>
     <div class="flashcard"><div class="front"><span>Transposition</span></div><div class="back"><span>Letters stay; positions change. The scytale is the classic example.</span></div></div>
     <div class="flashcard"><div class="front"><span>Frequency analysis</span></div><div class="back"><span>Counting symbols to match them to common letters (al-Kindi).</span></div></div>
-    <div class="flashcard"><div class="front"><span>One-time pad</span></div><div class="back"><span>Unbreakable only with a random key as long as the message, never reused.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Nomenclator</span></div><div class="back"><span>A cipher sheet mixing letter symbols, word symbols and nulls; Mary’s was one.</span></div></div>
+    <div class="flashcard"><div class="front"><span>One-time pad</span></div><div class="back"><span>Unbreakable only with a random key as long as the message, used once and kept secret.</span></div></div>
     <div class="flashcard"><div class="front"><span>Crib</span></div><div class="back"><span>A guessed piece of the hidden message (e.g. WETTER) used to find the key.</span></div></div>
   </div>
 </section>
