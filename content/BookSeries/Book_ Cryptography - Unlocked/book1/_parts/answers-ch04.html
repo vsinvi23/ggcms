@@ -4,7 +4,7 @@
 <ol>
   <li><span class="diff easy">Easy</span> <b>The bicycle lock.</b>
     <p><i>Hint:</i> each dial multiplies the number of combinations by 10.</p>
-    <p><b>Solution.</b> 10 × 10 × 10 × 10 = 10,000 combinations. At one test every 3 seconds, the worst case is 10,000 × 3 = 30,000 seconds, about 8 hours 20 minutes. On average the thief needs half of that, about 4 hours 10 minutes. (Real cheap locks often have mechanical weaknesses that make guessing unnecessary; that is an implementation problem, not a key-space one.)</p></li>
+    <p><b>Solution.</b> 10 × 10 × 10 × 10 = 10,000 combinations. At one test every 3 seconds, the worst case is 10,000 × 3 = 30,000 seconds, about 8 hours 20 minutes. On average the thief needs half of that, about 4 hours 10 minutes (assuming the code was set at random and each combination is tried once). (Real cheap locks often have mechanical weaknesses that make guessing unnecessary; that is an implementation problem, not a key-space one.)</p></li>
   <li><span class="diff medium">Medium</span> <b>Alice’s 40 bits versus Bob’s 48 bits.</b>
     <p><i>Hint:</i> 8 extra bits means doubling 8 times.</p>
     <p><b>Solution.</b> 2<sup>48</sup> ÷ 2<sup>40</sup> = 2<sup>8</sup> = 256, so Bob’s key space is 256 times larger. If Alice’s key takes about 9 minutes on average, Bob’s takes about 9 × 256 = 2,304 minutes, roughly 38 hours (about a day and a half). Both are far too small for real use.</p></li>

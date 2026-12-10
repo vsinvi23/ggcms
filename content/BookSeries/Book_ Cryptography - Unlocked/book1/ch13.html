@@ -60,8 +60,8 @@
 <section class="bp bp-hook" id="hook">
   <div class="bp-head"><span class="bp-step">1</span><h2 id="two-lines">Two lines of code</h2></div>
   <p class="big-q">If the mathematics is so strong, why do secrets keep escaping?</p>
-  <p>In 2006 a code-checking tool complained about two lines that read memory nobody had filled in. To a busy maintainer that looked like noise, so the lines were switched off and the tool went quiet. But one of those lines was where unpredictable data was stirred into the key-making machine. Without it, every key came from a pool of about 32,768. (You met this story in <a href="ch04.html">Chapter 4</a> and <a href="ch06.html">Chapter 6</a>; this time the question is not <em>what</em> broke but <em>how</em> it got through.)</p>
-  <p>Then the review. The change had been raised on a public developers’ mailing list before it went in, and nobody spotted the danger. Machines running Debian, and systems built on it such as Ubuntu, kept making keys that looked exactly as long and as random as before. Nothing crashed. Nothing looked wrong.</p>
+  <p>In 2006 a code-checking tool complained about two lines that read memory nobody had filled in. To a busy maintainer that looked like noise, so the lines were switched off and the tool went quiet. But one of those lines was where unpredictable data was stirred into the key-making machine. Without it, the only unpredictable ingredient left was the program's process number, so each kind of key came from a pool of about 32,768 possibilities. (You met this story in <a href="ch04.html">Chapter 4</a> and <a href="ch06.html">Chapter 6</a>; this time the question is not <em>what</em> broke but <em>how</em> it got through.)</p>
+  <p>Then the review. The change went in, and nobody spotted the danger. Machines running Debian, and systems built on it such as Ubuntu, kept making keys that looked exactly as long and as random as before. Nothing crashed. Nothing looked wrong.</p>
   <p>Then the clock. The flaw sat in plain sight for about twenty months, until May 2008. Once it was announced, researchers generated every possible key and published the lists, so checking whether a server’s key was one of them became a quick lookup. (Documented incident: Debian Security Advisory DSA-1571-1, CVE-2008-0166.)</p>
   <p>Notice what did <em>not</em> happen. Nobody broke the mathematics. The damage came from a silenced warning, a review that missed it and twenty months in which nobody looked again.</p>
   <p>That pattern runs through this whole chapter. When secrets are exposed, the cryptography usually did its job and something around it gave way. In the pages ahead we follow it through passwords, keys, people and code, then meet the rare, genuine break of an algorithm, so you can tell the two apart when the next scary headline arrives.</p>
@@ -149,18 +149,18 @@
   <p class="fig-discussion">The rings are a rough guide, ordered by how cheap each route usually is for an attacker, not an exact league table. A reviewer starts at the outer ring with the cheap questions: who could be tricked, where do the keys live, how were they made, what does the code do with odd input? The centre comes last.</p>
 
   <h3 id="weak-secrets">Weak passwords and weak keys</h3>
-  <p>A key is only as strong as the number of guesses it forces (<a href="ch06.html">Chapter 6</a>). Passwords are the everyday case. People choose <i>Summer2024!</i>, a pet’s name or one password for twenty sites, and attackers know it. Forcing everyone to change passwords every few months makes this worse: people step from <i>Summer2024!</i> to <i>Autumn2024!</i>, which is why NIST SP 800-63B now advises changing a password only when there is evidence it has leaked. Trying stolen username-and-password pairs on other sites is called <i>credential stuffing</i>; it works because so many people reuse.</p>
+  <p>A key is only as strong as the number of guesses it forces (<a href="ch06.html">Chapter 6</a>). Passwords are the everyday case. People choose <i>Summer2024!</i>, a pet’s name or one password for twenty sites, and attackers know it. Forcing everyone to change passwords every few months makes this worse: people step from <i>Summer2024!</i> to <i>Autumn2024!</i>, which is why NIST SP 800-63B-4 says verifiers shall not require periodic password changes, and shall force one only when there is evidence of compromise. Trying stolen username-and-password pairs on other sites is called <i>credential stuffing</i>; it works because so many people reuse.</p>
   <p>Machine-made keys can be weak too, and that is harder to spot: the Debian keys looked perfectly random. So did the keys behind the 2017 ROCA flaw (<a href="ch07.html">Chapters 7</a> and <a href="ch09.html">9</a>), where a widely used chip library built in a hidden structure; Estonia, whose ID cards used those chips, suspended hundreds of thousands of card certificates while new keys were issued.</p>
 
   <h3 id="key-care">Poor key management</h3>
   <p><dfn>Key management</dfn> is everything that happens to a key during its life: creation, storage, sharing, use, change and destruction. Cryptography turns protecting a lot of data into protecting a small key. That is a great trade, as long as somebody actually protects the key. Common slips: keeping the key beside the data it locks, writing it into a program’s code, emailing it with the encrypted file, never changing it after staff leave. Poor key management is usually how a key becomes <i>compromised</i> (<a href="ch04.html">Chapter 4</a>).</p>
   <div class="case documented"><span class="case-badge">Documented incident</span>
-    <p><b>Uber, 2016.</b> Attackers got into a private code repository used by Uber engineers and found a cloud access key written into the code. They got into that repository with passwords leaked in earlier breaches elsewhere, which is credential stuffing. With the key they downloaded personal data on about 57 million riders and drivers.</p>
+    <p><b>Uber, 2016.</b> Attackers got into a private code repository used by Uber engineers and found a cloud access key written into the code. According to the FTC's complaint, the attackers reached that repository using passwords exposed in earlier breaches elsewhere, a pattern close to credential stuffing, and Uber had no rule against reusing them and did not require multi-factor authentication. With the key they downloaded personal data that Uber said covered about 57 million riders and drivers.</p>
     <p class="case-src">Sources: Uber statement by Dara Khosrowshahi, 21 November 2017 (about 57 million users worldwide); US Federal Trade Commission, revised complaint against Uber Technologies, 2018.</p>
   </div>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p>You met Venona in <a href="ch02.html">Chapter 2</a>. Seen as a key-management failure, two details stand out. The duplicate one-time pad pages date from early in 1942, when the Soviet office producing them was under wartime strain, so the rule “use each page once” was broken before any message was sent. And exploiting the mistake was slow, patient work: analysts such as Meredith Gardner spent years matching messages that shared pages.</p>
+    <p>You met Venona in <a href="ch02.html">Chapter 2</a>. Seen as a key-management failure, two details stand out. According to the NSA's own history, some pad pages were printed twice under wartime pressure (most of the duplicates are dated to about 1942), so the rule “use each page once” was broken before any message was sent. And exploiting the mistake was slow, patient work: analysts such as Cecil Phillips, whose observations led to the first break, and Meredith Gardner, the project's principal translator, worked for years on it.</p>
   </div>
 
   <h3 id="human-error">Human mistakes and phishing</h3>
@@ -177,7 +177,7 @@
 
   <h3 id="break-vs-exploit">Breaking the algorithm or exploiting the implementation?</h3>
   <p>This is the most useful distinction in the chapter. An <dfn>algorithm break</dfn> is a weakness in the mathematics itself, so <em>every</em> correct use of that algorithm is affected. An <dfn>implementation exploit</dfn> abuses a flaw in one particular program, product or setup; the algorithm is fine and other products using it are safe.</p>
-  <p>True algorithm breaks happen, slowly and publicly. The old DES standard’s 56-bit key was simply too small: in 1998 the Electronic Frontier Foundation’s “Deep Crack” machine found one by brute force in 56 hours (<a href="ch04.html">Chapter 4</a>) (a design limit, not a mathematical shortcut). MD5 was shown to have collisions in 2004, and in 2012 the Flame spyware used an MD5 collision to forge a certificate that appeared to come from Microsoft. In 2017 Google and CWI Amsterdam published two different PDF files with the same SHA-1 fingerprint (<a href="ch08.html">Chapter 8</a> explains why that matters). Each time, experts had warned for years.</p>
+  <p>True algorithm failures happen, slowly and publicly. The old DES standard’s 56-bit key was simply too small: in 1998 the Electronic Frontier Foundation’s “Deep Crack” machine found one by brute force in 56 hours (<a href="ch04.html">Chapter 4</a>). That was a design limit rather than a mathematical shortcut, but it still affected every use of DES. MD5 was shown to have collisions in 2004, and in 2012 the Flame spyware used a new variant of an MD5 collision to forge a certificate that made its code appear to be signed by Microsoft. In 2017 Google and CWI Amsterdam published two different PDF files with the same SHA-1 fingerprint (<a href="ch08.html">Chapter 8</a> explains why that matters). In each case experts had been warning for years.</p>
   <p>Implementation exploits are far more common and far less polite: they arrive without warning, often hit only certain versions, and are fixed by an update. So when a headline says “researchers break encryption”, it usually means “researchers found a bug in a product that uses encryption”.</p>
 
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The failure timeline.</b> An interactive timeline of this chapter’s incidents, from Venona to ROCA, filterable by failure family.</p></div></div>
@@ -262,7 +262,7 @@
       <rect x="660" y="70" width="110" height="46" rx="8" class="d-box key"/><text x="715" y="98" text-anchor="middle" class="d-text">6 Destroy</text>
       <path d="M120 93 H136 M250 93 H266 M380 93 H396 M510 93 H526 M640 93 H656" class="d-flow" marker-end="url(#c13-arr2)"/>
       <g class="d-attack-text" text-anchor="middle">
-        <text x="65" y="138">weak randomness</text><text x="65" y="152">Debian, 2008</text>
+        <text x="65" y="138">weak randomness</text><text x="65" y="152">Debian, 2006–08</text>
         <text x="195" y="138">key left in code</text><text x="195" y="152">Uber, 2016</text>
         <text x="325" y="138">emailed beside</text><text x="325" y="152">the locked file</text>
         <text x="455" y="138">pad pages used twice</text><text x="455" y="152">Venona, 1940s</text>
@@ -322,7 +322,7 @@
 <section class="bp bp-math" id="math">
   <div class="bp-head"><span class="bp-step">5</span><h2 id="guessing-maths">How fast a weak secret falls</h2></div>
   <div class="mathcorner"><span class="bt">Mathematical corner</span>
-    <p>An attacker who has stolen a password file can guess offline as fast as their hardware allows. What matters is not how many passwords <em>could</em> exist, but how many the attacker must try before hitting yours.</p>
+    <p>An attacker who has stolen a password file can guess offline as fast as their hardware allows. What matters is not how many passwords <em>could</em> exist, but how many the attacker must try before hitting yours. The formula assumes the password was picked uniformly at random from the N candidates (or that the attacker's list is in the right order), no guess is repeated, and nothing slows the attacker down. Online logins with lockouts break the last assumption; human-chosen passwords break the first, which is exactly why the second example below is so much worse.</p>
     <div class="eq">T = N ÷ (2 × R)</div>
     <dl class="vars">
       <dt>T</dt><dd>the average time, in seconds, until the attacker finds the password</dd>
@@ -346,7 +346,7 @@
   <div class="realworld"><span class="bt">Real-world connection</span>
     <ul>
       <li><b>Instant payments, India.</b> UPI payment instructions are encrypted and tied to your phone and UPI PIN, so cryptography contributes confidentiality and proof that you approved the payment. It can’t tell a payment you understood from one you were tricked into, which is why banks and NPCI keep repeating: you never need to enter your UPI PIN to <em>receive</em> money.</li>
-      <li><b>Cards, the UK and Europe.</b> Chip cards make a fresh one-time code for every purchase, which proves the real card is present (authenticity), so copied cards became far less useful in shops. Criminals moved to online card use and, increasingly, to persuading victims to transfer money themselves by bank payment; UK banks call this “authorised push payment” fraud.</li>
+      <li><b>Cards, the UK and Europe.</b> Chip cards make a fresh one-time code for every purchase, which helps show that the genuine chip took part (authenticity), so copied cards became far less useful in shops. Criminals moved to online card use and, increasingly, to persuading victims to transfer money themselves by bank payment; UK banks call this “authorised push payment” fraud.</li>
       <li><b>Messaging, worldwide.</b> When you register a phone, apps such as WhatsApp send a six-digit code by SMS. Scammers pose as a friend who “sent a code by mistake”. Hand it over and they register your number on their phone, so new messages go to them: end-to-end encryption working perfectly for the wrong person. Two-step verification adds a PIN that blocks this trick.</li>
     </ul>
   </div>
@@ -403,7 +403,7 @@
 
     <div class="case documented"><span class="case-badge">Documented incident</span>
       <p><b>Adobe, 2013.</b> You met Adobe’s password store in <a href="ch03.html">Chapters 3</a> and <a href="ch08.html">8</a>. In this chapter’s terms it was a key-management and design failure: one key for every password.</p>
-      <p class="case-src">Sources: Adobe customer security alert, October 2013; Sophos Naked Security analysis, November 2013.</p>
+      <p class="case-src">Sources: Adobe customer security notices, October to November 2013; Sophos Naked Security analysis, November 2013.</p>
     </div>
 
     <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
@@ -473,7 +473,7 @@ for user, fp in stolen.items():
     found = table.get(fp)
     print(f"{user:6}:", "cracked ->" if found else "not in the list", found or "")
 </code></pre>
-      <p>Asha’s password falls instantly because it was on the list; Tomás’s survives because no list contains it.</p>
+      <p>Asha’s password falls instantly because it was on the list; Tomás’s survives because no list contains it. This is a toy: real sites should store passwords with salted, deliberately slow methods (<a href="ch08.html">Chapter 8</a>), and real attack lists hold billions of entries.</p>
     </details>
   </div>
 </section>
@@ -486,7 +486,7 @@ for user, fp in stolen.items():
       <li>Human-chosen passwords and badly generated keys collapse because they force so few guesses.</li>
       <li>Key management covers a key’s whole life, and each stage can fail.</li>
       <li>Phishing targets the person holding the key, so strong encryption then serves the attacker.</li>
-      <li>Implementation bugs are common; algorithm breaks are rare, slow and announced years ahead.</li>
+      <li>Implementation bugs are common; algorithm breaks are rare, and usually foreshadowed by years of warnings.</li>
       <li>After a leak, patching is half the cure: exposed keys must be replaced.</li>
       <li>Defence is habits: vetted, updated libraries, key vaults, rotation, multi-factor authentication and a pause before acting on urgency.</li>
     </ul>
@@ -519,7 +519,7 @@ for user, fp in stolen.items():
   <div class="quiz-set">
     <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>How do most real cryptographic systems fail?</p>
       <div class="opts"><button class="opt" data-opt="a">The algorithm’s maths is broken</button><button class="opt" data-opt="b">Something around the maths gives way</button><button class="opt" data-opt="c">Computers suddenly get much faster</button><button class="opt" data-opt="d">Encryption wears out with use</button></div>
-      <p class="explain">Keys, code, settings and people fail far more often than the mathematics.</p></div>
+      <p class="explain">Studies of real failures (step 12) find keys, code, settings and people fail far more often than the mathematics.</p></div>
     <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>What is phishing?</p>
       <div class="opts"><button class="opt" data-opt="a">Trying every possible key</button><button class="opt" data-opt="b">A bug in encryption code</button><button class="opt" data-opt="c">Listening to network traffic</button><button class="opt" data-opt="d">Tricking a person into revealing a secret</button></div>
       <p class="explain">Phishing impersonates someone trusted to get a secret or an action from you.</p></div>
@@ -582,13 +582,13 @@ for user, fp in stolen.items():
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and further reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p>In 1993 Ross Anderson studied fraud against British cash machines and found nearly all of it came from implementation and management mistakes, not attacks on the cryptography. Two decades later, Lazar and colleagues found that most reported cryptographic vulnerabilities came from applications misusing libraries, and Egele and colleagues found that most of the Android apps they examined that used cryptography misused it at least once. Researchers now design “misuse-resistant” tools that make the safe choice the easy one: libraries such as libsodium offer one “encrypt this” call with safe settings built in.</p>
+    <p>In 1993 Ross Anderson studied fraud against British cash machines and found that most of it came from implementation and management mistakes, not attacks on the cryptography. Two decades later, Lazar and colleagues examined 269 cryptographic vulnerabilities reported between 2011 and 2014 and found that 83 per cent were applications misusing libraries rather than flaws in the libraries' cryptography, and Egele and colleagues found that most of the Android apps they examined that used cryptography misused it at least once. Researchers now design “misuse-resistant” tools that make the safe choice the easy one: libraries such as libsodium offer one “encrypt this” call with safe settings built in.</p>
   </div>
   <ul class="sources">
     <li>Ross Anderson, “Why Cryptosystems Fail”, ACM CCS 1993.</li>
     <li>D. Lazar, H. Chen, X. Wang and N. Zeldovich, “Why Does Cryptographic Software Fail?”, APSys 2014.</li>
     <li>M. Egele et al., “An Empirical Study of Cryptographic Misuse in Android Applications”, ACM CCS 2013.</li>
-    <li>Adi Shamir, “Cryptology: A Status Report”, ACM Turing Award lecture for 2002, delivered June 2003.</li>
+    <li>Adi Shamir, “Cryptography: State of the Science”, ACM Turing Award lecture for 2002, delivered June 2003.</li>
     <li>Debian Security Advisory DSA-1571-1, May 2008 (CVE-2008-0166).</li>
     <li>OpenSSL Security Advisory, 7 April 2014 (CVE-2014-0160, Heartbleed).</li>
     <li>Fox-IT, <i>Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach</i>, 2012.</li>

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 9 — SHA-2 in Depth</title>
+<meta name="description" content="Volume 2, chapter 9 (framework placeholder): SHA-2 in Depth.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+<link rel="stylesheet" href="../assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+<!-- TODO: chapter budget 18 pages, about 5,130 prose words (+/-12%), at least 5 figures. Section budgets: 310, 210, 1180, 510, 720, 360, 510, 260, 410, 260, 310, 100 -->
+<header class="chapter-opener unl">
+  <div class="ch-label">Part IV · Chapter 9</div>
+  <h1>SHA-2 in Depth</h1>
+  <span class="part-tag">Part IV · Hashing and Key Derivation</span>
+  <p class="epigraph">[Epigraph to be chosen: an original line, or a properly attributed real quotation]</p>
+  <div class="opener-meta"><span>About 29 minutes reading</span><span>18 pages</span><span>Draft framework</span></div>
+</header>
+<div class="prereq">
+  <div><h4>Before you start</h4><ul><li><a href="ch04.html">Chapter 4 · XOR, Bitwise Operations and Finite Fields</a></li><li>Volume 1, Chapter 8: Digital Fingerprints: Understanding Hash Functions</li></ul></div>
+  <div><h4>In this chapter you will learn</h4><ul><li>explain the Merkle–Damgård structure, and the roles of padding and length encoding</li><li>name the SHA-2 family members and where they are specified (FIPS 180-4)</li><li>separate collision, second-preimage and preimage resistance, and say which one a use case needs</li><li>compute SHA-256 with Python hashlib and Java MessageDigest, and check a known answer</li><li>explain the birthday bound: a collision becomes likely near 1.18 times the square root of N outputs</li></ul></div>
+  <div><h4>New words</h4><ul><li>Merkle–Damgård construction</li><li>padding</li><li>compression function</li><li>digest</li><li>collision</li><li>preimage</li><li>birthday bound</li></ul></div>
+</div>
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="hook-title">The Hook</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 1, word budget 310) -->
+  <p class="big-q">[Opening question or situation to be written]</p>
+  <p class="small muted"><b>Learning goal:</b> Open with a concrete question or situation that makes the SHA-2 family matter to a developer who has not studied it.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="eli10-title">Explain Like I’m 10</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 2, word budget 210) -->
+  <div class="eli10"><span class="bt">Explain like I’m 10</span>
+    <p class="small muted">[Analogy to be written]</p>
+  </div>
+  <p class="small muted"><b>Learning goal:</b> One everyday analogy for the SHA-2 family, with no jargon, plus one concept illustration.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="concept-title">Understanding the Concept</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 3, word budget 1180) -->
+  <p class="small muted"><b>Learning goal:</b> The formal account of: SHA-2, SHA-3 and BLAKE (SHA-2 part). Define every term at first use (Merkle–Damgård construction, padding, compression function, digest, collision, preimage, birthday bound).</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-title">Visual Breakdown</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 4, word budget 510) -->
+  <p class="small muted"><b>Learning goal:</b> Diagrams and a worked example for the SHA-2 family. At least 5 figures, each followed by a discussion paragraph.</p>
+  <p class="small muted">[Figures to be drawn, at least 5: id="fig-9-k", figcaption, and p.fig-discussion]</p>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Visual demo (title to be written).</b> Placeholder for an interactive or animated view of the main diagram in this chapter.</p></div></div>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="math-title">Mathematical Corner</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 5, word budget 720) -->
+  <div class="mathcorner">
+    <p class="small muted"><b>Learning goal:</b> Intuition first, then notation, then the equation, then a line for every variable, then a worked example with real numbers for the SHA-2 family.</p>
+    <p class="small muted">[Intuition, notation, equation, variable list (dl.vars), worked example. Or an honest note that no equations are needed.]</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-title">Real-World Connection</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 6, word budget 360) -->
+  <div class="realworld">
+    <p class="small muted"><b>Learning goal:</b> Show where the SHA-2 family appears in systems people use, from several countries and sectors, and name the security property it contributes.</p>
+    <p class="small muted">[Examples from several countries and sectors to be written]</p>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-title">Security Perspective</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 7, word budget 510) -->
+  <!-- TODO: teaser boxes (div.teaser with span.vol-chip v3) for boundary topics. Volume 3: collision-finding techniques and differential analysis of hash functions -->
+  <div class="secpersp">
+    <p class="small muted"><b>Learning goal:</b> How the SHA-2 family fails in practice: misuse, implementation errors, and attacker and defender views. Label every case documented or hypothetical.</p>
+    <p class="small muted">[Failure modes, attacker and defender views, and case studies. Use .case.documented or .case.hypothetical.]</p>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-title">Think Like a Cryptographer</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 8, word budget 260) -->
+  <div class="think">
+    <p class="small muted"><b>Learning goal:</b> One problem that asks the reader to reason about the SHA-2 family before the reveal.</p>
+    <p class="small muted">[Problem to be written]</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p class="small muted">[Reasoning to be written]</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-title">Practical Corner</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 9, word budget 410) -->
+  <div class="practical">
+    <p class="small muted"><b>Learning goal:</b> Paper and pencil first, then an optional listing on Python 3.10+ standard library and a Java version on the JDK. Check outputs against known answers, not against the listing itself.</p>
+    <p class="small muted">[Paper-and-pencil activity to be written]</p>
+    <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Extra exercises (title to be written).</b> Placeholder for additional worked exercises, with solutions in the answers section.</p></div></div>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+      <pre><code class="language-python"># [Python listing to be written: standard library, Python 3.10+, up to 40 lines, checked against known-answer vectors]</code></pre>
+    </details>
+    <details class="optional-code"><summary>Optional: try it in Java</summary>
+      <pre><code class="language-java">// [Java listing to be written: JDK standard library, up to 40 lines, checked against known-answer vectors]</code></pre>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-title">Chapter Summary</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 10, word budget 260) -->
+  <div class="summary">
+    <p class="small muted"><b>Learning goal:</b> Five to eight takeaways, five to eight quick-revision questions with answers, and a terms list (Merkle–Damgård construction, padding, compression function, digest, collision, preimage, birthday bound).</p>
+    <p class="small muted">[Key takeaways, quick revision, and terms list (dl.terms) to be written]</p>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-title">Knowledge Check</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 11, word budget 310) -->
+  <p class="small muted"><b>Learning goal:</b> A quiz of at least six questions (two per tier), two or three logical-thinking questions, puzzles at three levels with answers in the answers section, three or four interview questions, and six to eight flashcards on the SHA-2 family.</p>
+  <div class="quiz-set">
+    <!-- TODO: (a) at least six MCQs, at least two per tier (basic, intermediate, advanced) -->
+  </div>
+  <h3>Logical thinking questions</h3>
+  <p class="small muted">[Two or three questions to be written]</p>
+  <h3>Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <!-- TODO: (c) puzzles at easy, medium and challenging levels; solutions go in answers.html, not inline -->
+    <a class="answer-link" href="answers.html#ch09">Hints and solutions</a>
+  </div>
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <!-- TODO: (d) three or four questions; answers explain the reasoning inside details -->
+  </div>
+  <div class="flashcards">
+    <!-- TODO: (e) six to eight flashcards -->
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and Further Reading</h2></div>
+  <!-- TODO: author content (Vol 2 Ch9, section 12, word budget 100) -->
+  <p class="small muted"><b>Learning goal:</b> Authoritative sources only, each checked against the primary text. Candidates to verify: FIPS 180-4 (Secure Hash Standard); Merkle (1979) and Damgård (1989) on hash design (dates to be verified); Stevens et al. (2017) on SHA-1 collisions (to be verified).</p>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <!-- TODO: include only if it fits this chapter -->
+  </div>
+  <ul class="sources">
+    <li class="small muted">[Sources to be written after verification]</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch08.html"><small>Previous</small>Chapter 8 · Elliptic-Curve Cryptography</a><a class="next" href="ch10.html"><small>Next</small>Chapter 10 · SHA-3, BLAKE and the Sponge</a></nav>
+    <div class="footer">Cryptography: Unlocked · Volume 2: The Engineering · Manuscript draft v0 (framework)</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+<script src="../assets/widgets.js"></script>
+</body>
+</html>

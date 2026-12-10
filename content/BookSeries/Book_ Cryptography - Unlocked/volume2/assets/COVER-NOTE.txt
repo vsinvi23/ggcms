@@ -1,0 +1,5 @@
+Volume 2 cover: not yet designed.
+The series specification gives cover principles only (Cover_Design.html: common typography, one colour per volume,
+a cryptographic visual, volume number shown, reader level indicated). It gives no Volume 2 cover image.
+Volume 1's cover-vol1.jpg was deliberately NOT copied. Add a cover-vol2 image here when one is designed,
+then add an img to book2/index.html.

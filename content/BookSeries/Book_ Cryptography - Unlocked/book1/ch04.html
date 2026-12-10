@@ -177,7 +177,7 @@
   <h3 id="kerckhoffs" class="toc">Kerckhoffs’s principle: let the enemy have the machine</h3>
   <div class="history"><span class="bt">From the history books</span>
     <p>In 1883 Auguste Kerckhoffs, a Dutch-born linguist teaching in Paris, published two articles called <i>La cryptographie militaire</i>. Armies were starting to send orders by telegraph, and he worried about field ciphers that depended on keeping the method hidden. Captured soldiers, lost codebooks and stolen devices would expose any method sooner or later. So he listed six requirements for a good military cipher. The second became famous: the system must not require secrecy, and it must be able to fall into enemy hands without causing trouble.</p>
-    <p>History proved him right within living memory. Polish mathematicians worked out the wiring of the military Enigma’s rotors in the early 1930s, helped by documents French intelligence had obtained from a German spy. From then on Polish codebreakers, and from July 1939 their British and French partners, effectively knew how the machine was built. What still had to be found, every single day, were the settings: the key. In 1949 Claude Shannon compressed the idea into a phrase now called Shannon’s maxim: “the enemy knows the system.”</p>
+    <p>History proved him right within living memory. Polish mathematicians worked out the wiring of the military Enigma’s rotors in the early 1930s, helped by documents French intelligence had obtained from a German spy. From then on Polish codebreakers, and from July 1939 their British and French partners, effectively knew how the machine was built. What still had to be found, every single day, were the settings: the key. In 1949 Claude Shannon compressed the idea into a phrase now called Shannon’s maxim: “the enemy knows the system being used.”</p>
   </div>
   <p>Today we call this <dfn>Kerckhoffs’s principle</dfn>: a cryptographic system should stay secure even if everything about it, except the key, is public. It sounds like a risky bet. It is actually the safer one, for three reasons.</p>
   <ul>
@@ -191,8 +191,8 @@
   <p>If the method is public, the attacker’s only job is to find the key. How hard that is depends on how many keys there could be.</p>
   <p><dfn>Key length</dfn> is the size of a key, usually measured in bits. <dfn>Key space</dfn> is the total number of different keys that length allows. With one bit there are 2 keys (0 or 1). With two bits there are 4 (00, 01, 10, 11). Each extra bit doubles the count, because every old key can now start with a 0 or a 1. So a key of <i>n</i> bits has 2 multiplied by itself <i>n</i> times possible values.</p>
   <p>Doubling sounds gentle. It isn’t. Ten bits give about a thousand keys, twenty about a million, forty about a trillion. A 128-bit key length, common today, allows roughly 340 followed by 36 zeros possible keys.</p>
-  <p>The simplest attack on any cipher is to try every key until the message makes sense. This is called a <dfn>brute-force attack</dfn>. It always works in the end, given enough time (the one-time pad from Chapter 2 is the famous exception, because every possible message comes out of some key), which is exactly why the key space must be so large that “the end” never arrives. Brute force is also a useful yardstick: we say a cipher is strong when no attack is meaningfully faster than trying keys one by one.</p>
-  <p>One honest condition hides inside that last sentence. A large key space only helps if the key is chosen at random. If people pick keys the way they pick passwords (birthdays, pet names, “1234”), an attacker tries the likely ones first, and the real search becomes tiny. <a href="ch06.html">Chapter 6</a> is devoted to that problem.</p>
+  <p>The simplest attack on any cipher is to try every key until the message makes sense. This is called a <dfn>brute-force attack</dfn>. It always works in the end, given enough time (the one-time pad from Chapter 2 is the famous exception, because every possible message comes out of some key), which is exactly why the key space must be so large that “the end” never arrives. (It also assumes Eve can recognise a correct decryption when she sees one.) Brute force is also a useful yardstick: we say a cipher is strong when no attack is meaningfully faster than trying keys one by one.</p>
+  <p>One honest condition hides inside that last sentence. Key length also compares fairly only between keys of the same kind: for the public-key systems of <a href="ch05.html">Chapter 5</a>, a 3,072-bit key gives roughly the protection of a 128-bit symmetric key, not 3,072 bits of it. And a large key space only helps if the key is chosen at random. If people pick keys the way they pick passwords (birthdays, pet names, “1234”), an attacker tries the likely ones first, and the real search becomes tiny. <a href="ch06.html">Chapter 6</a> is devoted to that problem.</p>
 </section>
 
 <section class="bp bp-visual" id="visual">
@@ -310,8 +310,9 @@
       <dt>r</dt><dd>the attacker’s speed in guesses per second.</dd>
       <dt>T<sub>avg</sub></dt><dd>the average time, in seconds, to find the key by brute force.</dd>
     </dl>
+    <p><b>Assumptions.</b> The formula holds if the key was picked uniformly at random, the attacker has no shortcut better than trying keys, guesses are never repeated, and the guessing speed stays constant. Break any of these (a guessable key, a flaw in the cipher, a lucky early hit) and the real time can be far shorter. It is an average: any one search may finish much sooner or later.</p>
     <p>Shortcut: 2<sup>10</sup> = 1,024, so every 10 extra bits multiply the work by about a thousand.</p>
-    <p><b>Worked example 1: a key that was broken.</b> The Data Encryption Standard, adopted in the United States in 1977, used 56-bit keys. So K = 2<sup>56</sup> ≈ 72,000,000,000,000,000 (about 7.2 × 10<sup>16</sup>). In 1998 the Electronic Frontier Foundation built a machine nicknamed Deep Crack that could test about 90 billion keys per second (r ≈ 9 × 10<sup>10</sup>). Then T<sub>avg</sub> = 2<sup>55</sup> ÷ (9 × 10<sup>10</sup>) ≈ 3.6 × 10<sup>16</sup> ÷ 9 × 10<sup>10</sup> ≈ 400,000 seconds, or about four and a half days. In July 1998 it found a challenge key in 56 hours, a little luckier than average.</p>
+    <p><b>Worked example 1: a key that was broken.</b> The Data Encryption Standard, adopted in the United States in 1977, used 56-bit keys. So K = 2<sup>56</sup> ≈ 72,000,000,000,000,000 (about 7.2 × 10<sup>16</sup>). In 1998 the Electronic Frontier Foundation built a machine nicknamed Deep Crack that could test about 88 billion keys per second (EFF’s figure; r ≈ 8.8 × 10<sup>10</sup>). Then T<sub>avg</sub> = 2<sup>55</sup> ÷ (9 × 10<sup>10</sup>) ≈ 3.6 × 10<sup>16</sup> ÷ 9 × 10<sup>10</sup> ≈ 400,000 seconds, or about four and a half days. In July 1998 it found a challenge key in 56 hours, about half the average time: the search got lucky.</p>
     <p><b>Worked example 2: a key that holds.</b> Take n = 128 and an imaginary attacker a billion times faster than a normal computer, r = 10<sup>18</sup>. Then 2<sup>127</sup> ≈ 1.7 × 10<sup>38</sup>, and T<sub>avg</sub> ≈ 1.7 × 10<sup>20</sup> seconds. A year has about 3.2 × 10<sup>7</sup> seconds, so that is roughly 5 × 10<sup>12</sup> years: hundreds of times the age of the universe.</p>
   </div>
   <figure class="fig" id="fig-4-5">
@@ -342,7 +343,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 4.5</span> Brute force on a logarithmic scale. Each tick on the axis means ten times longer; the dashed line marks about 14 billion years.</figcaption>
   </figure>
-  <p class="fig-discussion">Because the scale grows tenfold per tick, the 128-bit bar looks only a few times longer than the 56-bit bar, but it stands for a time about 2<sup>72</sup> times longer, a 22-digit multiplier. A faster computer moves every bar left by a step or two, and the 128-bit bar barely notices.</p>
+  <p class="fig-discussion">Because the scale grows tenfold per tick, the 128-bit bar sits about 22 ticks above the 56-bit bar, but it stands for a time about 2<sup>72</sup> (roughly 4.7 × 10<sup>21</sup>) times longer, a 22-digit multiplier. A faster computer moves every bar left by a step or two, and the 128-bit bar barely notices.</p>
 </section>
 
 <section class="bp bp-real" id="real">
@@ -350,8 +351,8 @@
   <div class="realworld"><span class="bt">Real-world connection</span>
     <p><b>The chip on a bank card</b> (Britain, the European Union, India, Brazil and many other places). The chip stores a secret key that is designed never to leave it. For every payment it produces a one-time code called a cryptogram, which the bank checks. Copying the printed card number does not copy that key, which is why chip payments are much harder to clone than old magnetic stripes. What cryptography adds here: <i>authenticity</i>, proof that the genuine card took part.</p>
     <p><b>Estonia’s national ID card.</b> Since 2002 it has carried cryptographic keys on its chip. One is unlocked by PIN1 to log in to online services, another by PIN2 to sign documents with legal force. Your PIN is not the key; it is the small, human-sized secret that lets the chip use a large, machine-sized key on your behalf. What cryptography adds: <i>authenticity</i> and <i>integrity</i>, proof that you signed and that the document was not changed afterwards.</p>
-    <p><b>UPI payments in India.</b> UPI links your bank account to a registered phone, and each payment needs your UPI PIN. Messages between the app, your bank and the network operator, NPCI, are encrypted and authenticated with keys the parties manage. A stranger who knows your phone number still can’t pay from your account. What cryptography adds: <i>confidentiality</i> and <i>authenticity</i> for each payment message.</p>
-    <p><b>Encrypted chats.</b> Messaging apps such as WhatsApp, which in 2016 turned on end-to-end encryption (only the two ends of a chat can read it; see <a href="ch11.html">Chapter 11</a>) for everyone, create keys on your phone. The company relays the scrambled messages but does not hold the keys that would unscramble them. What cryptography adds: <i>confidentiality</i>, kept by the key living with you.</p>
+    <p><b>UPI payments in India.</b> UPI links your bank account to a registered phone, and each payment needs your UPI PIN. As the scheme is publicly described, messages between the app, your bank and the network operator, NPCI, are protected with keys the parties manage, and a payment needs your registered phone and your UPI PIN. A stranger who knows only your phone number can’t simply pay from your account. What cryptography adds: <i>confidentiality</i> and <i>authenticity</i> for each payment message.</p>
+    <p><b>Encrypted chats.</b> Messaging apps such as WhatsApp, which in 2016 turned on end-to-end encryption (only the two ends of a chat can read it; see <a href="ch11.html">Chapter 11</a>) for everyone, create keys on your phone. The company relays the scrambled messages but does not hold the keys that would unscramble them. What cryptography adds: <i>confidentiality</i>, kept by the key living with you. (It does not hide who talks to whom, and chat backups are protected separately.)</p>
   </div>
   <p>Look across the four examples and the pattern is the same. The algorithms are public, standardised and shared by billions. The keys are personal, sealed inside chips or phones, and unlocked by something you know.</p>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Where does your key live?</b> A short illustrated tour of the chip in a bank card, a phone’s sealed key store and a national ID card, with what each one protects.</p></div></div>
@@ -393,15 +394,15 @@
   <p class="fig-discussion">The left side is the painful part: nothing done today can re-lock messages Eve already holds. That is why defenders change keys regularly instead of waiting for bad news, and why many messaging systems use short-lived keys that are thrown away after use (<a href="ch05.html">Chapter 5</a>). Those protect old messages only if stealing the phone’s main, long-lasting key does not let Eve rebuild the short-lived ones.</p>
 
   <div class="case documented"><span class="case-badge">Documented case</span>
-    <p><b>A secret method that leaked (MIFARE Classic, 2007 to 2008).</b> Millions of transit and building-access cards, including older London Oyster cards and the Dutch OV-chipkaart, used a proprietary cipher called Crypto-1 with a 48-bit key. Its design was never published. In 2007 and 2008 Karsten Nohl and Henryk Plötz worked it out by examining the chip under a microscope, and a team at Radboud University Nijmegen showed that cards could be cloned. In July 2008 a Dutch court let the research be published. A leaked method cannot be swapped out like a key: the cards themselves had to be replaced.</p>
+    <p><b>A secret method that leaked (MIFARE Classic, 2007 to 2008).</b> Millions of transit and building-access cards, including older London Oyster cards and the Dutch OV-chipkaart, used a proprietary cipher called Crypto-1 with a 48-bit key. Its design was never published. In 2007 and 2008 Karsten Nohl and Henryk Plötz worked it out by examining the chip under a microscope, and a team at Radboud University Nijmegen showed that cards could be cloned. In July 2008 a Dutch court declined to block publication of the Radboud research. A leaked method cannot be swapped out like a key: fixing it meant replacing or supplementing the cards themselves. (Crypto-1 also had design weaknesses that public review might well have caught earlier, though we cannot prove that.)</p>
     <p class="case-src">Sources: Nohl, Evans, Starbug, Plötz, “Reverse-Engineering a Cryptographic RFID Tag,” USENIX Security 2008; Garcia et al., “Dismantling MIFARE Classic,” ESORICS 2008.</p>
   </div>
   <div class="case documented"><span class="case-badge">Documented case</span>
-    <p><b>Long keys, tiny key space (Debian, 2006 to 2008).</b> A software change in Debian Linux made new keys depend only on a process number (a number the computer gives each running program). The keys had the expected length, but each key type, size and kind of processor had only about 32,768 possible keys, so anyone could list them all. <a href="ch06.html">Chapter 6</a> tells the full story.</p>
+    <p><b>Long keys, tiny key space (Debian, 2006 to 2008).</b> A software change in Debian Linux made new keys depend only on a process number (a number the computer gives each running program). The keys had the expected length, but each key type, size and kind of processor had only about 32,768 possible seed values (the process-ID range, per later analyses; the advisory itself gives no count), so anyone could list them all. <a href="ch13.html">Chapter 13</a> tells the full story; <a href="ch06.html">Chapter 6</a> covers the randomness lesson.</p>
     <p class="case-src">Source: Debian Security Advisory DSA-1571-1 (May 2008); CVE-2008-0166.</p>
   </div>
   <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
-    <p><b>The key in the same folder.</b> A small clinic in Toronto encrypts its nightly patient backups. To make restores easy, a technician saves the key file in the same cloud folder. When the folder’s password is stolen, the attacker downloads both. Strong encryption did nothing, because the lock and its key travelled together.</p>
+    <p><b>The key in the code.</b> A small software start-up in Lagos encrypts customer files with a strong cipher. To save time, a developer types the key straight into the program’s source code and uploads it to a shared code repository. Months later the repository is made public by mistake, and anyone who finds it holds the key. Strong encryption did nothing, because the key sat where the world could read it.</p>
   </div>
 
   <div class="mistake"><span class="bt">Misconception</span>
@@ -425,7 +426,7 @@
     <p><b>Challenge 2.</b> A bank card PIN has only four digits, which is 10,000 possibilities. A 40-bit key has about a trillion, yet experts call 40-bit keys hopelessly weak. Why is the tiny PIN acceptable?</p>
     <p><i>Hint:</i> ask who is counting the guesses.</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>The PIN is checked by the card or the bank, which usually blocks it after a few wrong tries (often three). Eve gets a handful of guesses, not 10,000. A key protecting a stolen file faces an <i>offline</i> attack: Eve copies the file to her own computers and guesses at machine speed, with nobody counting. Small secrets are survivable only where someone enforces a guess limit.</p>
+      <p>The PIN is checked by the card or the bank, which commonly blocks it after a few wrong tries (the limit varies by bank and country, often three to five). Eve gets a handful of guesses, not 10,000. A key protecting a stolen file faces an <i>offline</i> attack: Eve copies the file to her own computers and guesses at machine speed, with nobody counting. Small secrets are survivable only where someone enforces a guess limit.</p>
     </details>
   </div>
 </section>
@@ -479,8 +480,8 @@ for bits in (40, 56, 128):
       <li>The algorithm is the recipe; the key is the secret ingredient that makes each result private.</li>
       <li>Kerckhoffs’s principle: design as if the enemy already knows the method, because sooner or later they will.</li>
       <li>Every extra bit doubles the key space, so length grows security far faster than intuition suggests.</li>
-      <li>Brute force works in theory against every practical cipher; long random keys push “eventually” beyond the age of the universe.</li>
-      <li>A key is only as strong as the randomness behind it: Debian’s keys looked long but had about 32,768 possibilities.</li>
+      <li>Brute force works in theory against every practical cipher; for a long, random key, “eventually” lies far beyond the age of the universe, as long as nothing else is weak.</li>
+      <li>A key is only as strong as the randomness behind it: Debian’s keys looked long but came from a pool of about 32,768 possibilities per key type and size.</li>
       <li>Most key failures happen in storage, sharing and handling, not in the mathematics.</li>
       <li>A compromised key exposes past recordings and future messages; rotation limits the damage but cannot undo it.</li>
     </ul>
@@ -587,7 +588,7 @@ for bits in (40, 56, 128):
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and Further Reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p><b>How long is long enough?</b> Recommended key sizes move as computers get faster. NIST’s key-management guidance, for example, accepts 112 bits of security strength until the end of 2030 and expects at least 128 bits after that. How future quantum computers might shift these numbers is a story for Volume 5.</p>
+    <p><b>How long is long enough?</b> Recommended key sizes move as computers get faster. NIST’s transition guidance (read together with SP 800-57), for example, has treated 112 bits of security strength as the minimum through 2030 and 128 bits afterwards; NIST is revising these documents, so check the current text before relying on a date. How future quantum computers might shift these numbers is a story for Volume 5.</p>
   </div>
   <ul class="sources">
     <li>Kerckhoffs, A. (1883). “La cryptographie militaire.” <i>Journal des sciences militaires</i>, vol. IX, pp. 5–38 and 161–191.</li>
@@ -597,7 +598,7 @@ for bits in (40, 56, 128):
     <li>Nohl, K., Evans, D., Starbug, Plötz, H. (2008). “Reverse-Engineering a Cryptographic RFID Tag.” <i>17th USENIX Security Symposium</i>.</li>
     <li>Garcia, F. D., de Koning Gans, G., Muijrers, R., van Rossum, P., Verdult, R., Wichers Schreur, R., Jacobs, B. (2008). “Dismantling MIFARE Classic.” <i>ESORICS 2008</i>, LNCS 5283.</li>
     <li>NIST SP 800-57 Part 1 Rev. 5 (2020). <i>Recommendation for Key Management: Part 1 – General</i>.</li>
-    <li>NIST SP 800-63B. <i>Digital Identity Guidelines: Authentication and Authenticator Management</i> (limits on guessing attempts).</li>
+    <li>NIST SP 800-63B-4 (2025). <i>Digital Identity Guidelines: Authentication and Authenticator Management</i> (limits on guessing attempts).</li>
     <li>EMVCo. <i>EMV Integrated Circuit Card Specifications for Payment Systems, Book 2: Security and Key Management</i>.</li>
     <li>WhatsApp. <i>WhatsApp Encryption Overview</i> (technical white paper).</li>
     <li>Singh, S. (1999). <i>The Code Book</i>. Fourth Estate.</li>

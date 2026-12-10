@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ch 6 — ChaCha20 and Stream Ciphers</title>
+<meta name="description" content="Volume 2, chapter 6 (framework placeholder): ChaCha20 and Stream Ciphers.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+<link rel="stylesheet" href="../assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+<!-- TODO: chapter budget 16 pages, about 4,560 prose words (+/-12%), at least 4 figures. Section budgets: 300, 180, 1050, 460, 640, 320, 460, 230, 360, 230, 270, 90 -->
+<header class="chapter-opener unl">
+  <div class="ch-label">Part II · Chapter 6</div>
+  <h1>ChaCha20 and Stream Ciphers</h1>
+  <span class="part-tag">Part II · Symmetric Encryption</span>
+  <p class="epigraph">[Epigraph to be chosen: an original line, or a properly attributed real quotation]</p>
+  <div class="opener-meta"><span>About 26 minutes reading</span><span>16 pages</span><span>Draft framework</span></div>
+</header>
+<div class="prereq">
+  <div><h4>Before you start</h4><ul><li><a href="ch04.html">Chapter 4 · XOR, Bitwise Operations and Finite Fields</a></li><li><a href="ch05.html">Chapter 5 · Block Ciphers: DES and AES</a></li><li>Volume 1, Chapter 3: encryption, decryption and keys</li></ul></div>
+  <div><h4>In this chapter you will learn</h4><ul><li>explain a keystream, and why XOR with a keystream is encryption</li><li>describe the ChaCha20 quarter-round as add, rotate and XOR steps (ARX)</li><li>explain why reusing a nonce with the same key lets an attacker XOR two messages together</li><li>explain ChaCha20-Poly1305 as an authenticated encryption construction (RFC 8439)</li></ul></div>
+  <div><h4>New words</h4><ul><li>stream cipher</li><li>keystream</li><li>ARX</li><li>quarter round</li><li>nonce</li><li>AEAD</li><li>Poly1305</li></ul></div>
+</div>
+<section class="bp bp-hook" id="hook">
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="hook-title">The Hook</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 1, word budget 300) -->
+  <p class="big-q">[Opening question or situation to be written]</p>
+  <p class="small muted"><b>Learning goal:</b> Open with a concrete question or situation that makes stream ciphers and ChaCha20 matter to a developer who has not studied it.</p>
+</section>
+
+<section class="bp bp-eli10" id="eli10">
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="eli10-title">Explain Like I’m 10</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 2, word budget 180) -->
+  <div class="eli10"><span class="bt">Explain like I’m 10</span>
+    <p class="small muted">[Analogy to be written]</p>
+  </div>
+  <p class="small muted"><b>Learning goal:</b> One everyday analogy for stream ciphers and ChaCha20, with no jargon, plus one concept illustration.</p>
+</section>
+
+<section class="bp bp-concept" id="concept">
+  <div class="bp-head"><span class="bp-step">3</span><h2 id="concept-title">Understanding the Concept</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 3, word budget 1050) -->
+  <p class="small muted"><b>Learning goal:</b> The formal account of: AES, DES and ChaCha20 (stream-cipher part). Define every term at first use (stream cipher, keystream, ARX, quarter round, nonce, AEAD, Poly1305).</p>
+</section>
+
+<section class="bp bp-visual" id="visual">
+  <div class="bp-head"><span class="bp-step">4</span><h2 id="visual-title">Visual Breakdown</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 4, word budget 460) -->
+  <p class="small muted"><b>Learning goal:</b> Diagrams and a worked example for stream ciphers and ChaCha20. At least 4 figures, each followed by a discussion paragraph.</p>
+  <p class="small muted">[Figures to be drawn, at least 4: id="fig-6-k", figcaption, and p.fig-discussion]</p>
+  <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Visual demo (title to be written).</b> Placeholder for an interactive or animated view of the main diagram in this chapter.</p></div></div>
+</section>
+
+<section class="bp bp-math" id="math">
+  <div class="bp-head"><span class="bp-step">5</span><h2 id="math-title">Mathematical Corner</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 5, word budget 640) -->
+  <div class="mathcorner">
+    <p class="small muted"><b>Learning goal:</b> Intuition first, then notation, then the equation, then a line for every variable, then a worked example with real numbers for stream ciphers and ChaCha20.</p>
+    <p class="small muted">[Intuition, notation, equation, variable list (dl.vars), worked example. Or an honest note that no equations are needed.]</p>
+  </div>
+</section>
+
+<section class="bp bp-real" id="real">
+  <div class="bp-head"><span class="bp-step">6</span><h2 id="real-title">Real-World Connection</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 6, word budget 320) -->
+  <div class="realworld">
+    <p class="small muted"><b>Learning goal:</b> Show where stream ciphers and ChaCha20 appears in systems people use, from several countries and sectors, and name the security property it contributes.</p>
+    <p class="small muted">[Examples from several countries and sectors to be written]</p>
+  </div>
+</section>
+
+<section class="bp bp-security" id="security">
+  <div class="bp-head"><span class="bp-step">7</span><h2 id="security-title">Security Perspective</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 7, word budget 460) -->
+  <!-- TODO: teaser boxes (div.teaser with span.vol-chip v3) for boundary topics. Volume 3: timing and cache side channels in stream-cipher implementations -->
+  <div class="secpersp">
+    <p class="small muted"><b>Learning goal:</b> How stream ciphers and ChaCha20 fails in practice: misuse, implementation errors, and attacker and defender views. Label every case documented or hypothetical.</p>
+    <p class="small muted">[Failure modes, attacker and defender views, and case studies. Use .case.documented or .case.hypothetical.]</p>
+  </div>
+</section>
+
+<section class="bp bp-think" id="think">
+  <div class="bp-head"><span class="bp-step">8</span><h2 id="think-title">Think Like a Cryptographer</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 8, word budget 230) -->
+  <div class="think">
+    <p class="small muted"><b>Learning goal:</b> One problem that asks the reader to reason about stream ciphers and ChaCha20 before the reveal.</p>
+    <p class="small muted">[Problem to be written]</p>
+    <details class="reveal"><summary>Reveal our reasoning</summary>
+      <p class="small muted">[Reasoning to be written]</p>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-practical" id="practical">
+  <div class="bp-head"><span class="bp-step">9</span><h2 id="practical-title">Practical Corner</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 9, word budget 360) -->
+  <div class="practical">
+    <p class="small muted"><b>Learning goal:</b> Paper and pencil first, then an optional listing on Python 3.10+ standard library and a Java version on the JDK. Check outputs against known answers, not against the listing itself.</p>
+    <p class="small muted">[Paper-and-pencil activity to be written]</p>
+    <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Extra exercises (title to be written).</b> Placeholder for additional worked exercises, with solutions in the answers section.</p></div></div>
+    <details class="optional-code"><summary>Optional: try it in Python</summary>
+      <pre><code class="language-python"># [Python listing to be written: standard library, Python 3.10+, up to 40 lines, checked against known-answer vectors]</code></pre>
+    </details>
+    <details class="optional-code"><summary>Optional: try it in Java</summary>
+      <pre><code class="language-java">// [Java listing to be written: JDK standard library, up to 40 lines, checked against known-answer vectors]</code></pre>
+    </details>
+  </div>
+</section>
+
+<section class="bp bp-summary" id="summary">
+  <div class="bp-head"><span class="bp-step">10</span><h2 id="summary-title">Chapter Summary</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 10, word budget 230) -->
+  <div class="summary">
+    <p class="small muted"><b>Learning goal:</b> Five to eight takeaways, five to eight quick-revision questions with answers, and a terms list (stream cipher, keystream, ARX, quarter round, nonce, AEAD, Poly1305).</p>
+    <p class="small muted">[Key takeaways, quick revision, and terms list (dl.terms) to be written]</p>
+  </div>
+</section>
+
+<section class="bp bp-check" id="check">
+  <div class="bp-head"><span class="bp-step">11</span><h2 id="check-title">Knowledge Check</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 11, word budget 270) -->
+  <p class="small muted"><b>Learning goal:</b> A quiz of at least six questions (two per tier), two or three logical-thinking questions, puzzles at three levels with answers in the answers section, three or four interview questions, and six to eight flashcards on stream ciphers and ChaCha20.</p>
+  <div class="quiz-set">
+    <!-- TODO: (a) at least six MCQs, at least two per tier (basic, intermediate, advanced) -->
+  </div>
+  <h3>Logical thinking questions</h3>
+  <p class="small muted">[Two or three questions to be written]</p>
+  <h3>Chapter-end puzzles and challenges</h3>
+  <div class="puzzles">
+    <!-- TODO: (c) puzzles at easy, medium and challenging levels; solutions go in answers.html, not inline -->
+    <a class="answer-link" href="answers.html#ch06">Hints and solutions</a>
+  </div>
+  <div class="interview"><span class="bt">Interview and industry questions</span>
+    <!-- TODO: (d) three or four questions; answers explain the reasoning inside details -->
+  </div>
+  <div class="flashcards">
+    <!-- TODO: (e) six to eight flashcards -->
+  </div>
+</section>
+
+<section class="bp bp-reading" id="reading">
+  <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and Further Reading</h2></div>
+  <!-- TODO: author content (Vol 2 Ch6, section 12, word budget 90) -->
+  <p class="small muted"><b>Learning goal:</b> Authoritative sources only, each checked against the primary text. Candidates to verify: RFC 8439 (ChaCha20 and Poly1305 for IETF protocols); RFC 7539 (obsoleted by RFC 8439; status to be confirmed).</p>
+  <div class="research"><span class="bt">Research and innovation corner</span>
+    <!-- TODO: include only if it fits this chapter -->
+  </div>
+  <ul class="sources">
+    <li class="small muted">[Sources to be written after verification]</li>
+  </ul>
+</section>
+
+    <nav class="chapter-nav"><a class="prev" href="ch05.html"><small>Previous</small>Chapter 5 · Block Ciphers: DES and AES</a><a class="next" href="ch07.html"><small>Next</small>Chapter 7 · RSA and Diffie-Hellman</a></nav>
+    <div class="footer">Cryptography: Unlocked · Volume 2: The Engineering · Manuscript draft v0 (framework)</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+<script src="../assets/widgets.js"></script>
+</body>
+</html>

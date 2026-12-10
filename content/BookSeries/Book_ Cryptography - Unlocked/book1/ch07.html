@@ -153,7 +153,7 @@
 
   <div data-widget="binary" data-text="Pix"></div>
 
-  <p>One operation on bits deserves a name now. <dfn>XOR</dfn> (“exclusive or”) compares two bits and outputs 1 if they differ and 0 if they match. It undoes itself: XOR a message with a key and you get scrambled bits; XOR again with the same key and the message returns. Vernam’s 1917 cipher for teleprinters (machines that sent typed text down a wire) combined bits exactly like this. It became a one-time pad (<a href="ch02.html">Chapter 2</a>) when its key was truly random, at least as long as the message, and never reused. Joseph Mauborgne is often credited with that rule, but Steven Bellovin argues that Vernam most likely saw the need for non-repetition, and that Mauborgne contributed substantially to the two-tape design (Bellovin, 2016).</p>
+  <p>One operation on bits deserves a name now. <dfn>XOR</dfn> (“exclusive or”) compares two bits and outputs 1 if they differ and 0 if they match. It undoes itself: XOR a message with a key and you get scrambled bits; XOR again with the same key and the message returns. Vernam’s 1917 cipher for teleprinters (machines that sent typed text down a wire) combined bits exactly like this. It became a one-time pad (<a href="ch02.html">Chapter 2</a>) when its key was truly random, at least as long as the message, and never reused. The pad must also be kept secret, and it protects against eavesdropping only, not against tampering. Joseph Mauborgne is often credited with the key rules, but Steven Bellovin’s reading of the surviving documents is that Vernam most likely saw the need for non-repetition, and that Mauborgne contributed materially to the two-tape design (Bellovin, 2016). Historians still weigh the evidence.</p>
   <div data-widget="xor-bits"></div>
 
   <h3 id="clock-arithmetic">Clock arithmetic</h3>
@@ -166,14 +166,14 @@
   <p>Every whole number above 1 can be built by multiplying primes, and in exactly one way, apart from the order (the fundamental theorem of arithmetic): 60 is 2 × 2 × 3 × 5 and nothing else. Finding those prime building blocks is called <dfn>factoring</dfn>. Around 300 BCE Euclid proved that the primes never run out, and Eratosthenes, a scholar in Alexandria, is credited with a simple way to list them (Figure 7.6).</p>
 
   <h3 id="one-way">Easy one way, hard the other</h3>
-  <p>Multiply 61 by 53: with pencil and paper it takes under a minute, giving 3,233. Now go the other way. Someone hands you 3,233 and asks which two primes made it. There is no column method for that, so you start trying: 7? 11? 13? A four-digit number gives in over a cup of tea. For a number hundreds of digits long, nobody knows a way to finish in a human lifetime, or many of them.</p>
-  <p>Mathematicians call this a <dfn>hard problem</dfn>: one for which no one knows a fast method, despite generations of serious effort, even though checking an answer is easy. Multiplication and factoring form a <b>one-way</b> pair: quick forwards, impractically slow backwards. Stirring sugar into lemonade is the same kind of step: a moment’s work, and practically impossible to un-stir.</p>
-  <p>“Hard” means <em>no fast method is known</em>, not proven impossible. This is what lets public-key cryptography (<a href="ch05.html">Chapter 5</a>) exist: a public key can be printed on a billboard because recovering the private key from it would mean solving a hard problem.</p>
+  <p>Multiply 61 by 53: with pencil and paper it takes under a minute, giving 3,233. Now go the other way. Someone hands you 3,233 and asks which two primes made it. There is no column method for that, so you start trying: 7? 11? 13? A four-digit number gives in before your tea goes cold. For a number hundreds of digits long, nobody knows a way to finish in a human lifetime, or many of them.</p>
+  <p>Mathematicians call this a <dfn>hard problem</dfn>: one for which no one knows a fast method, despite generations of serious effort, even though (for the problems cryptography uses) checking an answer is easy. Multiplication and factoring form a <b>one-way</b> pair: quick forwards, impractically slow backwards. Stirring sugar into lemonade is the same kind of step: a moment’s work, and practically impossible to un-stir.</p>
+  <p>“Hard” means <em>no fast method is known</em>, not proven impossible. This is what lets public-key cryptography (<a href="ch05.html">Chapter 5</a>) exist: a public key can be printed on a billboard because, as far as anyone knows, recovering the private key from it would mean solving a hard problem.</p>
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>Volume 2 shows how the RSA scheme of Rivest, Shamir and Adleman rests on factoring, how Diffie–Hellman agrees a secret on a giant clock, and how elliptic curves do the same job with shorter keys.</div></div>
 
   <div class="history"><span class="bt">From the history books</span>
     <p>In 1940 the Cambridge mathematician G. H. Hardy wrote <i>A Mathematician’s Apology</i>, defending mathematics done for its beauty. “No one has yet discovered any warlike purpose to be served by the theory of numbers or relativity,” he wrote, “and it seems very unlikely that anyone will do so for many years.”</p>
-    <p>Hardy was wrong on both counts. Relativity fed into nuclear physics, and within a few decades his beloved primes and clock arithmetic had become the foundation of public-key cryptography, published by Whitfield Diffie and Martin Hellman in 1976 and by Ron Rivest, Adi Shamir and Leonard Adleman the following year.</p>
+    <p>His prediction did not age well. Within a few decades his beloved primes and clock arithmetic had become the basis of widely used public-key cryptography, published openly by Whitfield Diffie and Martin Hellman in 1976 and by Ron Rivest, Adi Shamir and Leonard Adleman the following year (mathematicians at the British government’s GCHQ are known to have found related ideas earlier, in secret).</p>
   </div>
 </section>
 
@@ -602,6 +602,7 @@
       <dt>r</dt><dd>the remainder: where the hand actually stops, always between 0 and n − 1</dd>
       <dt>≡</dt><dd>“lands on the same position as”. We write 2 ≡ 14 ≡ 26 (mod 12) because all three stop at 2, as in Figure 7.3.</dd>
     </dl>
+    <p>The formula assumes whole numbers, with a not negative and n at least 1; programming languages and textbooks differ on negative numbers, so we avoid them here.</p>
     <p><b>Worked example.</b> Today is Friday. What day will it be in 45 days? Weekdays repeat every 7, so n = 7. Divide: 45 = 6 × 7 + 3, so q = 6 full weeks and r = 3. Count three days on from Friday: Saturday, Sunday, Monday. The six weeks simply vanish.</p>
     <p><b>Powers of two.</b> Each extra bit doubles the number of possible patterns:</p>
     <div class="eq">patterns = 2<sup>b</sup></div>
@@ -619,8 +620,8 @@
   <div class="realworld"><span class="bt">Real-world connection</span>
     <p><b>Every message becomes bytes.</b> A grandmother’s voice note in Tamil from Chennai and a student’s text in Yoruba from Lagos both become bytes before encryption scrambles them.</p>
     <p><b>Clock arithmetic is printed on your cards.</b> A payment card number ends in a Luhn check digit, a sum taken modulo 10. International bank account numbers (IBANs), used across Europe and beyond, carry two check digits from a calculation modulo 97. Book barcodes (ISBN-13) use modulo 10 too. These protect against <em>accidents</em>, not criminals: anyone can compute a check digit.</p>
-    <p><b>Your six-digit login code is a remainder.</b> Authenticator apps on phones in Berlin, Bengaluru and Buenos Aires compute a large number from a shared secret and the current 30-second time window, then cut it down modulo 1,000,000 to get six digits (the method is published as RFC 4226 and RFC 6238). You’ll meet these one-time passwords properly in <a href="ch11.html">Chapter 11</a>.</p>
-    <p><b>Hard problems guard first meetings.</b> When your browser or your UPI, Pix or banking app connects to its servers, the two sides have often never shared a secret. Public-key methods built on hard problems let them agree on fresh keys (supporting <b>confidentiality</b>) and check that the server is genuine (supporting <b>authentication</b>). Estonia’s national ID card, which citizens have used for legally binding digital signatures since 2002 (<a href="ch09.html">Chapter 9</a>), rests on the same kind of hard problem.</p>
+    <p><b>Your six-digit login code is a remainder.</b> Authenticator apps on phones in Berlin, Bengaluru and Buenos Aires compute a large number from a shared secret and the current 30-second time window, then cut it down modulo 1,000,000 to get six digits, usually with a 30-second window (the method is published as RFC 4226 and RFC 6238). You’ll meet these one-time passwords properly in <a href="ch11.html">Chapter 11</a>.</p>
+    <p><b>Hard problems guard first meetings.</b> When your browser or your UPI, Pix or banking app connects to its servers, the two sides have often never shared a secret. Public-key methods built on hard problems let them agree on fresh keys (supporting <b>confidentiality</b>) and check that the server is genuine (supporting <b>authentication</b>). Estonia’s national ID card, which citizens use for legally binding digital signatures (<a href="ch09.html">Chapter 9</a>), rests on the same kind of hard problem.</p>
   </div>
 </section>
 
@@ -638,8 +639,8 @@
   </div>
 
   <div class="case documented"><span class="case-badge">Documented incident</span>
-    <p><b>Primes with a pattern: ROCA (2017).</b> Researchers at Masaryk University in the Czech Republic found that a widely used software library in Infineon security chips generated its primes with a hidden structure. That pattern let anyone holding a public key work out the private key far faster than intended. Affected devices included smart cards, security tokens and Estonian national ID cards. Estimates of the Estonian count range from about 740,000 to 800,000, depending on the source and date. Their certificates (signed records tying each card to its keys; <a href="ch12.html">Chapter 12</a>) were suspended, and many cards were then renewed through an online update that, reports say, generated new keys on the card. The flaw is catalogued as CVE-2017-15361, a public identifier for a known vulnerability.</p>
-    <p>Primes must be large <em>and</em> chosen at random, because a pattern in how they are picked can undo the hard problem entirely. In 2012 researchers found that weak randomness (<a href="ch06.html">Chapter 6</a>) had made many devices share primes, and they recovered private keys for tens of thousands of TLS and SSH hosts.</p>
+    <p><b>Primes with a pattern: ROCA (2017).</b> Researchers at Masaryk University in the Czech Republic found that a widely used software library in Infineon security chips generated its primes with a hidden structure. That pattern let anyone holding a public key work out the private key far faster than intended. Affected devices included smart cards, security tokens and Estonian national ID cards. Estimates of the Estonian count range from about 740,000 to 760,000, depending on the source and date. Their certificates (signed records tying each card to its keys; <a href="ch12.html">Chapter 12</a>) were suspended, and many cards were then renewed through an online update that, reports say, generated new keys on the card. The flaw is catalogued as CVE-2017-15361, a public identifier for a known vulnerability.</p>
+    <p>Primes must be large <em>and</em> chosen at random, because a pattern in how they are picked can undo the hard problem entirely. In 2012 researchers found that weak randomness (<a href="ch06.html">Chapter 6</a>) had made many devices share primes, which let them compute private keys for about 64,000 secure web (TLS) hosts.</p>
     <p class="case-src">Sources: Nemec et al., ACM CCS 2017; CVE-2017-15361; Estonian Information System Authority (RIA), “ROCA Vulnerability and eID: Lessons Learned” (2018); Heninger et al., USENIX Security 2012.</p>
   </div>
 
@@ -708,7 +709,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
     f = smallest_factor(n)
     print(n, "=", f, "x", n // f, f"({time.perf_counter() - start:.2f} s)")
 </code></pre>
-    <p>Watch the last two lines: making the product two digits longer multiplies the search time by roughly ten, while multiplying takes no measurable time.</p>
+    <p>Watch the last two lines: making the product two digits longer multiplies the search time by roughly ten, while multiplying takes no measurable time. Exact timings depend on your computer. This is simple trial division; the best known methods are far faster, but still hopeless at real key sizes.</p>
     </details>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Clock and binary worksheet.</b> A printable page of switch boxes, blank clocks and a 1-to-200 sieve grid, with extra practice puzzles for classrooms and families.</p></div></div>
@@ -798,7 +799,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
       <dt>In plain words, why does public-key cryptography depend on hard problems?</dt>
       <dd><details><summary>How we would answer</summary>A public key is shared with everyone, including attackers. It must be linked to the private key yet useless for working it out. Hard problems provide that: the link is easy to create and, as far as anyone knows, impractical to reverse.</details></dd>
       <dt>A brochure claims its product is “mathematically proven unbreakable”. How do you respond?</dt>
-      <dd><details><summary>How we would answer</summary>Politely, with suspicion. Apart from the one-time pad, practical systems rest on problems believed hard, not proven hard. Ask which published algorithm, what key sizes, how keys are generated, and who has independently reviewed it.</details></dd>
+      <dd><details><summary>How we would answer</summary>Politely, with suspicion. Apart from the one-time pad, which is perfectly secret only under strict conditions, practical systems rest on problems believed hard, not proven hard. Ask which published algorithm, what key sizes, how keys are generated, and who has independently reviewed it.</details></dd>
       <dt>What is the difference between a check digit and a cryptographic integrity check?</dt>
       <dd><details><summary>How we would answer</summary>A check digit uses a public formula, so a tamperer can simply recompute it. Cryptographic integrity checks (Chapters 8 and 10) are designed to expose deliberate changes.</details></dd>
       <dt>Why do recommended key sizes rise over time?</dt>
@@ -821,7 +822,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-title">Research and Further Reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p>How hard is factoring, really? In 2019 and 2020 an international team factored the challenge numbers RSA-240 and RSA-250 (240 and 250 digits), using about 1,000 core-years for RSA-240 and roughly 2,700 for RSA-250 (one processor core working for a year). Boudot et al. give about 1,000 for RSA-240 in their introduction, and their own tables total 953. In September 2026 a company blog post reported that RSA-260 had been factored by sieving on graphics processors. Its cost and timeline are self-reported, and the work is not yet peer-reviewed. The records remain far below the 2,048-bit moduli (about 617 digits) in common use. Quantum computers are a separate threat to these problems, and Volume 5 takes it up.</p>
+    <p>How hard is factoring, really? In 2019 and 2020 an international team factored the challenge numbers RSA-240 and RSA-250 (240 and 250 digits), using a reported cost of roughly 900 core-years for RSA-240 and roughly 2,700 for RSA-250 (one processor core working for a year). Boudot et al. give their own cost estimate for RSA-240 in the paper (check it before quoting). In September 2026 a company blog post reported that RSA-260 had been factored by sieving on graphics processors. Its cost and timeline are self-reported, and the work is not yet peer-reviewed. The records remain far below the 2,048-bit moduli (about 617 digits) in common use. Quantum computers are a separate threat to these problems, and Volume 5 takes it up.</p>
   </div>
   <ul class="sources">
     <li>Hardy, G. H. (1940). <i>A Mathematician’s Apology</i>. Cambridge University Press.</li>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Engineering · Contents</title>
+<meta name="description" content="Cryptography: Unlocked, Volume 2: The Engineering. Mathematics, Algorithms and Implementation. Framework draft v0 with eighteen chapters in six parts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<link rel="stylesheet" href="../assets/book.css">
+<link rel="stylesheet" href="../assets/unlocked.css">
+</head>
+<body>
+<div class="progress"></div>
+<header class="topbar">
+  <button class="icon-btn toc-toggle" id="toc-toggle" aria-label="Contents">☰</button>
+  <a class="brand" href="index.html">Cryptography: <span>Unlocked</span></a>
+  <nav>
+    <a href="index.html" class="active">Contents</a>
+    <a href="preface.html">Preface</a>
+    <a href="glossary.html">Glossary</a>
+    <a href="answers.html">Answers</a>
+    <a href="references.html">References</a>
+  </nav>
+  <button class="icon-btn" id="theme-btn" type="button">☾ Dark</button>
+</header>
+<div class="layout">
+  <aside class="toc"><div class="toc-title">On this page</div><ol id="toc-list"></ol></aside>
+  <main>
+
+<section class="hero">
+  <div>
+    <div class="kicker">Cryptography: Unlocked · Volume 2 of 5</div>
+    <h1>The Engineering</h1>
+    <p class="subtitle">Mathematics, Algorithms and Implementation</p>
+    <p><i>From First Principles to the Future of Digital Security</i></p>
+    <p class="authors">Authors for Volume 2: to be confirmed</p>
+    <div class="meta">
+      <span class="pill">Developer · software engineers and students</span>
+      <span class="pill">Target 350–400 pages</span>
+      <span class="pill">18 chapters in 6 parts</span>
+      <span class="pill">Code examples · maths walkthroughs · labs</span>
+    </div>
+  </div>
+</section>
+<p class="small muted"><b>Framework status (draft v0):</b> the structure, the twelve steps, the learning goals and the reference candidates are in place. Section bodies are placeholders marked TODO. Nothing here is final.</p>
+
+<h2 id="reading-online">How to read this book online</h2>
+<p>Each chapter is one page. The panel on the left lists the sections of the page you are on and follows you as you scroll; on a phone, tap ☰ to open it. The ☾ button switches to a darker page. Quizzes, flashcards and the small interactive demos run in your browser, and anything you tick in a checklist is remembered on this device only. Solutions to puzzles sit in a separate answers section, so you can try first and check later.</p>
+
+<h2 id="front-matter">Before the chapters</h2>
+<div class="grid">
+  <a class="card book-card" href="preface.html"><span class="num">P</span><h3>Preface and introduction</h3><p>Who this volume is for, what it promises, and what it leaves to Volumes 3 to 5.</p><span class="pp">6 pages</span></a>
+  <a class="card book-card" href="how-to-use.html"><span class="num">H</span><h3>How to use this book</h3><p>The twelve steps of every chapter, the code and lab conventions, and reading paths for developers.</p><span class="pp">3 pages</span></a>
+</div>
+
+<h2 id="contents">Contents</h2>
+<div class="part-label">Part I · Mathematical Foundations</div>
+<p class="small muted"><b>Goal:</b> Build the arithmetic every later chapter uses: wrap-around numbers, primes, randomness and bit-level operations.</p>
+<div class="grid">
+  <a class="card book-card" href="ch01.html"><span class="num">1</span><h3>Number Theory and Modular Arithmetic</h3><p>Spec: Mathematical foundations: number theory, modular arithmetic (sheet row 7).</p><span class="pp">18 pages · about 29 min</span></a>
+  <a class="card book-card" href="ch02.html"><span class="num">2</span><h3>Primes, GCD and Euler’s Theorem</h3><p>Spec: Prime numbers, GCD, Euler’s theorem (sheet row 8).</p><span class="pp">22 pages · about 35 min</span></a>
+  <a class="card book-card" href="ch03.html"><span class="num">3</span><h3>Randomness, Entropy and Secure Random Numbers</h3><p>Spec: Randomness, entropy and secure random number generation (sheet row 9).</p><span class="pp">20 pages · about 32 min</span></a>
+  <a class="card book-card" href="ch04.html"><span class="num">4</span><h3>XOR, Bitwise Operations and Finite Fields</h3><p>Spec: XOR, bitwise operations and finite fields (sheet row 10).</p><span class="pp">20 pages · about 32 min</span></a>
+</div>
+<div class="part-label">Part II · Symmetric Encryption</div>
+<p class="small muted"><b>Goal:</b> Block ciphers and stream ciphers: the engines that protect bulk data with one shared key.</p>
+<div class="grid">
+  <a class="card book-card" href="ch05.html"><span class="num">5</span><h3>Block Ciphers: DES and AES</h3><p>Spec: AES, DES and ChaCha20 (block-cipher part) (sheet row 11).</p><span class="pp">22 pages · about 35 min</span></a>
+  <a class="card book-card" href="ch06.html"><span class="num">6</span><h3>ChaCha20 and Stream Ciphers</h3><p>Spec: AES, DES and ChaCha20 (stream-cipher part) (sheet row 11).</p><span class="pp">16 pages · about 26 min</span></a>
+</div>
+<div class="part-label">Part III · Public-Key Cryptography</div>
+<p class="small muted"><b>Goal:</b> Key exchange and encryption built from modular arithmetic and elliptic curves.</p>
+<div class="grid">
+  <a class="card book-card" href="ch07.html"><span class="num">7</span><h3>RSA and Diffie-Hellman</h3><p>Spec: RSA, Diffie-Hellman and ECC (RSA and Diffie-Hellman part) (sheet row 12).</p><span class="pp">24 pages · about 38 min</span></a>
+  <a class="card book-card" href="ch08.html"><span class="num">8</span><h3>Elliptic-Curve Cryptography</h3><p>Spec: RSA, Diffie-Hellman and ECC (ECC part) (sheet row 12).</p><span class="pp">20 pages · about 32 min</span></a>
+</div>
+<div class="part-label">Part IV · Hashing and Key Derivation</div>
+<p class="small muted"><b>Goal:</b> Fingerprints, keyed hashes, and turning one secret into several keys.</p>
+<div class="grid">
+  <a class="card book-card" href="ch09.html"><span class="num">9</span><h3>SHA-2 in Depth</h3><p>Spec: SHA-2, SHA-3 and BLAKE (SHA-2 part) (sheet row 13).</p><span class="pp">18 pages · about 29 min</span></a>
+  <a class="card book-card" href="ch10.html"><span class="num">10</span><h3>SHA-3, BLAKE and the Sponge</h3><p>Spec: SHA-2, SHA-3 and BLAKE (SHA-3 and BLAKE part) (sheet row 13).</p><span class="pp">18 pages · about 29 min</span></a>
+  <a class="card book-card" href="ch11.html"><span class="num">11</span><h3>HMAC: Keyed Hashing for Message Authentication</h3><p>Spec: HMAC, HKDF and key derivation (HMAC part) (sheet row 14).</p><span class="pp">18 pages · about 29 min</span></a>
+  <a class="card book-card" href="ch12.html"><span class="num">12</span><h3>HKDF and Key Derivation</h3><p>Spec: HMAC, HKDF and key derivation (HKDF part) (sheet row 14).</p><span class="pp">16 pages · about 26 min</span></a>
+</div>
+<div class="part-label">Part V · Signatures, Libraries and Implementation</div>
+<p class="small muted"><b>Goal:</b> Signing, choosing libraries, and writing code you can test against known answers.</p>
+<div class="grid">
+  <a class="card book-card" href="ch13.html"><span class="num">13</span><h3>Digital Signatures: RSA, ECDSA and EdDSA</h3><p>Spec: Digital signatures: RSA, ECDSA and EdDSA (sheet row 15).</p><span class="pp">24 pages · about 38 min</span></a>
+  <a class="card book-card" href="ch14.html"><span class="num">14</span><h3>Cryptographic APIs and Libraries</h3><p>Spec: Cryptographic APIs and libraries (sheet row 16).</p><span class="pp">18 pages · about 29 min</span></a>
+  <a class="card book-card" href="ch15.html"><span class="num">15</span><h3>OpenSSL and the Java Cryptography Architecture</h3><p>Spec: OpenSSL and Java Cryptography Architecture (sheet row 17).</p><span class="pp">20 pages · about 32 min</span></a>
+  <a class="card book-card" href="ch16.html"><span class="num">16</span><h3>Implementation Exercises in Python and Java</h3><p>Spec: Python and Java implementation exercises (sheet row 18).</p><span class="pp">22 pages · about 35 min</span></a>
+</div>
+<div class="part-label">Part VI · Keys in Practice</div>
+<p class="small muted"><b>Goal:</b> Where keys live, how they are rotated, and how they are retired.</p>
+<div class="grid">
+  <a class="card book-card" href="ch17.html"><span class="num">17</span><h3>Secure Key Storage</h3><p>Spec: Secure key storage, rotation and lifecycle management (storage part) (sheet row 19).</p><span class="pp">18 pages · about 29 min</span></a>
+  <a class="card book-card" href="ch18.html"><span class="num">18</span><h3>Key Rotation and the Key Lifecycle</h3><p>Spec: Secure key storage, rotation and lifecycle management (rotation and lifecycle part) (sheet row 19).</p><span class="pp">16 pages · about 26 min</span></a>
+</div>
+
+<h2 id="back-matter">After the chapters</h2>
+<div class="grid">
+  <a class="card book-card" href="glossary.html"><span class="num">G</span><h3>Glossary and key terminology</h3><p>Terms introduced in the eighteen chapters, in plain English.</p><span class="pp">5 pages</span></a>
+  <a class="card book-card" href="references.html"><span class="num">R</span><h3>References and further reading</h3><p>Standards, RFCs, research papers and library documentation. Every entry is verified before use.</p><span class="pp">5 pages</span></a>
+  <a class="card book-card" href="answers.html"><span class="num">A</span><h3>Answers and hints</h3><p>Hints and full solutions for every chapter-end puzzle, chapter by chapter.</p><span class="pp">compact</span></a>
+  <a class="card book-card" href="closing.html"><span class="num">C</span><h3>Index and closing section</h3><p>Where the volume ends, and what Volumes 3 to 5 cover next.</p><span class="pp">5 pages</span></a>
+</div>
+<p class="small muted">Page plan: 9 pages of front matter, 350 pages across the eighteen chapters, 15 pages of back matter, about 374 pages in all (spec target 350 to 400). The chapter budgets are framework estimates, see the spec map.</p>
+
+<h2 id="progress">Your reading progress</h2>
+<p>Tick each part as you finish it. Your ticks are saved in this browser only.</p>
+<ul class="checklist" data-key="v2-reading">
+<li><label><input type="checkbox"> <span>Preface and introduction</span></label></li>
+<li><label><input type="checkbox"> <span>How to use this book</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 1 · Number Theory and Modular Arithmetic</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 2 · Primes, GCD and Euler’s Theorem</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 3 · Randomness, Entropy and Secure Random Numbers</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 4 · XOR, Bitwise Operations and Finite Fields</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 5 · Block Ciphers: DES and AES</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 6 · ChaCha20 and Stream Ciphers</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 7 · RSA and Diffie-Hellman</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 8 · Elliptic-Curve Cryptography</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 9 · SHA-2 in Depth</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 10 · SHA-3, BLAKE and the Sponge</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 11 · HMAC: Keyed Hashing for Message Authentication</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 12 · HKDF and Key Derivation</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 13 · Digital Signatures: RSA, ECDSA and EdDSA</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 14 · Cryptographic APIs and Libraries</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 15 · OpenSSL and the Java Cryptography Architecture</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 16 · Implementation Exercises in Python and Java</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 17 · Secure Key Storage</span></label></li>
+<li><label><input type="checkbox"> <span>Chapter 18 · Key Rotation and the Key Lifecycle</span></label></li>
+<li><label><input type="checkbox"> <span>Closing section</span></label></li>
+</ul>
+
+    <nav class="chapter-nav"><a class="next" href="preface.html"><small>Next</small>Preface and introduction</a></nav>
+    <div class="footer">Cryptography: Unlocked · Volume 2: The Engineering · Manuscript draft v0 (framework)</div>
+  </main>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script src="../assets/book.js"></script>
+<script src="../assets/widgets.js"></script>
+</body>
+</html>

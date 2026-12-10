@@ -183,7 +183,7 @@
     <li><b>Integrity.</b> Nobody can change, cut or replay a piece of it without the change being detected and the piece rejected.</li>
     <li><b>Authentication.</b> Your browser can check that it is really talking to the website named in the address bar. (Websites usually check <em>you</em> afterwards, with a password or passkey sent inside the channel.)</li>
   </ul>
-  <p>How does it keep them? With the hybrid recipe from <a href="ch05.html">Chapter 5</a>. At the start of each connection, public-key techniques do two jobs: they let the server prove its identity, and they let browser and server agree on fresh <b>session keys</b> without ever sending those keys across the network. From then on, fast symmetric encryption with the session keys scrambles every message, with a keyed integrity check on each piece. In modern TLS the website's long-term private key is used only to prove who it is, never to lock the session keys, and the temporary ingredients behind those keys are thrown away after each connection. So someone who records today's traffic and steals the server's private key next year still cannot read it.</p>
+  <p>How does it keep them? With the hybrid recipe from <a href="ch05.html">Chapter 5</a>. At the start of each connection, public-key techniques do two jobs: they let the server prove its identity, and they let browser and server agree on fresh <b>session keys</b> without ever sending those keys across the network. From then on, fast symmetric encryption with the session keys scrambles every message, with an integrity check built into each piece. In TLS 1.3 the website's long-term private key is used only to prove who it is, never to lock the session keys, and the temporary ingredients behind those keys are thrown away after each connection. So, with this design, someone who records today's traffic and steals the server's private key next year still cannot read it (this property is called forward secrecy; some shortcuts, such as reusable session tickets, can weaken it).</p>
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How two strangers can agree on a shared secret in public becomes real mathematics in Volume 2, along with the ciphers that do the bulk encryption.</div></div>
 
   <h3 id="certificates" class="toc">Certificates: a website's passport</h3>
@@ -224,7 +224,7 @@
   <div class="teaser"><span class="vol-chip v4">Volume 4</span><div>How CAs are built and audited, how revocation really works, how certificates are issued automatically, and every message in the TLS handshake are Volume 4's territory. Here we stay at the level of what each piece is for.</div></div>
 
   <h3 id="padlock-icon" class="toc">The padlock icon</h3>
-  <p>All of that work is summarised by the <dfn>padlock icon</dfn>: the small symbol your browser shows when a page arrived over HTTPS with a certificate that passed its checks. It is a statement about the connection, not about the people running the site. Many users read it as "this site is safe", so in 2023 Google's Chrome replaced the padlock with a neutral "tune" icon, citing research in which only about one participant in ten understood what the padlock meant. Other browsers still show a padlock, and since 2018 Chrome has labelled plain HTTP pages "Not secure".</p>
+  <p>All of that work is summarised by the <dfn>padlock icon</dfn>: the small symbol your browser shows when a page arrived over HTTPS with a certificate that passed its checks. It is a statement about the connection, not about the people running the site. Many users read it as "this site is safe", so in 2023 Google's Chrome replaced the padlock with a neutral "tune" icon, citing its 2021 research in which only about 11 per cent of participants correctly understood what the padlock meant. Other browsers still showed a padlock at time of writing, and since 2018 Chrome has labelled plain HTTP pages "Not secure".</p>
 </section>
 
 <section class="bp bp-visual" id="visual">
@@ -322,7 +322,7 @@
       <dt>P</dt><dd>the chance that at least one does: everything left over after "none of them"</dd>
     </dl>
     <p><b>Worked example (made-up numbers).</b> Take N = 100 and a careful p of 1 in 1,000, so 1 − p = 0.999. Then 0.999<sup>100</sup> ≈ 0.905, so P ≈ 1 − 0.905 = 0.095. Each authority looks almost perfect, yet there is roughly a one-in-ten chance per year that <em>somebody</em> slips. Real figures are unknown and mistakes are not independent, so treat this as intuition only.</p>
-    <p>That is why browser makers watch CAs closely, remove bad ones, and major browsers now insist that public website certificates be recorded in public logs, where a website owner can spot one they never asked for.</p>
+    <p>That is why browser makers watch CAs closely, remove bad ones, and some major browsers, including Chrome and Safari, now insist that public website certificates be recorded in public logs, where a website owner can spot one they never asked for.</p>
   </div>
 </section>
 
@@ -348,7 +348,7 @@
 <section class="bp bp-security" id="security">
   <div class="bp-head"><span class="bp-step">7</span><h2 id="what-padlock-doesnt-promise">What the padlock does not promise</h2></div>
   <div class="secpersp"><span class="bt">Security perspective</span>
-    <p><b>Misconception: "A padlock means the website is safe."</b> The padlock means the <em>connection</em> is protected and the certificate matches the name in the address bar. It says nothing about who owns that name. A criminal can register <i>mybank-secure-login.example</i>, prove to a CA that they control it, and receive a perfectly valid certificate. The browser shows its padlock because, technically, nothing is wrong: you really are talking privately to that look-alike name. The Anti-Phishing Working Group has reported for years that most phishing sites it tracks use HTTPS. (Phishing, tricking people into handing over secrets on fake pages, gets its full treatment in <a href="ch13.html">Chapter 13</a>.)</p>
+    <p><b>Misconception: "A padlock means the website is safe."</b> The padlock means the <em>connection</em> is protected and the certificate matches the name in the address bar. It says nothing about who owns that name. A criminal can register <i>mybank-secure-login.example</i>, prove to a CA that they control it, and receive a perfectly valid certificate. The browser shows its padlock because, technically, nothing is wrong: you really are talking privately to that look-alike name. Industry trackers report that most phishing sites now use HTTPS, and Google's Chrome team has made the same point. (Phishing, tricking people into handing over secrets on fake pages, gets its full treatment in <a href="ch13.html">Chapter 13</a>.)</p>
   </div>
 
   <figure class="fig art" id="fig-12-7">
@@ -381,7 +381,7 @@
   <p class="fig-discussion">Every item on the right is somebody else's job. Honest operators, careful users who check names, clean devices and well-guarded servers all sit outside the tunnel, at either end of the road that TLS guards.</p>
 
   <div class="case documented"><span class="case-badge">Documented incident</span>
-    <p><b>DigiNotar, 2011: how a robbed Trent was caught.</b> You met DigiNotar, the Dutch CA whose forged Google certificate was used against users in Iran, in Chapters <a href="ch05.html">5</a> and <a href="ch10.html">10</a>. Here is the part we saved for this chapter: how it was caught and what changed. Chrome carried a built-in list of which authorities were allowed to vouch for Google's own sites, so it refused the forgery and users reported the warning. Apple, Google, Microsoft and Mozilla then pulled DigiNotar from their trust stores, and the episode pushed engineers towards the public certificate logs described in step 12.</p>
+    <p><b>DigiNotar, 2011: how a robbed Trent was caught.</b> You met DigiNotar, the Dutch CA whose forged Google certificate was used against users in Iran, in Chapters <a href="ch05.html">5</a> and <a href="ch10.html">10</a>. Here is the part we saved for this chapter: how it was caught and what changed. Chrome carried a built-in list (called pinning) of which authorities were allowed to vouch for Google's own sites, so it refused the forgery, and, reportedly, an Iranian user's report of the warning helped bring the breach to light. Apple, Google, Microsoft and Mozilla then pulled DigiNotar from their trust stores, and the episode helped motivate the public certificate logs described in step 12.</p>
     <p class="case-src">Source: Fox-IT, "Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach" (2012).</p>
   </div>
 
@@ -459,6 +459,7 @@ with socket.create_connection((host, 443), timeout=10) as raw:
         print("Names covered:", ", ".join(names[:5]))
 </code></pre>
     <p>Want to see a refusal? Keep connecting to the same host, but on the <code>wrap_socket</code> line change <code>server_hostname=host</code> to <code>server_hostname="example.org"</code>. Python stops with an <code>SSLCertVerificationError</code> (hostname mismatch), just as your browser would show a warning.</p>
+    <p>On a network that inspects HTTPS, the printed issuer is the inspecting CA.</p>
     </details>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Postcard or envelope? An animated walk-through.</b> Watch one web request travel the same route twice, once over HTTP and once over HTTPS, with extra practice questions on reading certificates.</p></div></div>
@@ -474,7 +475,7 @@ with socket.create_connection((host, 443), timeout=10) as raw:
       <li>A certificate binds a website name to a public key, signed by a certificate authority playing the role of Trent.</li>
       <li>Browsers trust a certificate by following a chain of signatures back to a root already in the device's trust store.</li>
       <li>The padlock vouches for the connection and the name, not for the honesty of the site, your device or what happens to your data later.</li>
-      <li>Most real attacks go around TLS, not through it: stripping, clicked-through warnings, rogue or compromised CAs, and look-alike names.</li>
+      <li>Many real attacks go around TLS rather than through it: stripping, clicked-through warnings, rogue or compromised CAs, and look-alike names.</li>
     </ul>
     <h3 id="quick-revision">Quick revision</h3>
     <ul>
@@ -589,7 +590,7 @@ with socket.create_connection((host, 443), timeout=10) as raw:
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="reading-ch12">Research and further reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p>After DigiNotar, engineers at Google proposed Certificate Transparency: public, append-only logs in which every publicly trusted certificate is recorded, so that a bank can discover a certificate for its name that it never requested. Two newer ideas are still spreading: certificate lifetimes are being cut in stages, so mistakes expire quickly, and Encrypted Client Hello (ECH), now an IETF standard (RFC 9849) being rolled out, seals the very first greeting to hide even the site name in Figure 12.6's left-hand column.</p>
+    <p>After DigiNotar, engineers at Google proposed Certificate Transparency: public, append-only logs in which every publicly trusted certificate is recorded, so that a bank can discover a certificate for its name that it never requested. Two newer ideas are still spreading: certificate lifetimes are being cut in stages, so mistakes expire quickly, and Encrypted Client Hello (ECH), published as an IETF standard (RFC 9849) in March 2026 and still being rolled out, seals the very first greeting to hide the site name in Figure 12.6's left-hand column, although the destination's network address can still hint at it.</p>
   </div>
   <ul class="sources">
     <li>E. Rescorla, RFC 8446, "The Transport Layer Security (TLS) Protocol Version 1.3", IETF, 2018.</li>
@@ -602,9 +603,8 @@ with socket.create_connection((host, 443), timeout=10) as raw:
     <li>P. H. Lewis, "Attention Shoppers: Internet Is Open", <i>The New York Times</i>, 12 August 1994.</li>
     <li>Chromium Blog, "A secure web is here to stay" (February 2018) and "An update on the lock icon" (May 2023).</li>
     <li>Google Transparency Report, "HTTPS encryption on the web".</li>
-    <li>Anti-Phishing Working Group, <i>Phishing Activity Trends Reports</i> (quarterly).</li>
     <li>Let's Encrypt (Internet Security Research Group), "About Let's Encrypt".</li>
-    <li>RFC 9849, "TLS Encrypted Client Hello", IETF, 2026.</li>
+    <li>E. Rescorla, K. Oku, N. Sullivan, C. A. Wood, RFC 9849, "TLS Encrypted Client Hello", IETF, March 2026.</li>
     <li>CA/Browser Forum, Ballot SC-081, "Introduce Schedule of Reducing Validity and Data Reuse Periods", 2025.</li>
     <li>OWASP, <i>Mobile Application Security Verification Standard (MASVS)</i>.</li>
   </ul>

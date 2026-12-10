@@ -69,8 +69,8 @@
   <p class="big-q">How many times did cryptography protect you today, and how many of those moments did you notice?</p>
   <p>At 7.10 on a Tuesday morning in Chennai, Lakshmi records a voice note for her grandson Arjun, who is studying in Toronto. She presses send, puts the phone in her sari pocket and walks to the vegetable stall at the end of her street. There she scans a small printed QR code taped to a crate of tomatoes, types four digits, and hears the seller's speaker announce the payment out loud. Eighty-two rupees, done in six seconds.</p>
   <p>Half a world away, Arjun finds her voice note when he wakes. He listens, smiles, then logs in to his bank to pay rent. The bank's app asks for his fingerprint. Later, in a café, he taps his phone on a card reader for a coffee. His phone never reveals his real card number to the café.</p>
-  <p>In Lagos, Tunde's phone uploads last night's wedding photos to the cloud while he sleeps. In São Paulo, Ana splits a restaurant bill with three friends using Pix, Brazil's instant payment system. Each payment arrives in seconds. In Tallinn, Kristjan signs a rental contract with his national ID card without printing a single page.</p>
-  <p>None of these people thought about cryptography once. That is the point. The systems guarding them were designed to be invisible: no codebooks, no rotor machines. Yet every action leaned on ideas from the last ten chapters.</p>
+  <p>In Lagos, Tunde's phone uploads last night's wedding photos to the cloud while he sleeps. In São Paulo, Ana splits a restaurant bill with three friends using Pix, Brazil's instant payment system. In Tallinn, Kristjan signs a rental contract with his national ID card without printing a single page.</p>
+  <p>None of these people thought about cryptography once. That is the point. The systems guarding them were designed to be invisible: no codebooks, no rotor machines.</p>
   <p>This chapter walks through an ordinary day and stops at six places where cryptography stands guard: messages, payments, bank cards, logins, cloud files and identity. At each stop we ask two questions. <em>What exactly is being protected?</em> And <em>which part of that protection comes from cryptography, and which part comes from something else?</em></p>
 </section>
 
@@ -136,7 +136,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 11.1</span> A day with invisible guardians. Each stop on the path is a moment when cryptography works for you without asking for attention.</figcaption>
   </figure>
-  <p class="fig-discussion">Notice how different the stops look: a chat bubble, a printed QR code, a plastic card, a key, a cloud, an ID card. Underneath, they reuse a small toolkit. Encryption keeps things secret, signatures and hashes keep them honest, and keys prove who is who. As you read on, try to name which tool is working at each stop before we tell you.</p>
+  <p class="fig-discussion">Notice how different the stops look: a chat bubble, a printed QR code, a plastic card, a key, a cloud, an ID card. Underneath, they reuse a small toolkit. Encryption keeps things secret, signatures and hashes keep them honest, and keys prove who is who.</p>
 </section>
 
 <section class="bp bp-concept" id="concept">
@@ -145,7 +145,7 @@
 
   <h3 id="msg" class="toc">Messages: end-to-end encryption</h3>
   <p>Lakshmi's voice note passes through WhatsApp's servers on its way to Arjun. It can be protected in two ways. It can be encrypted on each <em>leg</em> (phone to server, server to phone), with the server unlocking and reading it in the middle. Or it can be locked on Lakshmi's phone and unlocked only on Arjun's.</p>
-  <p>The second way is <dfn>end-to-end encryption</dfn> (E2EE): only the two ends of a conversation hold the keys, so every machine in between, including the service's own servers, carries ciphertext it cannot read. WhatsApp turned it on by default for all users in 2016, using the Signal Protocol; Signal and Apple's iMessage also encrypt end to end.</p>
+  <p>The second way is <dfn>end-to-end encryption</dfn> (E2EE): only the two ends of a conversation hold the keys, so every machine in between, including the service's own servers, carries ciphertext it cannot read. WhatsApp announced end-to-end encryption for all users in 2016, using the Signal Protocol; Signal and Apple's iMessage also encrypt end to end.</p>
   <p>How do two phones agree on keys without meeting? As in <a href="ch05.html">Chapter 5</a>: each phone makes a key pair and publishes the public half through the service; the sender uses it to set up fresh session keys. Private keys never leave the phones. A <em>security code</em> (a short fingerprint of the keys) lets you and your contact check in person that nobody slipped in a fake key.</p>
   <div class="layer-toggles" data-target="svg-11-2" data-exclusive>
     <button data-layer="leg">Encrypted on each leg</button>
@@ -208,26 +208,26 @@
 
   <h3 id="pay" class="toc">Payments: UPI, Pix and the four digits</h3>
   <p>India's Unified Payments Interface (UPI), launched in 2016 and operated by the National Payments Corporation of India (NPCI), lets Lakshmi pay from her bank account by scanning a QR code. Brazil's Pix, launched by the Banco Central do Brasil in 2020, does a similar job. Each is a set of rules, companies and computers, with cryptography guarding every door.</p>
-  <p>Three guards matter most. First, <em>device binding</em>: at setup, the UPI app checked that the SIM with Lakshmi's registered number was inside this phone and tied her account to it, so a thief on another phone starts with nothing. Second, the <dfn>PIN</dfn> (personal identification number), a short secret number proving that whoever approves the payment knows what the account holder knows. Her UPI PIN is encrypted the moment she types it, resealed by NPCI inside secure hardware for her bank, and checked only by her bank; the seller and the app company never see it. Third, every message between app, banks and NPCI travels over encrypted, authenticated connections, so it cannot be read or quietly changed.</p>
+  <p>Three guards matter most. First, <em>device binding</em>: at setup, the UPI app checked that the SIM with Lakshmi's registered number was inside this phone and tied her account to it, so a thief on another phone starts with nothing. Second, the <dfn>PIN</dfn> (personal identification number), a short secret number proving that whoever approves the payment knows what the account holder knows. In outline (details vary by app and bank), her UPI PIN is encrypted the moment she types it, resealed by NPCI inside secure hardware for her bank, and checked only by her bank; the seller and the app company never see it. Third, every message between app, banks and NPCI travels over encrypted, authenticated connections, so it cannot be read or quietly changed.</p>
   <p>Banks also send an <dfn>OTP</dfn> (one-time password): a short code, usually six digits, valid for one login or transaction and a few minutes. A code overheard tomorrow is useless, but one read out to a caller today is not.</p>
 
   <h3 id="bank" class="toc">ATMs, cards and online banking</h3>
-  <p>A magnetic-stripe card shows the same data every swipe, so a hidden "skimmer" on a cash machine can copy it and print a clone. A chip card (built to the EMV standard run by EMVCo) holds a secret key that never leaves the chip. For every payment it computes a fresh <em>cryptogram</em> from that key and the transaction's details, including the amount and a random number from the terminal. The bank, which knows the key, checks it. A copied cryptogram is a ticket for a payment that has already happened. At a cash machine, the PIN pad encrypts your PIN as soon as you type it, so it never crosses the wire in readable form.</p>
+  <p>A magnetic-stripe card shows the same data every swipe, so a hidden "skimmer" on a cash machine can copy it and print a clone. A chip card (built to the EMV standard run by EMVCo) holds a secret key that never leaves the chip. For every payment it computes a fresh <em>cryptogram</em> from that key and the transaction's details, including the amount and a random number from the terminal. The bank, which knows the key, checks it. A copied cryptogram is a ticket for a payment that has already happened. At a cash machine, the PIN pad encrypts your PIN as soon as you type it, so it never crosses the wire in readable form. Chips do not stop fraud online, where the card number is simply typed in, and some terminals still accept the stripe as a fallback.</p>
   <p>Arjun's phone wallet (Apple Pay and Google Pay both work this way) adds <dfn>tokenization</dfn>: the real card number is replaced by a stand-in number, a token, that is useless outside the device and context it was issued for. The café sees the token and a one-time cryptogram. Hack the café, and the thieves get tokens they cannot spend elsewhere.</p>
   <p>Online banking adds the padlock connection of <a href="ch12.html">Chapter 12</a> plus extra checks for risky actions. Adding a payee or sending a large sum brings up a confirmation screen, and idle sessions log themselves out. The EU's payment rules (PSD2) require two independent proofs of identity for many online payments.</p>
   <div class="history"><span class="bt">From the history books</span>
-    <p>On 27 June 1967 a Barclays branch in Enfield, north London, unveiled one of the world's first cash machines, designed by a team led by John Shepherd-Barron. Customers fed in special paper vouchers and typed a personal number. Shepherd-Barron later told the BBC he had wanted six digits, but his wife Caroline said she could only remember four. Around the same time the Scottish engineer James Goodfellow patented a card-plus-personal-number system, often credited as the birth of the PIN. The pairing of "something you have" and "something you know" still guards most cards on Earth.</p>
+    <p>On 27 June 1967 a Barclays branch in Enfield, north London, unveiled one of the world's first cash machines, designed by a team led by John Shepherd-Barron. Customers fed in special paper vouchers and typed a personal number. Shepherd-Barron later told the BBC he had wanted six digits, but his wife Caroline said she could only remember four. Credit for the cash machine is shared; the Scottish engineer James Goodfellow separately patented a card-plus-personal-number system (filed in 1966) and is often called the inventor of the PIN. The pairing of "something you have" and "something you know" still guards a great many cards today.</p>
   </div>
 
   <h3 id="auth" class="toc">Passwords, factors and passkeys</h3>
   <p>A well-run service stores a salted hash of your password, not the password (<a href="ch08.html">Chapter 8</a>). That protects the stored list, but not you if you type your password into a fake page. That trick is <em>phishing</em>: luring you into handing over secrets through a fake website, message or call (<a href="ch13.html">Chapter 13</a> studies it).</p>
   <p><dfn>Multi-factor authentication</dfn> (MFA) asks for evidence from at least two different categories: something you <em>know</em> (password, PIN), something you <em>have</em> (your phone, a card, a security key) and something you <em>are</em> (fingerprint, face). Two passwords are still one factor. A stolen password alone no longer opens the door.</p>
-  <p>Second factors differ. An SMS code can be intercepted if a criminal persuades your mobile operator to move your number to their SIM (a <em>SIM swap</em>), which is why the US standard NIST SP 800-63B-4 treats SMS as a "restricted" option. An authenticator app is better: phone and server share a secret and each computes the same short code from it and the current time. But a fake page can still ask for that code and use it within seconds.</p>
-  <p>A <dfn>passkey</dfn> removes the thing to steal. It is a key pair your device creates for one website, which stores only the public key. To log in, the site sends a random challenge; you unlock your device with a fingerprint, face or PIN, and it signs the challenge with the private key (the signature idea of <a href="ch09.html">Chapter 9</a>). The browser uses the passkey only on the site it was made for, so a look-alike site gets nothing. Passkeys, standardised by the FIDO Alliance and the W3C, have been supported by Apple, Google and Microsoft since around 2022.</p>
+  <p>Second factors differ. An SMS code can be intercepted if a criminal persuades your mobile operator to move your number to their SIM (a <em>SIM swap</em>), which is why the US government's guidelines (NIST SP 800-63B-4) treat codes sent over the phone network as a "restricted" option. An authenticator app is better: phone and server share a secret and each computes the same short code from it and the current time. But a fake page can still ask for that code and use it within seconds.</p>
+  <p>A <dfn>passkey</dfn> removes the thing to steal. It is a key pair your device creates for one website, which stores only the public key. To log in, the site sends a random challenge; you unlock your device with a fingerprint, face or PIN, and it signs the challenge with the private key (the signature idea of <a href="ch09.html">Chapter 9</a>). The browser uses the passkey only on the site it was made for, so a look-alike site gets nothing. Passkeys, standardised by the FIDO Alliance and the W3C, have been supported by Apple, Google and Microsoft since around 2022. They are only as safe as the device lock and the account that backs them up.</p>
 
   <h3 id="cloud" class="toc">Cloud storage: who holds the key?</h3>
   <p>Tunde's photos travel up over an encrypted connection, then sit on the provider's disks in encrypted form. That second protection is <dfn>encryption at rest</dfn>: data is encrypted while stored, so someone who steals a disk or backup tape sees only ciphertext.</p>
-  <p>The real question is <em>who holds the key</em>. Usually the provider does, so its systems can decrypt your files to show previews, search them or answer a legal order. Some services offer an end-to-end option, such as Apple's Advanced Data Protection for iCloud (2022), where keys live only on your devices. The price: lose every device and every recovery method you set up (a recovery key or a trusted recovery contact), and nobody can bring the photos back.</p>
+  <p>The real question is <em>who holds the key</em>. Usually the provider does, so its systems can decrypt your files to show previews, search them or answer a legal order. Some services offer an end-to-end option, such as Apple's Advanced Data Protection for iCloud (introduced in 2022; availability varies by country), where keys live only on your devices. The price: lose every device and every recovery method you set up (a recovery key or a trusted recovery contact), and nobody can bring the photos back.</p>
 
   <h3 id="identity" class="toc">Digital identity</h3>
   <p>Your <dfn>digital identity</dfn> is the set of credentials that lets systems recognise you and lets others check that claims about you are genuine. A password account is a thin one; a chip-based government ID card is a thick one.</p>
@@ -236,7 +236,7 @@
 
 <section class="bp bp-visual" id="visual">
   <div class="bp-head"><span class="bp-step">4</span><h2 id="h-visual">The guardians, drawn</h2></div>
-  <p>Pictures show where each guardian stands, what it holds and who it keeps out. Read each figure, then cover the caption and explain it aloud.</p>
+  <p>Pictures show where each guardian stands, what it holds and who it keeps out.</p>
 
   <figure class="fig" id="fig-11-3">
     <svg viewBox="0 0 760 320" role="img" aria-label="Conceptual UPI payment: phone, payment app bank, NPCI switch, payer's bank and seller's bank, with the PIN sealed on the phone, resealed by NPCI and checked by the payer's bank">
@@ -346,7 +346,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 11.5</span> Factors and passkeys. Left: multi-factor authentication combines different kinds of evidence. Right: a passkey is tied to one website and stays silent on a look-alike.</figcaption>
   </figure>
-  <p class="fig-discussion">MFA forces an attacker to steal from two different worlds, say your memory and your pocket. On the right, the key actor is your browser: it reads the real web address and offers only the passkey made for it, so even a pixel-perfect fake gets nothing. Phishing resistance moves from human attention, which tires, to a machine check, which does not.</p>
+  <p class="fig-discussion">MFA forces an attacker to steal from two different worlds, say your memory and your pocket. On the right, the key actor is your browser: it reads the real web address and offers only the passkey made for it, so even a pixel-perfect fake gets nothing.</p>
 
   <figure class="fig" id="fig-11-6">
     <svg viewBox="0 0 760 300" role="img" aria-label="Three levels of cloud storage protection and who can read the files at each level">
@@ -397,7 +397,7 @@
       <dt>d</dt><dd>the number of digits in the code (each digit has 10 choices)</dd>
     </dl>
     <p><strong>Worked example.</strong> A four-digit PIN with three attempts: N = 10<sup>4</sup> = 10,000, so P = 3 ÷ 10,000 = 0.0003, or 0.03%. A six-digit OTP that allows five attempts: N = 1,000,000, so P = 5 ÷ 1,000,000 = 0.0005%. The OTP is sixty times harder to guess, and it expires within minutes anyway.</p>
-    <p>Two conditions sit behind this formula. It assumes a random code: machines pick OTPs randomly (<a href="ch06.html">Chapter 6</a>), but people pick 1234 or their birth year, and attackers try those first. And it assumes the attempt counter cannot be bypassed, which is why PINs are checked inside the chip or the bank. Try hashed four-digit PINs offline, and all 10,000 guesses take a blink.</p>
+    <p>Three conditions sit behind this formula. It assumes the guesses are all different, and a random code: machines pick OTPs randomly (<a href="ch06.html">Chapter 6</a>), but people pick 1234 or their birth year, and attackers try those first. And it assumes the attempt counter cannot be bypassed, which is why PINs are checked inside the chip or the bank. Try hashed four-digit PINs offline, and all 10,000 guesses take a blink.</p>
   </div>
 </section>
 
@@ -478,11 +478,11 @@
   <div class="bp-head"><span class="bp-step">7</span><h2 id="h-security">When guardians are tricked</h2></div>
   <div class="secpersp"><span class="bt">Security perspective</span>
     <p>Attackers rarely break the mathematics. They go around it, at the edges: the human who reads out a code, the phone company that moves a number, the backup stored elsewhere, the phone left unlocked on a café table.</p>
-    <p><strong>The attacker's view.</strong> Mallory (the active attacker of <a href="ch10.html">Chapter 10</a>) does not attack the encryption. He calls pretending to be the bank and asks for the OTP "to stop a fraudulent payment", sends a payment request labelled "refund", or talks a mobile shop into issuing a new SIM for the victim's number. Each trick turns the victim's own credentials into the weapon.</p>
+    <p><strong>The attacker's view.</strong> Mallory (the active attacker of <a href="ch10.html">Chapter 10</a>) does not attack the encryption. He calls pretending to be the bank and asks for the OTP "to stop a fraudulent payment", sends a payment request labelled "refund", or talks a mobile shop into issuing a new SIM for the victim's number.</p>
     <p><strong>The defender's view.</strong> Make credentials harder to hand over: passkeys bound to the real site, app approvals showing amount and payee, SIM-change alerts, PIN try counters and plain "never share this code" warnings.</p>
   </div>
   <div class="case documented"><span class="case-badge">Documented incident</span>
-    <p><strong>Reddit, 2018: when the second factor was a text message.</strong> In August 2018 Reddit disclosed that, in June, an attacker had broken into a few employee accounts at its cloud and source-code providers, which were protected by passwords plus SMS codes. Reddit said the main attack intercepted the SMS messages, and that SMS-based authentication was "not nearly as secure as we would hope". The attacker reached an old backup with early users' salted, hashed passwords. Reddit moved its staff to token-based two-factor authentication and urged users to do the same.</p>
+    <p><strong>Reddit, 2018: when the second factor was a text message.</strong> In August 2018 Reddit disclosed that, in June, an attacker had broken into a few employee accounts at its cloud and source-code providers, which were protected by passwords plus SMS codes. Reddit said the main attack was an interception of SMS messages (it did not say how), and that SMS-based authentication was "not nearly as secure as we would hope". The attacker reached an old backup with early users' salted, hashed passwords. Reddit said it would require token-based two-factor authentication for privileged access and urged users to move to it.</p>
     <p><em>Lesson:</em> MFA raised the bar, but the second factor travelled over the phone network, which the attacker could reach.</p>
     <p class="case-src">Source: Reddit, "We had a security incident. Here's what you need to know", r/announcements, 1 August 2018.</p>
   </div>
@@ -502,7 +502,7 @@
     <p><strong>Challenge 1: two OTP messages.</strong> Bank A texts: <em>"Your OTP is 482913."</em> Bank B texts: <em>"482913 is your code to pay ₹25,000 to Sunrise Traders. Bank staff will never ask for it."</em> Both codes are equally random. Which design is safer, and why?</p>
     <p>Hint: what might a scammer on the phone claim the code is for?</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>Bank B's, though the code is no stronger. It binds the code to <em>one action</em>: this amount, this payee. If a scammer says it is "to cancel a fraud", the message contradicts him; Bank A's bare code can be passed off as anything. Bank B also warns at the exact moment it matters. Stronger still: approve inside the bank's app, which shows the details, so there is no code to read out at all.</p>
+      <p>Bank B's, though the code is no stronger. It binds the code to <em>one action</em>: this amount, this payee. If a scammer says it is "to cancel a fraud", the message contradicts him; Bank A's bare code can be passed off as anything. Stronger still: approve inside the bank's app, which shows the details, so there is no code to read out at all.</p>
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer</span>
@@ -554,7 +554,7 @@ for _ in range(trials):
 print(f"{wins} of {trials:,} attackers got in (expected about {trials * 3 / 10**4:.0f})")
 </code></pre>
     </details>
-    <p>Run it a few times. The simulated count wobbles around 30, which is the formula from the Mathematical Corner coming to life. Now imagine the try counter were missing: an attacker could simply walk through all 10,000 PINs in order and always win. The counter, not the code, is what keeps you safe.</p>
+    <p>The simulated count wobbles around 30, which is the formula from the Mathematical Corner coming to life. Now imagine the try counter were missing: an attacker could simply walk through all 10,000 PINs in order and always win. The counter, not the code, is what keeps you safe.</p>
   </div>
 </section>
 
@@ -680,7 +680,7 @@ print(f"{wins} of {trials:,} attackers got in (expected about {trials * 3 / 10**
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="h-reading">Research and further reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p>In 1999 Alma Whitten and J. D. Tygar published "Why Johnny Can't Encrypt", in which most volunteers could not use an email encryption program correctly within ninety minutes. The lesson shaped this chapter's guardians: modern messaging hides the keys entirely. Research now targets the remaining weak spot, trust in the server that hands out public keys. One answer is <em>key transparency</em>, a tamper-evident public log of keys that apps check automatically; WhatsApp has described deploying a version since 2023.</p>
+    <p>In 1999 Alma Whitten and J. D. Tygar published "Why Johnny Can't Encrypt", a small test in which most of twelve volunteers could not use an email encryption program correctly within ninety minutes. The lesson shaped this chapter's guardians: modern messaging hides the keys entirely. Research now targets the remaining weak spot, trust in the server that hands out public keys. One answer is <em>key transparency</em>, a tamper-evident public log of keys that apps check automatically; WhatsApp has described deploying a version since 2023.</p>
   </div>
   <ul class="sources">
     <li>WhatsApp, <em>WhatsApp Encryption Overview</em> (technical white paper), and <em>WhatsApp End-to-End Encrypted Backups</em> (2021).</li>

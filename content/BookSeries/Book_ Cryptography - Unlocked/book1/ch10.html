@@ -140,7 +140,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 10.1</span> Five wishes for one parcel. Each protection answers a different worry, and no single protection answers them all.</figcaption>
   </figure>
-  <p class="fig-discussion">Cover the picture with your hand and leave only the blue wrapping showing. That is a message with encryption and nothing else. Keep that picture in mind: the rest of the chapter gives each of the other four boxes its proper name.</p>
+  <p class="fig-discussion">Cover the picture with your hand and leave only the blue wrapping showing. That is a message with encryption and nothing else. The rest of the chapter gives each of the other four boxes its proper name.</p>
 </section>
 
 <section class="bp bp-concept" id="concept">
@@ -159,18 +159,18 @@
 
   <h3 id="ch10-integ">Integrity</h3>
   <p><dfn>Integrity</dfn> means that any change to the data, accidental or deliberate, can be detected. Notice the word <i>detected</i>. Cryptography can't stop someone flipping a bit in a cable or editing a file on a stolen laptop. What it can do is make sure the change doesn't go unnoticed, so the receiver throws the message away instead of acting on it.</p>
-  <p>In <a href="ch08.html">Chapter 8</a> you saw that a hash value works like a fingerprint for data. That catches accidents beautifully: a scratched disc or a dropped network packet changes the fingerprint. Against a deliberate attacker it is not enough on its own, because an attacker who changes the message can simply compute a fresh fingerprint for the new version. Hold that thought; it comes back in Step 8.</p>
+  <p>In <a href="ch08.html">Chapter 8</a> you saw that a hash value works like a fingerprint for data. That catches accidents beautifully: a scratched disc or a dropped network packet changes the fingerprint. Against a deliberate attacker it is not enough on its own, because an attacker who changes the message can simply compute a fresh fingerprint for the new version.</p>
 
   <h3 id="ch10-auth">Authentication</h3>
   <p><dfn>Authentication</dfn> means confirming who you are dealing with. It comes in two flavours. <i>Entity authentication</i> checks who is on the other end right now: you typing a password, or your phone proving it is your phone to your bank. <i>Message authentication</i> (also called data-origin authentication) checks who created a particular message, even if it arrived hours ago. Kwame needed the second kind.</p>
-  <p>Integrity and message authentication travel together in practice. A message that might have been changed by anyone can't be pinned to a sender, and a check that proves the sender almost always proves the content is unchanged too. One more distinction, because the two words get mixed up at work: authentication answers <i>who are you?</i>; <i>authorisation</i> answers <i>what are you allowed to do?</i> This book is about the first.</p>
+  <p>Integrity and message authentication travel together in practice. A message that might have been changed by anyone can't be pinned to a sender, and a check that proves the sender almost always proves the content is unchanged too. One more distinction, because the two words get mixed up at work: authentication answers <i>who are you?</i>; <i>authorisation</i> answers <i>what are you allowed to do?</i></p>
 
   <h3 id="ch10-nonrep">Non-repudiation</h3>
   <p>You met <dfn>non-repudiation</dfn> briefly in <a href="ch09.html">Chapter 9</a>: it means the sender can't credibly deny having sent something. It sounds like authentication, but there is a real difference in <i>who</i> needs convincing. Authentication convinces <b>you</b>. Non-repudiation must convince <b>a third party</b>, such as a judge, an auditor or a bank's dispute team, who wasn't there.</p>
   <p>That raises the bar. The evidence must be something only the sender could have produced. A digital signature can qualify, because only the holder of the private key can make it. But even a signature only supports non-repudiation; it doesn't guarantee it. The signer can say “my phone was stolen” or “that key leaked months ago”, and then the argument turns on how well the key was protected, when the signature was made, and what the law says. Non-repudiation is half cryptography, half process and law.</p>
 
   <h3 id="ch10-cia">The CIA triad, and the pillar cryptography can't build</h3>
-  <p>If you ever take a security course, you'll meet the <dfn>CIA triad</dfn> (nothing to do with spies): <b>c</b>onfidentiality, <b>i</b>ntegrity and <b>a</b>vailability. Together they are the classic three pillars of information security, used in standards such as the US government's FIPS 199 and in countless textbooks. (Some standards, FIPS 199 among them, tuck authenticity and non-repudiation inside their definition of integrity. We keep them separate because cryptography supports them with different tools and different evidence.) Two of its letters match our list. The third does not. In the triad, A stands for <dfn>availability</dfn>: information and systems are there, working, when authorised people need them.</p>
+  <p>If you ever take a security course, you'll meet the <dfn>CIA triad</dfn>: <b>c</b>onfidentiality, <b>i</b>ntegrity and <b>a</b>vailability. Together they are the classic three pillars of information security, used in standards such as the US government's FIPS 199 and in countless textbooks. (Some standards, FIPS 199 among them, tuck authenticity and non-repudiation inside their definition of integrity. We keep them separate because cryptography supports them with different tools and different evidence.) Two of its letters match our list. The third does not. In the triad, A stands for <dfn>availability</dfn>: information and systems are there, working, when authorised people need them.</p>
   <p>Cryptography is excellent at the first two pillars and does almost nothing to build the third. Spare servers, backups, extra network links and good engineering keep systems available. Cryptography can even damage availability: lose a key and your encrypted data is gone for good; forget to renew a website's certificate and visitors see a scary warning instead of your shop. Ransomware criminals, as you'll see in Step 7, use encryption <i>as a weapon</i> against availability.</p>
 
   <figure class="fig art" id="fig-10-2">
@@ -322,7 +322,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 10.4</span> The tool-to-objective grid. No row is green all the way across. Each tool supports some objectives, and availability comes from engineering rather than from cryptography.</figcaption>
   </figure>
-  <p class="fig-discussion">Three things jump out. First, encryption's row has exactly one green dot. Second, the MAC and the signature look almost identical until the non-repudiation column, where they part ways; that red “no” is the key contrast of this chapter. Third, the only full dot under availability belongs to something that isn't cryptography at all. Real systems stack several rows together to cover the columns they care about.</p>
+  <p class="fig-discussion">Three things jump out. First, encryption's row has exactly one green dot. Second, the MAC and the signature look almost identical until the non-repudiation column, where they part ways; that red “no” is the key contrast of this chapter. Third, the only full dot under availability belongs to something that isn't cryptography at all.</p>
 
   <h3 id="ch10-macsig">A MAC and a signature, side by side</h3>
   <p>Why does a MAC fail the non-repudiation test when a signature can pass it? It comes down to who holds the key.</p>
@@ -372,13 +372,12 @@
     <li><b>Include a date, time and serial number</b> inside the protected part. This gives <dfn>freshness</dfn>: proof that the message is new, so Mallory can't replay last week's genuine instruction and get the supplier paid twice (the fix Kofi's app needed in Chapter 9).</li>
     <li><b>Use a signature from a well-protected key</b>, with records kept, if the bank may one day need to prove the order to a court (support for non-repudiation).</li>
   </ol>
-  <p>Notice step 3. A replayed message is perfectly genuine and perfectly unchanged, so a tag alone will happily accept it unless something inside it proves it is new.</p>
 </section>
 
 <section class="bp bp-math" id="math">
   <div class="bp-head"><span class="bp-step">5</span><h2 id="ch10-math">Mathematical Corner: changing a secret you can't read</h2></div>
   <div class="mathcorner"><span class="bt">Mathematical corner</span>
-    <p><b>Intuition first.</b> In <a href="ch07.html">Chapter 7</a> you met XOR (written ⊕): a 1 in the key flips the matching message bit, and a 0 leaves it alone. Some simple ciphers encrypt by XOR-ing the message with a secret, random key. Without the key, the result looks like noise. Eve learns nothing.</p>
+    <p><b>Intuition first.</b> In <a href="ch07.html">Chapter 7</a> you met XOR (written ⊕): a 1 in the key flips the matching message bit, and a 0 leaves it alone. Some simple ciphers encrypt by XOR-ing the message with a secret, random key. Without the key, and if the key is random and never reused, the result looks like noise. Eve learns nothing.</p>
     <p>But Mallory doesn't want to <i>read</i>. He wants to <i>change</i>. If he flips a bit of the ciphertext, the same bit flips in the message Bob decrypts. He doesn't need the key. He only needs to guess where the interesting bit sits, and message formats are often public.</p>
     <div class="eq">C′ ⊕ K = (C ⊕ D) ⊕ K = M ⊕ D</div>
     <dl class="vars">
@@ -429,13 +428,13 @@
   <p class="fig-discussion">Check one column yourself. In the highlighted position, M has 0 and K has 0, so C has 0. Mallory's D has 1, so C′ has 1. Bob XORs with K's 0 and gets 1. The encryption was never broken; it just has no way to notice changes.</p>
 
   <div class="mathcorner"><span class="bt">The number worth remembering</span>
-    <p>How hard is it for Mallory to fake a MAC tag instead? Without the key, and provided the MAC is well designed (Volume 2 explains what that means), his best move is to guess. If the tag is <i>n</i> bits long, each guess has a tiny chance of being right.</p>
+    <p>How hard is it for Mallory to fake a MAC tag instead? Assume the key stays secret and the MAC is well designed (Volume 2 explains what that means). Then his best move is to guess, and if the tag is <i>n</i> bits long, each guess has a tiny chance of being right.</p>
     <div class="eq">P(one guess succeeds) = 1 / 2<sup>n</sup></div>
     <dl class="vars">
       <dt>P</dt><dd>The probability that a single forged tag is accepted.</dd>
       <dt>n</dt><dd>The tag length in bits. Each extra bit halves Mallory's chances.</dd>
     </dl>
-    <p><b>Worked example.</b> A 32-bit tag gives odds of 1 in about 4.3 billion per guess. That sounds safe, but a determined attacker could send billions of guesses at a busy system. Real systems typically use tags of 128 bits or more: at 128 bits the odds are 1 in roughly 3.4 × 10<sup>38</sup>, far beyond any attacker's patience.</p>
+    <p><b>Worked example.</b> A 32-bit tag gives odds of 1 in about 4.3 billion per guess. That sounds safe, but a determined attacker could send billions of guesses at a system that never limits failed attempts. Many systems use tags of 128 bits or more, though shorter tags (64 to 96 bits) appear where space is tight. At 128 bits the odds are 1 in roughly 3.4 × 10<sup>38</sup> per guess, far beyond any attacker's patience.</p>
     <p><b>Try it.</b> In the XOR demo below, type 00110001 as the message and 10110110 as the key to get the ciphertext. Then XOR that ciphertext with 00001000 (Mallory's flip), and finally XOR the result with the key again.</p>
   </div>
   <div data-widget="xor-bits"></div>
@@ -444,12 +443,12 @@
 <section class="bp bp-real" id="real">
   <div class="bp-head"><span class="bp-step">6</span><h2 id="ch10-real">Real-World Connection: the pillars in your pocket</h2></div>
   <div class="realworld"><span class="bt">Real-world connection</span>
-    <p>Every service below uses cryptography, but for different objectives. The useful habit is to ask which ones.</p>
+    <p>Every service below uses cryptography, but for different objectives.</p>
     <ul>
-      <li><b>UPI payments, India.</b> When a shopkeeper in Chennai is paid by UPI, cryptography helps keep the UPI PIN secret on its way (confidentiality), stops the amount being altered (integrity), and ties the request to a registered phone and the PIN (authentication). If the bank's servers are down, no cryptography can help: that's availability. In <a href="ch11.html">Chapter 11</a> we return to UPI in more depth.</li>
-      <li><b>Chip cards, worldwide.</b> An EMV chip card creates a fresh cryptogram for every purchase, a short code computed with a secret key inside the chip. It shows the card is genuine and the transaction details are unchanged, and because it is new every time, a recorded old one is useless. That's authentication, integrity and freshness together.</li>
-      <li><b>Estonia's ID card.</b> As you saw in <a href="ch09.html">Chapter 9</a>, Estonians have signed documents with a private key on their national ID card since 2002. Under the EU's eIDAS Regulation, a qualified electronic signature has the same legal effect as a handwritten one. This is non-repudiation done properly: cryptography <i>plus</i> law <i>plus</i> careful key protection.</li>
-      <li><b>Cloud storage, everywhere.</b> Services that store your photos and files encrypt them on their disks (confidentiality, if a drive is stolen). Copies kept in several data centres give availability, and that part is engineering, not cryptography.</li>
+      <li><b>UPI payments, India.</b> When a shopkeeper in Chennai is paid by UPI, cryptography, among other safeguards, helps keep the UPI PIN secret on its way (confidentiality), stops the amount being altered (integrity), and ties the request to a registered phone and the PIN (authentication). If the bank's servers are down, no cryptography can help: that's availability. In <a href="ch11.html">Chapter 11</a> we return to UPI in more depth.</li>
+      <li><b>Chip cards, worldwide.</b> An EMV chip card creates a fresh cryptogram for every purchase, a short code computed with a secret key inside the chip. It shows the card is genuine and the transaction details are unchanged, and because it is new every time, a recorded old one should be useless for a fresh purchase. That's authentication, integrity and freshness together.</li>
+      <li><b>Estonia's ID card.</b> As you saw in <a href="ch09.html">Chapter 9</a>, Estonians sign documents with a private key on their national ID card, which has carried that key since 2002. Under the EU's eIDAS Regulation, a qualified electronic signature has the same legal effect as a handwritten one. This is non-repudiation done properly: cryptography <i>plus</i> law <i>plus</i> careful key protection.</li>
+      <li><b>Cloud storage, everywhere.</b> Many services that store your photos and files encrypt them on their disks (confidentiality, if a drive is stolen). Copies kept in several data centres give availability, and that part is engineering, not cryptography.</li>
       <li><b>WhatsApp, everywhere.</b> Since 2016 messages have been end-to-end encrypted by default (confidentiality), with checks that detect tampering (integrity). Comparing “security codes” with a friend confirms you're talking to the right person (authentication). Its design aims at private conversation, not at producing signed evidence for a court.</li>
     </ul>
   </div>
@@ -463,7 +462,7 @@
   </div>
 
   <div class="case documented"><span class="case-badge">Documented case · 2001</span>
-    <p><b>WEP: encrypted, yet changeable.</b> Wi-Fi's first protection, WEP, encrypted by XOR-ing data with a key stream and added a checksum designed to catch accidents. In 2001 Nikita Borisov, Ian Goldberg and David Wagner showed that an attacker could flip chosen bits of an encrypted packet and fix the checksum to match, without knowing the key. That is exactly the trick in our Mathematical Corner. Wi-Fi security was redesigned.</p>
+    <p><b>WEP: encrypted, yet changeable.</b> Wi-Fi's first protection, WEP, encrypted by XOR-ing data with a key stream and added a checksum designed to catch accidents. In 2001 Nikita Borisov, Ian Goldberg and David Wagner showed that an attacker could flip chosen bits of an encrypted packet and fix the checksum to match, without knowing the key. That is exactly the trick in our Mathematical Corner. Wi-Fi security was redesigned (first WPA, then WPA2 and later versions).</p>
     <p class="case-src">Source: N. Borisov, I. Goldberg, D. Wagner, “Intercepting Mobile Communications: The Insecurity of 802.11”, ACM MobiCom 2001.</p>
   </div>
 
@@ -473,7 +472,7 @@
   </div>
 
   <div class="case documented"><span class="case-badge">Documented case · 2017</span>
-    <p><b>WannaCry: encryption turned against availability.</b> In May 2017 the WannaCry ransomware spread across computers in many countries, encrypting files and demanding payment for the key. In the UK it disrupted parts of the National Health Service, and thousands of appointments and operations were cancelled. The encryption was strong; that was the problem. A perfect confidentiality tool, in a criminal's hands, became an attack on the third pillar.</p>
+    <p><b>WannaCry: encryption turned against availability.</b> In May 2017 the WannaCry ransomware spread across computers in many countries, encrypting files and demanding payment for the key. In the UK it disrupted parts of the National Health Service, and thousands of appointments and operations were cancelled. The file encryption worked as designed, which was the problem: a confidentiality tool, in a criminal's hands, became an attack on the third pillar.</p>
     <p class="case-src">Source: UK National Audit Office, <i>Investigation: WannaCry cyber attack and the NHS</i> (2017).</p>
   </div>
 
@@ -482,7 +481,7 @@
   </div>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p><b>Mallory in 1586.</b> You met Thomas Phelippes's forged postscript in <a href="ch01.html">Chapter 1</a>, and his codebreaking in <a href="ch02.html">Chapter 2</a>. Now it has a name: Phelippes was Mallory. Mary's cipher was meant to give confidentiality and offered no authentication at all, so once Phelippes could read it he could also write in it.</p>
+    <p><b>Mallory in 1586.</b> You met Thomas Phelippes's forged postscript in <a href="ch01.html">Chapter 1</a>, and his codebreaking in <a href="ch02.html">Chapter 2</a>. Now it has a name: if, as is widely believed, Phelippes wrote that postscript, he was Mallory. Mary's cipher was meant to give confidentiality and offered no authentication at all, so a forger who could read it could also write in it.</p>
   </div>
 
   <h3 id="ch10-kwame">Back to Kwame</h3>
@@ -495,7 +494,7 @@
     <p><b>The honest fingerprint, with a padlock.</b> A website offers a free app and shows the file's hash value beside the download link. You met a version of this with Amara in <a href="ch08.html">Chapter 8</a>: if Mallory controls the network, he swaps both the app and the hash. Now the website and its hash are served over an encrypted connection with a padlock. Does that settle it?</p>
     <p><i>Hints:</i> Which Mallory does the padlock stop? What if the website itself, or a mirror that hosts the file, has been hacked?</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>It settles part of it. A secure web connection checks that you reached the right website and seals what travels, so a Mallory on the network can no longer alter the app or its hash. But if an attacker breaks into the website or a download mirror, he replaces both files at the source, and the padlock faithfully delivers his versions. Only a signature made with the developer's private key ties the file to its author. This is Kwame's lesson again: a padlock answers “could anyone read it on the way?”, not “who made it?”.</p>
+      <p>It settles part of it. A secure web connection checks that you reached the right website and seals what travels, so a Mallory on the network can no longer alter the app or its hash. But if an attacker breaks into the website or a download mirror, he replaces both files at the source, and the padlock faithfully delivers his versions. A signature made with the developer's private key is the stronger answer, because it ties the file to its author wherever the file is hosted (a hash obtained through a separate, trusted route also helps). This is Kwame's lesson again: a padlock answers “could anyone read it on the way?”, not “who made it?”.</p>
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer</span>
@@ -642,7 +641,7 @@ print("Bob reads:", plain.decode())           # PAY 900
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="ch10-reading">Research and Further Reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p><b>When you don't want non-repudiation.</b> In 2004 Nikita Borisov, Ian Goldberg and Eric Brewer published “Off-the-Record Communication, or, Why Not To Use PGP”. They argued that private chats should behave like a conversation in a room, not like a signed letter: your friend should be sure it's you while you talk, but should not walk away with proof a stranger would accept. Their idea of <i>deniable</i> authentication shaped later messaging designs, including the Signal Protocol that WhatsApp uses (Step 6).</p>
+    <p><b>When you don't want non-repudiation.</b> In 2004 Nikita Borisov, Ian Goldberg and Eric Brewer published “Off-the-Record Communication, or, Why Not To Use PGP”. They argued that private chats should behave like a conversation in a room, not like a signed letter: your friend should be sure it's you while you talk, but should not walk away with proof a stranger would accept. Their idea of <i>deniable</i> authentication influenced later messaging designs, including the Signal Protocol that WhatsApp uses (Step 6).</p>
   </div>
   <ul class="sources">
     <li>NIST, FIPS 199, <i>Standards for Security Categorization of Federal Information and Information Systems</i> (2004).</li>

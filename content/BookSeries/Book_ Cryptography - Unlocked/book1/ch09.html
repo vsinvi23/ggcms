@@ -69,7 +69,7 @@
 <p>Rahel and her supplier are our invention. The trick is not. Fraud agencies in many countries, including the FBI's Internet Crime Complaint Center in the United States, list this "changed bank details" email among the costliest online frauds. It works because every clue Rahel can see is easy to copy. Logos are public. Nicknames turn up on social media. And a picture of a handwritten signature takes about ten seconds to lift from an old invoice and paste into a new one.</p>
 <p>A scanned signature is identical on every document it appears on, so it says nothing about <em>which</em> document the signer approved, or whether someone changed the account number afterwards.</p>
 <p>What Rahel needs is a mark with three odd properties. Only her supplier can make it. Anyone, including Rahel, can check it. And it must be different for every message, so that it can't be cut from one email and glued onto another, and so that changing a single digit makes it fail.</p>
-<p>That mark exists. It protects the updates on your phone, the tax returns of an entire country, and contracts between people who will never meet. It is called a <b>digital signature</b>, and by the end of this chapter you will know how it works, what it proves, and the one question it can't answer alone.</p>
+<p>That mark exists. It protects the updates on your phone, tax filings in many countries, and contracts between people who will never meet. It is called a <b>digital signature</b>, and by the end of this chapter you will know how it works, what it proves, and the one question it can't answer alone.</p>
 </section>
 
 <section class="bp bp-eli10" id="eli10">
@@ -129,14 +129,14 @@
 <h3 id="signing" class="toc">Signing</h3>
 <p><dfn>Signing</dfn> is the act of producing a signature for a particular message. It happens in two moves.</p>
 <ol>
-  <li><b>Take a fingerprint.</b> The signer's software runs the message through a hash function (<a href="ch08.html">Chapter 8</a>), producing a short, fixed-length hash value. A one-line text and a 500-page contract shrink to the same small size.</li>
+  <li><b>Take a fingerprint.</b> The signer's software runs the message through a hash function (<a href="ch08.html">Chapter 8</a>), producing a short, fixed-length hash value. A one-line text and a 500-page contract shrink to the same small size. (Some modern schemes fold the hashing into the signing step itself; the idea is the same.)</li>
   <li><b>Seal the fingerprint.</b> A signing algorithm combines the fingerprint with the private key and outputs the signature, a string of bytes that looks like noise.</li>
 </ol>
 <p>The signature travels <em>alongside</em> the message, which stays exactly as it was, readable by anybody.</p>
 
 <h3 id="verification" class="toc">Verification</h3>
 <p><dfn>Verification</dfn> is the check anyone can run. The verifier needs three things: the message, the signature, and the signer's public key. Their software recomputes the fingerprint of the message as it arrived, then hands all three to a verification algorithm. Out comes one of two answers: <b>valid</b> or <b>invalid</b>. Nothing else.</p>
-<p>The public and private keys are mathematically linked, so a signature made with one private key fits only the matching public key. But the link runs one way, in the spirit of <a href="ch07.html">Chapter 7</a>: working out the private key from the public key is designed to be far too hard for any computer we can build. Figure 9.2 shows both halves; use the buttons to hide the keys or show a tampered copy.</p>
+<p>The public and private keys are mathematically linked, so a signature made with one private key fits only the matching public key. But the link runs one way, in the spirit of <a href="ch07.html">Chapter 7</a>: working out the private key from the public key is believed to be far too hard for any ordinary computer we can build. That is an assumption about hard problems, not a proof. Figure 9.2 shows both halves; use the buttons to hide the keys or show a tampered copy.</p>
 
 <div class="layer-toggles" data-target="c09-sigflow">
   <button data-layer="keys">Show the keys</button>
@@ -213,13 +213,13 @@
 <p>A "valid" result gives two assurances and the start of a third.</p>
 <ul>
   <li><b>Authenticity.</b> <dfn>Authenticity</dfn> means the message really comes from the source it claims. Here: it was signed by whoever holds the private key matching this public key.</li>
-  <li><b>Integrity.</b> Not a single bit of the message has changed since it was signed. This is the integrity check from <a href="ch08.html">Chapter 8</a>, with an important upgrade: an attacker who edits the message can recompute a plain hash, but cannot forge a new signature.</li>
-  <li><b>Non-repudiation (a first look).</b> <dfn>Non-repudiation</dfn> means the signer can't easily deny having signed later on, because nobody else could have produced that signature. "Easily" is doing some work in that sentence. If the signer can show their key was stolen, the argument changes. <a href="ch10.html">Chapter 10</a> places non-repudiation beside the other goals of security.</li>
+  <li><b>Integrity.</b> Not a single bit of the message has changed since it was signed. This is the integrity check from <a href="ch08.html">Chapter 8</a>, with an important upgrade: an attacker who edits the message can recompute a plain hash, but cannot forge a new signature. (A keyed hash, which <a href="ch10.html">Chapter 10</a> mentions, also catches edits, but sender and receiver share one secret key, so either could have made the tag and neither can prove it to a third party.)</li>
+  <li><b>Non-repudiation (a first look).</b> <dfn>Non-repudiation</dfn> means the signer can't easily deny having signed later on, because nobody else could have produced that signature. "Easily" is doing some work in that sentence. If the signer can show their key was stolen, the argument changes. A valid signature is evidence; courts and contracts decide what the evidence is worth. <a href="ch10.html">Chapter 10</a> places non-repudiation beside the other goals of security.</li>
 </ul>
 <p>There is one question a signature alone can't answer: <em>whose public key is this, really?</em> A forger who makes their own key pair, signs with it, and persuades you to check with their public key gets a perfect pass. In practice, the link between a name and a public key is usually vouched for by a <dfn>certificate</dfn>, a signed statement from a trusted organisation that says "this public key belongs to this person or company." <a href="ch12.html">Chapter 12</a> opens that box.</p>
 
 <h3 id="not-encryption" class="toc">Signing is not encrypting</h3>
-<p>This is the most common mix-up about signatures. A signature hides nothing. The message travels in the open, exactly like a postcard with a wax seal on it. Encryption is the locked box from <a href="ch05.html">Chapter 5</a>: it keeps the contents secret, but by itself says nothing about who packed the box, because anyone can lock a message with a public key.</p>
+<p>This is the most common mix-up about signatures. A signature hides nothing. The message travels in the open, exactly like a postcard with a wax seal on it. Encryption is the locked box from <a href="ch05.html">Chapter 5</a>: it keeps the contents secret, but public-key encryption by itself says nothing about who packed the box, because anyone can lock a message with a public key.</p>
 
 <figure class="fig art" id="fig-9-3">
 <svg viewBox="0 0 780 290" role="img" aria-labelledby="c09-t3">
@@ -368,7 +368,7 @@
 </dl>
 <p><b>Worked example.</b> In Lagos, Amara agrees to rent a flat. The message m is: <i>I, Amara, agree to rent flat 4B for 12 months at 150,000 naira a month.</i> Its fingerprint H(m), written in hexadecimal, begins <code>7da0d443…</code>. Amara's phone computes s from that fingerprint and her private key, and sends m and s to the landlord.</p>
 <p>Suppose someone changes "12 months" to "21 months" on the way. The landlord's software computes H(m′) and gets a fingerprint beginning <code>5369a6da…</code>, nothing like the original. Verify compares the signature, which was made for <code>7da0d443…</code>, against this new fingerprint, using Amara's public key, and returns <b>invalid</b>. Two swapped digits were enough.</p>
-<p><b>Two numbers worth remembering.</b> First, a signature is small: typically between 64 and a few hundred bytes, whether the document is one line or 500 pages, because it is computed from the fixed-size fingerprint. Second, the schemes most often chosen for new systems are designed so that the best known way to forge a signature without the private key would take roughly 2<sup>128</sup> operations. Even at a billion billion (10<sup>18</sup>) tries per second, that is about 10<sup>13</sup> years, nearly 800 times the age of the universe.</p>
+<p><b>Two numbers worth remembering.</b> First, a signature from today's common schemes is small: typically between 64 and a few hundred bytes (post-quantum schemes, a closing-section story, give larger ones), whether the document is one line or 500 pages, because it is computed from the fixed-size fingerprint. Second, the schemes most often chosen for new systems are designed so that the best known classical attack on the mathematics (not stealing the key) would take roughly 2<sup>128</sup> operations. Assuming a single guessing machine and no shortcut, even at a billion billion (10<sup>18</sup>) tries per second, that is about 10<sup>13</sup> years, nearly 800 times the age of the universe.</p>
 </div>
 </section>
 
@@ -376,8 +376,8 @@
 <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world">Real-World Connection</h2></div>
 <div class="realworld"><span class="bt">Real-world connection</span>
 <p><b>Your phone, last night.</b> Before Android or iOS installs an app or system update, it checks a digital signature from the developer or the phone's maker. An altered update, or one signed by someone else, is refused. Property contributed: <i>authenticity and integrity</i> of the software.</p>
-<p><b>Estonia.</b> Since 2002, Estonia's national ID card has carried a chip holding a private key for signing. Residents sign contracts and official forms with the card and a PIN, with full legal weight. Property contributed: <i>authenticity, integrity and a strong basis for non-repudiation</i>, because the private key never leaves the chip.</p>
-<p><b>India.</b> The Information Technology Act, 2000 gives legal recognition to digital signatures backed by certificates from Certifying Authorities licensed by the Controller of Certifying Authorities. Company directors commonly sign official filings with a "DSC" (digital signature certificate) on a USB token.</p>
+<p><b>Estonia.</b> Since 2002, Estonia's national ID card has carried a chip holding a private key for signing. Residents sign contracts and official forms with the card and a PIN, with legal weight equal to a handwritten signature under Estonian and European law. Property contributed: <i>authenticity, integrity and a strong basis for non-repudiation</i>, because the private key is designed never to leave the chip.</p>
+<p><b>India.</b> The Information Technology Act, 2000 gave legal recognition to digital signatures backed by certificates from Certifying Authorities licensed by the Controller of Certifying Authorities. Company directors commonly sign official filings with a "DSC" (digital signature certificate) on a USB token.</p>
 <p><b>Brazil.</b> The ICP-Brasil framework, created in 2001, gives legal validity to digital signatures on contracts, court filings and prescriptions.</p>
 </div>
 
@@ -432,12 +432,12 @@
 </tbody></table>
 
 <div class="case documented"><span class="case-badge">Documented incident</span>
-<p><b>Stuxnet and the stolen keys (2010).</b> Researchers analysing the Stuxnet worm found that some of its components carried valid digital signatures made with private keys stolen from two Taiwanese hardware companies, Realtek and JMicron. Windows treated the code as coming from those companies. The mathematics worked perfectly; the keys were simply in the wrong hands. The linked certificates were cancelled once the theft came to light.</p>
+<p><b>Stuxnet and the stolen keys (2010).</b> Researchers analysing the Stuxnet worm found that some of its components carried valid digital signatures made with private keys, apparently stolen, from two Taiwanese hardware companies, Realtek and JMicron. Windows treated the code as coming from those companies. The mathematics worked perfectly; the keys were simply in the wrong hands. The linked certificates were cancelled once the theft came to light.</p>
 <p class="case-src">Source: N. Falliere, L. O Murchu and E. Chien, <i>W32.Stuxnet Dossier</i>, Symantec, 2011.</p>
 </div>
 
 <div class="case documented"><span class="case-badge">Documented incident</span>
-<p><b>ROCA and Estonia's ID cards (2017).</b> You met ROCA in <a href="ch07.html">Chapter 7</a>: a widely used chip library made key pairs with a hidden pattern, so some private keys could be calculated from their public keys. For signatures the cost was concrete. Estonia suspended the affected ID-card certificates in November 2017 and helped card holders replace their keys. The signature idea was sound; the key making was not.</p>
+<p><b>ROCA and Estonia's ID cards (2017).</b> You met ROCA in <a href="ch07.html">Chapter 7</a>: a widely used chip library made key pairs with a hidden pattern, so some private keys could be calculated from their public keys. For signatures the cost was concrete. Estonia suspended the certificates on about 740,000 affected ID cards (RIA’s figure; some press reports say about 760,000) in November 2017 as a precaution (no abuse was known) and let card holders renew their keys. The signature idea was sound; the key making was not.</p>
 <p class="case-src">Source: M. Nemec et al., "The Return of Coppersmith's Attack", ACM CCS 2017; Estonian Information System Authority notices, 2017.</p>
 </div>
 <p>Sony's PlayStation 3, which you met in <a href="ch06.html">Chapter 6</a>, failed in a related, documented way: its signing process reused a value meant to be fresh for every signature, and that slip let researchers calculate Sony's private key in 2010.</p>

@@ -67,9 +67,9 @@
   <div class="bp-head"><span class="bp-step">1</span><h2 id="the-hook">The code that wasn’t a secret</h2></div>
   <p class="big-q">If a secret looks completely random, can someone still guess it?</p>
   <p>Ana is a second-year computer science student in Manila. On a wet Tuesday morning a coffee chain emails her a birthday treat: one free drink with the code <code>K7QX-2PDM</code>. Eight letters and digits, no pattern she can see. Her flatmate gets a different one, <code>R4TB-9WQE</code>. A cousin in Cebu gets <code>ZN3H-6YKA</code>. Each code is good for one drink.</p>
-  <p>Ana is curious rather than greedy. A lecturer once warned her that many programs make “random” numbers with a recipe that starts from a single number, often taken from the clock. The emails arrived just after 9 a.m. So she writes a short program that runs the recipe once for every second between 8 and 10 a.m., only 7,200 attempts, looking for her code.</p>
+  <p>A lecturer once warned her that many programs make “random” numbers with a recipe that starts from a single number, often taken from the clock. The emails arrived just after 9 a.m. So she writes a short program that runs the recipe once for every second between 8 and 10 a.m., only 7,200 attempts, looking for her code.</p>
   <p>Attempt number 3,247 finds it. And because the same starting number produces the same long list, her program now prints her flatmate’s code, her cousin’s code and roughly fifty thousand others. Every free drink the chain gave away that morning is sitting on her laptop screen.</p>
-  <p>She deletes the list and writes a polite email to the company, which cancels the batch and sends everyone a fresh code. Not everyone who spots a flaw like this is so kind. A less honest student could have sold the list on an online forum before lunch.</p>
+  <p>She deletes the list and writes a polite email to the company, which cancels the batch and sends everyone a fresh code. Not everyone who spots a flaw like this is so kind.</p>
   <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
     <p>Ana and the coffee chain are invented. The weakness is real and has recurred for decades; documented cases appear in <a href="#security">step 7</a>.</p>
   </div>
@@ -79,7 +79,7 @@
 <section class="bp bp-eli10" id="eli10">
   <div class="bp-head"><span class="bp-step">2</span><h2 id="explain-like-10">Explain like I’m 10: the drum and the music box</h2></div>
   <div class="eli10"><span class="bt">Explain like I’m 10</span>
-    <p>Think of the playground rhyme “eeny, meeny, miny, moe” for picking who is “it”. It feels random, but if you know where the rhyme starts and how many words it has, you can point to the loser before anyone chants. Clever kids choose where to start. The rhyme only <em>looks</em> fair.</p>
+    <p>Think of the playground rhyme “eeny, meeny, miny, moe” for picking who is “it”. It feels random, but if you know where the rhyme starts and how many words it has, you can point to the loser before anyone chants. The rhyme only <em>looks</em> fair.</p>
     <p>Now picture two ways of picking a lottery number. In the first, a clear drum full of numbered balls spins while air jets bounce them about until one drops out. Nobody, not even the person who built the drum, knows which ball it will be.</p>
     <p>In the second, the lottery uses a music box. You turn a dial to a starting spot, wind it up, and it plays a jumbled tune where each note stands for a number. But anyone with the same music box who knows the dial setting can play the very same tune at home, note for note.</p>
     <p>A secret must come from the drum, or something just as hard to guess. If it comes from a music box, anyone who finds the dial setting knows your secret too.</p>
@@ -165,10 +165,10 @@
     </svg>
     <figcaption><span class="fig-num">Figure 6.2</span> Looking random is not being unpredictable. The dangerous square is top right: values that pass a human glance but fall to an attacker who knows how they were made.</figcaption>
   </figure>
-  <p class="fig-discussion">Your eyes judge only the horizontal axis, how a value looks. Attackers live on the vertical one. A value carries no label saying which row it came from, which is why the top-right square is so dangerous.</p>
+  <p class="fig-discussion">Your eyes judge only the horizontal axis. Attackers live on the vertical one, and a value carries no label saying which row it came from.</p>
 
   <h3 id="entropy" class="toc">Entropy: counting surprise in bits</h3>
-  <p>We need a way to say <em>how</em> unpredictable something is. Cryptographers borrow a word from Claude Shannon’s 1948 theory of communication: <dfn>entropy</dfn>. For this book, entropy is the number of fair coin flips it would take to produce the same amount of surprise. We count it in bits, the same 0-or-1 bits you met in Chapter 4.</p>
+  <p>We need a way to say <em>how</em> unpredictable something is. Cryptographers borrow a word from Claude Shannon’s 1948 theory of communication: <dfn>entropy</dfn>. For this book, entropy is the number of fair coin flips it would take to produce the same amount of surprise. We count it in bits, the same 0-or-1 bits you met in Chapter 4. Here we use it for equally likely outcomes; when some are likelier, as with human-chosen passwords, the useful number is smaller.</p>
   <ul>
     <li>One fair coin flip: 1 bit. Two equally likely outcomes.</li>
     <li>Two coin flips: 2 bits. Four outcomes. Every extra bit doubles the possibilities.</li>
@@ -176,7 +176,7 @@
     <li>A 4-digit PIN chosen by a fair machine: about 13.3 bits. Ten thousand outcomes.</li>
   </ul>
   <p>Here is the idea that trips up even professionals: <strong>entropy describes the process that chose a value, not the value itself</strong>. The string <code>K7QX-2PDM</code> has about 41 bits of entropy if a good generator picked each character, and about 13 bits if it came from Ana’s coffee chain, with only 7,200 possible starting points. Staring at it won’t tell you which.</p>
-  <p>People are poor entropy sources too. Asked to invent coin flips, most of us avoid long runs of heads or tails, though a real coin produces them all the time (you will test this in step 9). Attackers know our habits.</p>
+  <p>People are poor entropy sources too. Asked to invent coin flips, most of us avoid long runs of heads or tails, though a real coin produces them all the time (you will test this in step 9).</p>
 
   <h3 id="weak-strong" class="toc">Weak keys and strong keys</h3>
   <p>Now we can say precisely what makes a key good. A <dfn>strong key</dfn> is chosen fairly (every key equally likely) from the whole key space by an unpredictable source, so its entropy equals its length: a 128-bit strong key has 128 bits of entropy. A <dfn>weak key</dfn>, in this book’s sense, is one whose real entropy is far below its length, because it was made from something guessable or from a source with too little surprise. A weak key can be as long as a strong one; it just lives in a small, searchable corner of the key space.</p>
@@ -184,7 +184,7 @@
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>Specialists also use “weak key” for a few rare keys that make particular ciphers misbehave. That narrower meaning, and how secure generators are built and tested, are covered in Volume 2.</div></div>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p>In 1955 the RAND Corporation in California published a book that sounds like a joke: <em>A Million Random Digits with 100,000 Normal Deviates</em>. Page after page of digits, nothing else. RAND made them with an electronic “roulette wheel” driven by a noisy pulse source, then checked and corrected them for statistical flaws. Scientists and engineers bought it because good random numbers were hard to come by. It is still in print. Von Neumann’s quip in our epigraph, about recipe-made random digits, comes from the same years.</p>
+    <p>In 1955 the RAND Corporation in California published a book that sounds like a joke: <em>A Million Random Digits with 100,000 Normal Deviates</em>. Page after page of digits, nothing else. RAND made them with an electronic “roulette wheel” driven by a noisy pulse source, then checked and corrected them for statistical flaws. Scientists bought it because good random numbers were scarce. It is still in print.</p>
   </div>
 </section>
 
@@ -255,7 +255,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 6.3</span> Seed, recipe, output. The attacker never breaks the recipe; she only guesses the seed.</figcaption>
   </figure>
-  <p class="fig-discussion">Between the two layers, the code format and Eve’s effort stay the same. In the fixed design the codes come straight from the computer’s own secure generator (Figure 6.6): its seed has about 2²⁵⁶ possibilities and its recipe cannot be run backwards, so the 7,200 guesses that cracked the first design are a teaspoon taken from an ocean.</p>
+  <p class="fig-discussion">Between the two layers, the code format and Eve’s effort stay the same. In the fixed design the codes come straight from the computer’s own secure generator (Figure 6.6): its seed typically holds 128 to 256 bits of surprise and its recipe is designed so that nobody can feasibly run it backwards, so the 7,200 guesses that cracked the first design are a teaspoon taken from an ocean.</p>
 
   <h3 id="ladder" class="toc">The entropy ladder</h3>
   <p>Figure 6.4 puts familiar secrets on one scale, assuming each was picked fairly.</p>
@@ -263,7 +263,7 @@
     <svg viewBox="0 0 720 360" role="img" aria-labelledby="f64t">
       <title id="f64t">Bar chart of the entropy, in bits, of nine common secrets</title>
       <path d="M363 34 L363 312" class="d-flow dash"/>
-      <text x="363" y="26" text-anchor="middle" class="d-small">≈ 40 bits: a home computer can try them all</text>
+      <text x="363" y="26" text-anchor="middle" class="d-small">≈ 40 bits: one fast computer can try them all in minutes to hours, depending on how fast it can test a guess</text>
       <text x="225" y="60" text-anchor="end" class="d-text">Coin flip</text>
       <rect x="235" y="48" width="4" height="18" rx="2" class="i-coral"/><text x="245" y="61" class="d-small">1 bit</text>
       <text x="225" y="92" text-anchor="end" class="d-text">Roll of a die</text>
@@ -320,7 +320,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 6.5</span> Same length, different strength. Each dot stands for a possible key; the weak key was drawn from a tiny guessable corner.</figcaption>
   </figure>
-  <p class="fig-discussion">A key-length checker would give both keys the same grade. On the right, though, Eve ignores almost the whole space and searches only the corner where birthdays, dictionary words or clock times land. Chapter 4’s arithmetic counts the whole box; an attacker counts only the corner.</p>
+  <p class="fig-discussion">On the right, Eve ignores almost the whole space and searches only the corner where birthdays, dictionary words or clock times land. Chapter 4’s arithmetic counts the whole box; an attacker counts only the corner.</p>
 
   <h3 id="pool" class="toc">Where a computer finds its surprise</h3>
   <figure class="fig" id="fig-6-6">
@@ -377,12 +377,12 @@
       <dt>L</dt><dd>how many symbols the secret contains</dd>
       <dt>log₂(N)</dt><dd>the bits contributed by one symbol: the number of doublings needed to reach N</dd>
     </dl>
-    <p>The formula has one condition you must never forget: every symbol is picked <em>fairly and independently</em>, by something like the lottery drum. If a person or a clock does the choosing, the real entropy is lower, sometimes dramatically.</p>
+    <p>The formula has one condition you must never forget: every symbol is picked <em>fairly and independently</em>, by something like the lottery drum. If a person or a clock does the choosing, the real entropy is lower, sometimes dramatically. It also assumes the attacker knows the method and the only way in is guessing; a leaked file or a phished user goes around the number.</p>
     <p><strong>Worked example 1: a PIN.</strong> A bank machine picks a 4-digit PIN fairly. N = 10, L = 4. Since log₂(10) ≈ 3.32, H ≈ 4 × 3.32 ≈ 13.3 bits. That matches the 10 × 10 × 10 × 10 = 10,000 possible PINs, because 2<sup>13.3</sup> ≈ 10,000.</p>
     <p><strong>Worked example 2: the coffee code, twice.</strong> On paper, each code has 8 characters from 36 (26 capital letters and 10 digits). log₂(36) ≈ 5.17, so H ≈ 8 × 5.17 ≈ 41 bits, about 2.8 trillion possibilities. In reality the seed decided every code, and it was one of 7,200 seconds: log₂(7,200) ≈ 12.8 bits. Ana needed at most 7,200 guesses, not trillions.</p>
     <p><strong>The rule to keep:</strong> a secret is only as unpredictable as the least unpredictable thing that went into making it. Long output never adds entropy that the input lacked.</p>
   </div>
-  <p>On average an attacker finds a fairly chosen secret halfway through the search, after about 2<sup>H−1</sup> guesses. The halving matters little; the exponent protects you.</p>
+  <p>If the secret was chosen fairly and the attacker never repeats a guess, the search succeeds on average halfway through, after about 2<sup>H−1</sup> guesses. The halving matters little; the exponent protects you.</p>
 </section>
 
 <section class="bp bp-real" id="real">
@@ -392,7 +392,7 @@
       <li><strong>Every secure chat and web page.</strong> When a student in Lagos opens WhatsApp or a nurse in Toronto logs in to a hospital portal over HTTPS, the device makes fresh session keys (<a href="ch05.html">Chapter 5</a>) with its secure generator. Cryptography contributes <em>confidentiality</em> here, and only because nobody can guess those keys.</li>
       <li><strong>One-time codes.</strong> A bank in Mumbai or Manchester texts you a 6-digit code to approve a payment (one-time codes return in <a href="ch11.html">Chapter 11</a>). It holds only about 20 bits, so it works only if it is chosen fairly <em>and</em> the bank allows a few tries before it expires. Here the unpredictability supports <em>authentication</em>: proving it is really you.</li>
       <li><strong>Chip cards.</strong> When you tap or insert a card in São Paulo or Singapore, the payment terminal supplies a fresh value that the EMV specifications literally call the “unpredictable number”. The card mixes it into a one-time code for that payment. If the number could be guessed, a criminal could collect codes in advance and replay them later. Unpredictability gives each payment <em>freshness</em> (proof that this payment message is new, not a replay).</li>
-      <li><strong>Lava lamps, pendulums and a radioactive source.</strong> The internet company Cloudflare films a wall of about a hundred lava lamps in its San Francisco office and feeds the images into its servers’ randomness. Its London office has used swinging pendulums, and Singapore the decay of a small radioactive sample. These are extra ingredients for the pool in Figure 6.6, not the only source.</li>
+      <li><strong>Lava lamps, pendulums and a radioactive source.</strong> The internet company Cloudflare films a wall of about a hundred lava lamps in its San Francisco office and feeds the images into its servers’ randomness. Its London office has used swinging pendulums, and Singapore, reportedly, the decay of a small radioactive sample (per Wikipedia’s Lavarand entry; Cloudflare’s own posts do not mention it).</li>
     </ul>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The drum and the music box, animated.</b> Spin a virtual lottery drum next to a seeded generator, change the seed and watch the output repeat; then see how many guesses each design takes to crack.</p></div></div>
@@ -402,7 +402,7 @@
   <div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security perspective: when secrets become predictable</h2></div>
   <div class="secpersp"><span class="bt">Security perspective</span>
     <p><strong>The attacker’s view.</strong> Attackers rarely go after a well-designed cipher. It is cheaper to ask: <em>where did the secret come from?</em> If the answer is a clock, a counter, a process number, a birthday or a person’s imagination, they list the likely values and try them in order, checking each guess offline against any output they hold, where nobody counts attempts.</p>
-    <p><strong>The defender’s view.</strong> Make the source boring and strong, and follow the checklist at the end of this step. When a weak source is discovered, replace every secret it ever produced: good and bad outputs look identical.</p>
+    <p><strong>The defender’s view.</strong> Make the source boring and strong, and follow the checklist at the end of this step. When a weak source is discovered, replace every secret it ever produced: good and bad outputs look identical. Even a good generator cannot protect a secret that is later copied or stolen, and it can misbehave if asked for keys too early after start-up or in a virtual machine cloned from a snapshot.</p>
   </div>
   <p>History supplies the evidence. None of the documented cases below involved a broken cipher.</p>
 
@@ -412,7 +412,7 @@
   </div>
 
   <div class="case documented"><span class="case-badge">Documented incident</span>
-    <p><strong>Debian’s weak keys, 2006–2008 (CVE-2008-0166).</strong> You met this case in <a href="ch04.html">Chapter 4</a> as a story about key space; here is what caused it. In 2006 a well-meaning change to Debian’s OpenSSL package silenced a warning from a code-checking tool, and also removed nearly every source of surprise feeding the generator except the process ID. Keys thousands of bits long came from about 32,768 possibilities per type and size, about 15 bits of entropy, until Luciano Bello spotted the flaw in May 2008. (A CVE number is the public catalogue number for a security flaw.)</p>
+    <p><strong>Debian’s weak keys, 2006–2008 (CVE-2008-0166).</strong> You met this case in <a href="ch04.html">Chapter 4</a> as a story about key space; here is what caused it. In 2006 a well-meaning change to Debian’s OpenSSL package silenced a warning from a code-checking tool, and also removed nearly every source of surprise feeding the generator except the process ID. Keys of ordinary lengths came from only about 32,000 possibilities per key type, size and processor kind (the range of process numbers), roughly 15 bits of entropy. The change shipped in September 2006; Luciano Bello spotted the flaw in May 2008. (A CVE number is the public catalogue number for a security flaw.)</p>
     <p class="case-src">Source: Debian Security Advisory DSA-1571-1 (May 2008); CVE-2008-0166.</p>
   </div>
 
@@ -427,12 +427,12 @@
   </div>
 
   <div class="case documented"><span class="case-badge">Documented research</span>
-    <p><strong>Routers that woke up predictable, 2012.</strong> An internet-wide study led by Nadia Heninger found the same disease in routers and other small devices that create keys moments after first switching on, before gathering much surprise. The researchers could compute private keys for about 64,000 secure web hosts and about 105,000 remote-login (SSH) hosts.</p>
+    <p><strong>Routers that woke up predictable, 2012.</strong> An internet-wide study led by Nadia Heninger found the same disease in routers and other small devices that create keys moments after first switching on, before gathering much surprise. The researchers could compute private keys for about 64,000 secure web hosts and about 108,000 remote-login (SSH) hosts. The SSH keys fell mainly because devices reused the random number inside their signatures, as in the console case.</p>
     <p class="case-src">Source: N. Heninger, Z. Durumeric, E. Wustrow and J. A. Halderman, “Mining Your Ps and Qs”, USENIX Security Symposium, 2012.</p>
   </div>
 
   <div class="callout warn"><span class="ct">Misconception</span>
-    <p><strong>“My key is 256 bits long, so it is strong.”</strong> Length tells you the size of the box, not where the key came from; Debian’s 2008 keys were long and held about 15 bits of real entropy. The same goes for “it passed randomness tests”: Ana’s coffee codes would pass simple statistical tests, which check how output looks, not whether an informed attacker can reproduce it.</p>
+    <p><strong>“My key is 256 bits long, so it is strong.”</strong> Length tells you the size of the box, not where the key came from; Debian’s keys of 2006 to 2008 were long and held about 15 bits of real entropy. The same goes for “it passed randomness tests”: Ana’s coffee codes would pass simple statistical tests, which check how output looks, not whether an informed attacker can reproduce it.</p>
   </div>
   <ul class="checklist" data-key="v1-ch06-defend">
     <li><label><input type="checkbox"> <span>Secrets come from the operating system’s secure generator, never a clock, counter or ID</span></label></li>
@@ -448,7 +448,7 @@
     <p><strong>The disguised dog.</strong> Your friend Priya in Bengaluru proudly shows you her new password: <code>uhaurfnv</code>. “Totally random,” she says. Then she admits how she made it: she took her dog’s name plus a cheer, “rexrocks”, and shifted every letter three places with the Caesar cipher from <a href="ch02.html">Chapter 2</a>.</p>
     <p>Roughly how many bits of entropy does her password really have? Hints: what would an attacker try first, how many popular names and phrases exist, and how many Caesar shifts?</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>On paper, 8 random lowercase letters would give about 8 × 4.7 ≈ 37.6 bits. But Priya’s password was not chosen randomly. An attacker starts with lists of common words, names and phrases, say a generous million candidates (about 20 bits). The Caesar cipher has only 25 useful shifts (under 5 bits). Together that is about 25 bits, or tens of millions of guesses: seconds to minutes for a computer checking a stolen copy. The shift changed how the password <em>looks</em>, not how predictable it is. A disguise adds almost no entropy.</p>
+      <p>On paper, 8 random lowercase letters would give about 8 × 4.7 ≈ 37.6 bits. But Priya’s password was not chosen randomly. An attacker starts with lists of common words, names and phrases, say a generous million candidates (about 20 bits). The Caesar cipher has only 25 useful shifts (under 5 bits). Together that is about 25 bits, or tens of millions of guesses: seconds to minutes for a computer checking a stolen copy. The shift changed how the password <em>looks</em>, not how predictable it is. A disguise adds almost no entropy, and we assume the attacker knows the disguise. The figures are rough guesses.</p>
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer</span>
@@ -464,13 +464,13 @@
   <div class="practical"><span class="bt">Practical corner</span>
     <h3 id="human-coin" class="toc">Activity 1: the human coin (paper and pencil, 10 minutes)</h3>
     <ol>
-      <li>In <a href="ch04.html">Chapter 4</a> you watched how people choose coin patterns; now test yourself. Without a coin, write a “random” row of 30 H and T letters from your head. Don’t overthink it.</li>
+      <li>Test yourself against a coin. Without a coin, write a “random” row of 30 H and T letters from your head. Don’t overthink it.</li>
       <li>Now flip a real coin 30 times and write that row underneath.</li>
       <li>In each row, find the longest run of the same letter (HHHH is a run of 4).</li>
     </ol>
-    <p>In 30 real flips, the chance of a run of at least 4 is about 90%, and of at least 5 about 60%. Many hand-made rows stop at 3, because long runs feel wrong to us. If yours did too, you have just met the reason attackers guess human choices so well.</p>
+    <p>In 30 real flips, the chance of a run of at least 4 is about 90%, and of at least 5 about 63%. Many hand-made rows stop at 3, because long runs feel wrong to us. If yours did too, you have just met the reason attackers guess human choices so well.</p>
     <h3 id="dice-words" class="toc">Activity 2: a passphrase from dice</h3>
-    <p>Roll five dice and read them as a number, say 4-1-6-3-2. Look it up in a published dice word list, such as the Electronic Frontier Foundation’s 2016 list of 7,776 words, and write down the word. Repeat until you have six words. Because dice did the picking, the step 5 formula applies honestly: 6 × log₂(7,776) ≈ 77.5 bits.</p>
+    <p>Roll five dice and read them as a number, say 4-1-6-3-2. Look it up in a published dice word list, such as the Electronic Frontier Foundation’s 2016 list of 7,776 words, and write down the word. Repeat until you have six words. Because dice did the picking, the step 5 formula applies honestly: 6 × log₂(7,776) ≈ 77.5 bits (if nobody rerolls words they dislike).</p>
     <div data-widget="entropy"></div>
     <p>Check your sums with the widget, then try a 4-digit PIN.</p>
     <details class="optional-code"><summary>Optional: try it in Python</summary>
@@ -496,7 +496,7 @@ for tries, guess in enumerate(range(now - 7200, now + 1), start=1):
 # The right tool: the operating system's secure generator
 print("Secure code:", "".join(secrets.choice(ALPHABET) for _ in range(8)))
 print("128-bit token:", secrets.token_hex(16))</code></pre>
-      <p>Run it twice: the clock-seeded code changes, but Eve always finds it. Python’s own documentation says to use <code>secrets</code>, not <code>random</code>, for anything security-related.</p>
+      <p>This is a toy; the loop stands in for an attacker who knows the rough time. Run it twice: the clock-seeded code changes, but Eve always finds it. Python’s own documentation says to use <code>secrets</code>, not <code>random</code>, for anything security-related.</p>
     </details>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Printable lab sheets.</b> A coin-run tally sheet for Activity 1, a dice word-list page for Activity 2, and extra entropy exercises with answers.</p></div></div>
@@ -519,7 +519,7 @@ print("128-bit token:", secrets.token_hex(16))</code></pre>
       <li>Entropy of one fair coin flip? → 1 bit.</li>
       <li>Formula for a fairly chosen secret? → H = L × log₂(N).</li>
       <li>Can you judge entropy by looking at a value? → No; it depends on how the value was chosen.</li>
-      <li>What went wrong at Debian in 2008? → The generator had almost no surprise, giving about 32,768 possible keys.</li>
+      <li>What went wrong at Debian (2006 to 2008)? → The generator had almost no surprise, giving only about 32,000 possible keys per type and size.</li>
     </ul>
     <h3 id="terms">Terminology</h3>
     <dl class="terms">
@@ -556,7 +556,7 @@ print("128-bit token:", secrets.token_hex(16))</code></pre>
       <p class="explain">The same string can come from a strong or a weak process; the value carries no label.</p></div>
     <div class="quiz" data-answer="d"><p class="q"><span class="tier advanced">Advanced</span>Which statement best describes the Debian OpenSSL problem of 2008?</p>
       <div class="opts"><button class="opt" data-opt="a">The encryption algorithm was mathematically broken</button><button class="opt" data-opt="b">The keys were far too short to be safe</button><button class="opt" data-opt="c">Attackers stole the keys directly from servers</button><button class="opt" data-opt="d">The generator lacked surprise, so few keys existed</button></div>
-      <p class="explain">Keys had normal lengths, but only about 32,768 could ever be produced per type and size.</p></div>
+      <p class="explain">Keys had normal lengths, but only about 32,000 could ever be produced per type, size and processor kind.</p></div>
   </div>
 
   <h3 id="logical">Logical thinking questions</h3>
@@ -621,7 +621,7 @@ print("128-bit token:", secrets.token_hex(16))</code></pre>
     <li>fail0verflow, “Console Hacking 2010: PS3 Epic Fail”, 27th Chaos Communication Congress (2010).</li>
     <li>M. Bond, O. Choudary, S. J. Murdoch, S. Skorobogatov and R. Anderson, “Chip and Skim: Cloning EMV Cards with the Pre-Play Attack”, IEEE Symposium on Security and Privacy (2014).</li>
     <li>EMVCo, <em>EMV Integrated Circuit Card Specifications for Payment Systems</em>, Book 2: Security and Key Management.</li>
-    <li>Cloudflare, “LavaRand in Production: The Nitty-Gritty Technical Details”, Cloudflare blog (2017); “Harnessing office chaos”, Cloudflare blog (2024).</li>
+    <li>Cloudflare, “LavaRand in Production: The Nitty-Gritty Technical Details”, Cloudflare blog (2017); “Harnessing chaos in Cloudflare offices”, Cloudflare blog (2024).</li>
     <li>Electronic Frontier Foundation, EFF Dice-Generated Passphrases and large word list (2016).</li>
     <li>Python Software Foundation, documentation for the <code>secrets</code> module (Python 3.6 and later).</li>
   </ul>

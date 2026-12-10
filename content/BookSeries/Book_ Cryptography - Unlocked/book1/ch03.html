@@ -136,7 +136,7 @@
 
   <h3 id="plain-cipher" class="toc">Plaintext and ciphertext</h3>
   <p><dfn>Plaintext</dfn> is information in its readable, usable form: the thing you actually care about. Despite the name, it needn’t be text: a passport photo, a voice note or a bank balance is plaintext too. <dfn>Ciphertext</dfn> is the same information after it has been transformed so that it looks meaningless to anyone who lacks the secret needed to reverse it.</p>
-  <p>Good ciphertext gives an outsider almost nothing. A modern cipher’s output looks like random noise, with no hint whether the original was English, Hindi or a holiday photo. Old ciphers fall short, which is how they were broken: KHOOR still shows the double letter of HELLO.</p>
+  <p>Good ciphertext gives an outsider almost nothing. A modern cipher’s output looks like random noise, with no hint whether the original was English, Hindi or a holiday photo. Old ciphers fall short, which is how they were broken: KHOOR still shows the double letter of HELLO. (Modern ciphers are built so that ciphertext reveals nothing useful about the plaintext, though, as Figure 3.6 shows, not literally nothing: its length and timing can still leak.)</p>
 
   <h3 id="enc-dec" class="toc">Encryption and decryption</h3>
   <p><dfn>Encryption</dfn> is the process that turns plaintext into ciphertext. <dfn>Decryption</dfn> is the reverse process, turning ciphertext back into the original plaintext. They are a matched pair, and the most basic promise of any encryption system is that decryption returns exactly what went in, not a paraphrase. If Amara wrote “after nine”, Tunde must read “after nine”, apostrophes and all.</p>
@@ -144,7 +144,7 @@
 
   <h3 id="alg-key" class="toc">The algorithm and the key</h3>
   <p>Every encryption system has two ingredients, and a great deal of cryptography rests on keeping them separate in your head.</p>
-  <p>The <dfn>algorithm</dfn> is the method: a precise, step-by-step procedure that anyone could follow. An encryption algorithm is usually called a <dfn>cipher</dfn>. (A reminder from <a href="ch02.html">Chapter 2</a>: a cipher works on letters or bits, while a code swaps whole words using a codebook.) “Shift every letter along the alphabet” is an algorithm.</p>
+  <p>The <dfn>algorithm</dfn> is the method: a precise, step-by-step procedure that anyone could follow, and that we always assume an attacker may know. An encryption algorithm is usually called a <dfn>cipher</dfn>. (A reminder from <a href="ch02.html">Chapter 2</a>: a cipher works on letters or bits, while a code swaps whole words using a codebook.) “Shift every letter along the alphabet” is an algorithm.</p>
   <p>The <dfn>key</dfn> is the small secret that personalises the algorithm. “Shift by three” and “shift by seventeen” use the same algorithm with different keys, and they turn the same plaintext into completely different ciphertext. Think of thousands of families in Hyderabad who own the same printed biryani recipe. Each family’s version still tastes different, because of the spice mix kept in one particular tin. The recipe is the algorithm. The tin is the key.</p>
   <p>Why split things this way? Algorithms are hard to invent and slow to test; keys are cheap to make and change. One well-studied cipher can serve millions, each with their own key, and a leaked key is replaced without touching the cipher. Modern practice even assumes the attacker knows the algorithm; <a href="ch04.html">Chapter 4</a> explains why that is a strength.</p>
 
@@ -160,13 +160,13 @@
   <p>“Nobody will be listening” is a hope. “Eve sees everything except the key and still learns nothing useful” is a goal you can test.</p>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p>Alice and Bob first appeared in a 1978 paper by Ron Rivest, Adi Shamir and Leonard Adleman, the paper that introduced a famous public-key system you will study in Volume 2. Instead of writing about “party A” and “party B” throughout, the authors described “A and B (also known as Alice and Bob)”. The names stuck. Eve, a pun on <i>eavesdropper</i>, joined them in research papers over the following decade.</p>
+    <p>Alice and Bob are generally traced to the 1978 paper by Ron Rivest, Adi Shamir and Leonard Adleman, the one that introduced a famous public-key system you will study in Volume 2. Instead of writing “party A” and “party B” throughout, the authors gave the two parties human names. The names stuck. Eve, a pun on <i>eavesdropper</i>, joined them in research papers a few years later (we have not found a single agreed first appearance).</p>
     <p>The picture behind the cast is older. In 1949, Claude Shannon’s paper “Communication Theory of Secrecy Systems” drew a message source, a key source, an encipherer, a decipherer and an “enemy cryptanalyst” on the line. Figure 3.2 is a modern redraw of that idea.</p>
   </div>
 
   <h3 id="not-encoding" class="toc">Scrambled is not the same as encrypted</h3>
   <div class="callout warn"><span class="ct">Misconception</span>
-    <p><b>“If I can’t read it, it must be encrypted.”</b> Not so. <b>Encoding</b> (Morse code, Base64, a QR code) only changes how information is written; there is no key, and anyone who knows the public rules can reverse it. <b>Hashing</b> squeezes data into a short fixed-length fingerprint that can’t be run backwards; <a href="ch08.html">Chapter 8</a> covers it. Only <b>encryption</b> both hides the information and lets the key holder get it back. Figure 3.5 puts the three side by side.</p>
+    <p><b>“If I can’t read it, it must be encrypted.”</b> Not so. <b>Encoding</b> (Morse code, Base64, a QR code) only changes how information is written; there is no key, and anyone who knows the public rules can reverse it. <b>Hashing</b> squeezes data into a short fixed-length fingerprint that can’t be run backwards (it has no key, so it is not a way to send a secret); <a href="ch08.html">Chapter 8</a> covers it. Only <b>encryption</b> both hides the information and lets the key holder get it back. Figure 3.5 puts the three side by side.</p>
   </div>
 </section>
 
@@ -365,9 +365,9 @@
 <section class="bp bp-real" id="real">
   <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world-connection">Real-World Connection</h2></div>
   <div class="realworld"><span class="bt">Real world</span>
-    <p><b>Messaging, worldwide.</b> Amara’s message was safe because her app encrypts on her phone and decrypts only on Tunde’s. WhatsApp completed this kind of end-to-end encryption for all its users by default in 2016, according to its published encryption overview. In the language of this chapter, Amara’s phone is Alice, Tunde’s phone is Bob, and everything in between, including the messaging company’s own servers, sits where Eve would. What cryptography contributes here is <b>confidentiality</b>; the same apps use other tools to detect tampering (<a href="ch10.html">Chapter 10</a>).</p>
-    <p><b>Payments in India and Brazil.</b> When a shopkeeper in Pune accepts a payment through UPI (India’s Unified Payments Interface, launched in 2016 and run by the National Payments Corporation of India, NPCI), the messages between the customer’s app, the banks and NPCI travel encrypted, and the UPI PIN is never sent as readable digits. Brazil’s Pix, launched by the central bank in 2020, likewise relies on encrypted connections between apps and banks. Encryption keeps payment details confidential; proving a message really came from your bank and wasn’t altered is a different job, for tools in Chapters 8 to 10.</p>
-    <p><b>Data at rest, from Toronto to Tokyo.</b> A nurse in Toronto leaves a work laptop on a streetcar. If its disk is encrypted, the finder holds only ciphertext. A student in Tokyo who loses a phone on the Yamanote line is protected the same way, provided the passcode isn’t 1234. Most modern smartphones likewise encrypt stored data and tie the key to your passcode, so a lost phone with a good passcode is an inconvenience, not a disaster.</p>
+    <p><b>Messaging, worldwide.</b> Amara’s message was safe because her app encrypts on her phone and decrypts only on Tunde’s. WhatsApp completed this kind of end-to-end encryption for all its users by default in 2016, according to its published encryption overview. In the language of this chapter, Amara’s phone is Alice, Tunde’s phone is Bob, and everything in between, including the messaging company’s own servers, sits where Eve would. What cryptography contributes here is <b>confidentiality</b>; the same apps use other tools to detect tampering (<a href="ch10.html">Chapter 10</a>). It does not hide metadata, and it does not protect the two phones themselves.</p>
+    <p><b>Payments in India and Brazil.</b> When a shopkeeper in Pune accepts a payment through UPI (India’s Unified Payments Interface, launched in 2016 and run by the National Payments Corporation of India, NPCI), the messages between the customer’s app, the banks and NPCI are protected in transit, and the UPI PIN is not sent as readable digits, as the scheme’s public descriptions say. Brazil’s Pix, launched by the central bank in 2020, likewise runs over encrypted connections between apps and banks. We keep to this level on purpose: the internal details of each scheme are not ours to describe. Encryption keeps payment details confidential; proving a message really came from your bank and wasn’t altered is a different job, for tools in Chapters 8 to 10.</p>
+    <p><b>Data at rest, from Toronto to Tokyo.</b> A nurse in Toronto leaves a work laptop on a streetcar. If its disk is encrypted, the finder holds only ciphertext. A student in Tokyo who loses a phone on the Yamanote line is protected the same way, provided the passcode isn’t 1234. Most modern smartphones likewise encrypt stored data and tie the key to your passcode, so a lost phone with a good, long passcode is usually an inconvenience, not a disaster (a short or guessable passcode, or a phone that was unlocked when taken, changes that).</p>
     <p><b>The padlock in your browser.</b> When a web address starts with <code>https</code>, the pages travelling between you and the website are encrypted in transit. <a href="ch12.html">Chapter 12</a> explains what happens behind that padlock.</p>
   </div>
 </section>
@@ -407,16 +407,16 @@
       </svg>
       <figcaption><span class="fig-num">Figure 3.6</span> The locked envelope. Encryption hides what is inside, not the fact that a message exists, who exchanged it, when, or roughly how big it is.</figcaption>
     </figure>
-    <p class="fig-discussion">Information about a message, rather than in it, is called metadata. It can be revealing on its own: a burst of large messages between a journalist and a ministry at midnight tells a story even if every word is hidden. Ciphertext is also usually about as long as its plaintext, so “YES” and “NO, NEVER” can be told apart by size alone.</p>
+    <p class="fig-discussion">Information about a message, rather than in it, is called metadata. It can be revealing on its own: a burst of large messages between a journalist and a ministry at midnight tells a story even if every word is hidden. Ciphertext is also usually about as long as its plaintext (often slightly longer), so “YES” and “NO, NEVER” can be told apart by size alone.</p>
 
     <h3 id="attacker-defender" class="toc">Attacker and defender</h3>
     <p><b>The attacker’s view.</b> Eve rarely attacks the mathematics of a well-chosen modern cipher, the hardest door. She looks for softer ones: the moment before encryption or after decryption (a malicious app reading the screen, a notification preview on a locked phone), a carelessly stored key, or a system that forgot to encrypt. She also copies ciphertext and waits, in case a key leaks later.</p>
     <p><b>The defender’s view.</b> Encrypt close to the source and decrypt close to the reader. Keep keys away from the data they protect. Use well-studied ciphers, not home-made ones. And remember that encryption alone doesn’t stop Mallory changing a message (<a href="ch10.html">Chapter 10</a>).</p>
 
     <div class="case documented"><span class="case-badge">Documented case</span>
-      <p><b>Adobe, 2013: encryption where something else was needed.</b> Attackers stole a database of Adobe customer accounts, well over a hundred million records by most reports. The passwords had been encrypted with a single key rather than processed with a one-way method designed for passwords. The same password always produced the same ciphertext, and password hints sat beside them in readable form. Researchers grouped accounts by identical ciphertext, read each group’s hints and guessed the commonest passwords without ever recovering the key.</p>
+      <p><b>Adobe, 2013: encryption where something else was needed.</b> Attackers stole a database of Adobe customer accounts. Adobe first spoke of about 38 million active users; the leaked file itself was reported to hold well over a hundred million records, so the numbers depend on how you count. The passwords had been encrypted with a single key rather than processed with a one-way method designed for passwords. The same password always produced the same ciphertext, and password hints sat beside them in readable form. Researchers grouped accounts by identical ciphertext, read each group’s hints and guessed the commonest passwords without ever recovering the key.</p>
       <p><b>Lesson:</b> encryption is reversible by design. For data that never needs to be read back, such as passwords, reversibility is a weakness. Chapter 8 shows the better tool.</p>
-      <p class="case-src">Source: P. Ducklin, “Anatomy of a password disaster: Adobe’s giant-sized cryptographic blunder”, Naked Security (Sophos), November 2013; Adobe customer security notice, October 2013.</p>
+      <p class="case-src">Source: P. Ducklin, “Anatomy of a password disaster: Adobe’s giant-sized cryptographic blunder”, Naked Security (Sophos), November 2013; Adobe customer security notices, October to November 2013.</p>
     </div>
 
     <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
@@ -501,7 +501,7 @@ assert decrypt(3, encrypt(3, message)) == message   # the correctness rule
     <ul>
       <li>Plaintext is information in usable form, whether text, photo or number; ciphertext is that information disguised so outsiders can’t use it.</li>
       <li>Encryption and decryption are a matched pair, and decryption with the right key must return exactly the original.</li>
-      <li>The algorithm is the public method; the key is the small secret that personalises it. Keys are cheap to change, algorithms are not.</li>
+      <li>The algorithm is the method, which we assume the attacker knows; the key is the small secret that personalises it. Keys are cheap to change, algorithms are not.</li>
       <li>Eve may see every ciphertext and know the algorithm. A good system keeps her ignorant anyway, as long as the key stays secret.</li>
       <li>Two basic workflows cover most uses: data in transit and data at rest. In both, plaintext exists only at the ends.</li>
       <li>Ciphertext still reveals metadata, and encryption alone does not stop tampering or protect the ends.</li>
@@ -510,7 +510,7 @@ assert decrypt(3, encrypt(3, message)) == message   # the correctness rule
     <p><b>Quick revision</b></p>
     <ul>
       <li>What does Eve lack? → The key.</li>
-      <li>Which is public, algorithm or key? → The algorithm.</li>
+      <li>Which do we assume Eve knows, algorithm or key? → The algorithm, never the key.</li>
       <li>What does D(K, E(K, P)) equal? → P, the original plaintext.</li>
       <li>Is Base64 encryption? → No, it is encoding: no key.</li>
       <li>Data at rest means? → Stored data, protected for its owner’s later use.</li>
@@ -521,7 +521,7 @@ assert decrypt(3, encrypt(3, message)) == message   # the correctness rule
       <dt>Ciphertext</dt><dd>Encrypted information, meaningless without the key.</dd>
       <dt>Encryption</dt><dd>Turning plaintext into ciphertext using an algorithm and a key.</dd>
       <dt>Decryption</dt><dd>Turning ciphertext back into the exact original plaintext.</dd>
-      <dt>Algorithm (cipher)</dt><dd>The public, step-by-step method used to encrypt and decrypt.</dd>
+      <dt>Algorithm (cipher)</dt><dd>The step-by-step method used to encrypt and decrypt, assumed to be known to the attacker.</dd>
       <dt>Key</dt><dd>The small secret that personalises the algorithm.</dd>
       <dt>Alice, Bob, Eve</dt><dd>Sender, intended receiver and eavesdropper in cryptography’s standard story.</dd>
       <dt>Eavesdropper</dt><dd>An uninvited listener who sees messages but doesn’t change them.</dd>
@@ -617,9 +617,9 @@ assert decrypt(3, encrypt(3, message)) == message   # the correctness rule
   <div class="interview"><span class="bt">Interview and industry</span>
     <dl>
       <dt>1. Explain the difference between an algorithm and a key to a non-technical manager.</dt>
-      <dd><details><summary>How we would answer</summary><p>The algorithm is the published method, like a lock design sold in every hardware shop. The key is the particular secret that makes one lock different from another. We assume attackers know the design, so security rests on the key: keep it secret, make it hard to guess, and replace it if it may have leaked.</p></details></dd>
+      <dd><details><summary>How we would answer</summary><p>The algorithm is the standard method, like a lock design sold in every hardware shop. The key is the particular secret that makes one lock different from another. We assume attackers know the design, so security rests on the key: keep it secret, make it hard to guess, and replace it if it may have leaked.</p></details></dd>
       <dt>2. In the Alice, Bob and Eve model, what can Eve do, and why does the model assume so much about her?</dt>
-      <dd><details><summary>How we would answer</summary><p>Eve can see and store all ciphertext and knows the algorithm, but lacks the key and cannot change messages. Assuming a strong eavesdropper is safer than hoping for a weak one: if the design holds against that Eve, it holds against weaker ones too.</p></details></dd>
+      <dd><details><summary>How we would answer</summary><p>In this basic model Eve can see and store all ciphertext and knows the algorithm, but lacks the key and cannot change messages. Assuming a strong eavesdropper is safer than hoping for a weak one: if the design holds against that Eve, it holds against weaker ones too.</p></details></dd>
       <dt>3. What is the difference between protecting data in transit and data at rest? Which does a stolen laptop test?</dt>
       <dd><details><summary>How we would answer</summary><p>In transit, encryption guards data moving between two parties over a network; at rest, it guards stored data for its owner’s later use. A stolen laptop tests data at rest: if the disk is encrypted and the key isn’t stored beside it, the thief holds only ciphertext.</p></details></dd>
     </dl>
@@ -627,10 +627,10 @@ assert decrypt(3, encrypt(3, message)) == message   # the correctness rule
 
   <div class="flashcards">
     <div class="flashcard"><div class="front"><span>Plaintext</span></div><div class="back"><span>Readable, usable information before encryption or after decryption.</span></div></div>
-    <div class="flashcard"><div class="front"><span>Ciphertext</span></div><div class="back"><span>The disguised form of the information, safe to expose to outsiders.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Ciphertext</span></div><div class="back"><span>The disguised form of the information: meaningless to outsiders without the key.</span></div></div>
     <div class="flashcard"><div class="front"><span>Encryption</span></div><div class="back"><span>Plaintext plus key, through the algorithm, gives ciphertext.</span></div></div>
     <div class="flashcard"><div class="front"><span>Decryption</span></div><div class="back"><span>Ciphertext plus the right key gives back the exact plaintext.</span></div></div>
-    <div class="flashcard"><div class="front"><span>Algorithm vs key</span></div><div class="back"><span>The method is public; the key is the secret.</span></div></div>
+    <div class="flashcard"><div class="front"><span>Algorithm vs key</span></div><div class="back"><span>Assume the method is known; only the key is secret.</span></div></div>
     <div class="flashcard"><div class="front"><span>Eve</span></div><div class="back"><span>The eavesdropper: sees all ciphertext, knows the method, lacks the key.</span></div></div>
     <div class="flashcard"><div class="front"><span>Metadata</span></div><div class="back"><span>Who sent a message, to whom, when and how big: visible even when the content is encrypted.</span></div></div>
   </div>

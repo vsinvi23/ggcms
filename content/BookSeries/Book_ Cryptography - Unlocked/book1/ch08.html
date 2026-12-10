@@ -130,16 +130,16 @@
   <p>A <dfn>hash function</dfn> is a fixed, public recipe that takes any amount of data and produces a short value called its <dfn>hash value</dfn>, or more often its <dfn>digest</dfn>. Because a computer stores everything as bits (<a href="ch07.html">Chapter 7</a>), the input can be a text message, a photo, a contract or a whole phone app.</p>
   <p>Three plain facts describe every hash function you will meet.</p>
   <ul>
-    <li><b>Same input, same digest.</b> Hash "hi" in Lagos or Tokyo, today or in ten years, and you get the identical result. No randomness, no key.</li>
-    <li><b>Always the same size.</b> A hash function has a <dfn>fixed-length output</dfn>. SHA-256, a widely used example, always produces 256 bits, usually printed in hexadecimal (a shorthand that writes every 4 bits as one character from 0–9 or a–f). So one letter and a two-hour film both give 64 characters.</li>
+    <li><b>Same input, same digest.</b> Hash "hi" in Lagos or Tokyo, today or in ten years, and you get the identical result, as long as the bytes are the same. No randomness, no key.</li>
+    <li><b>Always the same size.</b> A hash function has a <dfn>fixed-length output</dfn>. SHA-256, a widely used member of the SHA-2 family, always produces 256 bits, usually printed in hexadecimal (a shorthand that writes every 4 bits as one character from 0–9 or a–f). So one letter and a two-hour film both give 64 characters.</li>
     <li><b>Quick to compute.</b> Your phone can fingerprint a large photo in a blink.</li>
   </ul>
 
   <h3 id="properties" class="toc">What makes a hash cryptographic</h3>
-  <p>Programmers also use simple, non-cryptographic hash functions to file records quickly, a bit like shelving library books by the author's initial. A <em>cryptographic</em> hash function must also survive someone actively trying to fool it. That adds three promises.</p>
-  <p><b>It is one-way.</b> A <dfn>one-way function</dfn> is easy to compute forwards and, in practice, impossible to run backwards. You met the idea in <a href="ch07.html">Chapter 7</a>: multiplying two large primes is easy, splitting the answer back into those primes is hard. Given only a digest, there is no known shortcut to an input that produces it. The one general strategy is to guess inputs, hash each one and see whether it matches. Keep that sentence in mind; it decides how passwords should be stored.</p>
+  <p>Programmers also use simple, non-cryptographic hash functions to file records quickly, a bit like shelving library books by the author's initial. A <em>cryptographic</em> hash function must also survive someone actively trying to fool it. That adds three promises, which cryptographers name separately.</p>
+  <p><b>It is one-way.</b> A <dfn>one-way function</dfn> is easy to compute forwards and, in practice, infeasible to run backwards (the technical name for this promise is preimage resistance). You met the idea in <a href="ch07.html">Chapter 7</a>: multiplying two large primes is easy, splitting the answer back into those primes is hard. Given only a digest, there is no known shortcut to an input that produces it. The one general strategy is to guess inputs, hash each one and see whether it matches. Keep that sentence in mind; it decides how passwords should be stored.</p>
   <p><b>It shows the avalanche effect.</b> The <dfn>avalanche effect</dfn> means that changing even one bit of the input flips about half of the output bits, in a pattern nobody can predict. Similar inputs do not get similar digests. That denies an attacker any "warmer, colder" clues: a near-miss guess looks exactly as wrong as a wild one.</p>
-  <p><b>It resists collisions.</b> A <dfn>collision</dfn> is two different inputs that produce the same digest. Collisions must exist, because there are far more possible inputs than digests (the Mathematical Corner shows why). The promise is that nobody can actually <em>find</em> one. A related promise is that, given a particular file, nobody can craft a different file with the same fingerprint.</p>
+  <p><b>It resists collisions.</b> A <dfn>collision</dfn> is two different inputs that produce the same digest. Collisions must exist, because there are far more possible inputs than digests (the Mathematical Corner shows why). The promise is that nobody can actually <em>find</em> one. A related, easier-to-state promise (second-preimage resistance) is that, given a particular file, nobody can craft a different file with the same fingerprint. Both are statements about cost, not guarantees: designs such as MD5 and SHA-1 lost the collision promise over time (see step 7).</p>
 
   <h3 id="not-encryption" class="toc">Hashing is not encryption</h3>
   <p>People mix these two up constantly, even in news reports. <a href="ch03.html">Encryption</a> is built to be undone: anyone holding the right <a href="ch04.html">key</a> can turn the ciphertext back into the message, and the ciphertext grows with the message. Hashing has no key and no "un-hash" button, and the digest stays the same size whatever you feed in. Encryption exists to keep things secret. Hashing exists to recognise things and to notice change.</p>
@@ -518,7 +518,7 @@
       <dt>n</dt><dd>the length of the digest in bits (256 for SHA-256)</dd>
       <dt>2<sup>n</sup></dt><dd>how many different digests the function can ever produce</dd>
     </dl>
-    <p><b>Worked example.</b> For <i>n</i> = 256, that is 2<sup>256</sup>, about 1.16 × 10<sup>77</sup>. Physicists estimate the observable universe holds very roughly 10<sup>78</sup> to 10<sup>82</sup> atoms, so the digest space is in that neighbourhood. Huge, but finite, and possible inputs vastly outnumber it, so collisions must exist (Figure 8.6).</p>
+    <p><b>Worked example.</b> For <i>n</i> = 256, that is 2<sup>256</sup>, about 1.16 × 10<sup>77</sup>. Physicists estimate the observable universe holds very roughly 10<sup>78</sup> to 10<sup>82</sup> atoms, so the digest space is within a factor of ten of the lowest estimate. Huge, but finite, and possible inputs vastly outnumber it, so collisions must exist (Figure 8.6).</p>
 
     <figure class="fig art" id="fig-8-6">
       <svg viewBox="0 0 760 210" role="img" aria-labelledby="t86">
@@ -546,10 +546,10 @@
     <div class="eq">k ≈ 1.18 × √N</div>
     <dl class="vars">
       <dt>N</dt><dd>how many values are possible (365 birthdays, or 2<sup>n</sup> digests)</dd>
-      <dt>k</dt><dd>how many random items you need before a shared value becomes about a 50:50 bet</dd>
+      <dt>k</dt><dd>how many random items you need before a shared value becomes about a 50:50 bet (assuming every value is equally likely and the items are independent, as for an ideal hash)</dd>
       <dt>√N</dt><dd>the square root of N; for N = 2<sup>n</sup> it equals 2<sup>n/2</sup></dd>
     </dl>
-    <p><b>Worked example.</b> Birthdays: √365 ≈ 19.1, and 1.18 × 19.1 ≈ 22.5, so 23 people. Now a 256-bit hash: √(2<sup>256</sup>) = 2<sup>128</sup>, about 3.4 × 10<sup>38</sup> digests. Suppose all eight billion people on Earth each hashed a billion files every second. Together they would need roughly a hundred times the age of the universe to reach even odds. Broken designs are another matter, as the Security Perspective shows.</p>
+    <p><b>Worked example.</b> Birthdays: √365 ≈ 19.1, and 1.18 × 19.1 ≈ 22.5, so 23 people. Now a 256-bit hash: √(2<sup>256</sup>) = 2<sup>128</sup>, about 3.4 × 10<sup>38</sup> digests. Suppose all eight billion people on Earth each hashed a billion files every second. Together they would need roughly a hundred times the age of the universe to reach even odds. This is about finding <em>any</em> two inputs that match. Finding an input for one given digest stays out of reach at about 2<sup>256</sup> tries. Broken designs are another matter, as the Security Perspective shows.</p>
   </div>
 </section>
 
@@ -559,10 +559,10 @@
     <p>You use hash functions dozens of times a day without seeing one:</p>
     <ul>
       <li><b>Downloads and updates.</b> Open-source projects publish checksums beside their downloads, as Amara saw. Phone and laptop updates are checked with digital signatures, which begin by hashing the update (<a href="ch09.html">Chapter 9</a>).</li>
-      <li><b>Logins.</b> From a bank portal in Germany to a pharmacy app in Canada, a well-built service keeps salted password fingerprints. In the United States, NIST's guidance for federal systems (SP 800-63B) requires stored passwords to be salted and processed with a one-way function.</li>
+      <li><b>Logins.</b> From a bank portal in Germany to a pharmacy app in Canada, a well-built service keeps salted password fingerprints. In the United States, NIST's guidance for federal systems (SP 800-63B) requires stored passwords to be salted and hashed with an approved password-hashing scheme.</li>
       <li><b>Messaging.</b> Two WhatsApp friends, say in Nairobi and Mumbai, can compare a "security code" on their screens. WhatsApp's encryption overview explains that it is built from fingerprints of their public keys; if the codes match, nobody has slipped a different key into the conversation.</li>
       <li><b>Evidence.</b> When police investigators copy a seized laptop drive, they hash the copy and record the digest. Months later in court, anyone can re-hash the copy and show it has not changed.</li>
-      <li><b>Programmers' tools.</b> Git, the version-control system behind much of the world's software, names every saved version by its hash.</li>
+      <li><b>Programmers' tools.</b> Git, the version-control system behind much of the world's software, names every saved version by a hash of its content.</li>
     </ul>
     <p><b>What cryptography contributes here:</b> integrity, the assurance that data is unchanged. A hash hides nothing and does not say who produced the data. For passwords it adds something subtler: a stolen database reveals fingerprints, not passwords.</p>
   </div>
@@ -573,7 +573,7 @@
   <div class="secpersp"><span class="bt">Security perspective</span>
     <h3 id="limits" class="toc">Where a plain hash stops helping</h3>
     <p><b>The attacker's first move: change the label too.</b> Anyone who can alter a file can also compute the new fingerprint. Defenders fetch the fingerprint from somewhere the attacker cannot reach, or use a digital signature, which only the real author can produce. Keyed hashes, for two parties who share a secret, also exist (<a href="ch10.html">Chapter 10</a>).</p>
-    <p><b>The attacker's second move: guess.</b> One-way only protects inputs that are hard to guess. With a stolen table of password fingerprints, an attacker hashes millions of common passwords ("123456", "sunshine", "iloveyou") and looks for matches. Without salt, precomputed tables of popular passwords' fingerprints work against every database at once. Defenders answer twice. Salt makes precomputed tables useless and forces account-by-account work. And specialised password-hashing functions are deliberately slow, so each guess costs the attacker real time and memory while one login costs you a fraction of a second.</p>
+    <p><b>The attacker's second move: guess.</b> One-way only protects inputs that are hard to guess. With a stolen table of password fingerprints, an attacker hashes millions of common passwords ("123456", "sunshine", "iloveyou") and looks for matches. Without salt, precomputed tables of popular passwords' fingerprints work against every database at once. (Salt is not a cure-all: it does not help a weak password against a guesser who targets one account.) Defenders answer twice. Salt makes precomputed tables useless and forces account-by-account work. And specialised password-hashing functions are deliberately slow, so each guess costs the attacker real time and memory while one login costs you a fraction of a second. Slowness buys time, not safety: a very weak password still falls quickly, and the defender pays the cost on every login.</p>
     <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How the purpose-built password-hashing functions (bcrypt, scrypt and Argon2) make every guess expensive, and how to choose their settings.</div></div>
 
     <div class="case documented"><span class="case-badge">Documented incident</span>
@@ -582,7 +582,7 @@
     </div>
     <div class="case documented"><span class="case-badge">Documented incident</span>
       <p><b>Adobe, 2013.</b> Adobe's stolen user database held passwords that were <em>encrypted</em> with a single key rather than hashed with salt. Identical passwords produced identical scrambled values, and users' password hints sat beside them in plain text. When thousands of accounts shared one scrambled value and their hints all pointed the same way, the password was often obvious without decrypting anything.</p>
-      <p class="case-src">Sources: Adobe customer security alert, October 2013; P. Ducklin, Sophos Naked Security analysis, November 2013.</p>
+      <p class="case-src">Sources: Adobe customer security notices, October to November 2013; P. Ducklin, Sophos Naked Security analysis, November 2013.</p>
     </div>
     <div class="case documented"><span class="case-badge">Documented research</span>
       <p><b>Hash functions grow old.</b> In 2004 Wang Xiaoyun and colleagues showed how to find collisions in MD5, once the world's favourite hash. In 2017 researchers from CWI Amsterdam and Google published two different PDF files with the same SHA-1 fingerprint. NIST has announced that SHA-1 should be retired from its remaining uses by 2030. The lesson for defenders: build systems that can swap one hash function for a stronger one.</p>
@@ -593,7 +593,7 @@
     </div>
 
     <div class="history"><span class="bt">From the history books</span>
-      <p>Maurice Wilkes's 1968 book <em>Time-Sharing Computer Systems</em> credits his Cambridge colleague Roger Needham with the idea of keeping passwords only in a one-way transformed form. A decade later, Robert Morris and Ken Thompson of Bell Labs described how they hardened password storage for the Unix operating system in "Password Security: A Case History" (1979). Among their fixes: deliberately slowing the transformation down and mixing in a random 12-bit value per user, so the same password could be stored in 4,096 different ways. They called it a salt. Every good password system since has kept both ideas.</p>
+      <p>Koblitz's survey attributes the idea of keeping passwords only in a one-way transformed form to Roger Needham, as described in Maurice Wilkes's 1968 book <em>Time-Sharing Computer Systems</em>. A decade later, Robert Morris and Ken Thompson of Bell Labs described how they hardened password storage for the Unix operating system in "Password Security: A Case History" (1979). Among their fixes: deliberately slowing the transformation down and mixing in a random 12-bit value per user, so the same password could be stored in 4,096 different ways. They called it a salt. Every good password system since has kept both ideas.</p>
     </div>
   </div>
     <div class="mistake"><span class="bt">Misconception</span>
@@ -658,7 +658,8 @@ diff = int(fingerprint(a), 16) ^ int(fingerprint(b), 16)
 print("bits changed:", bin(diff).count("1"), "of 256")
 
 # Same password, different salts, unrelated fingerprints.
-# (Real systems use slow password-hashing functions; see Volume 2.)
+# (Teaching sketch only: real systems use slow password-hashing
+# functions, not one plain SHA-256; see Volume 2.)
 for name in ("Asha", "Kofi"):
     salt = secrets.token_hex(16)
     print(name, salt, fingerprint("sunshine" + salt)[:16], "...")
@@ -676,7 +677,7 @@ for name in ("Asha", "Kofi"):
       <li>Hashing is not encryption. There is nothing to decrypt and nothing hidden.</li>
       <li>A matching fingerprint proves data is unchanged only if the fingerprint came from somewhere you trust. Proving <em>who</em> made it needs a signature.</li>
       <li>One-way fails when inputs can be guessed or listed. Attackers simply hash their guesses.</li>
-      <li>Passwords should be stored as salted fingerprints made by deliberately slow functions. Salt removes the attacker's bulk discount.</li>
+      <li>Passwords should be stored as salted fingerprints made by deliberately slow functions. Salt removes the attacker's bulk discount; slowness and a strong password still do the rest.</li>
       <li>Hash functions age, as MD5 and SHA-1 did, so systems must be able to replace them.</li>
     </ul>
     <h3 id="revision">Quick revision</h3>
