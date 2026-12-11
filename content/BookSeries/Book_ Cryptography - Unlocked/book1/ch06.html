@@ -73,7 +73,7 @@
   <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
     <p>Ana and the coffee chain are invented. The weakness is real and has recurred for decades; documented cases appear in <a href="#security">step 7</a>.</p>
   </div>
-  <p>Notice what did <em>not</em> go wrong. Nobody broke a cipher. The codes were long and looked random to every human who read them. The failure was quieter: the codes were <strong>predictable</strong>, because the machine that made them started from something an outsider could guess. In <a href="ch04.html">Chapter 4</a> we said a long key is hard to brute-force. This chapter adds the condition that makes that promise true.</p>
+  <p>Notice what did <em>not</em> go wrong. Nobody broke a cipher. The codes were long and looked random to anyone who read them. The failure was quieter: the codes were <strong>predictable</strong>, because the machine that made them started from something an outsider could guess. In <a href="ch04.html">Chapter 4</a> we said a long key (the secret value a cipher uses to lock and unlock data) is hard to brute-force. This chapter adds the condition that makes that promise true.</p>
 </section>
 
 <section class="bp bp-eli10" id="eli10">
@@ -123,8 +123,8 @@
   <div class="bp-head"><span class="bp-step">3</span><h2 id="understanding">Understanding randomness and entropy</h2></div>
 
   <h3 id="why-unpredictable" class="toc">Why unpredictability matters</h3>
-  <p>In Chapter 4 you met <a href="ch04.html">key space</a>, the set of all possible keys, and brute force, trying them one by one. A 128-bit key space is far too large for any attacker on Earth to search. But that promise holds only if the key could equally well be <em>any</em> of those keys. Attackers try the likely candidates first: birthdays, “password123”, the time a program started. If your key came from a small, guessable corner, the rest of the space protects you not at all.</p>
-  <p>So cryptographers want secrets that are <strong>unpredictable to the attacker</strong>: even someone who knows exactly how your system works, and has seen many earlier outputs, cannot guess the next secret better than blind luck. Kerckhoffs’s principle (Chapter 4) says only the key must be secret. This chapter adds the other half: the key must also be impossible to guess.</p>
+  <p>In Chapter 4 you met <a href="ch04.html">key space</a>, the set of all possible keys, and brute force, trying them one by one. A 128-bit key space is far too large to search exhaustively with today's hardware. But that promise holds only if the key could equally well be <em>any</em> of those keys. Attackers try the likely candidates first: birthdays, “password123”, the time a program started. If your key came from a small, guessable corner, the rest of the space protects you not at all.</p>
+  <p>So cryptographers want secrets that are <strong>unpredictable to the attacker</strong>: even someone who knows exactly how your system works, and has seen many earlier outputs, cannot guess the next secret better than blind luck. Kerckhoffs’s principle (Chapter 4) says the key must be secret while the method may be public. This chapter adds the other half: the key must also be infeasible to guess.</p>
 
   <h3 id="true-vs-apparent" class="toc">Randomness versus apparent randomness</h3>
   <p><dfn>Randomness</dfn>, in this book’s sense, means outcomes that cannot be predicted in advance, even by someone who knows how the process works. A fair coin, a well-shaken die and the lottery drum qualify. So does the tiny jitter of electrical noise inside a chip.</p>
@@ -176,7 +176,7 @@
     <li>A 4-digit PIN chosen by a fair machine: about 13.3 bits. Ten thousand outcomes.</li>
   </ul>
   <p>Here is the idea that trips up even professionals: <strong>entropy describes the process that chose a value, not the value itself</strong>. The string <code>K7QX-2PDM</code> has about 41 bits of entropy if a good generator picked each character, and about 13 bits if it came from Ana’s coffee chain, with only 7,200 possible starting points. Staring at it won’t tell you which.</p>
-  <p>People are poor entropy sources too. Asked to invent coin flips, most of us avoid long runs of heads or tails, though a real coin produces them all the time (you will test this in step 9).</p>
+  <p>People are poor entropy sources too. Asked to invent coin flips, many of us avoid long runs of heads or tails, though a real coin produces them all the time (you will test this in step 9).</p>
 
   <h3 id="weak-strong" class="toc">Weak keys and strong keys</h3>
   <p>Now we can say precisely what makes a key good. A <dfn>strong key</dfn> is chosen fairly (every key equally likely) from the whole key space by an unpredictable source, so its entropy equals its length: a 128-bit strong key has 128 bits of entropy. A <dfn>weak key</dfn>, in this book’s sense, is one whose real entropy is far below its length, because it was made from something guessable or from a source with too little surprise. A weak key can be as long as a strong one; it just lives in a small, searchable corner of the key space.</p>
@@ -184,7 +184,7 @@
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>Specialists also use “weak key” for a few rare keys that make particular ciphers misbehave. That narrower meaning, and how secure generators are built and tested, are covered in Volume 2.</div></div>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p>In 1955 the RAND Corporation in California published a book that sounds like a joke: <em>A Million Random Digits with 100,000 Normal Deviates</em>. Page after page of digits, nothing else. RAND made them with an electronic “roulette wheel” driven by a noisy pulse source, then checked and corrected them for statistical flaws. Scientists bought it because good random numbers were scarce. It is still in print.</p>
+    <p>In 1955 the RAND Corporation in California published a book that sounds like a joke: <em>A Million Random Digits with 100,000 Normal Deviates</em>. Page after page of digits, nothing else. RAND made them with an electronic “roulette wheel” driven by a noisy pulse source, then checked and corrected them for statistical flaws. Scientists bought it because good random numbers were scarce. </p>
   </div>
 </section>
 
@@ -291,7 +291,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 6.4</span> The entropy ladder. Everyday secrets range from 1 bit to 128 bits, and the bottom rungs are far closer to a coin flip than to a strong key.</figcaption>
   </figure>
-  <p class="fig-discussion">The scale hides a shock: the 128-bit key is not ten times the 13-bit PIN; it has 2¹¹⁵ times as many possibilities. PINs and one-time codes survive only because the bank or app locks you out after a few wrong tries. A key protecting stored data gets no such referee, so it needs the top rung.</p>
+  <p class="fig-discussion">The scale hides a shock: the 128-bit key is not ten times the 13-bit PIN; it has 2¹¹⁵ times as many possibilities. PINs and one-time codes survive mainly because the bank or app locks you out after a few wrong tries. A key protecting stored data gets no such referee, so it needs the top rung.</p>
 
   <h3 id="corner" class="toc">A long key in a small corner</h3>
   <figure class="fig art" id="fig-6-5">
@@ -389,9 +389,9 @@
   <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world">Real-world connection: unpredictability you use every day</h2></div>
   <div class="realworld"><span class="bt">Real-world connection</span>
     <ul>
-      <li><strong>Every secure chat and web page.</strong> When a student in Lagos opens WhatsApp or a nurse in Toronto logs in to a hospital portal over HTTPS, the device makes fresh session keys (<a href="ch05.html">Chapter 5</a>) with its secure generator. Cryptography contributes <em>confidentiality</em> here, and only because nobody can guess those keys.</li>
+      <li><strong>Every secure chat and web page.</strong> When a student in Lagos opens WhatsApp or a nurse in Toronto logs in to a hospital portal over HTTPS (the encrypted web connection behind the padlock icon), the device makes fresh session keys (<a href="ch05.html">Chapter 5</a>) with its secure generator. Cryptography contributes <em>confidentiality</em> here, and only while nobody can guess those keys.</li>
       <li><strong>One-time codes.</strong> A bank in Mumbai or Manchester texts you a 6-digit code to approve a payment (one-time codes return in <a href="ch11.html">Chapter 11</a>). It holds only about 20 bits, so it works only if it is chosen fairly <em>and</em> the bank allows a few tries before it expires. Here the unpredictability supports <em>authentication</em>: proving it is really you.</li>
-      <li><strong>Chip cards.</strong> When you tap or insert a card in São Paulo or Singapore, the payment terminal supplies a fresh value that the EMV specifications literally call the “unpredictable number”. The card mixes it into a one-time code for that payment. If the number could be guessed, a criminal could collect codes in advance and replay them later. Unpredictability gives each payment <em>freshness</em> (proof that this payment message is new, not a replay).</li>
+      <li><strong>Chip cards.</strong> When you tap or insert a card in São Paulo or Singapore, the payment terminal supplies a fresh value that the EMV chip-card specifications (EMV is the global standard for chip cards) literally call the “unpredictable number”. The card mixes it into a one-time code for that payment, and the exact design varies by card and scheme; this book stays at concept level. If the number could be guessed, a criminal could collect codes in advance and replay them later. Unpredictability gives each payment <em>freshness</em> (proof that this payment message is new, not a replay).</li>
       <li><strong>Lava lamps, pendulums and a radioactive source.</strong> The internet company Cloudflare films a wall of about a hundred lava lamps in its San Francisco office and feeds the images into its servers’ randomness. Its London office has used swinging pendulums, and Singapore, reportedly, the decay of a small radioactive sample (per Wikipedia’s Lavarand entry; Cloudflare’s own posts do not mention it).</li>
     </ul>
   </div>
@@ -422,12 +422,12 @@
   </div>
 
   <div class="case documented"><span class="case-badge">Documented research</span>
-    <p><strong>Predictable “unpredictable numbers” in card machines, 2014.</strong> A University of Cambridge team found that some cash machines and card terminals produced the EMV unpredictable number in guessable ways, including simple counters. A criminal with brief access to a card could collect payment codes in advance for the numbers a target machine would later produce, then replay them.</p>
+    <p><strong>Predictable “unpredictable numbers” in card machines, 2014.</strong> A University of Cambridge team found that some cash machines and card terminals produced the EMV unpredictable number in guessable ways, in some cases including simple counters. A criminal with brief access to a card could collect payment codes in advance for the numbers a target machine would later produce, then replay them.</p>
     <p class="case-src">Source: M. Bond, O. Choudary, S. J. Murdoch, S. Skorobogatov and R. Anderson, “Chip and Skim: Cloning EMV Cards with the Pre-Play Attack”, IEEE Symposium on Security and Privacy, 2014.</p>
   </div>
 
   <div class="case documented"><span class="case-badge">Documented research</span>
-    <p><strong>Routers that woke up predictable, 2012.</strong> An internet-wide study led by Nadia Heninger found the same disease in routers and other small devices that create keys moments after first switching on, before gathering much surprise. The researchers could compute private keys for about 64,000 secure web hosts and about 108,000 remote-login (SSH) hosts. The SSH keys fell mainly because devices reused the random number inside their signatures, as in the console case.</p>
+    <p><strong>Routers that woke up predictable, 2012.</strong> An internet-wide study led by Nadia Heninger found the same disease in routers and other small devices that create keys moments after first switching on, before gathering much surprise. The researchers could compute private keys for about 64,000 secure web hosts and about 108,000 remote-login (SSH) hosts. Some SSH keys fell because devices reused the random number inside their signatures, as in the console case.</p>
     <p class="case-src">Source: N. Heninger, Z. Durumeric, E. Wustrow and J. A. Halderman, “Mining Your Ps and Qs”, USENIX Security Symposium, 2012.</p>
   </div>
 
@@ -452,9 +452,9 @@
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer</span>
-    <p><strong>Lamps in the lobby.</strong> Visitors to Cloudflare’s San Francisco lobby can photograph the lava lamps. Does that make the randomness public and useless?</p>
+    <p><strong>Lamps in the lobby.</strong> Visitors to Cloudflare’s San Francisco lobby can photograph the lava lamps. Does that make the randomness public and so no longer secret?</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>No, for two reasons. First, the surprise lies in tiny details: the exact pixels one camera records at one instant, including its own electrical noise. A visitor’s photo from another angle and moment differs in countless ways. Second, the images are one ingredient in a pool already seeded from other sources, so even a perfect copy of one ingredient would not reveal the result. Good designs never rely on a single source staying secret.</p>
+      <p>No, for two reasons. First, the surprise lies in tiny details: the exact pixels one camera records at one instant, including its own electrical noise. A visitor’s photo from another angle and moment differs in countless ways. Second, the images are one ingredient in a pool already seeded from other sources, so even an exact copy of one ingredient would not, on its own, reveal the result. Good designs avoid relying on a single source staying secret.</p>
     </details>
   </div>
 </section>
@@ -563,7 +563,7 @@ print("128-bit token:", secrets.token_hex(16))</code></pre>
   <ol>
     <li>A lottery publishes its winning numbers right after the draw. Does that matter? When exactly must the numbers be unpredictable?</li>
     <li>Why might a new router that creates its key one second after first switching on get a weaker key than a laptop running for an hour?</li>
-    <li>A 4-digit PIN has about 13 bits of entropy, yet banks accept it. An encryption key with 13 bits would be useless. What is different?</li>
+    <li>A 4-digit PIN has about 13 bits of entropy, yet banks accept it. An encryption key with 13 bits would be trivially searched. What is different?</li>
   </ol>
 
   <h3 id="puzzles">Chapter-end puzzles and challenges</h3>
@@ -582,11 +582,11 @@ print("128-bit token:", secrets.token_hex(16))</code></pre>
       <dt>A colleague wants to seed the generator for password-reset links with the current timestamp, “because it changes every second”. How do you respond?</dt>
       <dd><details><summary>Show a strong answer</summary><p>Changing is not the same as unpredictable. An attacker who knows roughly when a reset was requested can try every timestamp in that window: a few thousand guesses. Reset links should come from the operating system’s secure generator, carry at least 128 bits, expire quickly and work only once.</p></details></dd>
       <dt>An auditor shows you a key and asks whether it is strong. What can you tell from the key alone?</dt>
-      <dd><details><summary>Show a strong answer</summary><p>Only its length. Strength depends on how it was generated, so I would ask which generator made it, how it was seeded and whether the device had enough entropy at the time. A key from a flawed source must be replaced even if it looks perfect.</p></details></dd>
+      <dd><details><summary>Show a strong answer</summary><p>Only its length. Strength depends on how it was generated, so I would ask which generator made it, how it was seeded and whether the device had enough entropy at the time. A key from a flawed source must be replaced even if it looks fine.</p></details></dd>
       <dt>A company ships 50,000 identical smart cameras that create their keys on first boot. What worries you, and what would you ask for?</dt>
       <dd><details><summary>Show a strong answer</summary><p>Identical devices with the same software image start with almost the same state and little surprise, so several may produce guessable or even shared keys, as the 2012 router study showed. I would ask for a hardware noise source, key creation delayed until the operating system says its pool is ready, and a per-device secret added at the factory.</p></details></dd>
       <dt>What is the difference between a value that must be unique and one that must be unpredictable? Give an example of each.</dt>
-      <dd><details><summary>Show a strong answer</summary><p>A unique value only has to differ from others, like an order number; a counter works fine. An unpredictable value must also be impossible to guess, like a session key or reset code; a counter would be a disaster. Confusing the two caused this chapter’s card-terminal weakness.</p></details></dd>
+      <dd><details><summary>Show a strong answer</summary><p>A unique value only has to differ from others, like an order number; a counter works fine. An unpredictable value must also be infeasible to guess, like a session key or reset code; a counter would be a disaster. Confusing the two caused this chapter’s card-terminal weakness.</p></details></dd>
     </dl>
   </div>
 
@@ -598,7 +598,7 @@ print("128-bit token:", secrets.token_hex(16))</code></pre>
     <div class="flashcard"><div class="front"><span>Entropy</span></div><div class="back"><span>Surprise measured in bits; each bit doubles the guesses needed</span></div></div>
     <div class="flashcard"><div class="front"><span>Random number generator</span></div><div class="back"><span>A mechanism that hands out numbers meant to be unpredictable</span></div></div>
     <div class="flashcard"><div class="front"><span>Weak key</span></div><div class="back"><span>A key whose real entropy is far below its length</span></div></div>
-    <div class="flashcard"><div class="front"><span>Strong key</span></div><div class="back"><span>A key picked fairly from the whole key space</span></div></div>
+    <div class="flashcard"><div class="front"><span>Strong key</span></div><div class="back"><span>A key picked fairly from the whole key space by an unpredictable source</span></div></div>
     <div class="flashcard"><div class="front"><span>H = L × log₂(N)</span></div><div class="back"><span>Entropy of L symbols, each picked fairly from N choices</span></div></div>
   </div>
 </section>

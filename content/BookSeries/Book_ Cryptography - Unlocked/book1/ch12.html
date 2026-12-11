@@ -53,7 +53,7 @@
     <li>What happens, step by step, when you open a secure website</li>
     <li>What TLS promises, in plain words</li>
     <li>How certificates and certificate authorities give websites an identity</li>
-    <li>What the padlock means, and what it never meant</li>
+    <li>What the padlock means, and what it does not mean</li>
   </ul></div>
   <div><h4>New words</h4><ul>
     <li>HTTP · HTTPS · TLS</li>
@@ -76,7 +76,7 @@
   <div class="bp-head"><span class="bp-step">2</span><h2 id="note-in-class">The note and the locked box</h2></div>
   <div class="eli10"><span class="bt">Explain like I'm 10</span>
     <p>You are in class and want to send a note to your friend Bob, who sits at the far end of the room. You fold it and pass it along the row. Every kid who touches it can read it, giggle, and even scribble an extra line. Bob has no way to tell. That is how plain web traffic used to travel.</p>
-    <p>Here is a better plan. You put the note in a small box with a padlock that anyone can snap shut but only Bob can open. The box travels along the row and nobody can peek. But wait: a cheeky classmate could hand you <em>their</em> open padlock and say, "This is Bob's." So before you snap it shut, you check a card the teacher wrote and signed: "This padlock belongs to Bob." Everyone trusts the teacher's signature.</p>
+    <p>Here is a better plan. You put the note in a small box with a padlock that anyone can snap shut but only Bob can open. The box travels along the row and no one along the way can peek. But wait: a cheeky classmate could hand you <em>their</em> open padlock and say, "This is Bob's." So before you snap it shut, you check a card the teacher wrote and signed: "This padlock belongs to Bob." Everyone trusts the teacher's signature.</p>
     <p>A locked box plus a trusted teacher's note: that is the whole idea behind the padlock in your browser. Cryptographers even have a name for the trusted teacher. They call this trusted person <b>Trent</b>.</p>
   </div>
   <figure class="fig art" id="fig-12-1">
@@ -118,7 +118,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 12.1</span> Two ways to send a note. On the left, Eve reads it on the way and Mallory changes it. On the right, the box keeps the note private and unchanged, and a trusted teacher confirms that the padlock really is Bob's.</figcaption>
   </figure>
-  <p class="fig-discussion">The box alone is not enough: a locked box handed to the wrong person is a sealed gift to a stranger. The secure web needs both halves: the box (encryption with integrity) and the teacher's signed card (a certificate). Real browsers use a cleverer trick to make the box's key (Figure 12.4), but the teacher's card works exactly like this.</p>
+  <p class="fig-discussion">The box alone is not enough: a locked box handed to the wrong person is a sealed gift to a stranger. The secure web needs both halves: the box (encryption with integrity) and the teacher's signed card (a certificate). Real browsers use a cleverer trick to make the box's key (a secret value that locks and unlocks it; Figure 12.4), but the teacher's card works exactly like this.</p>
 </section>
 
 <section class="bp bp-concept" id="concept">
@@ -179,17 +179,17 @@
   <p><dfn>HTTPS</dfn> is simply HTTP carried inside a protected channel. The protection is called <dfn>TLS</dfn>, Transport Layer Security. TLS grew out of SSL (Secure Sockets Layer), which Netscape created in the mid-1990s; people still say "SSL certificate" out of habit. The current version, TLS 1.3, was published in 2018 as RFC 8446.</p>
   <p>TLS makes three promises, using the vocabulary of <a href="ch10.html">Chapter 10</a>:</p>
   <ul>
-    <li><b>Confidentiality.</b> Nobody on the path can read the conversation.</li>
-    <li><b>Integrity.</b> Nobody can change, cut or replay a piece of it without the change being detected and the piece rejected.</li>
+    <li><b>Confidentiality.</b> Someone on the path cannot read the conversation without breaking the encryption.</li>
+    <li><b>Integrity.</b> Changing, cutting or replaying a piece of it (resending an old one) should be detected, and the piece rejected.</li>
     <li><b>Authentication.</b> Your browser can check that it is really talking to the website named in the address bar. (Websites usually check <em>you</em> afterwards, with a password or passkey sent inside the channel.)</li>
   </ul>
-  <p>How does it keep them? With the hybrid recipe from <a href="ch05.html">Chapter 5</a>. At the start of each connection, public-key techniques do two jobs: they let the server prove its identity, and they let browser and server agree on fresh <b>session keys</b> without ever sending those keys across the network. From then on, fast symmetric encryption with the session keys scrambles every message, with an integrity check built into each piece. In TLS 1.3 the website's long-term private key is used only to prove who it is, never to lock the session keys, and the temporary ingredients behind those keys are thrown away after each connection. So, with this design, someone who records today's traffic and steals the server's private key next year still cannot read it (this property is called forward secrecy; some shortcuts, such as reusable session tickets, can weaken it).</p>
+  <p>How does it keep them? With the hybrid recipe from <a href="ch05.html">Chapter 5</a>. At the start of each connection, public-key techniques do two jobs: they let the server prove its identity, and they let browser and server agree on fresh <b>session keys</b> (keys for one connection, made new each time) without ever sending those keys across the network. From then on, fast symmetric encryption with the session keys scrambles every message, with an integrity check built into each piece. The design aims for forward secrecy: the temporary ingredients behind the session keys are thrown away after each connection, so someone who records today's traffic and steals the server's long-term private key next year should still be unable to read it (some shortcuts, such as reusable session tickets, can weaken this).</p>
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How two strangers can agree on a shared secret in public becomes real mathematics in Volume 2, along with the ciphers that do the bulk encryption.</div></div>
 
   <h3 id="certificates" class="toc">Certificates: a website's passport</h3>
-  <p>Sealing is the easy half; the hard half is knowing who holds the other end. Suppose your bank's server simply sent you its public key. Mallory, sitting on the airport Wi-Fi, could intercept that message and send you <em>her</em> public key instead. You would seal everything perfectly, for Mallory.</p>
+  <p>Sealing is the easy half; the hard half is knowing who holds the other end. Suppose your bank's server simply sent you its public key. Mallory, sitting on the airport Wi-Fi, could intercept that message and send you <em>her</em> public key instead. You would seal everything carefully, but for Mallory.</p>
   <p>A border officer in Frankfurt has never met the traveller from Manila at her desk, so she checks the passport: issued by a recognised government, not expired, with a photo that matches the face.</p>
-  <p>A <dfn>certificate</dfn> is a website's passport. It is a small digital document that binds a name, such as <i>www.mybank.example</i>, to a public key, and it carries a digital signature (<a href="ch09.html">Chapter 9</a>) from an organisation that vouches for that binding. That organisation is a <dfn>certificate authority</dfn>, or <b>CA</b>. In the cryptographer's cast, the CA plays <dfn>Trent</dfn>, the trusted third party: someone both sides rely on so that they don't have to trust each other blindly.</p>
+  <p>A <dfn>certificate</dfn> is a website's passport. It is a small digital document that binds a name, such as <i>www.mybank.example</i>, to a public key, and it carries a digital signature (<a href="ch09.html">Chapter 9</a>) from an organisation that vouches for that binding. That organisation is a <dfn>certificate authority</dfn>, or <b>CA</b>. In the cryptographer's cast, the CA plays <dfn>Trent</dfn>, the trusted third party: someone both sides rely on so that they don't have to trust each other blindly. The signature here hides nothing; it only shows who vouched for the name, whereas encryption hides the content.</p>
 
   <figure class="fig art" id="fig-12-3">
     <svg viewBox="0 0 760 320" role="img" aria-labelledby="c12-t3"><title id="c12-t3">A website certificate drawn like a passport page, with each field matched to its passport equivalent</title>
@@ -215,7 +215,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 12.3</span> Anatomy of a certificate. A name, a public key, the issuer, validity dates and the issuer's signature: each has a passport twin.</figcaption>
   </figure>
-  <p class="fig-discussion">One thing is missing from the page: the private key, which never leaves the website's server. A certificate is public; anyone can download your bank's in two clicks, so showing it proves nothing. The server must also prove, live, that it holds the matching private key, just as a traveller must have the face that matches the photo.</p>
+  <p class="fig-discussion">One thing is missing from the page: the private key, which should never leave the website's server. A certificate is public; anyone can download your bank's in two clicks, so showing it on its own proves little. The server must also prove, live, that it holds the matching private key, just as a traveller must have the face that matches the photo.</p>
   <p>Before your browser accepts a certificate it asks four questions. Does the name match the address I typed? Is the signature from an authority I trust? Is today within the validity dates? Has it been withdrawn (revoked) early? (Browsers check this last question in different, sometimes patchy ways, one reason certificate lifetimes are getting shorter.) If the answers are wrong, the browser stops and warns you.</p>
   <p>What does a CA check before signing? For most website certificates, only that the applicant controls the domain name (the website's name, such as mybank.example), not that the business is honest. That returns in step 7.</p>
 
@@ -250,14 +250,14 @@
       <text x="310" y="204" text-anchor="middle" class="d-small">within its dates? not revoked? Any "no" stops everything.</text>
       <path d="M90 250 H728" class="d-keyflow" marker-end="url(#c12-f4-ahk)"/>
       <path d="M730 262 H92" class="d-keyflow" marker-end="url(#c12-f4-ahk)"/>
-      <text x="410" y="242" text-anchor="middle" class="d-key-text">4 · Both sides work out the same fresh session keys (the keys themselves never travel)</text>
+      <text x="410" y="242" text-anchor="middle" class="d-key-text">4 · Both sides work out the same fresh session keys (the keys themselves do not travel)</text>
       <path d="M92 305 H728" class="d-okflow" style="stroke-width:4" marker-start="url(#c12-f4-aho)" marker-end="url(#c12-f4-aho)"/>
       <text x="410" y="295" text-anchor="middle" class="d-ok-text">5 · Encrypted, tamper-evident conversation: the actual web page</text>
       <text x="410" y="360" text-anchor="middle" class="d-small">Stages 1 to 4 usually take a small fraction of a second.</text>
     </svg>
     <figcaption><span class="fig-num">Figure 12.4</span> The five jobs of a secure visit. Identity is checked (stages 2 and 3) before any of your data is sent, and the session keys are computed on each side rather than sent.</figcaption>
   </figure>
-  <p class="fig-discussion">Two details are easy to miss. First, the browser checks the certificate <em>before</em> it trusts anything else the server says. Second, the gold dashed arrows in stage 4 carry ingredients, not keys; each side mixes them with its own secret to reach the same result, like the two painters of Figure 5.3 in <a href="ch05.html">Chapter 5</a>. In TLS 1.3, the newest version, the paint-mixing ingredients actually ride along with the opening greetings in stages 1 and 2, and the server's live proof covers them; we have drawn them as a separate stage so each job is easy to see. (A quick lookup that turns the name into a network address happens before stage 1; we left it out.)</p>
+  <p class="fig-discussion">Two details are easy to miss. First, the browser checks the certificate <em>before</em> it trusts anything else the server says. Second, the gold dashed arrows in stage 4 carry ingredients, not keys; each side mixes them with its own secret to reach the same result, like the two painters of Figure 5.3 in <a href="ch05.html">Chapter 5</a>. Real TLS versions overlap these steps differently; we have drawn them as separate stages so that each job is easy to see. (A quick lookup that turns the name into a network address happens before stage 1; we left it out.)</p>
 
   <figure class="fig" id="fig-12-5">
     <svg viewBox="0 0 820 290" role="img" aria-labelledby="c12-t5"><title id="c12-t5">Chain of trust from a root certificate authority in the device trust store, through an intermediate, to a website certificate</title>
@@ -285,7 +285,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 12.5</span> The chain of trust. Signatures flow from the root outwards; checking flows from the website back to the root.</figcaption>
   </figure>
-  <p class="fig-discussion">Why not let the root sign everything? It is the most precious key in the picture. If its private key leaks, every certificate beneath it becomes suspect, so that key is kept offline and used rarely; only the root's certificate sits on your device. Intermediates do the daily signing, and one that goes wrong can be replaced without pulling the root out of billions of devices.</p>
+  <p class="fig-discussion">Why not let the root sign everything? It is the most precious key in the picture. If its private key leaks, every certificate beneath it may become suspect, so that key is kept offline and used rarely; only the root's certificate sits on your device. Intermediates do the daily signing, and one that goes wrong can be replaced without pulling the root out of billions of devices.</p>
 
   <figure class="fig" id="fig-12-6">
     <svg viewBox="0 0 820 300" role="img" aria-labelledby="c12-t6"><title id="c12-t6">What an onlooker on the network can still see during an HTTPS visit, compared with what HTTPS hides</title>
@@ -300,7 +300,7 @@
       <text x="440" y="108" class="d-small">• the exact page you open on that site</text>
       <text x="440" y="138" class="d-small">• what you type: passwords, card numbers</text>
       <text x="440" y="168" class="d-small">• the content that comes back</text>
-      <text x="440" y="198" class="d-small">• the cookies that keep you logged in</text>
+      <text x="440" y="198" class="d-small">• the cookies (small stored tokens) that keep you logged in</text>
       <text x="410" y="280" text-anchor="middle" class="d-small">Neither column covers your device itself, or what the website does with your data after it arrives.</text>
     </svg>
     <figcaption><span class="fig-num">Figure 12.6</span> What HTTPS hides, and what it doesn't. The envelope hides the letter, not the fact that you posted one to a particular address.</figcaption>
@@ -321,7 +321,7 @@
       <dt>(1 − p)<sup>N</sup></dt><dd>the chance that none of the N slips up, found by multiplying their "no mistake" chances together</dd>
       <dt>P</dt><dd>the chance that at least one does: everything left over after "none of them"</dd>
     </dl>
-    <p><b>Worked example (made-up numbers).</b> Take N = 100 and a careful p of 1 in 1,000, so 1 − p = 0.999. Then 0.999<sup>100</sup> ≈ 0.905, so P ≈ 1 − 0.905 = 0.095. Each authority looks almost perfect, yet there is roughly a one-in-ten chance per year that <em>somebody</em> slips. Real figures are unknown and mistakes are not independent, so treat this as intuition only.</p>
+    <p><b>Worked example (made-up numbers).</b> Take N = 100 and a careful p of 1 in 1,000, so 1 − p = 0.999. Then 0.999<sup>100</sup> ≈ 0.905, so P ≈ 1 − 0.905 = 0.095. Each authority looks reliable, yet there is roughly a one-in-ten chance per year that <em>somebody</em> slips. The formula assumes that each authority errs independently with the same p. Real figures are unknown and mistakes are not independent, so treat this as intuition only.</p>
     <p>That is why browser makers watch CAs closely, remove bad ones, and some major browsers, including Chrome and Safari, now insist that public website certificates be recorded in public logs, where a website owner can spot one they never asked for.</p>
   </div>
 </section>
@@ -340,7 +340,7 @@
       <li><b>Government services</b>, from Estonia's online services to tax portals worldwide, use HTTPS so citizens know the form really is the government's.</li>
       <li><b>Shopping checkouts</b>, email apps and cloud storage syncing your photos all ride inside TLS connections.</li>
     </ul>
-    <p>What does cryptography contribute here? Confidentiality and integrity <em>while data travels</em>, and authentication of the server. It does not keep the site online (availability), it does not make the operator trustworthy, and it does not protect data once the server has it. That last point is the key difference from the end-to-end encryption of <a href="ch11.html">Chapter 11</a>. With HTTPS, the envelope is opened at the website. With end-to-end encryption, the service in the middle never holds the key at all.</p>
+    <p>What does cryptography contribute here? Confidentiality and integrity <em>while data travels</em>, and authentication of the server. It does not keep the site online (availability), it does not make the operator trustworthy, and it does not protect data once the server has it. That last point is the key difference from the end-to-end encryption of <a href="ch11.html">Chapter 11</a>. With HTTPS, the envelope is opened at the website. With end-to-end encryption, the service in the middle does not hold the key at all.</p>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>See the padlock open up.</b> A short guided screen recording showing how to view a real website's certificate and its chain in the main desktop and mobile browsers.</p></div></div>
 </section>
@@ -348,7 +348,7 @@
 <section class="bp bp-security" id="security">
   <div class="bp-head"><span class="bp-step">7</span><h2 id="what-padlock-doesnt-promise">What the padlock does not promise</h2></div>
   <div class="secpersp"><span class="bt">Security perspective</span>
-    <p><b>Misconception: "A padlock means the website is safe."</b> The padlock means the <em>connection</em> is protected and the certificate matches the name in the address bar. It says nothing about who owns that name. A criminal can register <i>mybank-secure-login.example</i>, prove to a CA that they control it, and receive a perfectly valid certificate. The browser shows its padlock because, technically, nothing is wrong: you really are talking privately to that look-alike name. Industry trackers report that most phishing sites now use HTTPS, and Google's Chrome team has made the same point. (Phishing, tricking people into handing over secrets on fake pages, gets its full treatment in <a href="ch13.html">Chapter 13</a>.)</p>
+    <p><b>Misconception: "A padlock means the website is safe."</b> The padlock means the <em>connection</em> is protected and the certificate matches the name in the address bar. It says nothing about who owns that name. A criminal can register <i>mybank-secure-login.example</i>, prove to a CA that they control it, and receive a valid certificate. The browser shows its padlock because, technically, nothing is wrong: you really are talking privately to that look-alike name. Some industry reports say that many phishing sites now use HTTPS. (Phishing, tricking people into handing over secrets on fake pages, gets its full treatment in <a href="ch13.html">Chapter 13</a>.)</p>
   </div>
 
   <figure class="fig art" id="fig-12-7">
@@ -376,7 +376,7 @@
       <text x="468" y="225" class="i-text sm">your data is safe after it arrives</text>
       <text x="380" y="266" text-anchor="middle" class="i-text sm">Read the name next to the padlock. The padlock only vouches for that name.</text>
     </svg>
-    <figcaption><span class="fig-num">Figure 12.7</span> The padlock's honest job description. Three things it promises on the left; four common hopes it never covered on the right.</figcaption>
+    <figcaption><span class="fig-num">Figure 12.7</span> The padlock's honest job description. Three things it promises on the left; four common hopes that it does not cover on the right.</figcaption>
   </figure>
   <p class="fig-discussion">Every item on the right is somebody else's job. Honest operators, careful users who check names, clean devices and well-guarded servers all sit outside the tunnel, at either end of the road that TLS guards.</p>
 
@@ -394,7 +394,7 @@
     <p><b>The warning that got clicked away.</b> Tomás, a hotel guest in Lisbon, joins a hotspot named after the hotel. His email opens with a full-page warning: the certificate does not match. In a hurry, he clicks "proceed anyway". The hotspot belongs to an attacker, who now receives his password in a sealed envelope addressed to the attacker. TLS worked and the browser raised the alarm; the human override was the weak link.</p>
   </div>
 
-  <p><b>Attacker's view and defender's view.</b> An attacker on the path has three realistic moves: stop HTTPS starting (stripping), get a wrong certificate accepted (clicked-through warnings, a fake root on the device, a compromised CA), or skip the tunnel by attacking the device or server. Defenders answer with HTTPS-only settings and HSTS, warnings that are hard to bypass, strict root programmes with public certificate logs, and ordinary device and server security. Mobile apps deserve a special mention: an app that skips certificate checks gives away all of this silently, which is why the OWASP Mobile Application Security Verification Standard (MASVS) tests for it.</p>
+  <p><b>Attacker's view and defender's view.</b> An attacker on the path has three realistic moves: stop HTTPS starting (stripping), get a wrong certificate accepted (clicked-through warnings, a fake root on the device, a compromised CA), or skip the tunnel by attacking the device or server. Defenders answer with HTTPS-only settings and HSTS, warnings that are hard to bypass, strict root programmes with public certificate logs, and ordinary device and server security. Mobile apps deserve a special mention: an app that skips certificate checks gives away much of this silently, which is why the OWASP Mobile Application Security Verification Standard (MASVS) tests for it.</p>
 </section>
 
 <section class="bp bp-think" id="think">
@@ -481,14 +481,14 @@ with socket.create_connection((host, 443), timeout=10) as raw:
     <ul>
       <li>HTTP vs HTTPS? → HTTPS is HTTP inside a TLS-protected channel.</li>
       <li>Three promises of TLS? → Confidentiality, integrity, server authentication.</li>
-      <li>Are session keys sent across the network? → No; each side computes them.</li>
+      <li>Are session keys sent across the network? → No; only public ingredients cross it, and each side computes the keys.</li>
       <li>What does a CA sign? → A binding between a name and a public key.</li>
-      <li>Why can't Mallory reuse a real certificate? → She lacks the matching private key.</li>
+      <li>Why can't Mallory reuse a real certificate? → She lacks the matching private key, so the live check fails.</li>
       <li>Where does trust start? → With root certificates pre-installed in the trust store.</li>
     </ul>
     <h3 id="terms-ch12">Terminology</h3>
     <dl class="terms">
-      <dt>HTTP</dt><dd>The rules browsers and web servers use to request and send pages; readable by anyone on the path.</dd>
+      <dt>HTTP</dt><dd>The rules browsers and web servers use to request and send pages; readable by anyone who can see the traffic on the path.</dd>
       <dt>HTTPS</dt><dd>HTTP carried inside a TLS-protected channel.</dd>
       <dt>TLS</dt><dd>Transport Layer Security, the protocol that encrypts, integrity-checks and authenticates a connection.</dd>
       <dt>Certificate</dt><dd>A signed digital document binding a name to a public key.</dd>
@@ -558,7 +558,7 @@ with socket.create_connection((host, 443), timeout=10) as raw:
     <ol>
       <li><span class="diff easy">Easy</span> <b>Whose name is it?</b> For each address, write the site name a certificate would have to cover: (a) https://www.mybank.example/fees (b) https://mybank.example.login-check.example/ (c) http://pay.mybank.example. Which one gives you no padlock at all?</li>
       <li><span class="diff medium">Medium</span> <b>The broken chain.</b> Card A says "Root R vouches for Intermediate K", signed by R. Card B says "Intermediate Q vouches for shop.example", signed by Q. Root R is in your trust store. Should your browser accept shop.example? What single card would fix it?</li>
-      <li><span class="diff challenging">Challenging</span> <b>Mallory's menu.</b> Mallory controls a hotel Wi-Fi. List what she can and cannot do when a guest visits (a) an HTTP site, (b) an HTTPS site with a valid certificate, (c) the same HTTPS site after the guest clicks through a certificate warning. Then use the step 5 formula to estimate P for N = 150 and p = 1 in 2,000.</li>
+      <li><span class="diff challenging">Challenging</span> <b>Mallory's menu.</b> Mallory controls a hotel Wi-Fi. List what she can and cannot do when a guest visits (a) an HTTP site, (b) an HTTPS site with a valid certificate, (c) the same HTTPS site after the guest clicks through a certificate warning. Then use the step 5 formula to estimate P for N = 150 and p = 1 in 2,000, assuming each authority errs independently with the same p.</li>
     </ol>
     <a class="answer-link" href="answers.html#ch12">Hints and solutions</a>
   </div>
@@ -570,7 +570,7 @@ with socket.create_connection((host, 443), timeout=10) as raw:
       <dt>2. Why do we need certificate authorities at all? Couldn't a site just publish its public key?</dt>
       <dd><details><summary>How we would answer</summary><p>On a network an attacker controls, a published key can be swapped in transit. A CA's signature binds name to key, checked against roots the browser already holds. Trust has to start somewhere outside the attacker's reach.</p></details></dd>
       <dt>3. A colleague says, "Our site has HTTPS, so it is secure." How do you respond?</dt>
-      <dd><details><summary>How we would answer</summary><p>HTTPS secures data in transit and proves the server's name. It does nothing about bugs in the site, stolen passwords, poorly stored customer data or malware on users' devices. HTTPS is one necessary layer among many.</p></details></dd>
+      <dd><details><summary>How we would answer</summary><p>HTTPS secures data in transit and checks the server's name. It does nothing about bugs in the site, stolen passwords, poorly stored customer data or malware on users' devices. HTTPS is one necessary layer among many.</p></details></dd>
       <dt>4. What is the difference between TLS and end-to-end encryption?</dt>
       <dd><details><summary>How we would answer</summary><p>TLS protects the link to a server, which opens the envelope and can read the content. End-to-end encryption keeps it sealed all the way to the other person, so the service in the middle cannot read it. Many apps use both.</p></details></dd>
     </dl>

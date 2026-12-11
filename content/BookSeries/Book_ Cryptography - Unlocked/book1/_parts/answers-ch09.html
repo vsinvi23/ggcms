@@ -11,7 +11,7 @@
   <li><span class="diff challenging">Challenging</span> <b>Design a signed concert ticket.</b>
     <p><i>Hint:</i> a signature protects only what is inside it, and it can be copied as easily as any other data.</p>
     <p><b>Solution.</b> Inside the signed content: the event name, date, time and venue (so it fails for any other show); the seat or section (so changing the seat breaks the signature); and a unique ticket number. Optionally the buyer's name, checked against ID at the door.</p>
-    <p>What a signature can never stop is <b>copying</b>: a screenshot of a valid ticket is an identical, equally valid ticket. So the venue's scanners must share a list of ticket numbers already used and reject the second scan of any number. That is the same "remember what you have seen" defence as in the Think Like a Cryptographer replay problem. Rotating codes that change every few seconds in the ticket app, or a name check, make sharing a screenshot harder still.</p></li>
+    <p>What a signature cannot stop is <b>copying</b>: a screenshot of a valid ticket is an identical ticket that passes the same check. So the venue's scanners must share a list of ticket numbers already used and reject the second scan of any number. That is the same "remember what you have seen" defence as in the Think Like a Cryptographer replay problem. Rotating codes that change every few seconds in the ticket app, or a name check, make sharing a screenshot harder still.</p></li>
 </ol>
 
 <h3>Logical thinking questions</h3>

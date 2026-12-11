@@ -63,8 +63,8 @@
   <p>Her first reaction is alarm. Anyone in the world can download this. A burglar can study it over breakfast, print the drawings, and practise on a second-hand model bought online. She had paid extra for this safe precisely because it looked serious. Shouldn’t the design be a closely guarded secret?</p>
   <p>She texts her cousin Daniel, who repairs locks in Kuala Lumpur. His reply arrives in under a minute: “Good. If they hid the design, I wouldn’t trust it.”</p>
   <p>Then she reads the last page again. Thousands of shops own this same model. Locksmiths, insurers and testing laboratories have taken it apart, looked for weaknesses and published what they found. What they cannot publish is the one thing that belongs to Mei alone: the combination she set that morning.</p>
-  <p>Before bed she changes it anyway, from her late grandmother’s birthday to six digits nobody could guess.</p>
-  <p>That small evening worry is the heart of this chapter. In <a href="ch03.html">Chapter 3</a> a message travelled from plaintext to ciphertext using an algorithm and a key. Now we split those two apart and ask which one carries the secret. Daniel’s answer shapes every system that protects your bank card, your chats and your passport.</p>
+  <p>Before bed she changes it anyway, from her late grandmother’s birthday to six digits nobody could easily guess.</p>
+  <p>That small evening worry is the heart of this chapter. In <a href="ch03.html">Chapter 3</a> a message travelled from plaintext to ciphertext using an algorithm and a key (the secret value that personalises the algorithm). Now we split those two apart and ask which one carries the secret. Daniel’s answer shapes every system that protects your bank card, your chats and your passport.</p>
   <p>By the end you’ll know why a secret method is a weak foundation, why one extra bit matters so much, and what to do on the day a key goes missing.</p>
 </section>
 
@@ -73,7 +73,7 @@
   <div class="eli10"><span class="bt">Explain like I’m 10</span>
     <p>Picture the lockers in a school corridor. Every locker is the same model. Any pupil can see how the dial spins and how the door clicks open. The caretaker could even draw you the inside.</p>
     <p>So why can’t your classmate open your locker? Because yours opens with <b>your</b> three numbers, and theirs opens with different ones. The locker design is shared by everyone. The combination is yours alone.</p>
-    <p>If a friend watches over your shoulder as you dial, nobody buys a new locker. You just pick new numbers. And a one-digit combination could be cracked in a minute; three digits give a thousand choices. Real cryptographic keys are so long that trying them all would outlast the Sun.</p>
+    <p>If a friend watches over your shoulder as you dial, nobody buys a new locker. You just pick new numbers. And a one-digit combination could be cracked in a minute; three digits give a thousand choices. Modern 128-bit keys are so long that trying them all would outlast the Sun.</p>
     <p>That is the whole chapter in one corridor: public lock, secret combination, and longer is much harder to guess.</p>
   </div>
   <figure class="fig art" id="fig-4-1">
@@ -181,8 +181,8 @@
   </div>
   <p>Today we call this <dfn>Kerckhoffs’s principle</dfn>: a cryptographic system should stay secure even if everything about it, except the key, is public. It sounds like a risky bet. It is actually the safer one, for three reasons.</p>
   <ul>
-    <li><b>Methods leak; keys can be replaced.</b> An algorithm sits inside every copy of an app, chip and manual. If it is the only secret, one leak breaks everyone. A leaked key breaks one user, and a new key fixes it.</li>
-    <li><b>Public methods get tested.</b> Researchers worldwide attack published algorithms for years before anyone trusts them. A secret design has been checked only by its makers, who are the least likely to spot their own blind spots.</li>
+    <li><b>Methods leak; keys can be replaced.</b> An algorithm sits inside every copy of an app, chip and manual. If it is the only secret, one leak can break everyone at once. A leaked key breaks one user, and a new key fixes it.</li>
+    <li><b>Public methods get tested.</b> Researchers worldwide attack published algorithms for years before anyone trusts them. A secret design has mostly been checked by its makers, who are the least likely to spot their own blind spots.</li>
     <li><b>One good method can serve billions.</b> Because the key carries the secret, your bank, a hospital in Nairobi and a messaging app can all use the same well-studied algorithm without sharing a single secret with each other.</li>
   </ul>
   <p>Relying on a hidden method is often called “security through obscurity.” Hiding details can slow an attacker a little; the mistake is making it the main defence.</p>
@@ -191,8 +191,8 @@
   <p>If the method is public, the attacker’s only job is to find the key. How hard that is depends on how many keys there could be.</p>
   <p><dfn>Key length</dfn> is the size of a key, usually measured in bits. <dfn>Key space</dfn> is the total number of different keys that length allows. With one bit there are 2 keys (0 or 1). With two bits there are 4 (00, 01, 10, 11). Each extra bit doubles the count, because every old key can now start with a 0 or a 1. So a key of <i>n</i> bits has 2 multiplied by itself <i>n</i> times possible values.</p>
   <p>Doubling sounds gentle. It isn’t. Ten bits give about a thousand keys, twenty about a million, forty about a trillion. A 128-bit key length, common today, allows roughly 340 followed by 36 zeros possible keys.</p>
-  <p>The simplest attack on any cipher is to try every key until the message makes sense. This is called a <dfn>brute-force attack</dfn>. It always works in the end, given enough time (the one-time pad from Chapter 2 is the famous exception, because every possible message comes out of some key), which is exactly why the key space must be so large that “the end” never arrives. (It also assumes Eve can recognise a correct decryption when she sees one.) Brute force is also a useful yardstick: we say a cipher is strong when no attack is meaningfully faster than trying keys one by one.</p>
-  <p>One honest condition hides inside that last sentence. Key length also compares fairly only between keys of the same kind: for the public-key systems of <a href="ch05.html">Chapter 5</a>, a 3,072-bit key gives roughly the protection of a 128-bit symmetric key, not 3,072 bits of it. And a large key space only helps if the key is chosen at random. If people pick keys the way they pick passwords (birthdays, pet names, “1234”), an attacker tries the likely ones first, and the real search becomes tiny. <a href="ch06.html">Chapter 6</a> is devoted to that problem.</p>
+  <p>The simplest attack on any cipher is to try every key until the message makes sense. This is called a <dfn>brute-force attack</dfn>. Against practical ciphers it works in the end, given enough time (the one-time pad from Chapter 2 is the famous exception, because every possible message comes out of some key), which is exactly why the key space must be so large that “the end” never arrives. (It also assumes Eve can recognise a correct decryption when she sees one.) Brute force is also a useful yardstick: we say a cipher is strong when no attack is meaningfully faster than trying keys one by one.</p>
+  <p>One honest condition hides inside that last sentence. Key length also compares fairly only between keys of the same kind: for the public-key systems of <a href="ch05.html">Chapter 5</a> (a key pair, unlike the single shared secret of a symmetric key), a 3,072-bit key gives roughly the protection of a 128-bit symmetric key, not 3,072 bits of it. And a large key space protects little unless the key is chosen at random. If people pick keys the way they pick passwords (birthdays, pet names, “1234”), an attacker tries the likely ones first, and the real search becomes tiny. <a href="ch06.html">Chapter 6</a> is devoted to that problem. Note that the random-number functions in ordinary programs are often built for games and simulations, not for secrets: secure randomness is a separate requirement.</p>
 </section>
 
 <section class="bp bp-visual" id="visual">
@@ -295,7 +295,7 @@
     </svg>
     <figcaption><span class="fig-num">Figure 4.4</span> The life of a key. The middle row is the same for every key; the top layer shows typical leaks and the bottom layer the habit that answers each one.</figcaption>
   </figure>
-  <p class="fig-discussion">Notice that only the first stage is about mathematics. The other five are about people, devices and paperwork, which is why so many real failures happen there rather than in the algorithm. The dashed arrow is <dfn>key rotation</dfn>: retiring a key on purpose and putting a fresh one in its place, so that any single key protects only a limited amount of data for a limited time. NIST’s key-management guidance (SP 800-57) calls a key’s approved lifetime its <i>cryptoperiod</i>.</p>
+  <p class="fig-discussion">Notice that only the first stage is about mathematics. The other five are about people, devices and paperwork, which is why many real failures happen there rather than in the algorithm. The dashed arrow is <dfn>key rotation</dfn>: retiring a key on purpose and putting a fresh one in its place, so that any single key protects only a limited amount of data for a limited time. NIST’s key-management guidance (SP 800-57) calls a key’s approved lifetime its <i>cryptoperiod</i>.</p>
 </section>
 
 <section class="bp bp-math" id="math">
@@ -351,7 +351,7 @@
   <div class="realworld"><span class="bt">Real-world connection</span>
     <p><b>The chip on a bank card</b> (Britain, the European Union, India, Brazil and many other places). The chip stores a secret key that is designed never to leave it. For every payment it produces a one-time code called a cryptogram, which the bank checks. Copying the printed card number does not copy that key, which is why chip payments are much harder to clone than old magnetic stripes. What cryptography adds here: <i>authenticity</i>, proof that the genuine card took part.</p>
     <p><b>Estonia’s national ID card.</b> Since 2002 it has carried cryptographic keys on its chip. One is unlocked by PIN1 to log in to online services, another by PIN2 to sign documents with legal force. Your PIN is not the key; it is the small, human-sized secret that lets the chip use a large, machine-sized key on your behalf. What cryptography adds: <i>authenticity</i> and <i>integrity</i>, proof that you signed and that the document was not changed afterwards.</p>
-    <p><b>UPI payments in India.</b> UPI links your bank account to a registered phone, and each payment needs your UPI PIN. As the scheme is publicly described, messages between the app, your bank and the network operator, NPCI, are protected with keys the parties manage, and a payment needs your registered phone and your UPI PIN. A stranger who knows only your phone number can’t simply pay from your account. What cryptography adds: <i>confidentiality</i> and <i>authenticity</i> for each payment message.</p>
+    <p><b>UPI payments in India.</b> UPI links your bank account to a registered phone, and each payment needs your UPI PIN. At concept level (details vary by bank and app), messages between the app, your bank and the network operator, NPCI, are protected with keys the parties manage, and a payment needs your registered phone and your UPI PIN. A stranger who knows only your phone number should not be able to pay from your account on their own. What cryptography adds: <i>confidentiality</i> and <i>authenticity</i> for each payment message.</p>
     <p><b>Encrypted chats.</b> Messaging apps such as WhatsApp, which in 2016 turned on end-to-end encryption (only the two ends of a chat can read it; see <a href="ch11.html">Chapter 11</a>) for everyone, create keys on your phone. The company relays the scrambled messages but does not hold the keys that would unscramble them. What cryptography adds: <i>confidentiality</i>, kept by the key living with you. (It does not hide who talks to whom, and chat backups are protected separately.)</p>
   </div>
   <p>Look across the four examples and the pattern is the same. The algorithms are public, standardised and shared by billions. The keys are personal, sealed inside chips or phones, and unlocked by something you know.</p>
@@ -361,7 +361,7 @@
 <section class="bp bp-security" id="security">
   <div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security Perspective: When a key escapes</h2></div>
   <div class="secpersp"><span class="bt">Security perspective</span>
-    <p>A <dfn>key compromise</dfn> happens when someone who should not have a key gets it, or when you can no longer be sure they haven’t. A laptop left in a taxi for an hour counts, even if nobody touched it, because you cannot prove the key stayed private.</p>
+    <p>A <dfn>key compromise</dfn> happens when someone who should not have a key gets it, or when you can no longer be sure they haven’t. A laptop left in a taxi for an hour can count as a compromise, even if nobody touched it, because you cannot prove the key stayed private.</p>
     <p>What does Eve gain? Everything the key protected, in both directions of time. If she recorded your scrambled messages last year, she can now read them. She can read new ones until you stop using that key. And if the key was used to prove identity, she can pretend to be you.</p>
   </div>
 
@@ -394,7 +394,7 @@
   <p class="fig-discussion">The left side is the painful part: nothing done today can re-lock messages Eve already holds. That is why defenders change keys regularly instead of waiting for bad news, and why many messaging systems use short-lived keys that are thrown away after use (<a href="ch05.html">Chapter 5</a>). Those protect old messages only if stealing the phone’s main, long-lasting key does not let Eve rebuild the short-lived ones.</p>
 
   <div class="case documented"><span class="case-badge">Documented case</span>
-    <p><b>A secret method that leaked (MIFARE Classic, 2007 to 2008).</b> Millions of transit and building-access cards, including older London Oyster cards and the Dutch OV-chipkaart, used a proprietary cipher called Crypto-1 with a 48-bit key. Its design was never published. In 2007 and 2008 Karsten Nohl and Henryk Plötz worked it out by examining the chip under a microscope, and a team at Radboud University Nijmegen showed that cards could be cloned. In July 2008 a Dutch court declined to block publication of the Radboud research. A leaked method cannot be swapped out like a key: fixing it meant replacing or supplementing the cards themselves. (Crypto-1 also had design weaknesses that public review might well have caught earlier, though we cannot prove that.)</p>
+    <p><b>A secret method that leaked (MIFARE Classic, 2007 to 2008).</b> Millions of transit and building-access cards, including older London Oyster cards and the Dutch OV-chipkaart, used a proprietary cipher called Crypto-1 with a 48-bit key. Its design was never published. In 2007 and 2008 Karsten Nohl and Henryk Plötz worked it out by examining the chip under a microscope, and a team at Radboud University Nijmegen showed that cards could be cloned. On 18 July 2008 a Dutch court in Arnhem declined to block publication of the Radboud research. A leaked method cannot be swapped out like a key: fixing it meant replacing or supplementing the cards themselves. (Crypto-1 also had design weaknesses that public review might well have caught earlier, though we cannot prove that.)</p>
     <p class="case-src">Sources: Nohl, Evans, Starbug, Plötz, “Reverse-Engineering a Cryptographic RFID Tag,” USENIX Security 2008; Garcia et al., “Dismantling MIFARE Classic,” ESORICS 2008.</p>
   </div>
   <div class="case documented"><span class="case-badge">Documented case</span>
@@ -419,14 +419,14 @@
     <p><b>Challenge 1.</b> A start-up tells investors: “Our encryption method is confidential. Not even our customers know how it works, so it can’t be broken.” You are asked for an opinion. What three questions would you ask?</p>
     <p><i>Hint:</i> think about where the method physically lives, who has tested it, and what happens on the day it leaks.</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>We would ask: (1) Is the method inside the app or device customers install? If so, anyone patient can extract it. (2) Which independent experts have tried to break it, and where are their results? (3) If the method leaks, how do you fix every customer at once? With a public algorithm the answer to (3) is easy: replace the leaked keys. With a secret one, the whole product must be redesigned. This is Kerckhoffs’s principle at work.</p>
+      <p>We would ask: (1) Is the method inside the app or device customers install? If so, anyone patient can extract it. (2) Which independent experts have tried to break it, and where are their results? (3) If the method leaks, how do you fix every customer at once? With a public algorithm the answer to (3) is usually simpler: replace the leaked keys. With a secret one, the whole product must be redesigned. This is Kerckhoffs’s principle at work.</p>
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer</span>
     <p><b>Challenge 2.</b> A bank card PIN has only four digits, which is 10,000 possibilities. A 40-bit key has about a trillion, yet experts call 40-bit keys hopelessly weak. Why is the tiny PIN acceptable?</p>
     <p><i>Hint:</i> ask who is counting the guesses.</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>The PIN is checked by the card or the bank, which commonly blocks it after a few wrong tries (the limit varies by bank and country, often three to five). Eve gets a handful of guesses, not 10,000. A key protecting a stolen file faces an <i>offline</i> attack: Eve copies the file to her own computers and guesses at machine speed, with nobody counting. Small secrets are survivable only where someone enforces a guess limit.</p>
+      <p>The PIN is checked by the card or the bank, which commonly blocks it after a few wrong tries (the limit varies by bank and country). Eve gets a handful of guesses, not 10,000. A key protecting a stolen file faces an <i>offline</i> attack: Eve copies the file to her own computers and guesses at machine speed, with nobody counting. Small secrets are survivable only where someone enforces a guess limit.</p>
     </details>
   </div>
 </section>
@@ -467,7 +467,7 @@ for bits in (40, 56, 128):
     years = 2 ** (bits - 1) / rate / 31_557_600
     print(f"{bits:3d}-bit key: about {years:.2g} years on average at this counting speed")
 </code></pre>
-      <p>The small keys fall instantly; the estimates for large ones are the point. Attackers can buy faster hardware, but adding bits beats adding machines.</p>
+      <p>The small keys fall instantly; the estimates for large ones are the point. Attackers can buy faster hardware, but adding bits usually beats adding machines.</p>
     </details>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Kerckhoffs’s six principles, in plain English.</b> A side-by-side reading of the 1883 French text with our translation, and printable coin cards for the activity above.</p></div></div>
@@ -480,9 +480,9 @@ for bits in (40, 56, 128):
       <li>The algorithm is the recipe; the key is the secret ingredient that makes each result private.</li>
       <li>Kerckhoffs’s principle: design as if the enemy already knows the method, because sooner or later they will.</li>
       <li>Every extra bit doubles the key space, so length grows security far faster than intuition suggests.</li>
-      <li>Brute force works in theory against every practical cipher; for a long, random key, “eventually” lies far beyond the age of the universe, as long as nothing else is weak.</li>
+      <li>Brute force works in theory against almost every practical cipher; for a long, random key, “eventually” lies far beyond the age of the universe, as long as nothing else is weak.</li>
       <li>A key is only as strong as the randomness behind it: Debian’s keys looked long but came from a pool of about 32,768 possibilities per key type and size.</li>
-      <li>Most key failures happen in storage, sharing and handling, not in the mathematics.</li>
+      <li>Many key failures happen in storage, sharing and handling, not in the mathematics.</li>
       <li>A compromised key exposes past recordings and future messages; rotation limits the damage but cannot undo it.</li>
     </ul>
     <h3 id="quick-revision">Quick revision</h3>
@@ -492,7 +492,7 @@ for bits in (40, 56, 128):
       <li>On average, how much of the key space does brute force search? → About half.</li>
       <li>Why did a 56-bit key fall in 1998? → A purpose-built machine searched its key space in days.</li>
       <li>What is key rotation? → Replacing a key on purpose, on a schedule.</li>
-      <li>Is losing your only copy of a key the same as having it stolen? → No: losing it locks you out; theft lets Eve in. A key that goes missing even briefly counts as compromised.</li>
+      <li>Is losing your only copy of a key the same as having it stolen? → No: losing it locks you out; theft lets Eve in. A key that goes missing may count as compromised, because you cannot prove nobody found it.</li>
     </ul>
     <h3 id="terminology">Terminology</h3>
     <dl class="terms">
@@ -566,11 +566,11 @@ for bits in (40, 56, 128):
       <dt>1. Explain Kerckhoffs’s principle to a non-technical manager. Why should it affect which product we buy?</dt>
       <dd><details><summary>How we would answer</summary><p>Assume attackers will learn how the product works; only the key should be secret. So prefer products built on public, well-tested algorithms, and be wary of vendors whose security rests on a confidential method. If their method leaks, every customer is exposed at once and cannot fix it by changing a key.</p></details></dd>
       <dt>2. A colleague says, “Our key is 256 bits, so we’re safe.” What do you ask next?</dt>
-      <dd><details><summary>How we would answer</summary><p>Length is necessary, not sufficient. Ask how the key was generated (randomly?), where it is stored, whether it sits next to the data it protects, who and what can read it, how often it is rotated, and what the plan is if it leaks. Most real failures live in those answers.</p></details></dd>
+      <dd><details><summary>How we would answer</summary><p>Length is necessary, not sufficient. Ask how the key was generated (randomly?), where it is stored, whether it sits next to the data it protects, who and what can read it, how often it is rotated, and what the plan is if it leaks. Many real failures live in those answers.</p></details></dd>
       <dt>3. A laptop holding an encryption key is lost on a train. What are your first steps?</dt>
       <dd><details><summary>How we would answer</summary><p>Treat the key as compromised, since nobody can prove otherwise. Issue a new key, switch systems to it, re-protect important data, retire the old key everywhere, check logs for misuse and notify whoever the rules require. Then ask why one laptop held such an important key.</p></details></dd>
       <dt>4. Where does a modern phone keep the keys that protect its data, and why there?</dt>
-      <dd><details><summary>How we would answer</summary><p>In a sealed hardware area, separate from the apps, where keys can be used but not copied out. Your PIN or fingerprint lets that area use the key; it never hands the key over. Malware might misuse the key on the phone, but cannot easily carry it elsewhere.</p></details></dd>
+      <dd><details><summary>How we would answer</summary><p>In a sealed hardware area, separate from the apps, where keys can be used but not copied out. Your PIN or fingerprint lets that area use the key; it never hands the key over. Malware might misuse the key on the phone, but cannot easily carry it elsewhere; the sealed store stops copying, not someone using an unlocked phone.</p></details></dd>
     </dl>
   </div>
 
@@ -588,7 +588,7 @@ for bits in (40, 56, 128):
 <section class="bp bp-reading" id="reading">
   <div class="bp-head"><span class="bp-step">12</span><h2 id="further-reading">Research and Further Reading</h2></div>
   <div class="research"><span class="bt">Research and innovation corner</span>
-    <p><b>How long is long enough?</b> Recommended key sizes move as computers get faster. NIST’s transition guidance (read together with SP 800-57), for example, has treated 112 bits of security strength as the minimum through 2030 and 128 bits afterwards; NIST is revising these documents, so check the current text before relying on a date. How future quantum computers might shift these numbers is a story for Volume 5.</p>
+    <p><b>How long is long enough?</b> Recommended key sizes move as computers get faster. NIST’s transition guidance (SP 800-131A Rev. 2, read with SP 800-57 Part 1), for example, treats 112 bits of security strength as the minimum through 2030 and 128 bits afterwards; a draft revision has been out for comment and may change that date, so check the current text before relying on it. How future quantum computers might shift these numbers is a story for Volume 5.</p>
   </div>
   <ul class="sources">
     <li>Kerckhoffs, A. (1883). “La cryptographie militaire.” <i>Journal des sciences militaires</i>, vol. IX, pp. 5–38 and 161–191.</li>

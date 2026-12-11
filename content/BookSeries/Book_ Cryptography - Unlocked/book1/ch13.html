@@ -60,7 +60,7 @@
 <section class="bp bp-hook" id="hook">
   <div class="bp-head"><span class="bp-step">1</span><h2 id="two-lines">Two lines of code</h2></div>
   <p class="big-q">If the mathematics is so strong, why do secrets keep escaping?</p>
-  <p>In 2006 a code-checking tool complained about two lines that read memory nobody had filled in. To a busy maintainer that looked like noise, so the lines were switched off and the tool went quiet. But one of those lines was where unpredictable data was stirred into the key-making machine. Without it, the only unpredictable ingredient left was the program's process number, so each kind of key came from a pool of about 32,768 possibilities. (You met this story in <a href="ch04.html">Chapter 4</a> and <a href="ch06.html">Chapter 6</a>; this time the question is not <em>what</em> broke but <em>how</em> it got through.)</p>
+  <p>In 2006 a code-checking tool complained about two lines that read memory nobody had filled in. To a busy maintainer that looked like noise, so the lines were switched off and the tool went quiet. But one of those lines was where unpredictable data was stirred into the key-making machine (the code that generates secret keys). Without it, the only unpredictable ingredient left was the program's process number, so each kind of key came from a pool of about 32,768 possibilities. (You met this story in <a href="ch04.html">Chapter 4</a> and <a href="ch06.html">Chapter 6</a>; this time the question is not <em>what</em> broke but <em>how</em> it got through.)</p>
   <p>Then the review. The change went in, and nobody spotted the danger. Machines running Debian, and systems built on it such as Ubuntu, kept making keys that looked exactly as long and as random as before. Nothing crashed. Nothing looked wrong.</p>
   <p>Then the clock. The flaw sat in plain sight for about twenty months, until May 2008. Once it was announced, researchers generated every possible key and published the lists, so checking whether a server’s key was one of them became a quick lookup. (Documented incident: Debian Security Advisory DSA-1571-1, CVE-2008-0166.)</p>
   <p>Notice what did <em>not</em> happen. Nobody broke the mathematics. The damage came from a silenced warning, a review that missed it and twenty months in which nobody looked again.</p>
@@ -68,9 +68,9 @@
 </section>
 
 <section class="bp bp-eli10" id="eli10">
-  <div class="bp-head"><span class="bp-step">2</span><h2 id="perfect-door">The house with the perfect door</h2></div>
+  <div class="bp-head"><span class="bp-step">2</span><h2 id="perfect-door">The house with the very strong door</h2></div>
   <div class="eli10"><span class="bt">Explain like I’m 10</span>
-    <p>Your family buys the best front door in the world. It’s made of steel, the lock can’t be picked, and a burglar with a drill would need a week.</p>
+    <p>Your family buys the best front door in the world. It’s made of steel, the lock is very hard to pick, and a burglar with a drill would need a week.</p>
     <p>Then real life happens. Your brother hides a spare key under the doormat. Someone leaves the bathroom window open on a hot day. A man in a delivery cap knocks and says, “Your mum said I can take the spare key,” and your little cousin hands it over.</p>
     <p>Is the door broken? No. It’s still the best door in the world. The burglar simply walked around it.</p>
     <p>Cryptography is that door. Breaking the door itself is almost impossible, so attackers look for the key under the mat, the open window and the cousin who wants to be helpful.</p>
@@ -115,7 +115,7 @@
       <circle cx="571" cy="226" r="5" class="i-sun"/>
       <text x="330" y="22" text-anchor="middle" class="i-text">Burglars rarely fight the door</text>
     </svg>
-    <figcaption><span class="fig-num">Figure 13.1</span> Around the perfect door. The steel door stands for the mathematics; every other route in stands for a way real systems fail.</figcaption>
+    <figcaption><span class="fig-num">Figure 13.1</span> Around the strong door. The steel door stands for the mathematics; every other route in stands for a way real systems fail.</figcaption>
   </figure>
   <p class="fig-discussion">Count the ways in: the window (a mistake in how the house was built), the mat (careless handling of the key) and the cousin (a person tricked into helping). Not one of them involves the lock. Keep this picture in mind; each route has a grown-up name in the next section.</p>
 </section>
@@ -150,21 +150,21 @@
 
   <h3 id="weak-secrets">Weak passwords and weak keys</h3>
   <p>A key is only as strong as the number of guesses it forces (<a href="ch06.html">Chapter 6</a>). Passwords are the everyday case. People choose <i>Summer2024!</i>, a pet’s name or one password for twenty sites, and attackers know it. Forcing everyone to change passwords every few months makes this worse: people step from <i>Summer2024!</i> to <i>Autumn2024!</i>, which is why NIST SP 800-63B-4 says verifiers shall not require periodic password changes, and shall force one only when there is evidence of compromise. Trying stolen username-and-password pairs on other sites is called <i>credential stuffing</i>; it works because so many people reuse.</p>
-  <p>Machine-made keys can be weak too, and that is harder to spot: the Debian keys looked perfectly random. So did the keys behind the 2017 ROCA flaw (<a href="ch07.html">Chapters 7</a> and <a href="ch09.html">9</a>), where a widely used chip library built in a hidden structure; Estonia, whose ID cards used those chips, suspended hundreds of thousands of card certificates while new keys were issued.</p>
+  <p>Machine-made keys can be weak too, and that is harder to spot: the Debian keys looked random. So did the keys behind the 2017 ROCA flaw (<a href="ch07.html">Chapters 7</a> and <a href="ch09.html">9</a>), where a widely used chip library built in a hidden structure; Estonia, whose ID cards used those chips, suspended certificates on about 760,000 cards in November 2017 while new keys were issued (reports differ slightly on the exact count).</p>
 
   <h3 id="key-care">Poor key management</h3>
-  <p><dfn>Key management</dfn> is everything that happens to a key during its life: creation, storage, sharing, use, change and destruction. Cryptography turns protecting a lot of data into protecting a small key. That is a great trade, as long as somebody actually protects the key. Common slips: keeping the key beside the data it locks, writing it into a program’s code, emailing it with the encrypted file, never changing it after staff leave. Poor key management is usually how a key becomes <i>compromised</i> (<a href="ch04.html">Chapter 4</a>).</p>
+  <p><dfn>Key management</dfn> is everything that happens to a key during its life: creation, storage, sharing, use, change and destruction. Cryptography turns protecting a lot of data into protecting a small key. That is a great trade, as long as somebody actually protects the key. Common slips: keeping the key beside the data it locks, writing it into a program’s code, emailing it with the encrypted file, never changing it after staff leave. Poor key management is usually how a key becomes <i>compromised</i>, meaning its secret is exposed (<a href="ch04.html">Chapter 4</a>).</p>
   <div class="case documented"><span class="case-badge">Documented incident</span>
     <p><b>Uber, 2016.</b> Attackers got into a private code repository used by Uber engineers and found a cloud access key written into the code. According to the FTC's complaint, the attackers reached that repository using passwords exposed in earlier breaches elsewhere, a pattern close to credential stuffing, and Uber had no rule against reusing them and did not require multi-factor authentication. With the key they downloaded personal data that Uber said covered about 57 million riders and drivers.</p>
     <p class="case-src">Sources: Uber statement by Dara Khosrowshahi, 21 November 2017 (about 57 million users worldwide); US Federal Trade Commission, revised complaint against Uber Technologies, 2018.</p>
   </div>
 
   <div class="history"><span class="bt">From the history books</span>
-    <p>You met Venona in <a href="ch02.html">Chapter 2</a>. Seen as a key-management failure, two details stand out. According to the NSA's own history, some pad pages were printed twice under wartime pressure (most of the duplicates are dated to about 1942), so the rule “use each page once” was broken before any message was sent. And exploiting the mistake was slow, patient work: analysts such as Cecil Phillips, whose observations led to the first break, and Meredith Gardner, the project's principal translator, worked for years on it.</p>
+    <p>You met Venona in <a href="ch02.html">Chapter 2</a>. Seen as a key-management failure, two details stand out. According to the NSA's own history, some pad pages were printed twice under wartime pressure (most of the duplicates are dated to about 1942), so the rule “use each page once” was already broken when the pads were printed. And exploiting the mistake was slow, patient work: analysts such as Cecil Phillips, whose observations led to the first break, and Meredith Gardner, the project's principal translator, worked for years on it.</p>
   </div>
 
   <h3 id="human-error">Human mistakes and phishing</h3>
-  <p><dfn>Human error</dfn> means a person doing the wrong thing without meaning harm: emailing a file to the wrong address, leaving a storage system open to the internet, clicking “yes” on an unread warning. <dfn>Phishing</dfn> is a message or call pretending to come from someone you trust, a bank, a boss or IT support, to make you reveal a secret or click something harmful. It targets the person holding the key, so the cryptography never comes into play. Type your password and one-time code into a fake bank page, and the real bank’s encryption carries the attacker’s login.</p>
+  <p><dfn>Human error</dfn> means a person doing the wrong thing without meaning harm: emailing a file to the wrong address, leaving a storage system open to the internet, clicking “yes” on an unread warning. <dfn>Phishing</dfn> is a message or call pretending to come from someone you trust, a bank, a boss or IT support, to make you reveal a secret or click something harmful. It targets the person holding the key, so the cryptography is not what gets attacked. Type your password and one-time code into a fake bank page, and the real bank’s encryption carries the attacker’s login. Credential stuffing is different: it replays passwords leaked from one site on other sites, and no one has to be tricked for it to work.</p>
   <div class="case documented"><span class="case-badge">Documented incident</span>
     <p><b>Twitter, July 2020.</b> Attackers phoned Twitter employees posing as the company’s IT department and talked some into entering their credentials on a fake site. Through internal tools reached that way, they hijacked famous accounts to post a cryptocurrency scam.</p>
     <p class="case-src">Source: New York State Department of Financial Services, Twitter Investigation Report, October 2020.</p>
@@ -177,7 +177,7 @@
 
   <h3 id="break-vs-exploit">Breaking the algorithm or exploiting the implementation?</h3>
   <p>This is the most useful distinction in the chapter. An <dfn>algorithm break</dfn> is a weakness in the mathematics itself, so <em>every</em> correct use of that algorithm is affected. An <dfn>implementation exploit</dfn> abuses a flaw in one particular program, product or setup; the algorithm is fine and other products using it are safe.</p>
-  <p>True algorithm failures happen, slowly and publicly. The old DES standard’s 56-bit key was simply too small: in 1998 the Electronic Frontier Foundation’s “Deep Crack” machine found one by brute force in 56 hours (<a href="ch04.html">Chapter 4</a>). That was a design limit rather than a mathematical shortcut, but it still affected every use of DES. MD5 was shown to have collisions in 2004, and in 2012 the Flame spyware used a new variant of an MD5 collision to forge a certificate that made its code appear to be signed by Microsoft. In 2017 Google and CWI Amsterdam published two different PDF files with the same SHA-1 fingerprint (<a href="ch08.html">Chapter 8</a> explains why that matters). In each case experts had been warning for years.</p>
+  <p>True algorithm failures happen, slowly and publicly. The old DES standard’s 56-bit key was simply too small: in 1998 the Electronic Frontier Foundation’s “Deep Crack” machine found one by brute force in 56 hours (<a href="ch04.html">Chapter 4</a>). That was a design limit rather than a mathematical shortcut, but it still affected every use of DES. MD5 was shown to have collisions (two different inputs with the same fingerprint) in 2004, and in 2012 the Flame spyware used a new variant of an MD5 collision to forge a certificate that made its code appear to be signed by Microsoft. In 2017 Google and CWI Amsterdam published two different PDF files with the same SHA-1 fingerprint (<a href="ch08.html">Chapter 8</a> explains why that matters). In each case experts had been warning for years.</p>
   <p>Implementation exploits are far more common and far less polite: they arrive without warning, often hit only certain versions, and are fixed by an update. So when a headline says “researchers break encryption”, it usually means “researchers found a bug in a product that uses encryption”.</p>
 
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>The failure timeline.</b> An interactive timeline of this chapter’s incidents, from Venona to ROCA, filterable by failure family.</p></div></div>
@@ -330,12 +330,12 @@
       <dt>R</dt><dd>the attacker’s guessing rate, in guesses per second</dd>
       <dt>2</dt><dd>on average the right answer turns up halfway through the list</dd>
     </dl>
-    <p><b>Worked example.</b> Suppose a hypothetical but realistic machine makes ten billion guesses per second against a fast, unsalted password fingerprint: R = 10<sup>10</sup>.</p>
+    <p><b>Worked example.</b> Suppose a hypothetical but realistic machine makes ten billion guesses per second against a fast, unsalted password hash (a one-way fingerprint of the password): R = 10<sup>10</sup>.</p>
     <ul>
       <li>A truly random 8-character password using all 94 keyboard symbols: N = 94<sup>8</sup> ≈ 6.1 × 10<sup>15</sup>. Then T ≈ 6.1 × 10<sup>15</sup> ÷ (2 × 10<sup>10</sup>) ≈ 3 × 10<sup>5</sup> seconds, about three and a half days.</li>
       <li>An 8-character password such as <i>Summer24</i> that appears in a list of the million most common passwords: N = 10<sup>6</sup>. Then T = 10<sup>6</sup> ÷ (2 × 10<sup>10</sup>) = 0.00005 seconds.</li>
     </ul>
-    <p>Same length, same rules, about six billion times faster. The formula shows where defenders push back: make N huge by choosing secrets randomly (<a href="ch06.html">Chapter 6</a>); make R tiny with deliberately slow password storage, and add salt so a single precomputed list cannot crack every account at once (<a href="ch08.html">Chapter 8</a>); or, for online logins, lockouts after a few wrong tries. The widget shows how fast N grows with length.</p>
+    <p>Same length, same rules, about six billion times faster. The formula shows where defenders push back: make N huge by choosing secrets randomly (<a href="ch06.html">Chapter 6</a>); make R tiny with deliberately slow password storage, and add salt (a random value stored alongside each hash) so a single precomputed list is far less useful against every account at once (<a href="ch08.html">Chapter 8</a>); or, for online logins, lockouts after a few wrong tries. The widget shows how fast N grows with length.</p>
     <div data-widget="entropy"></div>
     <p><b>One more number: the weakest link.</b> If a system has n separate parts and each has its own, independent, small chance p of a fatal flaw, the chance that at least one is flawed is 1 − (1 − p)<sup>n</sup>. With 30 parts at 1% each, that is 1 − 0.99<sup>30</sup> ≈ 26%.</p>
   </div>
@@ -345,9 +345,9 @@
   <div class="bp-head"><span class="bp-step">6</span><h2 id="failures-world">Where failures show up in daily life</h2></div>
   <div class="realworld"><span class="bt">Real-world connection</span>
     <ul>
-      <li><b>Instant payments, India.</b> UPI payment instructions are encrypted and tied to your phone and UPI PIN, so cryptography contributes confidentiality and proof that you approved the payment. It can’t tell a payment you understood from one you were tricked into, which is why banks and NPCI keep repeating: you never need to enter your UPI PIN to <em>receive</em> money.</li>
+      <li><b>Instant payments, India.</b> UPI payment instructions are encrypted and tied to your phone and UPI PIN, so cryptography contributes confidentiality and proof that you approved the payment. It can’t tell a payment you understood from one you were tricked into, which is why banks and NPCI warn customers that you do not need to enter your UPI PIN to <em>receive</em> money.</li>
       <li><b>Cards, the UK and Europe.</b> Chip cards make a fresh one-time code for every purchase, which helps show that the genuine chip took part (authenticity), so copied cards became far less useful in shops. Criminals moved to online card use and, increasingly, to persuading victims to transfer money themselves by bank payment; UK banks call this “authorised push payment” fraud.</li>
-      <li><b>Messaging, worldwide.</b> When you register a phone, apps such as WhatsApp send a six-digit code by SMS. Scammers pose as a friend who “sent a code by mistake”. Hand it over and they register your number on their phone, so new messages go to them: end-to-end encryption working perfectly for the wrong person. Two-step verification adds a PIN that blocks this trick.</li>
+      <li><b>Messaging, worldwide.</b> When you register a phone, apps such as WhatsApp send a six-digit code by SMS. Scammers pose as a friend who “sent a code by mistake”. Hand it over and they register your number on their phone, so new messages go to them: end-to-end encryption working exactly as designed, for the wrong person. Two-step verification adds a PIN that blocks this trick.</li>
     </ul>
   </div>
 
@@ -407,11 +407,11 @@
     </div>
 
     <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
-      <p><b>The clinic in Manila.</b> A receptionist sends lab results to a specialist as an encrypted spreadsheet, as policy requires, and helpfully types the password in the same email. A month later the specialist’s mailbox is hacked. Whoever got into the mailbox had the file and its password together. Sending the password by text message or phone call would have kept them apart.</p>
+      <p><b>The clinic in Manila.</b> A receptionist sends lab results to a specialist as an encrypted spreadsheet, as policy requires, and helpfully types the password in the same email. A month later the specialist’s mailbox is hacked. Whoever got into the mailbox had the file and its password together. Sending the password by text message or phone call could have kept them apart.</p>
     </div>
 
     <div class="callout warn"><span class="ct">Misconception: “If it’s encrypted, it’s safe”</span>
-      <p>Encryption is safe <em>under conditions</em>: the key is strong and secret, the code is correct, and the right people hold the key. Every case above kept the encryption and broke one of those conditions. <a href="ch14.html">Chapter 14</a> examines this and other myths in detail.</p>
+      <p>Encryption is safe <em>under conditions</em>: the key is strong and secret, the code is correct, and the right people hold the key. The cases above kept the encryption intact and broke one of those conditions, or the process around it. <a href="ch14.html">Chapter 14</a> examines this and other myths in detail.</p>
     </div>
   </div>
 </section>
@@ -482,7 +482,7 @@ for user, fp in stolen.items():
   <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter summary</h2></div>
   <div class="summary"><span class="bt">Key takeaways</span>
     <ul>
-      <li>Real breaches almost never break the mathematics; they go around it.</li>
+      <li>Most real breaches do not break the mathematics; they go around it.</li>
       <li>Human-chosen passwords and badly generated keys collapse because they force so few guesses.</li>
       <li>Key management covers a key’s whole life, and each stage can fail.</li>
       <li>Phishing targets the person holding the key, so strong encryption then serves the attacker.</li>
@@ -519,13 +519,13 @@ for user, fp in stolen.items():
   <div class="quiz-set">
     <div class="quiz" data-answer="b"><p class="q"><span class="tier basic">Basic</span>How do most real cryptographic systems fail?</p>
       <div class="opts"><button class="opt" data-opt="a">The algorithm’s maths is broken</button><button class="opt" data-opt="b">Something around the maths gives way</button><button class="opt" data-opt="c">Computers suddenly get much faster</button><button class="opt" data-opt="d">Encryption wears out with use</button></div>
-      <p class="explain">Studies of real failures (step 12) find keys, code, settings and people fail far more often than the mathematics.</p></div>
+      <p class="explain">Studies of real failures (step 12) suggest that keys, code, settings and people fail far more often than the mathematics.</p></div>
     <div class="quiz" data-answer="d"><p class="q"><span class="tier basic">Basic</span>What is phishing?</p>
       <div class="opts"><button class="opt" data-opt="a">Trying every possible key</button><button class="opt" data-opt="b">A bug in encryption code</button><button class="opt" data-opt="c">Listening to network traffic</button><button class="opt" data-opt="d">Tricking a person into revealing a secret</button></div>
       <p class="explain">Phishing impersonates someone trusted to get a secret or an action from you.</p></div>
     <div class="quiz" data-answer="a"><p class="q"><span class="tier intermediate">Intermediate</span>A key kept in the same database as the data it protects is an example of what?</p>
       <div class="opts"><button class="opt" data-opt="a">Poor key management</button><button class="opt" data-opt="b">An algorithm break</button><button class="opt" data-opt="c">A side channel</button><button class="opt" data-opt="d">A strong key</button></div>
-      <p class="explain">Whoever steals the database gets the key with it.</p></div>
+      <p class="explain">Whoever steals the database may get the key with it.</p></div>
     <div class="quiz" data-answer="c"><p class="q"><span class="tier intermediate">Intermediate</span>Heartbleed (2014) was best described as what?</p>
       <div class="opts"><button class="opt" data-opt="a">A break of the maths behind HTTPS</button><button class="opt" data-opt="b">A phishing campaign against banks</button><button class="opt" data-opt="c">A bug in one widely used implementation</button><button class="opt" data-opt="d">A weak password problem at one firm</button></div>
       <p class="explain">A missing length check in OpenSSL leaked memory; the algorithms were fine.</p></div>
@@ -552,7 +552,7 @@ for user, fp in stolen.items():
     <ol>
       <li><span class="diff easy">Easy</span>Name the failure family for each: (a) a Wi-Fi password printed on the café menu and never changed; (b) an app that crashes and shows its secret key in the error message; (c) a caller who “needs your OTP to stop a fraud”; (d) a hash function for which researchers can build collisions.</li>
       <li><span class="diff medium">Medium</span>Rank these passwords from first to last cracked by an attacker with good guessing lists: <code>Password1</code>, <code>Mumbai2024</code>, <code>correct horse battery staple</code>, <code>tR7#qL9v!mZ2</code>. One of them is a trap.</li>
-      <li><span class="diff challenging">Challenging</span>A toy signing device (not a real algorithm) computes s = k + m × x, where x is the secret key, k is supposed to be a fresh random number and m is the message number. It signs m = 3 giving s = 50, and m = 7 giving s = 78, reusing the same k. Find x and k.</li>
+      <li><span class="diff challenging">Challenging</span>A toy signing device (not a real algorithm) computes s = k + m × x, where x is the secret key, k is supposed to be a fresh random number and m is the message number. It signs m = 3 giving s = 50, and m = 7 giving s = 78, reusing the same k. Use ordinary integer arithmetic, with no modulus. Find x and k.</li>
     </ol>
     <a class="answer-link" href="answers.html#ch13">Hints and solutions</a>
   </div>

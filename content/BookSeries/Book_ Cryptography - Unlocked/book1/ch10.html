@@ -82,7 +82,7 @@
   <p>It is a Tuesday morning in Kumasi, Ghana, and Kwame is drinking his second cup of tea in the office of his small furniture workshop. An email arrives from his timber supplier in Takoradi. Same logo, same polite sign-off, same accountant's name. <i>“Our bank details have changed. Please pay this month's invoice of 18,400 cedis to the new account below.”</i></p>
   <p>Kwame is more careful than most. He has heard about pasted signatures, so he looks for something harder to fake. Beside the sender's name his email app shows a small grey padlock, and when he taps it a note says the message travelled encrypted. The sender line reads “accounts@” followed by the supplier's company name, a name he has typed a hundred times. A padlock means security, he reasons. He pays before lunch.</p>
   <p>Two weeks later the real supplier phones, puzzled, about an unpaid invoice. Kwame opens the email again and reads the address slowly this time. Two letters in the company name are swapped. The money is gone.</p>
-  <p>No code was broken. Nobody intercepted and decrypted anything. The encryption worked perfectly: nobody between the mail servers could read that email. The padlock told the truth. It just answered a question Kwame never needed to ask. In <a href="ch09.html">Chapter 9</a>, Rahel in Addis Ababa was nearly fooled by a scanned signature that pretended to say who had written her email. Kwame's padlock never claimed to say that at all.</p>
+  <p>No code was broken. Nobody intercepted and decrypted anything. The encryption worked as designed: nobody between the mail servers could read that email. The padlock told the truth. It just answered a question Kwame never needed to ask. In <a href="ch09.html">Chapter 9</a>, Rahel in Addis Ababa was nearly fooled by a scanned signature that pretended to say who had written her email. Kwame's padlock never claimed to say that at all.</p>
   <p class="big-q">If nobody else could read a message on its way to you, does that mean you can trust it?</p>
   <p>Kwame is our invention, but his story is not. The FBI's Internet Crime Complaint Center reports losses to business email compromise of billions of dollars a year, and police and consumer agencies in many countries warn about it. Kwame's mistake was treating trust as a single yes-or-no. It is really four separate questions: could anyone else read the message, has it changed, who really made it, and could they deny it later? By the end of this chapter you will be able to answer all four for Kwame's email, and you will know which cryptographic tools answer each one. You will also see something that surprises most people: encryption answers only the first.</p>
 </section>
@@ -155,7 +155,7 @@
   <p>And one more question about the system as a whole: will it work when I need it? (availability). Let's take them one at a time.</p>
 
   <h3 id="ch10-conf">Confidentiality</h3>
-  <p>You met confidentiality in <a href="ch01.html">Chapter 1</a> as keeping secrets. The precise version: <dfn>confidentiality</dfn> means only authorised people can learn the content. Encryption (<a href="ch03.html">Chapter 3</a>) is the main tool. One honest caveat: encryption hides <i>what</i> you said, not always <i>that</i> you said something, to whom, when, or roughly how long it was. Eve can still see an envelope go past.</p>
+  <p>You met confidentiality in <a href="ch01.html">Chapter 1</a> as keeping secrets. The precise version: <dfn>confidentiality</dfn> means only authorised people can learn the content. Encryption (<a href="ch03.html">Chapter 3</a>) is the main tool, and it runs on a key: the secret value that locks and unlocks the data. One honest caveat: encryption hides <i>what</i> you said, not always <i>that</i> you said something, to whom, when, or roughly how long it was. Eve can still see an envelope go past.</p>
 
   <h3 id="ch10-integ">Integrity</h3>
   <p><dfn>Integrity</dfn> means that any change to the data, accidental or deliberate, can be detected. Notice the word <i>detected</i>. Cryptography can't stop someone flipping a bit in a cable or editing a file on a stolen laptop. What it can do is make sure the change doesn't go unnoticed, so the receiver throws the message away instead of acting on it.</p>
@@ -171,7 +171,7 @@
 
   <h3 id="ch10-cia">The CIA triad, and the pillar cryptography can't build</h3>
   <p>If you ever take a security course, you'll meet the <dfn>CIA triad</dfn>: <b>c</b>onfidentiality, <b>i</b>ntegrity and <b>a</b>vailability. Together they are the classic three pillars of information security, used in standards such as the US government's FIPS 199 and in countless textbooks. (Some standards, FIPS 199 among them, tuck authenticity and non-repudiation inside their definition of integrity. We keep them separate because cryptography supports them with different tools and different evidence.) Two of its letters match our list. The third does not. In the triad, A stands for <dfn>availability</dfn>: information and systems are there, working, when authorised people need them.</p>
-  <p>Cryptography is excellent at the first two pillars and does almost nothing to build the third. Spare servers, backups, extra network links and good engineering keep systems available. Cryptography can even damage availability: lose a key and your encrypted data is gone for good; forget to renew a website's certificate and visitors see a scary warning instead of your shop. Ransomware criminals, as you'll see in Step 7, use encryption <i>as a weapon</i> against availability.</p>
+  <p>Cryptography is excellent at the first two pillars and does almost nothing to build the third. Spare servers, backups, extra network links and good engineering keep systems available. Cryptography can even damage availability: lose a key and your encrypted data is gone for good; forget to renew a website's certificate and visitors see a scary warning instead of your shop. Ransomware criminals (who lock files and demand payment for the key), as you'll see in Step 7, use encryption <i>as a weapon</i> against availability.</p>
 
   <figure class="fig art" id="fig-10-2">
     <svg viewBox="0 0 640 330" role="img" aria-labelledby="fig-10-2-t">
@@ -260,7 +260,7 @@
         <text class="d-small" x="605" y="208" text-anchor="middle">any change means reject</text>
       </g>
     </svg>
-    <figcaption><span class="fig-num">Figure 10.3</span> Eve versus Mallory. Eve reads but never touches; Mallory alters, blocks, invents and replays. Encryption defeats Eve. Only an integrity and authentication check (the seal) lets Bob notice Mallory.</figcaption>
+    <figcaption><span class="fig-num">Figure 10.3</span> Eve versus Mallory. Eve reads but never touches; Mallory alters, blocks, invents and replays. Encryption defeats Eve. An integrity and authentication check (the seal) is what lets Bob notice Mallory.</figcaption>
   </figure>
   <p class="fig-discussion">With only Eve switched on, the encrypted message is safe. Switch Mallory on and nothing about the encryption changes, yet Bob receives “Pay 900”. Now add the seal: Mallory can still tamper, but Bob's check fails and he refuses the message. Notice that the seal doesn't stop Mallory deleting the message altogether. That is availability again, and no seal can fix it.</p>
 
@@ -268,7 +268,7 @@
 
   <h3 id="ch10-notenough">Why encryption alone is not enough</h3>
   <p>So encryption answers question 1. It says nothing about questions 2, 3 or 4. Worse, with many simple ciphers Mallory can change an encrypted message <i>in a predictable way without being able to read it</i>, rather like the pebble pushed through Nani's wrapping. You'll do exactly that, with pencil and paper, in the Mathematical Corner.</p>
-  <p>The fix is a separate check designed for integrity and authentication. The simplest kind is a <dfn>message authentication code</dfn>, or <dfn>MAC</dfn>: a short tag computed from the message <i>and a secret key</i> that Alice and Bob share. Think of it as a hash with a key mixed in. Mallory can change the message, but without the key he can't produce a matching tag, so Bob's check fails. For non-repudiation, a digital signature does the job a MAC cannot, as Step 4 shows.</p>
+  <p>The fix is a separate check designed for integrity and authentication. The simplest kind is a <dfn>message authentication code</dfn>, or <dfn>MAC</dfn>: a short tag computed from the message <i>and a secret key</i> that Alice and Bob share. Think of it as a hash with a key mixed in. Mallory can change the message, but without the key he can't produce a matching tag except by guessing, so Bob's check fails. For non-repudiation, a digital signature does the job a MAC cannot, as Step 4 shows. Encryption and a signature are not interchangeable: encryption hides the content and says nothing about its author, while a signature proves the author and leaves the content readable.</p>
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How keyed hashes and signature algorithms are actually built, and how modern ciphers bundle encryption and a tag into a single operation so developers can't forget the second half.</div></div>
 
 </section>
@@ -446,9 +446,9 @@
     <p>Every service below uses cryptography, but for different objectives.</p>
     <ul>
       <li><b>UPI payments, India.</b> When a shopkeeper in Chennai is paid by UPI, cryptography, among other safeguards, helps keep the UPI PIN secret on its way (confidentiality), stops the amount being altered (integrity), and ties the request to a registered phone and the PIN (authentication). If the bank's servers are down, no cryptography can help: that's availability. In <a href="ch11.html">Chapter 11</a> we return to UPI in more depth.</li>
-      <li><b>Chip cards, worldwide.</b> An EMV chip card creates a fresh cryptogram for every purchase, a short code computed with a secret key inside the chip. It shows the card is genuine and the transaction details are unchanged, and because it is new every time, a recorded old one should be useless for a fresh purchase. That's authentication, integrity and freshness together.</li>
-      <li><b>Estonia's ID card.</b> As you saw in <a href="ch09.html">Chapter 9</a>, Estonians sign documents with a private key on their national ID card, which has carried that key since 2002. Under the EU's eIDAS Regulation, a qualified electronic signature has the same legal effect as a handwritten one. This is non-repudiation done properly: cryptography <i>plus</i> law <i>plus</i> careful key protection.</li>
-      <li><b>Cloud storage, everywhere.</b> Many services that store your photos and files encrypt them on their disks (confidentiality, if a drive is stolen). Copies kept in several data centres give availability, and that part is engineering, not cryptography.</li>
+      <li><b>Chip cards, worldwide.</b> An EMV chip card creates a fresh cryptogram for every purchase, a short code computed with a secret key inside the chip. It shows the card is genuine and the transaction details are unchanged, and because it is new every time, a recorded old one should not be accepted for a fresh purchase. That's authentication, integrity and freshness together.</li>
+      <li><b>Estonia's ID card.</b> As you saw in <a href="ch09.html">Chapter 9</a>, Estonians sign documents with a private key on their national ID card, which has carried that key since 2002. The chip keeps the key from being copied, but anyone holding the card and its PIN can still sign. Under the EU's eIDAS Regulation, a qualified electronic signature has the same legal effect as a handwritten one. This is non-repudiation done properly: cryptography <i>plus</i> law <i>plus</i> careful key protection.</li>
+      <li><b>Cloud storage, everywhere.</b> Many services that store your photos and files encrypt them on their disks (confidentiality, if a drive is stolen). That protects a stolen drive, not an account that is logged in or a provider that holds the keys. Copies kept in several data centres give availability, and that part is engineering, not cryptography.</li>
       <li><b>WhatsApp, everywhere.</b> Since 2016 messages have been end-to-end encrypted by default (confidentiality), with checks that detect tampering (integrity). Comparing “security codes” with a friend confirms you're talking to the right person (authentication). Its design aims at private conversation, not at producing signed evidence for a court.</li>
     </ul>
   </div>
@@ -477,7 +477,7 @@
   </div>
 
   <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
-    <p><b>The smart lock that trusted an echo.</b> A nurse in Toronto opens her flat with a phone app that sends an encrypted, tagged “unlock” command to the door. One evening Mallory sits in the corridor with a radio recorder. Days later he plays the recording back. The lock decrypts it, checks the tag, finds a genuine, unaltered command, and opens. Nothing was broken except the assumption that genuine means new. The fix is freshness: a counter, a timestamp, or a random challenge from the lock. Car key fobs use changing “rolling” codes for exactly this reason.</p>
+    <p><b>The smart lock that trusted an echo.</b> A nurse in Toronto opens her flat with a phone app that sends an encrypted, tagged “unlock” command to the door. One evening Mallory sits in the corridor with a radio recorder. Days later he plays the recording back. The lock decrypts it, checks the tag, finds a genuine, unaltered command, and opens. Nothing was broken except the assumption that genuine means new. The fix is freshness: a counter, a timestamp, or a random challenge from the lock. Many car key fobs use changing “rolling” codes for exactly this reason.</p>
   </div>
 
   <div class="history"><span class="bt">From the history books</span>
@@ -485,7 +485,7 @@
   </div>
 
   <h3 id="ch10-kwame">Back to Kwame</h3>
-  <p>Now answer the four questions for Kwame's email. Could anyone else read it? No: confidentiality held. Had it changed? Nobody can say; nothing checked. Who made it? A lookalike address, not his supplier, and he never checked. Could the sender deny it? Irrelevant, since the fraudster was never going to own up. Even a perfectly authenticated email only tells you who sent it. Kwame still had to notice that who was not his supplier. The cheap, reliable fix: phone the supplier on a number you already have before changing any bank details.</p>
+  <p>Now answer the four questions for Kwame's email. Could anyone else read it? No: confidentiality held. Had it changed? Nobody can say; nothing checked. Who made it? A lookalike address, not his supplier, and he never checked. Could the sender deny it? Irrelevant, since the fraudster was never going to own up. Even a properly authenticated email only tells you who sent it. Kwame still had to notice that who was not his supplier. The cheap, reliable fix: phone the supplier on a number you already have before changing any bank details.</p>
 </section>
 
 <section class="bp bp-think" id="think">
@@ -542,7 +542,7 @@ print("Bob reads:", plain.decode())           # PAY 900
       <li>The CIA triad's A means availability, which cryptography can't provide and can even damage.</li>
       <li>Encryption gives confidentiality only. An encrypted message can still be altered, sometimes predictably.</li>
       <li>A plain hash catches accidents; a MAC or signature is needed to catch Mallory.</li>
-      <li>A MAC convinces the two key holders; a signature can convince outsiders, which is why only a signature supports non-repudiation.</li>
+      <li>A MAC convinces the two key holders; a signature can convince outsiders, which is why a signature, not a MAC, is the tool for non-repudiation.</li>
       <li>Genuine is not the same as new: freshness stops replays.</li>
       <li>Non-repudiation also depends on protecting keys and on the law.</li>
     </ul>
@@ -605,7 +605,7 @@ print("Bob reads:", plain.decode())           # PAY 900
   <div class="puzzles">
     <ol>
       <li><span class="diff easy">Easy</span> Name the main objective at risk: (a) a hospital's records server crashes; (b) someone reads your diary; (c) an email claims to be from your school but isn't.</li>
-      <li><span class="diff medium">Medium</span> Alice XOR-encrypts the digit “3” (00110011). Mallory wants Bob to read “8” (00111000). What flip pattern D must he use?</li>
+      <li><span class="diff medium">Medium</span> Alice XOR-encrypts the digit “3” (its byte code 00110011). Mallory wants Bob to read “8” (00111000). What flip pattern D must he use?</li>
       <li><span class="diff medium">Medium</span> Design two different ways a door lock could make sure an “unlock” command is fresh.</li>
       <li><span class="diff challenging">Challenging</span> Twelve colleagues each share a separate MAC key with every other colleague. (a) How many keys are there? (b) One colleague leaves and may have copied her keys: how many keys must be replaced? (c) Answer both again for signatures, and say what else signatures give them.</li>
     </ol>
@@ -622,7 +622,7 @@ print("Bob reads:", plain.decode())           # PAY 900
       <dt>“Is availability a cryptographic property?”</dt>
       <dd><details><summary>Our answer</summary><p>No. It comes from redundancy, backups and capacity. Cryptography can harm it, through lost keys, expired certificates or ransomware, so designs must plan for that.</p></details></dd>
       <dt>“What's the difference between authentication and authorisation?”</dt>
-      <dd><details><summary>Our answer</summary><p>Authentication establishes who someone is; authorisation decides what that identity may do. A system can authenticate you perfectly and still must refuse actions you aren't allowed. Mixing them up is a common source of security bugs.</p></details></dd>
+      <dd><details><summary>Our answer</summary><p>Authentication establishes who someone is; authorisation decides what that identity may do. A system can authenticate you correctly and still must refuse actions you aren't allowed. Mixing them up is a common source of security bugs.</p></details></dd>
     </dl>
   </div>
 

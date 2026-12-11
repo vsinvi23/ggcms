@@ -144,12 +144,12 @@
   <div class="bp-head"><span class="bp-step">3</span><h2 id="understanding">Understanding the two worlds</h2></div>
 
   <h3 id="symmetric" class="toc">World one: a single shared secret</h3>
-  <p>In <a href="ch03.html">Chapter 3</a> we quietly assumed Bob had the right key to decrypt Alice's message. In the oldest and still most common kind of encryption, he holds <i>exactly the same key</i> she used.</p>
+  <p>In <a href="ch03.html">Chapter 3</a> we quietly assumed Bob had the right key to decrypt Alice's message. In one of the oldest and still most widely used kinds of encryption, he holds <i>exactly the same key</i> she used.</p>
   <p><dfn>Symmetric encryption</dfn> is encryption in which the same key both encrypts and decrypts. Alice and Bob hold identical copies of one <dfn>secret key</dfn> (sometimes called a shared key), like mirror images. Every cipher in <a href="ch02.html">Chapter 2</a>, from Caesar's shift to Enigma, was symmetric. So are the modern ciphers that protect your phone's storage and your Wi-Fi, such as AES.</p>
-  <p>Symmetric encryption is <b>fast</b>: a phone can encrypt video as quickly as the camera records it. Its keys are also <b>short</b> for the protection they give: a random 128-bit key is far beyond any brute-force search, as the key spaces of <a href="ch04.html">Chapter 4</a> showed. Its weakness is practical, not mathematical. Before Alice and Bob can talk privately, they must already share a secret.</p>
+  <p>Symmetric encryption is <b>fast</b>: a modern phone can usually encrypt video as quickly as the camera records it. Its keys are also <b>short</b> for the protection they give: a random 128-bit key is far beyond practical brute-force search, as the key spaces of <a href="ch04.html">Chapter 4</a> showed. Its weakness is practical, not mathematical. Before Alice and Bob can talk privately, they must already share a secret.</p>
 
   <h3 id="key-distribution" class="toc">The key distribution problem</h3>
-  <p>The <dfn>key distribution problem</dfn> is the challenge of getting a secret key to the right people, and only them, before encrypted conversation can start. Email the key and Eve reads it. Encrypt the key and you need another key first.</p>
+  <p>The <dfn>key distribution problem</dfn> is the challenge of getting a secret key to the right people, and only them, before encrypted conversation can start. Email the key in plain text and Eve can read it. Encrypt the key and you need another key first.</p>
   <p>For centuries the answer was physical: meet in person, or trust a courier. That works for an embassy. It fails for Valeria and a German bookshop, and it collapses on the internet, because every <i>pair</i> of people needs its own key (a key shared by a whole group lets every member read everyone else's mail). Ten friends need 45 keys; a thousand employees need nearly half a million. The Mathematical Corner shows why.</p>
 
   <h3 id="asymmetric" class="toc">World two: two keys that belong together</h3>
@@ -158,7 +158,7 @@
     <li>The <dfn>public key</dfn> is the half you share with everyone. Anyone may use it to encrypt a message to you.</li>
     <li>The <dfn>private key</dfn> is the half you never share. It is the only thing that can decrypt what was locked with your public key.</li>
   </ul>
-  <p>The best everyday picture is an open padlock, shown in Figure 5.2.</p>
+  <p>The best everyday picture is an open padlock, shown in Figure 5.2. Note the reversal: a private key used to <i>sign</i> gives proof of who sent something, not secrecy. Signing is a different job from encryption, and <a href="ch09.html">Chapter 9</a> covers it.</p>
 
 <figure class="fig art" id="fig-5-2">
   <svg viewBox="0 0 900 360" role="img" aria-labelledby="t52"><title id="t52">Bob hands out open padlocks to people in several cities while keeping the only key in his pocket</title>
@@ -217,7 +217,7 @@
       <rect x="-12" y="-5" width="24" height="20" rx="4" class="i-sun"/><rect x="-12" y="-5" width="24" height="20" rx="4" class="i-line thin"/>
     </g>
     <text x="790" y="250" text-anchor="middle" class="i-text sm">Eve has a padlock too.</text>
-    <text x="805" y="268" text-anchor="middle" class="i-text sm">It opens nothing.</text>
+    <text x="805" y="268" text-anchor="middle" class="i-text sm">It opens none of Bob’s boxes.</text>
   </svg>
   <figcaption><span class="fig-num">Figure 5.2</span> Public-key encryption as open padlocks. Bob gives out as many open padlocks as people want. Anyone can snap one shut on a box; only Bob's key opens it again.</figcaption>
 </figure>
@@ -284,14 +284,14 @@
       <tr><td>Keys for 1,000 people</td><td>Nearly 500,000 shared keys</td><td>1,000 key pairs</td></tr>
     </tbody>
   </table>
-  <p>A common misconception says asymmetric encryption must be "stronger" because it is newer and cleverer. It isn't. A well-designed symmetric cipher with a random 128-bit key is about as hard to brute-force as anything we can build. Asymmetric methods need much longer keys for similar strength: for the best-known example, RSA, NIST guidance (SP 800-57) puts a 3,072-bit key at roughly the strength of a 128-bit symmetric key. The families solve <i>different problems</i>; strength comes from design and key length, not from the family.</p>
+  <p>A common misconception says asymmetric encryption must be "stronger" because it is newer and cleverer. It isn't. A well-designed symmetric cipher with a random 128-bit key is about as hard to brute-force as any practical cipher can be. Asymmetric methods need much longer keys for similar strength: for the best-known example, RSA, NIST guidance (SP 800-57) puts a 3,072-bit key at roughly the strength of a 128-bit symmetric key. The families solve <i>different problems</i>; strength comes from design and key length, not from the family.</p>
 
   <h3 id="hybrid" class="toc">Why real systems use both</h3>
   <p>Symmetric encryption is fast but needs a shared key. Asymmetric encryption needs no shared secret but is slow. So let each do what it does best.</p>
   <p><dfn>Hybrid encryption</dfn> does exactly that. Alice's device picks a brand-new random symmetric key, encrypts the message with it (fast, any size), and uses Bob's public key to lock just that small key. She sends both. Bob's private key unlocks the small key, which then decrypts the message.</p>
-  <p>Real systems get the session key to the other side in one of two ways: they lock it with the receiver's public key, as here (common in encrypted email and file encryption, using a vetted padding scheme), or both sides grow it together by key agreement, as in Figure 5.3 (modern HTTPS and messaging apps). The raw secret that key agreement produces is not used as a key directly; it is first passed through a key-derivation step (Volume 2).</p>
-  <p>A short-lived symmetric key made for one conversation, message or connection is a <dfn>session key</dfn>. It is used and thrown away, so if one is ever exposed, only that conversation is at risk. (The long-term private key is a separate matter, as the Security Perspective explains.) Session keys must also be truly unpredictable, the subject of <a href="ch06.html">Chapter 6</a>.</p>
-  <p>That is what happened in Valeria's browser: public-key cryptography let her laptop and the bookshop agree on fresh session keys without ever meeting, and fast symmetric encryption protected her card number. HTTPS, WhatsApp, Signal and encrypted email all combine the two worlds like this.</p>
+  <p>Real systems get the session key to the other side in one of two ways: they lock it with the receiver's public key, as here (common in encrypted email and file encryption, using a vetted padding scheme, a fixed rule for filling a short input out to the required length), or both sides grow it together by key agreement, as in Figure 5.3 (modern HTTPS and messaging apps). The raw secret that key agreement produces is not used as a key directly; it is first passed through a key-derivation step, which turns it into a properly formatted key (Volume 2).</p>
+  <p>A short-lived symmetric key made for one conversation, message or connection is a <dfn>session key</dfn>. It is used and thrown away, so if one is ever exposed, the damage is usually limited to that conversation. (The long-term private key is a separate matter, as the Security Perspective explains.) Session keys must also be truly unpredictable, the subject of <a href="ch06.html">Chapter 6</a>.</p>
+  <p>That is what happened in Valeria's browser: public-key cryptography let her laptop and the bookshop agree on fresh session keys without ever meeting, and fast symmetric encryption protected her card number. HTTPS, WhatsApp, Signal and encrypted email combine the two worlds in this general way, though each adds its own details.</p>
 
 <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How do the real algorithms work? Volume 2 opens up the modern symmetric ciphers themselves, the mathematics behind RSA and elliptic-curve cryptography, and the numbers inside Diffie–Hellman key agreement. Here we only need the shapes.</div></div>
 
@@ -468,9 +468,9 @@
     <ul>
       <li><b>Messaging.</b> Since 2016 WhatsApp has used the Signal Protocol to encrypt chats end to end by default, according to its published security whitepaper. Each phone holds key pairs whose public halves are registered with WhatsApp's servers. When a student in Manila messages her cousin in Dubai, their phones use those public keys to set up shared secrets, then symmetric encryption protects the messages, photos and voice notes. The property gained is <i>confidentiality</i>: the server relays messages it cannot read. It does not hide metadata, and it does not protect a phone that is itself compromised.</li>
       <li><b>Websites.</b> Every <code>https://</code> address works like Valeria's bookshop. The browser and the site use public-key cryptography to agree on fresh session keys, then switch to symmetric encryption for the page itself. <a href="ch12.html">Chapter 12</a> walks through it at a high level.</li>
-      <li><b>Payments.</b> When a shopkeeper in Pune is paid by UPI, or a customer in São Paulo pays with Pix, the apps reach their payment providers over encrypted connections of the same hybrid kind as HTTPS (each scheme adds further protections that are beyond this book). A chip bank card computes a one-time code (a "cryptogram") for each payment using a secret key it shares with the issuing bank, as the EMV specifications describe. Many cards also carry public-key data so a terminal can check the card is genuine. Here cryptography gives <i>authenticity</i>: a copy of the card's printed or magnetic-stripe data cannot produce valid codes.</li>
-      <li><b>Identity cards.</b> Estonia's national ID card, issued since 2002, holds a private key on its chip. The key never leaves the card; citizens use it to log in to government services and to sign documents, while anyone can check the results with the matching public key. The properties: <i>authentication</i> and signatures.</li>
-      <li><b>Your own devices.</b> Phone and laptop storage encryption, and the traffic on your home Wi-Fi, are protected symmetrically: there is no stranger to reach, so one secret key does the job quickly. (Newer WPA3 routers add a key-agreement step that turns the password into fresh keys.) The property is <i>confidentiality</i>.</li>
+      <li><b>Payments.</b> When a shopkeeper in Pune is paid by UPI, or a customer in São Paulo pays with Pix, the apps reach their payment providers over encrypted connections of the same hybrid kind as HTTPS (each scheme adds further protections that are beyond this book, and details vary by bank and institution). A chip bank card computes a one-time code (a "cryptogram") for each payment using a secret key it shares with the issuing bank, as the EMV specifications describe. Some cards also carry public-key data so a terminal can check the card is genuine. Here cryptography gives <i>authenticity</i>: a copy of the card's printed or magnetic-stripe data cannot, on its own, produce valid chip codes.</li>
+      <li><b>Identity cards.</b> Estonia's national ID card, issued since 2002, holds a private key on its chip. The key never leaves the card; citizens use it to log in to government services and to sign documents, while anyone can check the results with the matching public key. The chip protects the key from copying, not from someone who knows the PIN. The properties: <i>authentication</i> and signatures.</li>
+      <li><b>Your own devices.</b> Phone and laptop storage encryption, and the traffic on your home Wi-Fi, are protected symmetrically: there is no stranger to reach, so one secret key does the job quickly. Storage encryption protects a locked or switched-off device, not a running, unlocked one or malware on it. (Newer WPA3 routers add a key-agreement step that turns the password into fresh keys.) The property is <i>confidentiality</i>.</li>
     </ul>
     <p>A good rule of thumb: <b>whenever data is large or flowing fast, symmetric encryption is doing the lifting. Whenever two parties need to start trusting each other without a prior secret, public keys are involved.</b></p>
   </div>
@@ -479,8 +479,8 @@
 <section class="bp bp-security" id="security">
   <div class="bp-head"><span class="bp-step">7</span><h2 id="security-perspective">Security perspective: where each world breaks</h2></div>
   <div class="secpersp"><span class="bt">Security perspective</span>
-        <p><b>Symmetric keys travel, so they leak.</b> A shared key lives in at least two places, often many more: laptops, servers, backups, a note in a drawer. Steal it from any one and an attacker reads every message in both directions. Defenders keep copies few, store them carefully, and replace them regularly (key rotation, <a href="ch04.html">Chapter 4</a>).</p>
-    <p><b>Private keys are a single point of failure.</b> If Bob's private key is stolen, everything locked to his public key may be exposed. That is why ID cards and phones keep private keys in chips that use the key but never hand it out. There is a second cost: where session keys are locked with a long-term public key, a thief who later steals the private key can also open any recordings saved earlier. Systems that agree on a fresh key for each conversation and delete it afterwards avoid this (forward secrecy, a property Volume 2 and Volume 4 return to).</p>
+        <p><b>Symmetric keys travel, so they leak.</b> A shared key lives in at least two places, often many more: laptops, servers, backups, a note in a drawer. Steal it from any one of them and an attacker can read the messages it protects in both directions. Defenders keep copies few, store them carefully, and replace them regularly (key rotation, <a href="ch04.html">Chapter 4</a>).</p>
+    <p><b>Private keys are a single point of failure.</b> If Bob's private key is stolen, everything locked to his public key may be exposed. That is why ID cards and phones keep private keys in chips that use the key but never hand it out. There is a second cost: where session keys are locked with a long-term public key, a thief who later steals the private key can also open any recordings saved earlier. Systems that agree on a fresh key for each conversation and delete it afterwards largely avoid this (forward secrecy: past recordings stay protected even if a long-term key later leaks; Volume 2 and Volume 4 return to it).</p>
     <p><b>Public keys must be genuine.</b> This is the subtle one. A public key needs no secrecy, but it does need <i>authenticity</i>: Alice must be sure that the padlock labelled "Bob" really is Bob's. Eve, as we defined her in <a href="ch03.html">Chapter 3</a>, only listens. An attacker who can also <i>change</i> what travels has a far nastier option, shown in Figure 5.7. <a href="ch10.html">Chapter 10</a> gives this active attacker a name.</p>
 
 <figure class="fig" id="fig-5-7">
@@ -505,15 +505,15 @@
     <text x="637" y="182" text-anchor="middle" class="d-small">5. relocked with</text>
     <text x="637" y="196" text-anchor="middle" class="d-small">Bob's real key</text>
     <text x="450" y="216" text-anchor="middle" class="d-attack-text">4. opens it, reads it, may change it</text>
-    <text x="450" y="262" text-anchor="middle" class="d-text">Alice and Bob both see a message that decrypts perfectly.</text>
+    <text x="450" y="262" text-anchor="middle" class="d-text">Alice and Bob both see a message that decrypts without error.</text>
     <text x="450" y="282" text-anchor="middle" class="d-small">Nothing in the encryption itself warns them.</text>
   </svg>
-  <figcaption><span class="fig-num">Figure 5.7</span> The swapped padlock. If an attacker can replace a public key in transit, Alice encrypts to the attacker without knowing it. Encryption worked perfectly; it simply protected the message for the wrong person.</figcaption>
+  <figcaption><span class="fig-num">Figure 5.7</span> The swapped padlock. If an attacker can replace a public key in transit, Alice encrypts to the attacker without knowing it. Encryption worked as designed; it simply protected the message for the wrong person.</figcaption>
 </figure>
 <p class="fig-discussion">Every step uses encryption correctly, which is what makes the attack so quiet. The fix is not stronger encryption but a trustworthy way to check whose key you hold. Messaging apps let you compare a "safety number" or "security code" with your contact. Websites use certificates, signed statements that a public key belongs to a particular site, which arrive in <a href="ch09.html">Chapter 9</a> and <a href="ch12.html">Chapter 12</a>. The paint in Figure 5.3 has the same gap: you share a secret with <i>whoever</i> handed you the cup.</p>
 
     <div class="case documented"><span class="case-badge">Documented case</span>
-      <p><b>DigiNotar, 2011: a trusted voice vouching for fake keys.</b> Attackers broke into DigiNotar, a Dutch company browsers trusted to vouch for websites' public keys, and issued fraudulent certificates, including one for Google's domains, used mainly against users in Iran. The encryption was never broken; what failed was the proof of whose public key it was, exactly the weak point in Figure 5.7. <a href="ch12.html">Chapter 12</a> tells the full story.</p>
+      <p><b>DigiNotar, 2011: a trusted voice vouching for fake keys.</b> In the summer of 2011 attackers broke into DigiNotar, a Dutch company that browsers trusted to vouch for websites' public keys, and issued fraudulent certificates, including one for Google's domains, which Fox-IT found was used mainly against users in Iran. The rogue certificate became public in late August 2011, and DigiNotar went bankrupt in September. The encryption was never broken; what failed was the proof of whose public key it was, exactly the weak point in Figure 5.7. <a href="ch12.html">Chapter 12</a> tells the full story.</p>
       <p class="case-src">Source: Fox-IT, "Black Tulip: Report of the investigation into the DigiNotar Certificate Authority breach", 2012.</p>
     </div>
 
@@ -535,9 +535,9 @@
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer</span>
-    <p><b>Challenge 2: Why not public keys for everything?</b> Public-key encryption solves the key distribution problem. So why does every real system bother with symmetric encryption and session keys at all? Think about speed, message size, and a key leaking a year from now.</p>
+    <p><b>Challenge 2: Why not public keys for everything?</b> Public-key encryption solves the key distribution problem. So why do real systems bother with symmetric encryption and session keys at all? Think about speed, message size, and a key leaking a year from now.</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>Public-key operations are much slower, so encrypting a film or video call with them wastes time and battery. They handle only small inputs, so a big file would need chopping up, inviting mistakes. And a fresh session key per conversation limits damage if one leaks. Hybrid encryption keeps public keys for the job only they can do, getting a secret to a stranger, and lets symmetric encryption do the rest.</p>
+      <p>Public-key operations are much slower, so encrypting a film or video call with them wastes time and battery. They are built for small inputs, so a big file would need chopping up, inviting mistakes. And a fresh session key per conversation limits damage if one leaks. Hybrid encryption keeps public keys for the job only they can do, getting a secret to a stranger, and lets symmetric encryption do the rest.</p>
     </details>
   </div>
 </section>
@@ -590,12 +590,12 @@ print("  key pairs:      1 new pair, public half published openly")
   <div class="bp-head"><span class="bp-step">10</span><h2 id="chapter-summary">Chapter summary</h2></div>
   <div class="summary"><span class="bt">Key takeaways</span>
     <ul>
-      <li>Symmetric encryption uses one secret key for both locking and unlocking. It is fast, its keys are short, and it carries most of the world's bulk encrypted data.</li>
+      <li>Symmetric encryption uses one secret key for both locking and unlocking. It is fast, its keys are short, and it carries much of the world's bulk encrypted data.</li>
       <li>Its practical weakness is the key distribution problem: the key must reach the other side secretly first, and the number of keys explodes as groups grow.</li>
       <li>Asymmetric encryption uses a key pair. The public key can be given to anyone; only the matching private key can decrypt. No shared secret has to travel.</li>
       <li>Public-key methods are slower and suit small data, so real systems use hybrid encryption: a random session key encrypts the data, and a public key protects the session key.</li>
       <li>Neither family is simply "stronger"; attackers usually target keys, not mathematics.</li>
-      <li>Public keys need no secrecy but do need authenticity; a swapped public key defeats encryption that works perfectly.</li>
+      <li>Public keys need no secrecy but do need authenticity; a swapped public key defeats encryption that works as designed.</li>
     </ul>
     <p><b>Quick revision</b></p>
     <ul>
@@ -669,7 +669,7 @@ print("  key pairs:      1 new pair, public half published openly")
       <dt>1. Explain the difference between symmetric and asymmetric encryption to a non-technical manager.</dt>
       <dd><details><summary>Show a model answer</summary><p>Symmetric is one key copied to both sides, like a shared house key: fast, but the copy must be handed over safely. Asymmetric is an open padlock anyone can use plus a private key only you hold, so strangers can send you secrets. Strong answers add that real systems combine them, showing you know <i>why</i> each exists.</p></details></dd>
       <dt>2. If public keys are public, what still needs protecting?</dt>
-      <dd><details><summary>Show a model answer</summary><p>The private key needs secrecy; losing it exposes everything locked to the public key. The public key needs authenticity, or an impostor can swap in their own. Mentioning certificates or safety numbers shows practical awareness.</p></details></dd>
+      <dd><details><summary>Show a model answer</summary><p>The private key needs secrecy; a leaked one exposes everything locked to the public key. The public key needs authenticity, or an impostor can swap in their own. Mentioning certificates or safety numbers shows practical awareness.</p></details></dd>
       <dt>3. What is a session key and why do systems use a new one each time?</dt>
       <dd><details><summary>Show a model answer</summary><p>A short-lived symmetric key for one conversation or connection. Fresh keys limit damage (one leak exposes one session) and keep the fast cipher doing the heavy work. Each must be unpredictable, which links to randomness.</p></details></dd>
       <dt>4. A colleague wants to encrypt the nightly 50 GB backup directly with a public key "because it's more secure". Your response?</dt>

@@ -60,11 +60,11 @@
 </div>
 
 <section class="bp bp-hook" id="hook">
-  <div class="bp-head"><span class="bp-step">1</span><h2 id="hook-title">The Hook: a party trick that never fails</h2></div>
+  <div class="bp-head"><span class="bp-step">1</span><h2 id="hook-title">The Hook: a party trick with a hidden pattern</h2></div>
   <p class="big-q">How can a handful of ordinary numbers keep a stranger out of your bank account?</p>
   <p>It is a Sunday afternoon in Quezon City, and Lola Remedios has her grandchildren gathered round the dining table. “Think of a number,” she tells Paolo, who is nine. “Don’t tell me. Double it. Add ten. Now cut it in half. Take away the number you first thought of.” Paolo screws up his face, counts on his fingers and looks up. “Your answer is five,” says Lola. It is. His cousin tries 312 and gets five. His uncle tries a million and, after some muttering, gets five.</p>
   <p>There is no magic, of course. Doubling and halving cancel out, the original number is subtracted away, and only half of the ten survives. Numbers obey patterns, whichever number you start with.</p>
-  <p>Hold on to that thought. Something similar happens whenever a student in Pune approves a UPI payment, a shopkeeper in Recife accepts a Pix transfer, or a nurse in Toronto opens her banking app on the bus home. Behind each tap, numbers combine according to patterns that never fail. The difference is direction. Lola’s trick is easy to run backwards: spot the pattern and you can explain it. The patterns guarding your money run forwards in a blink. Running them backwards would, as far as anyone knows, take every computer on Earth far longer than recorded history. Guessing a 256-bit key one try at a time is worse still: even a trillion guesses a second would need far longer than the universe has existed.</p>
+  <p>Hold on to that thought. Something similar happens whenever a student in Pune approves a UPI payment, a shopkeeper in Recife accepts a Pix transfer, or a nurse in Toronto opens her banking app on the bus home. Behind each tap, numbers combine according to patterns that reliably hold. The difference is direction. Lola’s trick is easy to run backwards: spot the pattern and you can explain it. The patterns guarding your money run forwards in a blink. Running them backwards would, as far as anyone knows, take every computer on Earth far longer than recorded history. Guessing a 256-bit key (the secret value that locks and unlocks the data) one try at a time is worse still: even a trillion guesses a second would need far longer than the universe has existed.</p>
   <p>This chapter is about those patterns: binary, the 0s and 1s every computer speaks; clock arithmetic, where numbers wrap round like a watch’s hands; and prime numbers, the indivisible atoms of arithmetic.</p>
 </section>
 
@@ -116,7 +116,7 @@
   <h3 id="binary">Binary: counting with only two digits</h3>
   <p>You count in tens because you have ten fingers: in 352, the 3 means three hundreds. Computers are built from two-state switches, so they count in twos. <dfn>Binary</dfn> is the number system that uses only the digits 0 and 1, where each position is worth double the one to its right: 1, 2, 4, 8, 16 and so on. So 1101 in binary means 8 + 4 + 0 + 1, which is 13.</p>
   <p>Each binary digit is a <b>bit</b>, the 0-or-1 choice from <a href="ch04.html">Chapter 4</a>. Bits travel in groups of eight called a <dfn>byte</dfn>. Eight switches give 2 × 2 × 2 × 2 × 2 × 2 × 2 × 2 = 256 patterns, so a byte holds any whole number from 0 to 255. Gottfried Wilhelm Leibniz described binary arithmetic in print in 1703.</p>
-  <p>How does a letter become bits? By agreement. Computers share a numbering of characters, the Unicode standard, a single catalogue that gives every character a number. In that catalogue capital A is 65 and lowercase a is 97. So “A” is stored as 65, and 65 as the byte 01000001. In UTF-8, a scheme that stores each number in one to four bytes, an Arabic letter takes two, a Devanagari or Chinese character usually three, and a skin-toned thumbs-up eight. By the time a message reaches a cipher, it is just a long row of bits.</p>
+  <p>How does a letter become bits? By agreement. Computers share a numbering of characters, the Unicode standard, a single catalogue that gives every character a number. In that catalogue capital A is 65 and lowercase a is 97. So “A” is stored as 65, and 65 as the byte 01000001. In UTF-8, a scheme that stores each number in one to four bytes, an Arabic letter takes two, a Devanagari or Chinese character usually three, and a skin-toned thumbs-up eight. By the time a message reaches a cipher, it is just a long row of bits. The numbering itself is a code in the Chapter 2 sense: a public lookup table, not a secret cipher, so anyone can reverse it.</p>
 
   <figure class="fig" id="fig-7-2">
     <svg viewBox="0 0 720 250" role="img" aria-labelledby="fig-7-2-t">
@@ -646,14 +646,14 @@
 
   <div class="case hypothetical"><span class="case-badge">Hypothetical scenario</span>
     <p><b>The homemade “PrimeLock”.</b> A small team in Nairobi building a school-fees app decides to write its own cipher. Each letter becomes a number, is multiplied by a secret key on a 101-position clock, and the result is sent. 101 is prime, so it sounds impressive. But with only 100 possible keys, an attacker who captures one receipt can try them all in under a second.</p>
-    <p>A prime in the design is not a hard problem. Professionals use published, peer-reviewed algorithms at generous sizes, so many experts can check them and secrecy rests only in the key (Kerckhoffs’s principle, <a href="ch04.html">Chapter 4</a>).</p>
+    <p>A prime in the design is not a hard problem. Professionals use published, peer-reviewed algorithms at generous sizes, so many experts can check them and secrecy rests in the key (Kerckhoffs’s principle, <a href="ch04.html">Chapter 4</a>).</p>
   </div>
 </section>
 
 <section class="bp bp-think" id="think">
   <div class="bp-head"><span class="bp-step">8</span><h2 id="think-title">Think Like a Cryptographer</h2></div>
   <div class="think"><span class="bt">Think like a cryptographer · 1</span>
-    <p><b>The multiplying cipher.</b> Your friend Tomás in Lisbon proposes an upgrade to Caesar: number the letters A = 0 to Z = 25, <em>multiply</em> each by 4, and wrap round the 26-letter clock. Can Bob always decrypt what Alice sends?</p>
+    <p><b>The multiplying cipher.</b> Your friend Tomás in Lisbon proposes an upgrade to Caesar: number the letters A = 0 to Z = 25, <em>multiply</em> each by 4, and wrap round the 26-letter clock. Can Bob decrypt everything Alice sends?</p>
     <p><i>Hints:</i> work out where A (0) and N (13) go. Then try B (1) and O (14).</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
       <p>A becomes 0 × 4 = 0, which is A. N becomes 13 × 4 = 52, and 52 is exactly two laps of 26, so it also lands on 0: A again. B goes to 4 (E), and O goes to 56, which is 2 laps plus 4: E again. Two letters share one ciphertext letter, so Bob can’t tell whether “A” meant A or N. Information is destroyed.</p>
@@ -709,7 +709,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
     f = smallest_factor(n)
     print(n, "=", f, "x", n // f, f"({time.perf_counter() - start:.2f} s)")
 </code></pre>
-    <p>Watch the last two lines: making the product two digits longer multiplies the search time by roughly ten, while multiplying takes no measurable time. Exact timings depend on your computer. This is simple trial division; the best known methods are far faster, but still hopeless at real key sizes.</p>
+    <p>Watch the last two lines: making the product a hundred times larger multiplies the search time by roughly ten, while multiplying takes no measurable time. Exact timings depend on your computer. This is simple trial division; the best known methods are far faster, but still hopeless at real key sizes.</p>
     </details>
   </div>
   <div class="qr"><div class="qr-box">QR<br>link to be assigned</div><div><div class="qr-title">Unlock more knowledge</div><p><b>Clock and binary worksheet.</b> A printable page of switch boxes, blank clocks and a 1-to-200 sieve grid, with extra practice puzzles for classrooms and families.</p></div></div>
@@ -725,7 +725,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
       <li>Every whole number above 1 is built from primes in exactly one way, and finding those primes is called factoring.</li>
       <li>Multiplying primes is quick; factoring their product is, for big enough numbers, impractically slow. That gap makes public keys possible.</li>
       <li>“Hard” means no fast method is known, not that one is impossible. Sizes must be generous and primes must be chosen at random.</li>
-      <li>Check digits use clock arithmetic to catch typing mistakes. They do nothing to stop a deliberate attacker.</li>
+      <li>Check digits use clock arithmetic to catch typing mistakes. They do not stop a deliberate attacker.</li>
     </ul>
     <p><b>Quick revision</b></p>
     <ul>
@@ -788,7 +788,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
       <li><span class="diff medium">Medium</span>Today is Saturday. What day of the week will it be in 1,000 days?</li>
       <li><span class="diff medium">Medium</span>Is 221 prime? Use the square-root shortcut and show which divisions you tried.</li>
       <li><span class="diff challenging">Challenging</span>Factor 8,051 without trying every prime in turn. Hint: it is very close to a perfect square.</li>
-      <li><span class="diff challenging">Challenging</span>In Tomás’s multiplying cipher, which multipliers from 1 to 25 give a cipher that Bob can always decrypt? How many are there?</li>
+      <li><span class="diff challenging">Challenging</span>In Tomás’s multiplying cipher, which multipliers from 1 to 25 give a cipher that Bob can decrypt for every letter? How many are there? (Letters are A = 0 to Z = 25, as in the Think like a cryptographer panel.)</li>
     </ol>
     <p><a class="answer-link" href="answers.html#ch07">Hints and solutions</a></p>
   </div>
@@ -797,7 +797,7 @@ for n in (61 * 53, 1000003 * 999983, 10000019 * 9999991):
   <div class="interview"><span class="bt">Interview and industry</span>
     <dl>
       <dt>In plain words, why does public-key cryptography depend on hard problems?</dt>
-      <dd><details><summary>How we would answer</summary>A public key is shared with everyone, including attackers. It must be linked to the private key yet useless for working it out. Hard problems provide that: the link is easy to create and, as far as anyone knows, impractical to reverse.</details></dd>
+      <dd><details><summary>How we would answer</summary>A public key is shared with everyone, including attackers. It must be linked to the private key yet of no practical use for working it out. Hard problems provide that: the link is easy to create and, as far as anyone knows, impractical to reverse.</details></dd>
       <dt>A brochure claims its product is “mathematically proven unbreakable”. How do you respond?</dt>
       <dd><details><summary>How we would answer</summary>Politely, with suspicion. Apart from the one-time pad, which is perfectly secret only under strict conditions, practical systems rest on problems believed hard, not proven hard. Ask which published algorithm, what key sizes, how keys are generated, and who has independently reviewed it.</details></dd>
       <dt>What is the difference between a check digit and a cryptographic integrity check?</dt>

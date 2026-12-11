@@ -179,7 +179,7 @@
   <p class="fig-discussion">"Test" means applying a guess to the <em>whole</em> message. A guess that makes one word English and the rest gibberish fails fast.</p>
 
   <h3 id="clues-to-look-for" class="toc">Clues worth looking for</h3>
-  <p>A <dfn>cryptogram</dfn> is a short message hidden by letter substitution and offered as a puzzle. A <dfn>pattern word</dfn> is a word you can recognise by where its letters repeat, even when every letter is disguised. SECRET has the shape A B C D B E. Substitution hides each letter but cannot hide that repeat.</p>
+  <p>A <dfn>cryptogram</dfn> is a short message hidden by letter substitution and offered as a puzzle. A <dfn>pattern word</dfn> is a word you can recognise by where its letters repeat, even when every letter is disguised. SECRET has the shape A B C D B E. Substitution hides each letter but does not hide that repeat.</p>
   <p>Also watch for one-letter words (usually A or I), doubled letters, the commonest cipher letter (often E) and any <i>crib</i>, an expected word, like Bletchley Park's WETTER (<a href="ch02.html">Chapter 2</a>).</p>
 </section>
 
@@ -291,11 +291,11 @@ SHA-256 hash:     Hello → 185f8db32271fe25f561a6fc938b2e264306ec304eda518007d1
       <text x="665" y="52" text-anchor="middle" class="d-small">none of these? perhaps</text>
       <text x="665" y="68" text-anchor="middle" class="d-small">compressed or random data</text>
       <text x="300" y="250" text-anchor="middle" class="d-small">Encoding protects nothing. Encryption hides content from people without the key.</text>
-      <text x="300" y="268" text-anchor="middle" class="d-small">A plain hash has no key and no way back: it proves sameness.</text>
+      <text x="300" y="268" text-anchor="middle" class="d-small">A plain hash has no key and no way back: it shows that inputs match.</text>
     </svg>
     <figcaption><span class="fig-num">Figure 15.4</span> Three questions, three tools. Ask them in this order and almost any scrambled output falls into the right box.</figcaption>
   </figure>
-  <p class="fig-discussion">Order matters. Asking about public rules first stops you calling Base64 "encryption", a mistake that is easy to make, because Base64 output looks scrambled. The last question isolates hashing: a fixed-length fingerprint that nobody, not even its maker, can turn back. A short or common input like hello can still be found by guessing and comparing, which is why stored passwords get salt (Chapter 8). Compressed or random data may fit no box.</p>
+  <p class="fig-discussion">Order matters. Asking about public rules first stops you calling Base64 "encryption", a mistake that is easy to make, because Base64 output looks scrambled. The last question isolates hashing: a fixed-length fingerprint that cannot be turned back, even by its maker. A short or common input like hello can still be found by guessing and comparing, which is why stored passwords get salt (Chapter 8). Compressed or random data may fit no box.</p>
 
   <h3 id="station-keys" class="toc">Station 4: public or private?</h3>
   <p>One rule from <a href="ch05.html">Chapter 5</a> and <a href="ch09.html">Chapter 9</a> settles nearly every key question. <b>A private key does what only its owner should do:</b> open messages sent to them and sign in their name. <b>A public key does what anyone may do:</b> lock a message for the owner and check the owner's signature. Switch between the two jobs in Figure 15.5, then bring in Eve.</p>
@@ -367,7 +367,7 @@ SHA-256 hash:     Hello → 185f8db32271fe25f561a6fc938b2e264306ec304eda518007d1
       <dt>mod 26</dt><dd>"keep only the remainder after dividing by 26", which makes counting wrap round the 26-letter clock</dd>
     </dl>
     <p><b>Worked example.</b> Encrypt Y with k = 3: P = 24, so 24 + 3 = 27, and 27 mod 26 = 1, which is B. To decrypt B: 1 − 3 = −2, and on the clock −2 lands on 24, which is Y again.</p>
-    <p><b>The number worth remembering.</b> Caesar has 25 useful keys. A general substitution alphabet (any reshuffling of the 26 letters) has 26 × 25 × … × 1 = 26! keys, about 4 × 10<sup>26</sup>, roughly an 88-bit key space. Yet you broke one with a pencil. A huge key space is necessary, never sufficient (<a href="ch04.html">Chapter 4</a>): if the ciphertext leaks patterns, the attacker skips the counting.</p>
+    <p><b>The number worth remembering.</b> Caesar has 25 useful keys. A general substitution alphabet (any reshuffling of the 26 letters) has 26 × 25 × … × 1 = 26! keys, about 4 × 10<sup>26</sup>, roughly an 88-bit key space. Yet you broke one with a pencil. A huge key space is necessary but not sufficient (<a href="ch04.html">Chapter 4</a>): if the ciphertext leaks patterns, the attacker skips the counting.</p>
   </div>
 </section>
 
@@ -422,7 +422,7 @@ SHA-256 hash:     Hello → 185f8db32271fe25f561a6fc938b2e264306ec304eda518007d1
     <p><b>The coupon that wrote itself.</b> An online shop in Kuala Lumpur gives each subscriber a "secret" discount code: their first name, Caesar-shifted by 7. Siti receives <code>ZPAP</code>, spots her own name moved seven letters along, and realises she can make codes for any name. The shop relied on a hidden method and a 25-key space, both mistakes <a href="ch04.html">Chapter 4</a> warned against.</p>
   </div>
 
-  <p><b>Misconception: "If I can't read it, it must be encrypted."</b> Unreadable can mean encoded (no protection), hashed (no way back) or encrypted (readable by key holders). The test is never how it looks, but whether a secret key is involved.</p>
+  <p><b>Misconception: "If I can't read it, it must be encrypted."</b> Unreadable can mean encoded (no protection), hashed (no way back) or encrypted (readable by key holders). The test is not how it looks, but whether a secret key is involved.</p>
 </section>
 
 <section class="bp bp-think" id="think">
@@ -456,7 +456,7 @@ SHA-256 hash:     Hello → 185f8db32271fe25f561a6fc938b2e264306ec304eda518007d1
     <h3 id="digital-bench" class="toc">Digital bench</h3>
     <p>Paste a Caesar ciphertext into the wheel, set the shift to 0 and press "Try all 25 keys". Key 0 is the ciphertext itself; the real keys are 1 to 25.</p>
     <div data-widget="caesar" data-text="ZNK YKIUTJ RUIQ UVKTY COZN ZNK LOXYZ RKZZKXY UL LOBK GTYCKXY"></div>
-    <div data-widget="sorter" data-title="Station 3 drill: encryption, hashing or encoding?" data-cats='["Encryption","Hashing","Encoding"]' data-items='[["A website checks your password without being able to read it","Hashing","It stores a salted hash and compares hashes."],["Your sister alone can play the voice note you sent","Encryption","Only her phone holds the key to turn it back."],["An attachment rewritten as plain letters and digits for email","Encoding","Base64 re-expresses the bytes using 64 printable symbols; anyone can reverse it."],["A 64-character value printed beside a software download","Hashing","You hash your copy and compare."],["A laptop disk that is unreadable until you log in","Encryption","The key is unlocked by your login."],["Morse code tapped out by a ship radio operator","Encoding","Public rules, no secret."],["A cloud service spots that your upload is identical to an existing file","Hashing","Same input, same fingerprint."]]'></div>
+    <div data-widget="sorter" data-title="Station 3 drill: encryption, hashing or encoding?" data-cats='["Encryption","Hashing","Encoding"]' data-items='[["A website checks your password without being able to read it","Hashing","It stores a salted hash and compares hashes."],["Your sister alone can play the voice note you sent","Encryption","Only her phone holds the key to turn it back."],["An attachment rewritten as plain letters and digits for email","Encoding","Base64 re-expresses the bytes using 64 printable symbols; anyone can reverse it."],["A 64-character value printed beside a software download","Hashing","You hash your copy and compare."],["A laptop disk that is unreadable until you log in","Encryption","The key is unlocked by your login. It protects a locked or powered-off disk, not a running, unlocked one."],["Morse code tapped out by a ship radio operator","Encoding","Public rules, no secret."],["A cloud service spots that your upload is identical to an existing file","Hashing","Same input, same fingerprint."]]'></div>
     <div data-widget="sorter" data-title="Station 4 drill: which key does the job?" data-cats='["Bob&apos;s public key","Bob&apos;s private key","Alice&apos;s private key","Alice&apos;s public key"]' data-items='[["Alice locks a secret message for Bob","Bob&apos;s public key","Anyone may lock a box for Bob."],["Bob opens the message Alice sent","Bob&apos;s private key","Only the owner opens."],["Alice signs her scholarship application","Alice&apos;s private key","Only the owner signs."],["The university checks that Alice really signed","Alice&apos;s public key","Anyone may check a signature."],["Eve also wants to send Bob a secret","Bob&apos;s public key","Public means Eve can use it too, for locking only."],["Must never leave Bob&apos;s device or appear in an email","Bob&apos;s private key","That is what private means."]]'></div>
 
     <h3 id="station-final" class="toc">Station 6: the final challenge, three locks</h3>
@@ -525,7 +525,7 @@ for score, k in sorted(tries, reverse=True)[:3]:
       <li>Is Base64 encryption? → No; it is encoding, with no key.</li>
       <li>Which key locks a secret for Bob? → Bob's public key.</li>
       <li>Which key signs as Alice? → Alice's private key.</li>
-      <li>Found a real flaw? → Responsible disclosure, never a "test" attack.</li>
+      <li>Found a real flaw? → Report it privately; do not test it on real systems.</li>
     </ul>
     <h3 id="terms-ch15">Terminology</h3>
     <dl class="terms">
@@ -588,11 +588,11 @@ for score, k in sorted(tries, reverse=True)[:3]:
 
   <div class="puzzles"><h3 id="puzzles-ch15">Chapter-end puzzles and challenges</h3>
     <ol>
-      <li><span class="diff easy">Easy</span> <b>The one-letter clue.</b> Decrypt this Caesar message: <code>N FRPERG VF BAYL NF FNSR NF VGF XRL</code>. Which word gave the key away?</li>
+      <li><span class="diff easy">Easy</span> <b>The one-letter clue.</b> Decrypt this Caesar message (shift the letters only and keep the spaces): <code>N FRPERG VF BAYL NF FNSR NF VGF XRL</code>. Which word gave the key away?</li>
       <li><span class="diff easy">Easy</span> <b>Three outputs.</b> Encoding, encryption or hashing? (a) <code>TUVFVCBBVCBOT09O</code>, which a free website turns back into text; (b) a value that is 64 characters for any input; (c) a chat message that is a different jumble each time, readable only on your friend's phone.</li>
-      <li><span class="diff medium">Medium</span> <b>The keyboard cryptogram.</b> The message contains the words KEYS and SECRET. Decrypt it, then write out as much of the cipher alphabet (A to Z) as you can, and fill the gaps. Where have you seen that alphabet before?<br><code>UGGR ATNL QKT KQFRGD QFR SGFU WXZ UGGR IQWOZL ATTH ZITD LTEKTZ</code></li>
+      <li><span class="diff medium">Medium</span> <b>The keyboard cryptogram.</b> The message contains the words KEYS and SECRET. Decrypt it, then write out as much of the cipher alphabet (A to Z) as you can, and fill the gaps. Keep the spaces; each plain letter always becomes the same cipher letter. Where have you seen that alphabet before?<br><code>UGGR ATNL QKT KQFRGD QFR SGFU WXZ UGGR IQWOZL ATTH ZITD LTEKTZ</code></li>
       <li><span class="diff medium">Medium</span> <b>Whose key?</b> (a) A Nairobi hospital sends results only the patient can read. (b) The patient checks they came from the hospital. (c) Which key would an impostor need, and why can't they get it?</li>
-      <li><span class="diff challenging">Challenging</span> <b>The strip around the rod.</b> A message was written along a rod in rows; each turn of the unwound strip holds 4 letters: <code>MHLN EELI EOAG TLTH ADMT TWIX TEDX</code>. Recover it. Why does a letter count show this is transposition, not substitution?</li>
+      <li><span class="diff challenging">Challenging</span> <b>The strip around the rod.</b> A message was written along a rod in rows; each turn of the unwound strip holds 4 letters: <code>MHLN EELI EOAG TLTH ADMT TWIX TEDX</code>. Treat each group of four as one turn and ignore the spaces. Recover it. Why does a letter count show this is transposition, not substitution?</li>
     </ol>
     <a class="answer-link" href="answers.html#ch15">Hints and solutions</a>
   </div>

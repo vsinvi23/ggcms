@@ -65,8 +65,8 @@
 <section class="bp bp-hook" id="hook">
   <div class="bp-head"><span class="bp-step">1</span><h2 id="four-sentences">Four sentences in one day</h2></div>
   <p class="big-q">If something is encrypted, is it safe?</p>
-    <p>Four things said on an ordinary Tuesday. At 8 a.m. in Mumbai, a radio advert for a savings app promised "unbreakable, military-grade 256-bit encryption". At 11 a.m. in Toronto, a manager told her team, "Don't worry about the customer list, we hashed it, so it's encrypted." After lunch in Lagos, Chidi paused before typing his card number into an online shop, saw the padlock, and thought, "It's secure, then." And late that evening in Seoul, a teenager told her worried father, "My chats are end-to-end encrypted. Nobody can ever read them." (Chapter 11 met that last one; it keeps coming back.)</p>
-  <p>Every one of those sentences contains something true, and hides a condition the speaker did not mention, exactly where an attacker looks first. The advert never said who holds the key. The manager confused two different tools. The padlock protected the road to the shop, not the shop. And the teenager's chats are safe from the network, but not from anyone who picks up her unlocked phone.</p>
+    <p>Four things said on an ordinary Tuesday. At 8 a.m. in Mumbai, a radio advert for a savings app promised "unbreakable, military-grade 256-bit encryption". At 11 a.m. in Toronto, a manager told her team, "Don't worry about the customer list, we hashed it (ran it through a one-way scrambling function), so it's encrypted." After lunch in Lagos, Chidi paused before typing his card number into an online shop, saw the padlock, and thought, "It's secure, then." And late that evening in Seoul, a teenager told her worried father, "My chats are end-to-end encrypted. Nobody can ever read them." (Chapter 11 met that last one; it keeps coming back.)</p>
+  <p>Every one of those sentences contains something true, and hides a condition the speaker did not mention, exactly where an attacker is likely to look first. The advert never said who holds the key (the secret value that unlocks the data). The manager confused two different tools. The padlock protected the road to the shop, not the shop. And the teenager's chats are safe from the network, but not from anyone who picks up her unlocked phone.</p>
   <p>Three weeks later Chidi's bank texted him about a payment in a country he has never visited. The shop's site had shown the padlock the whole time. Somewhere after his keyboard the protection had simply stopped, and nothing on screen told him where. He still thinks about that padlock. It did its job, but only part of the job. (The speakers are our invention; we have heard each sentence many times.)</p>
   <p>A half-true myth is more dangerous than a lie, because it sounds like expertise. So we put five beliefs under the microscope: encryption is unbreakable, longer keys are always better, hashing is encryption, HTTPS is enough, and encrypted data cannot be compromised. For each we find the conditions under which it holds, and where it quietly stops.</p>
 </section>
@@ -74,7 +74,7 @@
 <section class="bp bp-eli10" id="eli10">
   <div class="bp-head"><span class="bp-step">2</span><h2 id="bike-lock">The best lock in the shop</h2></div>
   <div class="eli10"><span class="bt">Explain like I'm 10</span>
-    <p>Your friend Kofi saves up for months and buys the thickest, heaviest bike lock in the shop. "Nobody can cut this," says the shopkeeper, and he is right. Kofi chains his front wheel to a post outside the library. An hour later the lock is still there, unbroken, around a perfectly safe front wheel. The rest of the bike is gone: the thief simply unclipped the wheel.</p>
+    <p>Your friend Kofi saves up for months and buys the thickest, heaviest bike lock in the shop. "Nobody can cut this," says the shopkeeper, and about the lock itself he is right. Kofi chains his front wheel to a post outside the library. An hour later the lock is still there, unbroken, around a front wheel the lock kept safe. The rest of the bike is gone: the thief simply unclipped the wheel.</p>
     <p>Next door, Kofi's aunt has fitted a brilliant lock to her front door. She also keeps a spare key under the doormat.</p>
     <p>Was the lock bad? No. The problem was everything around it: what it was attached to, and where the key was kept. Cryptography is like that lock. When people say "it's encrypted, so it's safe", they are talking about the lock and forgetting the bike.</p>
   </div>
@@ -157,18 +157,18 @@
 
   <h3 id="myth-longer-key" class="toc">Belief 2: "A longer key is always better"</h3>
   <p><b>The precise answer:</b> a longer key helps only against brute force, only when comparing keys of the same kind, and only when the key was chosen randomly.</p>
-  <p>Each extra bit doubles the key space, so length matters at the low end, as DES's 56 bits showed. Past about 128 random bits for a secret key, brute force stops being the attacker's best plan. Going to 256 bits adds long-term margin (including against future quantum computers, the subject of Volume 5), but nothing against a stolen key.</p>
+  <p>Each extra bit doubles the key space, so length matters at the low end, as DES's 56 bits showed. Past about 128 random bits for a secret key, brute force is no longer a practical plan for the attacker. Going to 256 bits adds long-term margin (including against future quantum computers, the subject of Volume 5), but nothing against a stolen key.</p>
   <p>Comparing across families is a trap too. NIST's key-management guidance pairs a 3,072-bit key of a widely used public-key family from <a href="ch05.html">Chapter 5</a> with roughly the strength of a 128-bit secret key. So "our 4096-bit key beats your 256-bit key" compares numbers that do not measure the same thing.</p>
   <p>Above all, length is not unpredictability. Debian's faulty generator (<a href="ch06.html">Chapter 6</a>) produced full-length keys drawn from only about 32,768 possibilities for each key type. A key is only as strong as the weakest step that created or unlocks it; step 5 calls this its <dfn>effective strength</dfn>.</p>
   <div class="teaser"><span class="vol-chip v2">Volume 2</span><div>How ciphers such as AES are designed to reach 128-bit strength, and how keyed hashes let a company link records without exposing them.</div></div>
 
   <h3 id="myth-hashing" class="toc">Belief 3: "Hashing means encryption"</h3>
-  <p><b>The precise answer:</b> encryption uses a key and is meant to be reversed by the key holder. A hash function (<a href="ch08.html">Chapter 8</a>) has no key and no way back. So "we hashed it, so it's encrypted" is wrong twice: nobody can decrypt it, and nobody needs a key to compute it.</p>
+  <p><b>The precise answer:</b> encryption uses a key and is meant to be reversed by the key holder. A hash function (<a href="ch08.html">Chapter 8</a>) has no key and no way back. So "we hashed it, so it's encrypted" is wrong twice: a hash cannot be decrypted, and computing one needs no key.</p>
   <p>Anyone can hash a guess and compare, so if the input comes from a small set (phone numbers, ID numbers, PINs) an attacker hashes every candidate. Websites that "decrypt" hashes work this way, with huge lookup tables of hashes computed in advance.</p>
   <p>A third tool gets mixed up with both. Encoding, which you met in <a href="ch03.html">Chapter 3</a>, only changes format: Base64 turns any file into letters, digits and a few symbols (+, / and =) so it can travel by email. No key, no secret.</p>
 
   <h3 id="myth-https" class="toc">Belief 4: "HTTPS is enough"</h3>
-  <p><b>The precise answer:</b> HTTPS is necessary, and it protects data while it travels and proves the server's name (<a href="ch12.html">Chapter 12</a>). Even that job holds only if you typed or clicked the right name, your device trusts no extra root certificate (Chapter 12's "office padlock"), and the page's own scripts are honest. Beyond the road lie dishonest sites and careless storage. A look-alike address such as yourbank-secure-login.com can hold a perfectly valid certificate: the padlock proves you reached that name, not that the name is honest. And card numbers that arrive safely over HTTPS can still be stolen later from a badly protected database, years after the padlock did its work.</p>
+  <p><b>The precise answer:</b> HTTPS is necessary, and it protects data while it travels and checks the server's name (<a href="ch12.html">Chapter 12</a>). Even that job holds only if you typed or clicked the right name, your device trusts no extra root certificate (Chapter 12's "office padlock"), and the page's own scripts are honest. Beyond the road lie dishonest sites and careless storage. A look-alike address such as yourbank-secure-login.com can hold a valid certificate: the padlock shows you reached that name, not that the name is honest. And card numbers that arrive safely over HTTPS can still be stolen later from a badly protected database, years after the padlock did its work.</p>
 
   <h3 id="myth-encrypted-data" class="toc">Belief 5: "Encrypted data cannot be compromised"</h3>
   <p><b>The precise answer:</b> encrypted data is protected only while it stays encrypted, and only from people without the key.</p>
@@ -235,10 +235,10 @@
     </svg>
     <figcaption><span class="fig-num">Figure 14.3</span> One message, many places to attack. End-to-end encryption seals the message across the network and the service's servers. The attacks land where the seal is not: on the two phones, on copies, and on the metadata around the message.</figcaption>
   </figure>
-  <p class="fig-discussion">With only the protection on, the picture is reassuring. Switch on the attacks: no red arrow points at the seal. Attackers wait at the ends, where the message is readable, or go after copies that were never sealed. Notice that the readable backup leaves from Bob's phone; the servers only ever hold sealed envelopes.</p>
+  <p class="fig-discussion">With only the protection on, the picture is reassuring. Switch on the attacks: no red arrow points at the seal. Attackers wait at the ends, where the message is readable, or go after copies that were never sealed. Notice that the readable backup leaves from Bob's phone; the servers are designed to hold only sealed envelopes.</p>
 
   <figure class="fig" id="fig-14-4">
-    <svg viewBox="0 0 820 400" role="img" aria-labelledby="c14-t4"><title id="c14-t4">Three compact lanes recall encoding, encryption and hashing; a dashed guess-and-compare loop runs around the hashing lane; below, the loop finishes at once for a 4-digit PIN but never finishes for a random 128-bit token</title>
+    <svg viewBox="0 0 820 400" role="img" aria-labelledby="c14-t4"><title id="c14-t4">Three compact lanes recall encoding, encryption and hashing; a dashed guess-and-compare loop runs around the hashing lane; below, the loop finishes at once for a 4-digit PIN but cannot finish in practice for a random 128-bit token</title>
       <defs>
         <marker id="c14-f4-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead"/></marker>
         <marker id="c14-f4-aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" class="d-arrowhead attack"/></marker>
@@ -275,13 +275,13 @@
       <text x="610" y="264" text-anchor="middle" class="d-text">2¹²⁸ ≈ 3.4 × 10³⁸ possible inputs</text>
       <rect x="450" y="284" width="320" height="26" rx="6" class="d-box"/>
       <rect x="450" y="284" width="3" height="26" class="d-box good"/>
-      <text x="610" y="336" text-anchor="middle" class="d-ok-text">the loop never finishes</text>
+      <text x="610" y="336" text-anchor="middle" class="d-ok-text">the loop cannot finish in practice</text>
       <text x="610" y="356" text-anchor="middle" class="d-small">a billion guesses a second for a billion</text>
       <text x="610" y="371" text-anchor="middle" class="d-small">years covers under a trillionth of the bar</text>
     </svg>
     <figcaption><span class="fig-num">Figure 14.4</span> The guess-and-compare loop. The three lanes recall Figure 3.5: only encryption has a key. What decides whether a hash hides anything is how many inputs the loop must try.</figcaption>
   </figure>
-  <p class="fig-discussion">Nobody can run a hash backwards, but anyone can run the dashed loop forwards. For the PIN it has 10,000 turns; phone and staff numbers take only a little longer. For a random 128-bit token the same loop is hopeless (the green sliver is drawn far too wide; at true scale it would be invisible). Same hash, same attacker: so ask not "is it hashed?" but "how many inputs could it be?"</p>
+  <p class="fig-discussion">Nobody can practically run a hash backwards, but anyone can run the dashed loop forwards. For the PIN it has 10,000 turns; phone and staff numbers take only a little longer. For a random 128-bit token the same loop is hopeless (the green sliver is drawn far too wide; at true scale it would be invisible). Same hash, same attacker: so ask not "is it hashed?" but "how many inputs could it be?"</p>
 
 </section>
 
@@ -322,8 +322,8 @@
 <section class="bp bp-real" id="real">
   <div class="bp-head"><span class="bp-step">6</span><h2 id="myths-in-daily-life">Myths in daily life</h2></div>
   <div class="realworld"><span class="bt">Real-world connection</span>
-    <p><b>UPI in India.</b> Payments are protected by device binding, a UPI PIN and encrypted, authenticated messages. Fraudsters ignored all that and phoned sellers: "I've sent you a payment request so you can <em>receive</em> the money; just enter your PIN." The trick was common enough that NPCI switched off person-to-person collect requests from 1 October 2025; scammers have also used QR-code versions of the same trick. You never need your PIN to receive money. Cryptography faithfully authenticates the payment you approved, even when you were tricked; the UK's name for this family of scams is authorised push payment (APP) fraud.</p>
-    <p><b>Backups and borders.</b> As <a href="ch11.html">Chapter 11</a> showed, WhatsApp backups sat outside the end-to-end seal until 2021, and even now they are sealed only if you switch the option on. Apple's Advanced Data Protection (December 2022) made iCloud backups end-to-end encrypted as an option; on 21 February 2025 Apple stopped offering it to new UK users after a reported government order under the Investigatory Powers Act 2016, and we found no sign that it has been restored since (the legal dispute continues). Whether a copy is sealed can depend on a setting, and on your country.</p>
+    <p><b>UPI in India.</b> Payments are protected by device binding, a UPI PIN and encrypted, authenticated messages. Fraudsters ignored all that and phoned sellers: "I've sent you a payment request so you can <em>receive</em> the money; just enter your PIN." The trick was common enough that NPCI, in a circular of 29 July 2025, switched off person-to-person collect requests from 1 October 2025; scammers have also used QR-code versions of the same trick. You do not need your PIN to receive money. Cryptography faithfully authenticates the payment you approved, even when you were tricked; the UK's name for this family of scams is authorised push payment (APP) fraud.</p>
+    <p><b>Backups and borders.</b> As <a href="ch11.html">Chapter 11</a> showed, WhatsApp backups sat outside the end-to-end seal until 2021, and even now they are sealed only if you switch the option on. Apple's Advanced Data Protection (December 2022) made iCloud backups end-to-end encrypted as an option; on 21 February 2025 Apple stopped offering it to new UK users after a reported government order under the Investigatory Powers Act 2016, Apple's UK position has changed since, so check its current statement before relying on it. Whether a copy is sealed can depend on a setting, and on your country.</p>
     <p><b>The law in Europe.</b> The EU's data protection regulation (GDPR, Article 34) says a company that loses personal data may not need to tell every affected person if the data was rendered unintelligible, for example by encryption. Provided, of course, that the key was not taken too.</p>
     <p>Cryptography contributes confidentiality, integrity and authentication here. It cannot contribute judgement: whether a request is honest, or whether a copy should exist.</p>
   </div>
@@ -345,7 +345,7 @@
 
   <div class="case documented"><span class="case-badge">Documented incident</span>
     <p><b>British Airways, 2018: a real padlock on a real site.</b> In the summer of 2018, attackers altered a script on British Airways' website. Customers saw the genuine address and padlock while the altered code copied their card details to a look-alike domain (BAways.com) controlled by the attackers; the genuine site’s padlock was unaffected. The UK Information Commissioner's Office later fined the airline £20 million; several hundred thousand customers and staff may have been affected.</p>
-    <p><b>Lesson:</b> HTTPS protected the road perfectly. The danger was already inside the page.</p>
+    <p><b>Lesson:</b> HTTPS protected the road as designed. The danger was already inside the page.</p>
     <p class="case-src">Sources: UK ICO, Penalty Notice to British Airways (October 2020); RiskIQ, "Inside the Magecart Breach of British Airways" (September 2018).</p>
   </div>
 
@@ -369,9 +369,9 @@
     </details>
   </div>
   <div class="think"><span class="bt">Think like a cryptographer · 2</span>
-    <p><b>The parcel that never was.</b> Ama, a shopper in Accra, gets a text: "Parcel held at depot. Pay a small redelivery fee." The link opens <i>swiftparcel-gh-redeliver.com</i> (an invented name), a copy of her courier's site, with a valid padlock. She pays. What did the padlock prove, what did it not prove, and which single check would have caught the trick?</p>
+    <p><b>The parcel that never was.</b> Ama, a shopper in Accra, gets a text: "Parcel held at depot. Pay a small redelivery fee." The link opens <i>swiftparcel-gh-redeliver.com</i> (an invented name), a copy of her courier's site, with a valid padlock. She pays. What did the padlock show, what did it not show, and which single check would have caught the trick?</p>
     <details class="reveal"><summary>Reveal our reasoning</summary>
-      <p>The padlock proved two true things: her card details travelled encrypted, and the site really was <i>swiftparcel-gh-redeliver.com</i>. It said nothing about who runs that name. The single check: does the name match the courier's real address, typed herself rather than followed from a text? Belief 4's first condition, the right name, failed, so HTTPS faithfully guarded a conversation with a fraudster.</p>
+      <p>The padlock showed two true things: her card details travelled encrypted, and the site really was <i>swiftparcel-gh-redeliver.com</i>. It said nothing about who runs that name. The single check: does the name match the courier's real address, typed herself rather than followed from a text? Belief 4's first condition, the right name, failed, so HTTPS faithfully guarded a conversation with a fraudster.</p>
     </details>
   </div>
 </section>
@@ -389,7 +389,7 @@
     </ul>
     <p>Swap cards with a friend and attack each other's "provided" lines. A blank line marks a myth.</p>
 
-    <div data-widget="sorter" data-title="True, false, or it depends?" data-cats='["Generally true","False","True only if conditions hold"]' data-items='[["Hashing a password lets the website decrypt it later","False","Hashes cannot be decrypted; the site compares hashes instead."],["Base64 hides data from attackers","False","Encoding has no key. Anyone can reverse it."],["A 256-bit random key cannot be brute-forced","Generally true","Trying 2 to the power 256 keys is far beyond any computer."],["Encrypted files are safe if the laptop is stolen","True only if conditions hold","Only if the machine was off and the password strong."],["The padlock means the website is honest","False","It proves the name and protects the connection, nothing more."],["End-to-end encryption stops the provider reading messages","True only if conditions hold","Only if the keys stay on the devices and backups are sealed too."],["A longer key always means stronger security","True only if conditions hold","Only against brute force, same key type, random keys."],["Published algorithms are safer than secret ones","Generally true","Open study finds flaws early; the key stays secret."]]'></div>
+    <div data-widget="sorter" data-title="True, false, or it depends?" data-cats='["Generally true","False","True only if conditions hold"]' data-items='[["Hashing a password lets the website decrypt it later","False","Hashes cannot be decrypted; the site compares hashes instead."],["Base64 hides data from attackers","False","Encoding has no key. Anyone can reverse it."],["A 256-bit random key cannot be brute-forced","Generally true","Trying 2 to the power 256 keys is far beyond any computer."],["Encrypted files are safe if the laptop is stolen","True only if conditions hold","Only if the machine was off and the password strong."],["The padlock means the website is honest","False","It shows the name and protects the connection, nothing more."],["End-to-end encryption stops the provider reading messages","True only if conditions hold","Only if the keys stay on the devices and backups are sealed too."],["A longer key always means stronger security","True only if conditions hold","Only against brute force, same key type, random keys."],["Published algorithms are safer than secret ones","Generally true","Open study finds flaws early; the key stays secret."]]'></div>
 
     <details class="optional-code"><summary>Optional: try it in Python</summary>
 <pre><code class="language-python">import hashlib
@@ -424,7 +424,7 @@ for n in range(10_000):                 # every possible 4-digit PIN
       <li>Only the one-time pad is provably unbreakable, under strict conditions. Modern ciphers offer "no known shortcut": practical, not eternal.</li>
       <li>Key length matters against brute force, within one key type, for random keys. The weakest step, often a PIN, sets effective strength.</li>
       <li>A hash cannot be reversed, but anyone can hash guesses and compare; a hash hides only what has too many possibilities to list.</li>
-      <li>HTTPS protects the road and proves the name, not the page's code, the site's honesty or storage.</li>
+      <li>HTTPS protects the road and checks the name, not the page's code, the site's honesty or storage.</li>
       <li>Encrypted data is exposed when decrypted for use, when the key sits nearby, when copies escape, and through metadata.</li>
     </ul>
     <h3 id="quick-revision-ch14">Quick revision</h3>
@@ -465,7 +465,7 @@ for n in range(10_000):                 # every possible 4-digit PIN
       <button class="opt" data-opt="a">When its key is at least 256 bits long</button>
       <button class="opt" data-opt="b">When the algorithm is kept secret</button>
       <button class="opt" data-opt="c">When each message is also hashed first</button>
-      <button class="opt" data-opt="d">Random key, message-length, secret, never reused</button></div>
+      <button class="opt" data-opt="d">Random key at least as long as the message, kept secret and never reused</button></div>
       <p class="explain">Shannon's 1949 proof needs all four conditions. Venona shows what reuse does.</p></div>
     <div class="quiz" data-answer="b"><p class="q"><span class="tier intermediate">Intermediate</span>A shop's site has a valid padlock, yet card details are stolen at checkout. What is the most likely cause?</p><div class="opts">
       <button class="opt" data-opt="a">The encryption in HTTPS was broken</button>
@@ -490,15 +490,15 @@ for n in range(10_000):                 # every possible 4-digit PIN
   <h3 id="logic-ch14">Logical thinking questions</h3>
   <ol>
     <li>A friend asks, "If cryptography can be bypassed, why bother?" Using Figure 14.3, explain what would change without the green seal.</li>
-    <li>Why might a company honestly believe its data is "fully encrypted" and still suffer a breach? Name two assumptions it probably never wrote down.</li>
+    <li>Why might a company honestly believe its data is "fully encrypted" and still suffer a breach? Name two assumptions it probably did not write down.</li>
     <li>"Unbroken for 30 years" and "unbreakable" sound similar. When is the first a good reason for confidence, and when is it not?</li>
   </ol>
 
   <div class="puzzles"><h3 id="puzzles-ch14">Chapter-end puzzles and challenges</h3>
     <ol>
       <li><span class="diff easy">Easy</span> <b>Name the tool.</b> Encoding, encryption or hashing? (a) turning a photo into letters for an email; (b) storing a password so the site can check but never read it; (c) a file only the key holder can read back; (d) "TUVFVCBBVCA2".</li>
-      <li><span class="diff medium">Medium</span> <b>The weakest link.</b> A backup tool's random 128-bit key is protected by a password of 8 random digits. What is the effective strength in bits? At one million guesses per second, how long does trying every password take?</li>
-      <li><span class="diff challenging">Challenging</span> <b>Un-anonymise the list.</b> A delivery company in India publishes "anonymised" data where each customer's 10-digit mobile number (first digit 6, 7, 8 or 9) is replaced by its hash. How many possible numbers are there, and how long does hashing them all take at a billion hashes per second? Then write a three-line threat model and propose a design that really protects customers.</li>
+      <li><span class="diff medium">Medium</span> <b>The weakest link.</b> A backup tool's random 128-bit key is protected by a password of 8 random digits. What is the effective strength in bits? At one million guesses per second, how long does trying every password take (the worst case)?</li>
+      <li><span class="diff challenging">Challenging</span> <b>Un-anonymise the list.</b> A delivery company in India publishes "anonymised" data where each customer's 10-digit mobile number (first digit 6, 7, 8 or 9) is replaced by its hash. How many possible numbers are there, and how long does hashing them all take (the worst case) at a billion hashes per second? Then write a three-line threat model and propose a design that really protects customers.</li>
     </ol>
     <a class="answer-link" href="answers.html#ch14">Hints and solutions</a>
   </div>

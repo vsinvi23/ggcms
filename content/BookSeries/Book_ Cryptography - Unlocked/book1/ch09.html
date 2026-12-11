@@ -52,7 +52,7 @@
     <li>What a digital signature is, and why it beats ink online</li>
     <li>The two halves of the process: signing and verification</li>
     <li>Which key signs, which key checks, and why</li>
-    <li>What a valid signature proves (and what it never proves)</li>
+    <li>What a valid signature proves (and what it does not prove)</li>
     <li>How digital signatures differ from electronic signatures in law</li>
   </ul></div>
   <div><h4>New words</h4><ul>
@@ -78,7 +78,7 @@
 <p>Your teacher, Ms Okafor, has a magic stamp. Nobody else in the world has one like it, and she keeps it in her bag all day. When she writes a note home ("Class trip on Friday!"), she stamps it.</p>
 <p>Every family gets a little checking window. Hold it over the note and it glows green if the mark came from Ms Okafor's stamp. The window can check marks all day, but it can't make one.</p>
 <p>Here's the clever bit. The stamp's mark depends on the words on the page. Stamp "Class trip on Friday!" and you get one pattern. Stamp "No homework this week!" and you get a completely different one. So if a cheeky student cuts the mark off a real note and glues it onto a fake one, the window glows red. And if someone rubs out "Friday" and writes "Monday", red again.</p>
-<p>A digital signature is that magic stamp, built out of mathematics instead of rubber. The stamp is a <b>private key</b>, and the checking window is a <b>public key</b>.</p>
+<p>A digital signature is that magic stamp, built out of mathematics instead of rubber. The stamp is a <b>private key</b> (a secret number only its owner holds), and the checking window is a <b>public key</b> (a copy anyone may hold).</p>
 </div>
 
 <figure class="fig art" id="fig-9-1">
@@ -216,7 +216,7 @@
   <li><b>Integrity.</b> Not a single bit of the message has changed since it was signed. This is the integrity check from <a href="ch08.html">Chapter 8</a>, with an important upgrade: an attacker who edits the message can recompute a plain hash, but cannot forge a new signature. (A keyed hash, which <a href="ch10.html">Chapter 10</a> mentions, also catches edits, but sender and receiver share one secret key, so either could have made the tag and neither can prove it to a third party.)</li>
   <li><b>Non-repudiation (a first look).</b> <dfn>Non-repudiation</dfn> means the signer can't easily deny having signed later on, because nobody else could have produced that signature. "Easily" is doing some work in that sentence. If the signer can show their key was stolen, the argument changes. A valid signature is evidence; courts and contracts decide what the evidence is worth. <a href="ch10.html">Chapter 10</a> places non-repudiation beside the other goals of security.</li>
 </ul>
-<p>There is one question a signature alone can't answer: <em>whose public key is this, really?</em> A forger who makes their own key pair, signs with it, and persuades you to check with their public key gets a perfect pass. In practice, the link between a name and a public key is usually vouched for by a <dfn>certificate</dfn>, a signed statement from a trusted organisation that says "this public key belongs to this person or company." <a href="ch12.html">Chapter 12</a> opens that box.</p>
+<p>There is one question a signature alone can't answer: <em>whose public key is this, really?</em> A forger who makes their own key pair, signs with it, and persuades you to check with their public key gets a clean pass. In practice, the link between a name and a public key is usually vouched for by a <dfn>certificate</dfn>, a signed statement from a trusted organisation that says "this public key belongs to this person or company." <a href="ch12.html">Chapter 12</a> opens that box.</p>
 
 <h3 id="not-encryption" class="toc">Signing is not encrypting</h3>
 <p>This is the most common mix-up about signatures. A signature hides nothing. The message travels in the open, exactly like a postcard with a wax seal on it. Encryption is the locked box from <a href="ch05.html">Chapter 5</a>: it keeps the contents secret, but public-key encryption by itself says nothing about who packed the box, because anyone can lock a message with a public key.</p>
@@ -340,7 +340,7 @@
 </svg>
 <figcaption><span class="fig-num">Figure 9.5</span> One stamp, many checkers. The private key stays inside one protected device; the public key is copied to everyone who needs to check.</figcaption>
 </figure>
-<p class="fig-discussion">This is why signatures scale so well. The tax office shares no secret with its millions of taxpayers; it holds their public keys, none of which can forge anything. If a public key leaks, nothing is lost. If the private key leaks, every signature it has made is suddenly in doubt, so all the protection piles up on the left-hand box.</p>
+<p class="fig-discussion">This is why signatures scale so well. The tax office shares no secret with its millions of taxpayers; it holds their public keys, none of which can forge anything. If a public key leaks, no secret is exposed. If the private key leaks, every signature it has made is suddenly in doubt, so all the protection piles up on the left-hand box.</p>
 
 <table>
 <thead><tr><th>Question</th><th>Ink signature (or a scan of one)</th><th>Digital signature</th></tr></thead>
@@ -348,7 +348,7 @@
 <tr><td>Same on every document?</td><td>Yes, more or less</td><td>No, different for each message</td></tr>
 <tr><td>Shows the document was changed?</td><td>No</td><td>Yes, any change makes it fail</td></tr>
 <tr><td>Who can check it?</td><td>An expert, slowly</td><td>Anyone with the public key, instantly</td></tr>
-<tr><td>Can a checker forge it?</td><td>A skilled one, perhaps</td><td>No, checking needs no secret</td></tr>
+<tr><td>Can a checker forge it?</td><td>A skilled one, perhaps</td><td>Not without the signer's key; checking needs no secret</td></tr>
 </tbody></table>
 </section>
 
@@ -376,7 +376,7 @@
 <div class="bp-head"><span class="bp-step">6</span><h2 id="real-world">Real-World Connection</h2></div>
 <div class="realworld"><span class="bt">Real-world connection</span>
 <p><b>Your phone, last night.</b> Before Android or iOS installs an app or system update, it checks a digital signature from the developer or the phone's maker. An altered update, or one signed by someone else, is refused. Property contributed: <i>authenticity and integrity</i> of the software.</p>
-<p><b>Estonia.</b> Since 2002, Estonia's national ID card has carried a chip holding a private key for signing. Residents sign contracts and official forms with the card and a PIN, with legal weight equal to a handwritten signature under Estonian and European law. Property contributed: <i>authenticity, integrity and a strong basis for non-repudiation</i>, because the private key is designed never to leave the chip.</p>
+<p><b>Estonia.</b> Since 2002, Estonia's national ID card has carried a chip holding a private key for signing. Residents sign contracts and official forms with the card and a PIN, with legal weight equal to a handwritten signature under Estonian and European law. Property contributed: <i>authenticity, integrity and a strong basis for non-repudiation</i>, because the private key is designed never to leave the chip. The chip keeps the key from being copied, but it cannot stop someone who holds the card and knows its PIN from signing.</p>
 <p><b>India.</b> The Information Technology Act, 2000 gave legal recognition to digital signatures backed by certificates from Certifying Authorities licensed by the Controller of Certifying Authorities. Company directors commonly sign official filings with a "DSC" (digital signature certificate) on a USB token.</p>
 <p><b>Brazil.</b> The ICP-Brasil framework, created in 2001, gives legal validity to digital signatures on contracts, court filings and prescriptions.</p>
 </div>
@@ -432,12 +432,12 @@
 </tbody></table>
 
 <div class="case documented"><span class="case-badge">Documented incident</span>
-<p><b>Stuxnet and the stolen keys (2010).</b> Researchers analysing the Stuxnet worm found that some of its components carried valid digital signatures made with private keys, apparently stolen, from two Taiwanese hardware companies, Realtek and JMicron. Windows treated the code as coming from those companies. The mathematics worked perfectly; the keys were simply in the wrong hands. The linked certificates were cancelled once the theft came to light.</p>
+<p><b>Stuxnet and the stolen keys (2010).</b> Researchers analysing the Stuxnet worm found that some of its components carried valid digital signatures made with private keys, apparently stolen, from two Taiwanese hardware companies, Realtek and JMicron. Windows treated the code as coming from those companies. The mathematics worked as designed; the keys were simply in the wrong hands. The linked certificates were cancelled once the theft came to light.</p>
 <p class="case-src">Source: N. Falliere, L. O Murchu and E. Chien, <i>W32.Stuxnet Dossier</i>, Symantec, 2011.</p>
 </div>
 
 <div class="case documented"><span class="case-badge">Documented incident</span>
-<p><b>ROCA and Estonia's ID cards (2017).</b> You met ROCA in <a href="ch07.html">Chapter 7</a>: a widely used chip library made key pairs with a hidden pattern, so some private keys could be calculated from their public keys. For signatures the cost was concrete. Estonia suspended the certificates on about 740,000 affected ID cards (RIA’s figure; some press reports say about 760,000) in November 2017 as a precaution (no abuse was known) and let card holders renew their keys. The signature idea was sound; the key making was not.</p>
+<p><b>ROCA and Estonia's ID cards (2017).</b> You met ROCA in <a href="ch07.html">Chapter 7</a>: a widely used chip library made key pairs with a hidden pattern, so some private keys could be calculated from their public keys. For signatures the cost was concrete. Estonia suspended the certificates on about 740,000 affected ID cards (RIA’s figure; some press reports say about 760,000) in late 2017 as a precaution (no abuse was known) and let card holders renew their keys. The signature idea was sound; the key making was not.</p>
 <p class="case-src">Source: M. Nemec et al., "The Return of Coppersmith's Attack", ACM CCS 2017; Estonian Information System Authority notices, 2017.</p>
 </div>
 <p>Sony's PlayStation 3, which you met in <a href="ch06.html">Chapter 6</a>, failed in a related, documented way: its signing process reused a value meant to be fresh for every signature, and that slip let researchers calculate Sony's private key in 2010.</p>
@@ -454,7 +454,7 @@
 <div class="bp-head"><span class="bp-step">8</span><h2 id="think-cryptographer">Think Like a Cryptographer</h2></div>
 <div class="think"><span class="bt">Think like a cryptographer</span>
 <p><b>The payment that came back.</b> In Accra, Kofi's banking app sends a signed instruction to his bank: <i>Transfer 200 cedis from Kofi's account to Esi.</i> The bank checks the signature with Kofi's public key: valid. Esi gets her money.</p>
-<p>Esi also gets a copy of the signed instruction in her receipt. The next day she sends it to the bank again, and the day after. Each time the signature is perfectly valid, because nothing has changed.</p>
+<p>Esi also gets a copy of the signed instruction in her receipt. The next day she sends it to the bank again, and the day after. Each time the signature is still valid, because nothing has changed.</p>
 <p>What exactly has gone wrong? Which property did everyone assume the signature provided, when it never did? And what should Kofi's app put inside the signed message to stop this?</p>
 <p class="small"><b>Hints.</b> What is different between two honest transfers of 200 cedis to Esi? Somebody has to remember something; who?</p>
 <details class="reveal"><summary>Reveal our reasoning</summary>
@@ -572,7 +572,7 @@ print("Same fingerprint?", fingerprint(original) == fingerprint(tampered))
 
 <h3 id="logical-thinking" class="toc">Logical thinking questions</h3>
 <ol>
-  <li>A handwritten signature looks the same on every document. Why would a digital signature that was the same on every document be useless?</li>
+  <li>A handwritten signature looks the same on every document. Why would a digital signature that was the same on every document be a problem?</li>
   <li>Somebody says, "My private key was stolen last March." Which of their signatures can you still rely on, and what extra information would help you decide?</li>
   <li>Why might a shop accept a click on "I agree" for a purchase, while a tax office insists on a digital signature?</li>
 </ol>
@@ -582,7 +582,7 @@ print("Same fingerprint?", fingerprint(original) == fingerprint(tampered))
 <ol>
   <li><span class="diff easy">Easy</span> <b>Valid or invalid?</b> Priya signs "Meet at Gate 3 at 7:15". For each case, decide whether verification with Priya's public key passes: (a) nothing changes; (b) someone adds a space after "Gate"; (c) the signature is attached to "Meet at Gate 4 at 7:15"; (d) the check uses her brother's public key; (e) Priya's friend forwards the message and signature unchanged.</li>
   <li><span class="diff medium">Medium</span> <b>Seal, lock or both?</b> Decide whether each needs a signature, encryption or both: (1) a government publishes election results online; (2) a doctor sends a diagnosis to a patient; (3) an app update; (4) a private photo album in the cloud; (5) a confidential job offer the candidate must later prove came from the company.</li>
-  <li><span class="diff challenging">Challenging</span> <b>Design a signed concert ticket.</b> A venue in São Paulo sells tickets as signed QR codes. List what must go inside the signed content so that a ticket can't be used for a different show, upgraded to a better seat, or used twice at the gate. Then explain what a signature alone can never stop, and how the venue should handle it.</li>
+  <li><span class="diff challenging">Challenging</span> <b>Design a signed concert ticket.</b> A venue in São Paulo sells tickets as signed QR codes. List what must go inside the signed content so that a ticket can't be used for a different show, upgraded to a better seat, or used twice at the gate. Then explain what a signature alone cannot stop, and how the venue should handle it.</li>
 </ol>
 <a class="answer-link" href="answers.html#ch09">Hints and solutions</a>
 </div>
@@ -597,7 +597,7 @@ print("Same fingerprint?", fingerprint(original) == fingerprint(tampered))
   <dt>3. Your company will accept signed PDFs from suppliers. What would you check beyond "signature valid"?</dt>
   <dd><details><summary>Show a strong answer</summary>Whose key it is (a certificate from a trusted authority, or a key registered earlier through a trusted route); that the key was not reported stolen when the document was signed; that the signed content includes the details we act on; and that unusual requests, like changed bank details, are confirmed through a separate channel anyway.</details></dd>
   <dt>4. Why is a stolen private key so much worse than a leaked public key?</dt>
-  <dd><details><summary>Show a strong answer</summary>A public key is meant to be shared; leaking it changes nothing. A stolen private key lets the thief make valid signatures on anything, and casts doubt on earlier signatures, because nobody can easily tell which ones the owner really made. Hence protected chips, and quick cancellation.</details></dd>
+  <dd><details><summary>Show a strong answer</summary>A public key is meant to be shared; leaking it exposes no secret. A stolen private key lets the thief make valid signatures on anything, and casts doubt on earlier signatures, because nobody can easily tell which ones the owner really made. Hence protected chips, and quick cancellation.</details></dd>
 </dl>
 </div>
 
