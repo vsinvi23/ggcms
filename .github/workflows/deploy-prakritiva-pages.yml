@@ -22,8 +22,9 @@ jobs:
       run:
         working-directory: prakritiva
     env:
-      NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
-      NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      # Served from the custom domain at the site root, so no sub-path.
+      NEXT_PUBLIC_BASE_PATH: ""
+      NEXT_PUBLIC_SITE_URL: https://sundararogyam.com
       # Preview only: keep placeholder content out of search engines. Remove for a real launch.
       NEXT_PUBLIC_NOINDEX: "true"
     steps:
