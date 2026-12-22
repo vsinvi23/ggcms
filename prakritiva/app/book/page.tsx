@@ -20,7 +20,7 @@ export default function BookPage() {
         </div>
         <aside className="space-y-3 text-ink/90">
           <h2 className="font-serif text-2xl text-primary">Prefer to talk?</h2>
-          <p>Call <a className="font-semibold underline" href={clinic.phoneHref}>{clinic.phone}</a> or <a className="font-semibold underline" href={clinic.whatsappHref} target="_blank" rel="noopener noreferrer">message us on WhatsApp</a>.</p>
+          <p>Call <a className="whitespace-nowrap font-semibold underline" href={clinic.phoneHref}>{clinic.phone}</a> or <a className="font-semibold underline" href={clinic.whatsappHref} target="_blank" rel="noopener noreferrer">message us on WhatsApp</a>.</p>
           <p className="text-sm">For medical emergencies, contact your nearest hospital or emergency services.</p>
         </aside>
       </Container>

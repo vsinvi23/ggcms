@@ -35,7 +35,7 @@ export function Header() {
         <Link href="/" className="flex items-center gap-2 font-serif text-xl font-semibold text-primary sm:text-2xl" aria-label="Sundar Arogyam home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={44} height={45} className="h-11 w-auto" />
-          <span>Sundar Arogyam</span>
+          <span className="whitespace-nowrap">Sundar Arogyam</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
           {nav.map((n) => (
@@ -45,7 +45,7 @@ export function Header() {
           ))}
         </nav>
         <div className="hidden items-center gap-3 lg:flex">
-          <a href={clinic.phoneHref} className="flex items-center gap-1 text-sm font-semibold text-primary">
+          <a href={clinic.phoneHref} className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary">
             <Phone aria-hidden className="h-4 w-4" /> {clinic.phone}
           </a>
           <ButtonLink href={clinic.whatsappHref} variant="secondary" size="sm" aria-label="Chat on WhatsApp">

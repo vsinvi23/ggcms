@@ -22,7 +22,7 @@ export default async function ContactPage() {
             <h2 className="font-serif text-2xl text-primary">{l.name}</h2>
             <ul className="mt-4 space-y-3">
               <li className="flex gap-2"><MapPin aria-hidden className="mt-1 h-5 w-5 shrink-0" />{l.address}, {l.city}</li>
-              <li className="flex gap-2"><Phone aria-hidden className="mt-1 h-5 w-5 shrink-0" /><a className="underline" href={`tel:${l.phone.replace(/\s/g, "")}`}>{l.phone}</a></li>
+              <li className="flex gap-2"><Phone aria-hidden className="mt-1 h-5 w-5 shrink-0" /><a className="whitespace-nowrap underline" href={`tel:${l.phone.replace(/\s/g, "")}`}>{l.phone}</a></li>
               <li className="flex gap-2"><MessageCircle aria-hidden className="mt-1 h-5 w-5 shrink-0" /><a className="underline" href={`https://wa.me/${l.whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
               <li className="flex gap-2"><Mail aria-hidden className="mt-1 h-5 w-5 shrink-0" /><a className="underline" href={`mailto:${l.email}`}>{l.email}</a></li>
               <li className="flex gap-2"><Clock aria-hidden className="mt-1 h-5 w-5 shrink-0" /><span>{l.timings.join(" · ")}</span></li>

@@ -26,7 +26,7 @@ export function Footer() {
                 {l.address}, {l.city}
               </li>
             ))}
-            <li><a href={clinic.phoneHref} className="underline">{clinic.phone}</a> · <a href={`mailto:${clinic.email}`} className="underline">{clinic.email}</a></li>
+            <li><a href={clinic.phoneHref} className="whitespace-nowrap underline">{clinic.phone}</a> · <a href={`mailto:${clinic.email}`} className="underline">{clinic.email}</a></li>
           </ul>
           <ul className="mt-4 flex gap-4 text-sm">
             {clinic.social.map((s) => (

@@ -164,7 +164,7 @@ export default async function HomePage() {
           <div className="lg:col-span-2">
             <h2 id="book-h" className="font-serif text-3xl font-semibold text-primary md:text-4xl">Book your consultation</h2>
             <ul className="mt-6 space-y-3 text-ink/90">
-              <li><a href={clinic.phoneHref} className="flex items-center gap-2 font-semibold"><Phone aria-hidden className="h-5 w-5" /> {clinic.phone}</a></li>
+              <li><a href={clinic.phoneHref} className="flex items-center gap-2 whitespace-nowrap font-semibold"><Phone aria-hidden className="h-5 w-5" /> {clinic.phone}</a></li>
               <li><a href={clinic.whatsappHref} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 font-semibold"><MessageCircle aria-hidden className="h-5 w-5" /> Chat on WhatsApp</a></li>
               {locations.map((l) => (
                 <li key={l.id} className="flex gap-2"><MapPin aria-hidden className="mt-1 h-5 w-5 shrink-0" /><span>{l.address}, {l.city}</span></li>
