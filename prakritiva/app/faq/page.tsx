@@ -7,7 +7,7 @@ import { buildMetadata } from "@/lib/utils/seo";
 
 export const metadata = buildMetadata({
   title: "Frequently Asked Questions",
-  description: "Answers about consultations, treatments, safety, booking and pricing at Prakritiva.",
+  description: "Answers about consultations, treatments, safety, booking and pricing at Sundar Arogyam.",
   path: "/faq",
 });
 

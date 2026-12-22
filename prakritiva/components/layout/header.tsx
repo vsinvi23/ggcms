@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Leaf, Menu, MessageCircle, Phone, X } from "lucide-react";
+import { Menu, MessageCircle, Phone, X } from "lucide-react";
 import { ButtonLink, Container } from "@/components/ui/primitives";
 import { clinic } from "@/lib/data/clinic";
+import { asset } from "@/lib/utils/asset";
 
 const nav = [
   { href: "/doctors", label: "Doctors" },
@@ -31,8 +32,10 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-primary/10 bg-cream/95 backdrop-blur">
       <Container className="flex h-16 items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2 font-serif text-2xl font-semibold text-primary" aria-label="Prakritiva home">
-          <Leaf aria-hidden className="h-6 w-6 text-gold" /> Prakritiva
+        <Link href="/" className="flex items-center gap-2 font-serif text-xl font-semibold text-primary sm:text-2xl" aria-label="Sundar Arogyam home">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={44} height={45} className="h-11 w-auto" />
+          <span>Sundar Arogyam</span>
         </Link>
         <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
           {nav.map((n) => (

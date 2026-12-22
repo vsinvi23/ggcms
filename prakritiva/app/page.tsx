@@ -12,7 +12,7 @@ import { getArticles, getConditions, getDoctors, getTestimonials, getTreatments 
 import { buildMetadata } from "@/lib/utils/seo";
 
 export const metadata = buildMetadata({
-  title: "Prakritiva — Personalised Ayurvedic Care",
+  title: "Sundar Arogyam — Personalised Ayurvedic Care",
   description: "Consult experienced Ayurvedic doctors for Panchakarma, pain care, digestion, skin, stress, sleep, women's health and lifestyle disorders.",
   path: "/",
 });
@@ -70,7 +70,7 @@ export default async function HomePage() {
 
       <section className="py-16" aria-labelledby="approach-h">
         <Container>
-          <SectionHeading eyebrow="Our Ayurvedic approach" title="How care works at Prakritiva" description="A unhurried, step-by-step method rooted in classical Ayurveda." align="center" />
+          <SectionHeading eyebrow="Our Ayurvedic approach" title="How care works at Sundar Arogyam" description="A unhurried, step-by-step method rooted in classical Ayurveda." align="center" />
           <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {approach.map((s, i) => (
               <li key={s.title}>
@@ -133,7 +133,7 @@ export default async function HomePage() {
 
       <section className="leaf-bg-dark bg-primary py-16 text-white">
         <Container>
-          <h2 className="font-serif text-3xl font-semibold md:text-4xl">Why choose Prakritiva</h2>
+          <h2 className="font-serif text-3xl font-semibold md:text-4xl">Why choose Sundar Arogyam</h2>
           <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {why.map(({ icon: Icon, title, text }) => (
               <li key={title}><Icon aria-hidden className="h-8 w-8 text-gold" /><h3 className="mt-3 font-serif text-xl font-semibold">{title}</h3><p className="mt-1 text-white/85">{text}</p></li>

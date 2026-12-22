@@ -1,4 +1,4 @@
-# Prakritiva — Ayurvedic Clinic Website
+# Sundar Arogyam — Ayurvedic Clinic Website
 
 A standalone Next.js 14 (App Router) + TypeScript + Tailwind CSS site. It is fully self-contained: its own `package.json`, dependencies and content, with no dependency on any other project.
 

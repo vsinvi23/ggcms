@@ -58,7 +58,7 @@ export default async function DoctorPage({ params }: Props) {
           <section aria-labelledby="spec-h"><h2 id="spec-h" className="font-serif text-2xl text-primary">Specializations</h2>
             <div className="mt-3 flex flex-wrap gap-2">{d.specializations.map((s) => <Badge key={s}>{s}</Badge>)}</div></section>
           <section aria-labelledby="cond-h"><h2 id="cond-h" className="font-serif text-2xl text-primary">Conditions treated</h2>
-            <ul class="mt-3 list-disc space-y-1 pl-5">{conditions.map((c) => <li key={c.slug}><Link className="underline" href={`/conditions/${c.slug}`}>{c.name}</Link></li>)}</ul></section>
+            <ul className="mt-3 list-disc space-y-1 pl-5">{conditions.map((c) => <li key={c.slug}><Link className="underline" href={`/conditions/${c.slug}`}>{c.name}</Link></li>)}</ul></section>
           <section aria-labelledby="edu-h"><h2 id="edu-h" className="flex items-center gap-2 font-serif text-2xl text-primary"><GraduationCap aria-hidden /> Education</h2>
             <ul className="mt-3 list-disc space-y-1 pl-5">{d.education.map((e) => <li key={e}>{e}</li>)}</ul></section>
           <section aria-labelledby="avail-h"><h2 id="avail-h" className="font-serif text-2xl text-primary">Availability</h2>

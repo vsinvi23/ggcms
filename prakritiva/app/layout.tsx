@@ -14,7 +14,7 @@ const cssAssets = `:root{--img-leaf:url(${asset("/images/leaf-pattern.svg")});--
 export const metadata: Metadata = {
   ...(process.env.NEXT_PUBLIC_NOINDEX === "true" ? { robots: { index: false, follow: false } } : {}),
   metadataBase: new URL(clinic.siteUrl),
-  title: { default: "Prakritiva — Ayurvedic Clinic & Doctor Consultations", template: "%s | Prakritiva" },
+  title: { default: "Sundar Arogyam — Ayurvedic Clinic & Doctor Consultations", template: "%s | Sundar Arogyam" },
   description: "Personalised Ayurvedic care with experienced doctors: Panchakarma, pain care, digestion, skin, stress, sleep and women's health.",
 };
 

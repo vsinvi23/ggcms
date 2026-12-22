@@ -6,7 +6,7 @@ import { buildMetadata } from "@/lib/utils/seo";
 
 export const metadata = buildMetadata({
   title: "Book a Consultation",
-  description: "Request an in-clinic or online appointment with an Ayurvedic doctor at Prakritiva.",
+  description: "Request an in-clinic or online appointment with an Ayurvedic doctor at Sundar Arogyam.",
   path: "/book",
 });
 

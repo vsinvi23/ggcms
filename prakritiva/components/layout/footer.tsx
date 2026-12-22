@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Container } from "@/components/ui/primitives";
 import { clinic, locations } from "@/lib/data/clinic";
+import { asset } from "@/lib/utils/asset";
 
 const cols = [
   { title: "Care", links: [["Doctors", "/doctors"], ["Treatments", "/treatments"], ["Conditions", "/conditions"], ["Book Consultation", "/book"]] },
@@ -13,7 +14,9 @@ export function Footer() {
     <footer className="leaf-bg-dark mt-20 bg-primary text-white">
       <Container className="grid gap-10 py-14 md:grid-cols-5">
         <div className="md:col-span-2">
-          <p className="font-serif text-2xl font-semibold">Prakritiva</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={asset("/images/sundar-arogyam-logo.png")} alt="Sundar Arogyam logo" width={96} height={99} className="h-24 w-auto rounded-full" />
+          <p className="mt-3 font-serif text-2xl font-semibold">Sundar Arogyam</p>
           <p className="mt-3 max-w-sm text-white/85">{clinic.tagline}.</p>
           <ul className="mt-4 space-y-3 text-sm text-white/85">
             {locations.map((l) => (
@@ -45,7 +48,7 @@ export function Footer() {
       <div className="border-t border-white/15">
         <Container className="py-6 text-xs text-white/80">
           <p role="note"><strong>Medical disclaimer:</strong> {clinic.disclaimer}</p>
-          <p className="mt-2">© {new Date().getFullYear()} Prakritiva. All rights reserved.</p>
+          <p className="mt-2">© {new Date().getFullYear()} Sundar Arogyam. All rights reserved.</p>
         </Container>
       </div>
     </footer>

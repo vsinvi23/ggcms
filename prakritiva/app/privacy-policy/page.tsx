@@ -2,7 +2,7 @@ import { Container } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { buildMetadata } from "@/lib/utils/seo";
 
-export const metadata = buildMetadata({ title: "Privacy Policy", description: "How Prakritiva handles your personal information.", path: "/privacy-policy" });
+export const metadata = buildMetadata({ title: "Privacy Policy", description: "How Sundar Arogyam handles your personal information.", path: "/privacy-policy" });
 
 export default function PrivacyPage() {
   return (

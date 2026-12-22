@@ -7,7 +7,7 @@ import { buildMetadata } from "@/lib/utils/seo";
 
 export const metadata = buildMetadata({
   title: "Contact & Clinic Locations",
-  description: "Find Prakritiva clinic addresses, timings, phone and WhatsApp details.",
+  description: "Find Sundar Arogyam clinic addresses, timings, phone and WhatsApp details.",
   path: "/contact",
 });
 

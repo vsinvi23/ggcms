@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { clinic } from "@/lib/data/clinic";
 import { buildMetadata } from "@/lib/utils/seo";
 
-export const metadata = buildMetadata({ title: "Terms of Use", description: "Terms for using the Prakritiva website.", path: "/terms" });
+export const metadata = buildMetadata({ title: "Terms of Use", description: "Terms for using the Sundar Arogyam website.", path: "/terms" });
 
 export default function TermsPage() {
   return (

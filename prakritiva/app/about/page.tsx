@@ -4,18 +4,18 @@ import { BookingCTA } from "@/components/booking/booking-cta";
 import { buildMetadata } from "@/lib/utils/seo";
 
 export const metadata = buildMetadata({
-  title: "About Prakritiva",
-  description: "Prakritiva is an Ayurvedic clinic offering doctor consultations and supervised treatments in Varanasi.",
+  title: "About Sundar Arogyam",
+  description: "Sundar Arogyam is an Ayurvedic clinic offering doctor consultations and supervised treatments in Varanasi.",
   path: "/about",
 });
 
 export default function AboutPage() {
   return (
     <>
-      <PageHeader crumbs={[{ name: "About", path: "/about" }]} title="About Prakritiva" description="Prakriti means one’s natural constitution. Our care begins there." />
+      <PageHeader crumbs={[{ name: "About", path: "/about" }]} title="About Sundar Arogyam" description="Prakriti means one’s natural constitution. Our care begins there." />
       <Container className="grid items-center gap-10 py-12 md:grid-cols-2">
         <div className="space-y-4 text-lg text-ink/90">
-          <p>Prakritiva is an Ayurvedic clinic built around unhurried consultations and personalised plans. Our doctors combine classical Ayurvedic knowledge with clear communication and respect for your existing medical care.</p>
+          <p>Sundar Arogyam is an Ayurvedic clinic built around unhurried consultations and personalised plans. Our doctors combine classical Ayurvedic knowledge with clear communication and respect for your existing medical care.</p>
           <p>We do not promise cures. We aim to support your health through diet, routine, medicines and supervised therapies, and to be honest about what to expect.</p>
           <p>Placeholder content: replace this page with your clinic’s own story, accreditation and facilities.</p>
         </div>

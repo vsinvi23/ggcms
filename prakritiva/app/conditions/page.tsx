@@ -8,7 +8,7 @@ import { buildMetadata } from "@/lib/utils/seo";
 
 export const metadata = buildMetadata({
   title: "Conditions We Support",
-  description: "Educational overviews of health concerns supported by Ayurvedic consultation at Prakritiva.",
+  description: "Educational overviews of health concerns supported by Ayurvedic consultation at Sundar Arogyam.",
   path: "/conditions",
 });
 

@@ -48,7 +48,7 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
         if (!res.ok) throw new Error("failed");
       } else {
         const lines = [
-          "Appointment request — Prakritiva",
+          "Appointment request — Sundar Arogyam",
           `Name: ${values.name}`, `Phone: ${values.phone}`, `Email: ${values.email}`,
           `Type: ${values.consultationType}`,
           `Doctor: ${doctors.find((d) => d.value === values.preferredDoctor)?.label ?? "No preference"}`,
