@@ -34,7 +34,7 @@ export function Header() {
       <Container className="flex h-16 max-w-[90rem] items-center justify-between gap-4">
         <Link href="/" className="mr-4 flex shrink-0 items-center gap-3 font-serif text-xl font-semibold text-primary" aria-label="Sundar Arogyam home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={44} height={45} className="h-11 w-auto" />
+          <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={804} height={775} className="h-12 w-auto sm:h-14" />
           <span className="whitespace-nowrap">Sundar Arogyam</span>
         </Link>
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 xl:flex">
@@ -48,10 +48,10 @@ export function Header() {
           <a href={clinic.phoneHref} className="hidden items-center gap-2 whitespace-nowrap text-base font-semibold text-primary 2xl:flex">
             <Phone aria-hidden className="h-4 w-4" /> {clinic.phone}
           </a>
-          <ButtonLink href={clinic.whatsappHref} variant="secondary" size="sm" aria-label="Chat on WhatsApp" className="px-5">
+          <ButtonLink href={clinic.whatsappHref} variant="secondary" size="sm" aria-label="Chat on WhatsApp" className="whitespace-nowrap px-5">
             <MessageCircle aria-hidden className="h-4 w-4" /> WhatsApp
           </ButtonLink>
-          <ButtonLink href="/book" size="sm" className="px-5">Book Consultation</ButtonLink>
+          <ButtonLink href="/book" size="sm" className="whitespace-nowrap px-5">Book Consultation</ButtonLink>
         </div>
         <button
           type="button"
