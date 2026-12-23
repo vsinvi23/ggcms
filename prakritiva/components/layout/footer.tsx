@@ -12,11 +12,15 @@ const cols = [
 export function Footer() {
   return (
     <footer className="leaf-bg-dark mt-20 bg-primary text-white">
+      <div className="bg-cream">
+        <Container className="flex justify-center py-8">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={asset("/images/sundar-arogyam-logo.png")} alt="Sundar Arogyam, Ayurveda for a Healthy Life" width={2103} height={748} className="h-auto w-72 max-w-full" />
+        </Container>
+      </div>
       <Container className="grid gap-10 py-14 md:grid-cols-5">
         <div className="md:col-span-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/sundar-arogyam-lockup.png")} alt="Sundar Arogyam, Ayurveda for a Healthy Life" width={804} height={940} className="h-auto w-60 max-w-full" />
-          <p className="mt-3 max-w-sm text-white/85">{clinic.tagline}.</p>
+          <p className="max-w-sm text-white/85">{clinic.tagline}.</p>
           <ul className="mt-4 space-y-3 text-sm text-white/85">
             {locations.map((l) => (
               <li key={l.id}>

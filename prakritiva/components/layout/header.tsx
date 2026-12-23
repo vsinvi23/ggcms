@@ -32,13 +32,9 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-primary/10 bg-cream/95 backdrop-blur">
       <Container className="flex h-16 max-w-[90rem] items-center justify-between gap-4">
-        <Link href="/" className="mr-4 flex shrink-0 items-center gap-3 font-serif text-xl font-semibold text-primary" aria-label="Sundar Arogyam home">
+        <Link href="/" className="mr-4 flex shrink-0 items-center" aria-label="Sundar Arogyam, Ayurveda for a Healthy Life, home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={804} height={775} className="h-12 w-auto sm:h-14" />
-          <span className="flex flex-col leading-tight">
-            <span className="whitespace-nowrap">Sundar Arogyam</span>
-            <span className="whitespace-nowrap font-sans text-xs font-medium italic tracking-wide text-clay">Ayurveda for a Healthy Life</span>
-          </span>
+          <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={2103} height={748} className="h-12 w-auto sm:h-14 xl:h-16" />
         </Link>
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 xl:flex">
           {nav.map((n) => (
