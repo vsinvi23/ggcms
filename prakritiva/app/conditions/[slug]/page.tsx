@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Container, Disclaimer } from "@/components/ui/primitives";
+import { Container } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { TreatmentCard } from "@/components/treatments/treatment-card";
 import { DoctorCard } from "@/components/doctors/doctor-card";
@@ -30,7 +30,6 @@ export default async function ConditionPage({ params }: Props) {
     <>
       <PageHeader crumbs={[{ name: "Conditions", path: "/conditions" }, { name: c.name, path: `/conditions/${c.slug}` }]} title={c.name} description={c.summary} />
       <Container className="space-y-12 py-12">
-        <Disclaimer />
         <div className="grid gap-10 md:grid-cols-2">
           <section aria-labelledby="sym"><h2 id="sym" className="font-serif text-2xl text-primary">Symptoms and common concerns</h2>
             <ul className="mt-3 list-disc space-y-1 pl-5">{c.symptoms.map((s) => <li key={s}>{s}</li>)}</ul></section>

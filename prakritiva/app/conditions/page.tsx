@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, Container, Disclaimer } from "@/components/ui/primitives";
+import { Card, Container } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { BookingCTA } from "@/components/booking/booking-cta";
 import { conditionIcons } from "@/components/conditions/icons";
@@ -27,7 +27,6 @@ export default async function ConditionsPage() {
             );
           })}
         </ul>
-        <Disclaimer className="mt-10" />
       </Container>
       <BookingCTA />
     </>

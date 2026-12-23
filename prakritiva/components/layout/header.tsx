@@ -31,21 +31,21 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-primary/10 bg-cream/95 backdrop-blur">
-      <Container className="flex h-16 items-center justify-between gap-4">
+      <Container className="flex h-16 max-w-[90rem] items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 font-serif text-xl font-semibold text-primary sm:text-2xl" aria-label="Sundar Arogyam home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={44} height={45} className="h-11 w-auto" />
           <span className="whitespace-nowrap">Sundar Arogyam</span>
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-6 lg:flex">
+        <nav aria-label="Main" className="hidden items-center gap-5 xl:flex">
           {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="text-sm font-medium text-ink hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
+            <Link key={n.href} href={n.href} className="whitespace-nowrap text-base font-medium text-ink hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
               {n.label}
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-3 lg:flex">
-          <a href={clinic.phoneHref} className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary">
+        <div className="hidden items-center gap-3 xl:flex">
+          <a href={clinic.phoneHref} className="hidden items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary 2xl:flex">
             <Phone aria-hidden className="h-4 w-4" /> {clinic.phone}
           </a>
           <ButtonLink href={clinic.whatsappHref} variant="secondary" size="sm" aria-label="Chat on WhatsApp">
@@ -55,7 +55,7 @@ export function Header() {
         </div>
         <button
           type="button"
-          className="rounded-lg p-2 text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold lg:hidden"
+          className="rounded-lg p-2 text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold xl:hidden"
           aria-label={open ? "Close menu" : "Open menu"}
           aria-expanded={open}
           aria-controls="mobile-drawer"
@@ -65,7 +65,7 @@ export function Header() {
         </button>
       </Container>
       {open && (
-        <div id="mobile-drawer" className="fixed inset-x-0 top-16 bottom-0 overflow-y-auto bg-cream p-6 lg:hidden">
+        <div id="mobile-drawer" className="fixed inset-x-0 top-16 bottom-0 overflow-y-auto bg-cream p-6 xl:hidden">
           <nav aria-label="Mobile" className="flex flex-col gap-1">
             {nav.map((n) => (
               <Link key={n.href} href={n.href} onClick={() => setOpen(false)} className="rounded-lg px-3 py-3 text-lg font-medium text-ink hover:bg-primary-50">

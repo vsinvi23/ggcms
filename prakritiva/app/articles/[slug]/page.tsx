@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Badge, Container, Disclaimer, JsonLd, SiteImage } from "@/components/ui/primitives";
+import { Badge, Container, JsonLd, SiteImage } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { TreatmentCard } from "@/components/treatments/treatment-card";
 import { DoctorCard } from "@/components/doctors/doctor-card";
@@ -55,7 +55,6 @@ export default async function ArticlePage({ params }: Props) {
           </div>
           <section aria-labelledby="refs" className="mt-10"><h2 id="refs" className="font-serif text-2xl text-primary">References</h2>
             <ul className="mt-3 list-disc space-y-1 pl-5 text-base">{a.references.map((r) => <li key={r.label}>{r.url ? <a className="underline" href={r.url} target="_blank" rel="noopener noreferrer">{r.label}</a> : r.label}</li>)}</ul></section>
-          <Disclaimer className="mt-8" />
         </article>
         <aside className="lg:col-span-1" />
       </Container>

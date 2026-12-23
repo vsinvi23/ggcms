@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Award, Leaf, MapPin, MessageCircle, Phone, ShieldCheck, Stethoscope, Clock } from "lucide-react";
 import { conditionIcons as icons } from "@/components/conditions/icons";
-import { ButtonLink, Card, Container, SectionHeading, SiteImage, Disclaimer } from "@/components/ui/primitives";
+import { ButtonLink, Card, Container, SectionHeading, SiteImage } from "@/components/ui/primitives";
 import { DoctorCard } from "@/components/doctors/doctor-card";
 import { TreatmentCard } from "@/components/treatments/treatment-card";
 import { ArticleCard } from "@/components/articles/article-card";
@@ -176,7 +176,7 @@ export default async function HomePage() {
           <div className="rounded-card border border-primary/10 bg-white p-6 shadow-soft lg:col-span-3"><BookingPanel /></div>
         </Container>
       </section>
-      <Container className="pb-4"><Disclaimer /></Container>
+      
     </>
   );
 }

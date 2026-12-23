@@ -8,7 +8,7 @@ export const clinic = {
   whatsappBase: "https://wa.me/919876543210",
   whatsappHref:
     "https://wa.me/919876543210?text=Hello%20Sundar%20Arogyam%2C%20I%20would%20like%20to%20book%20a%20consultation.",
-  email: "care@sundararogyam.com",
+  email: "sundararogyam@gmail.com",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.sundararogyam.com",
   social: [
     { label: "Instagram", href: "https://instagram.com/" },
@@ -34,7 +34,7 @@ export const locations: ClinicLocation[] = [
     city: "Varanasi",
     phone: "+91 98765 43210",
     whatsapp: "919876543210",
-    email: "lanka@sundararogyam.com",
+    email: "sundararogyam@gmail.com",
     timings: ["Mon–Sat: 9:00 AM – 7:00 PM", "Sun: 10:00 AM – 1:00 PM"],
   },
   {
@@ -45,7 +45,7 @@ export const locations: ClinicLocation[] = [
     city: "Varanasi",
     phone: "+91 98765 43211",
     whatsapp: "919876543211",
-    email: "sigra@sundararogyam.com",
+    email: "sundararogyam@gmail.com",
     timings: ["Mon–Sat: 9:30 AM – 6:30 PM", "Sun: Closed"],
   },
 ];
