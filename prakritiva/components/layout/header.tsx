@@ -32,26 +32,26 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-primary/10 bg-cream/95 backdrop-blur">
       <Container className="flex h-16 max-w-[90rem] items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2 font-serif text-xl font-semibold text-primary sm:text-2xl" aria-label="Sundar Arogyam home">
+        <Link href="/" className="mr-4 flex shrink-0 items-center gap-3 font-serif text-xl font-semibold text-primary" aria-label="Sundar Arogyam home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={44} height={45} className="h-11 w-auto" />
           <span className="whitespace-nowrap">Sundar Arogyam</span>
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-5 xl:flex">
+        <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 xl:flex">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className="whitespace-nowrap text-base font-medium text-ink hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold">
               {n.label}
             </Link>
           ))}
         </nav>
-        <div className="hidden items-center gap-3 xl:flex">
-          <a href={clinic.phoneHref} className="hidden items-center gap-1 whitespace-nowrap text-sm font-semibold text-primary 2xl:flex">
+        <div className="hidden shrink-0 items-center gap-4 xl:flex">
+          <a href={clinic.phoneHref} className="hidden items-center gap-2 whitespace-nowrap text-base font-semibold text-primary 2xl:flex">
             <Phone aria-hidden className="h-4 w-4" /> {clinic.phone}
           </a>
-          <ButtonLink href={clinic.whatsappHref} variant="secondary" size="sm" aria-label="Chat on WhatsApp">
+          <ButtonLink href={clinic.whatsappHref} variant="secondary" size="sm" aria-label="Chat on WhatsApp" className="px-5">
             <MessageCircle aria-hidden className="h-4 w-4" /> WhatsApp
           </ButtonLink>
-          <ButtonLink href="/book" size="sm">Book Consultation</ButtonLink>
+          <ButtonLink href="/book" size="sm" className="px-5">Book Consultation</ButtonLink>
         </div>
         <button
           type="button"
