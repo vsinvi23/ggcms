@@ -35,7 +35,10 @@ export function Header() {
         <Link href="/" className="mr-4 flex shrink-0 items-center gap-3 font-serif text-xl font-semibold text-primary" aria-label="Sundar Arogyam home">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={asset("/images/sundar-arogyam-logo.png")} alt="" width={804} height={775} className="h-12 w-auto sm:h-14" />
-          <span className="whitespace-nowrap">Sundar Arogyam</span>
+          <span className="flex flex-col leading-tight">
+            <span className="whitespace-nowrap">Sundar Arogyam</span>
+            <span className="whitespace-nowrap font-sans text-xs font-medium italic tracking-wide text-clay">Ayurveda for a Healthy Life</span>
+          </span>
         </Link>
         <nav aria-label="Main" className="hidden flex-1 items-center justify-center gap-6 xl:flex">
           {nav.map((n) => (
