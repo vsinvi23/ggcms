@@ -19,14 +19,13 @@ npm run typecheck
 - `lib/data/` — mock content (TS) and the repository in `index.ts`
 - `lib/utils/` — helpers and SEO/JSON-LD builders
 - `types/` — shared TypeScript types
-- `public/images/` — placeholder SVG artwork
+- `public/images/` — illustrations drawn for the site; replace with real clinic photos when available
 
 ## Replace mock data
 
 All content lives in `lib/data/*.ts`. Pages never import those files directly; they call async functions in `lib/data/index.ts` (`getDoctors`, `getTreatment`, …). Edit the data files, or replace them as below.
 
-Placeholders to replace before launch: doctor names, registration numbers, fees, phone/WhatsApp numbers, addresses, map embeds, imagery (swap `/images/*.svg` for real photos), sample testimonials (flagged `isPlaceholder`), and the draft Privacy/Terms text (needs legal review).
-
+Placeholders to replace before launch: doctor names, registration numbers, fees, phone/WhatsApp numbers, addresses, map embeds, imagery (swap `/images/*.svg` for real photos), 
 ## Connect a CMS later (Sanity, Contentful, Strapi, DB)
 
 1. Keep the types in `types/index.ts` as the contract (or map CMS responses into them).
@@ -57,5 +56,5 @@ The preview build sets `NEXT_PUBLIC_NOINDEX=true`. Remove it when you launch for
 
 ## Notes
 
-- No guaranteed-cure claims; medical disclaimer in the footer and on condition and article pages.
+- No guaranteed-cure claims; medical disclaimer in the footer and on condition and condition and treatment pages.
 - Testimonials are sample placeholders. Use only real, consented reviews.

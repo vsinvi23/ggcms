@@ -2,15 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { clinic } from "@/lib/data/clinic";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/primitives";
+import { clinic } from "@/lib/data/clinic";
 import { appointmentSchema, type AppointmentInput } from "@/lib/validation";
 
 type Option = { value: string; label: string };
-type Props = { doctors: Option[]; treatments: Option[]; defaultDoctor?: string; defaultTreatment?: string };
 
 const field =
   "mt-1 w-full rounded-xl border border-primary/25 bg-white px-4 py-3 text-base text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold";
@@ -25,21 +24,17 @@ function Field({ label, error, children, id }: { label: string; error?: string; 
   );
 }
 
-export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatment }: Props) {
+export function BookingForm({ treatments }: { treatments: Option[] }) {
   const [status, setStatus] = useState<"idle" | "success" | "error">("idle");
-  const {
-    register, handleSubmit, reset, formState: { errors, isSubmitting },
-  } = useForm<AppointmentInput>({
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<AppointmentInput>({
     resolver: zodResolver(appointmentSchema),
-    defaultValues: { preferredDoctor: defaultDoctor ?? "", preferredTreatment: defaultTreatment ?? "", consultationType: "in-clinic" },
+    defaultValues: { preferredTreatment: "", consultationType: "in-clinic" },
   });
   const today = new Date().toISOString().split("T")[0];
 
   async function onSubmit(values: AppointmentInput) {
     setStatus("idle");
     try {
-      // Static site: no server. If a form-service URL is configured (e.g. Formspree) post there;
-      // otherwise hand the request over to WhatsApp with the details prefilled.
       const endpoint = process.env.NEXT_PUBLIC_FORM_ENDPOINT;
       if (endpoint) {
         const res = await fetch(endpoint, {
@@ -48,11 +43,10 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
         if (!res.ok) throw new Error("failed");
       } else {
         const lines = [
-          "Appointment request — Sundar Arogyam",
+          "Appointment request - Sundar Arogyam",
           `Name: ${values.name}`, `Phone: ${values.phone}`, `Email: ${values.email}`,
           `Type: ${values.consultationType}`,
-          `Doctor: ${doctors.find((d) => d.value === values.preferredDoctor)?.label ?? "No preference"}`,
-          `Treatment: ${treatments.find((t) => t.value === values.preferredTreatment)?.label ?? "Not sure yet"}`,
+          `Treatment / concern: ${treatments.find((t) => t.value === values.preferredTreatment)?.label ?? values.preferredTreatment ?? "Not sure yet"}`,
           `Date: ${values.preferredDate}`, `Time: ${values.preferredTime}`,
           ...(values.message ? [`Message: ${values.message}`] : []),
         ];
@@ -83,13 +77,13 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid gap-4 sm:grid-cols-2" aria-label="Appointment request form">
       <Field id="name" label="Full name *" error={errors.name?.message}>
-        <input id="name" autoComplete="name" className={field} aria-invalid={!!errors.name} aria-describedby={errors.name ? "name-error" : undefined} {...register("name")} />
+        <input id="name" autoComplete="name" className={field} aria-invalid={!!errors.name} {...register("name")} />
       </Field>
       <Field id="phone" label="Phone *" error={errors.phone?.message}>
-        <input id="phone" type="tel" autoComplete="tel" inputMode="tel" className={field} aria-invalid={!!errors.phone} aria-describedby={errors.phone ? "phone-error" : undefined} {...register("phone")} />
+        <input id="phone" type="tel" autoComplete="tel" inputMode="tel" className={field} aria-invalid={!!errors.phone} {...register("phone")} />
       </Field>
       <Field id="email" label="Email *" error={errors.email?.message}>
-        <input id="email" type="email" autoComplete="email" className={field} aria-invalid={!!errors.email} aria-describedby={errors.email ? "email-error" : undefined} {...register("email")} />
+        <input id="email" type="email" autoComplete="email" className={field} aria-invalid={!!errors.email} {...register("email")} />
       </Field>
       <Field id="consultationType" label="Consultation type *" error={errors.consultationType?.message}>
         <select id="consultationType" className={field} {...register("consultationType")}>
@@ -97,27 +91,21 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
           <option value="online">Online</option>
         </select>
       </Field>
-      <Field id="preferredDoctor" label="Preferred doctor">
-        <select id="preferredDoctor" className={field} {...register("preferredDoctor")}>
-          <option value="">No preference</option>
-          {doctors.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-        </select>
-      </Field>
-      <Field id="preferredTreatment" label="Preferred treatment">
+      <Field id="preferredTreatment" label="Treatment or concern">
         <select id="preferredTreatment" className={field} {...register("preferredTreatment")}>
           <option value="">Not sure yet</option>
           {treatments.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
         </select>
       </Field>
       <Field id="preferredDate" label="Preferred date *" error={errors.preferredDate?.message}>
-        <input id="preferredDate" type="date" min={today} className={field} aria-invalid={!!errors.preferredDate} aria-describedby={errors.preferredDate ? "preferredDate-error" : undefined} {...register("preferredDate")} />
+        <input id="preferredDate" type="date" min={today} className={field} aria-invalid={!!errors.preferredDate} {...register("preferredDate")} />
       </Field>
       <Field id="preferredTime" label="Preferred time *" error={errors.preferredTime?.message}>
         <select id="preferredTime" className={field} {...register("preferredTime")}>
           <option value="">Select a time</option>
-          <option>Morning (9 AM – 12 PM)</option>
-          <option>Afternoon (12 PM – 4 PM)</option>
-          <option>Evening (4 PM – 7 PM)</option>
+          <option>Morning (9 AM - 12 PM)</option>
+          <option>Afternoon (12 PM - 4 PM)</option>
+          <option>Evening (4 PM - 7 PM)</option>
         </select>
       </Field>
       <div className="sm:col-span-2">
@@ -127,10 +115,10 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
       </div>
       <div className="sm:col-span-2">
         <label className="flex items-start gap-3 text-sm text-ink">
-          <input type="checkbox" className="mt-1 h-5 w-5 accent-[#1F4D3A]" aria-describedby={errors.consent ? "consent-error" : undefined} {...register("consent")} />
+          <input type="checkbox" className="mt-1 h-5 w-5 accent-[#1F4D3A]" {...register("consent")} />
           <span>I agree to be contacted about my appointment and accept the <Link href="/privacy-policy" className="underline">Privacy Policy</Link>. *</span>
         </label>
-        {errors.consent && <p id="consent-error" role="alert" className="mt-1 text-sm text-danger">{errors.consent.message}</p>}
+        {errors.consent && <p role="alert" className="mt-1 text-sm text-danger">{errors.consent.message}</p>}
       </div>
       {status === "error" && (
         <p role="alert" className="sm:col-span-2 rounded-xl bg-danger/10 p-3 text-sm text-danger">
@@ -139,7 +127,7 @@ export function BookingForm({ doctors, treatments, defaultDoctor, defaultTreatme
       )}
       <div className="sm:col-span-2">
         <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-auto">
-          {isSubmitting ? (<><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Sending…</>) : process.env.NEXT_PUBLIC_FORM_ENDPOINT ? "Request Appointment" : "Request via WhatsApp"}
+          {isSubmitting ? (<><Loader2 aria-hidden className="h-4 w-4 animate-spin" /> Sending...</>) : process.env.NEXT_PUBLIC_FORM_ENDPOINT ? "Request Appointment" : "Request via WhatsApp"}
         </Button>
         <p className="mt-3 text-xs text-ink/70">This is a request, not a confirmed booking. Do not use this form for emergencies.</p>
       </div>

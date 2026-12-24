@@ -14,8 +14,9 @@ const cssAssets = `:root{--img-leaf:url(${asset("/images/leaf-pattern.svg")});--
 export const metadata: Metadata = {
   ...(process.env.NEXT_PUBLIC_NOINDEX === "true" ? { robots: { index: false, follow: false } } : {}),
   metadataBase: new URL(clinic.siteUrl),
-  title: { default: "Sundar Arogyam — Ayurvedic Clinic & Doctor Consultations", template: "%s | Sundar Arogyam" },
-  description: "Personalised Ayurvedic care with experienced doctors: Panchakarma, pain care, digestion, skin, stress, sleep and women's health.",
+  title: { default: "Sundar Arogyam: Ayurveda & Panchakarma Centre", template: "%s | Sundar Arogyam" },
+  description: "Sundar Arogyam, Ayurveda & Panchakarma Centre: individualised Ayurvedic consultation, Panchakarma and supportive therapies, diet and lifestyle care.",
+  icons: { icon: asset("/icon.png") },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

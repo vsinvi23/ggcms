@@ -16,13 +16,12 @@ export function buildMetadata(opts: { title: string; description: string; path: 
 export const localBusinessJsonLd = () => ({
   "@context": "https://schema.org",
   "@type": "MedicalBusiness",
-  name: clinic.name,
+  name: clinic.fullName,
   url: clinic.siteUrl,
   telephone: clinic.phone,
   email: clinic.email,
   medicalSpecialty: "Ayurveda",
-  areaServed: "Varanasi",
-  address: { "@type": "PostalAddress", addressLocality: "Varanasi", addressRegion: "Uttar Pradesh", addressCountry: "IN" },
+  description: "Ayurveda & Panchakarma Centre",
 });
 
 export const breadcrumbJsonLd = (items: { name: string; path: string }[]) => ({
