@@ -1,4 +1,4 @@
-import { Container, SiteImage, Disclaimer } from "@/components/ui/primitives";
+import { Container, SiteImage } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { BookingCTA } from "@/components/booking/booking-cta";
 import { clinic } from "@/lib/data/clinic";
@@ -33,7 +33,6 @@ export default function AboutPage() {
           </div>
         ))}
       </Container>
-      <Container className="pb-8"><Disclaimer /></Container>
       <BookingCTA />
     </>
   );

@@ -1,5 +1,5 @@
 import { Leaf, Phone, ShieldCheck, Sparkles } from "lucide-react";
-import { ButtonLink, Card, Container, Disclaimer, SectionHeading, SiteImage } from "@/components/ui/primitives";
+import { ButtonLink, Card, Container, SectionHeading, SiteImage } from "@/components/ui/primitives";
 import { conditionIcons } from "@/components/conditions/icons";
 import { TreatmentCard } from "@/components/treatments/treatment-card";
 import { BookingCTA } from "@/components/booking/booking-cta";
@@ -51,7 +51,6 @@ export default async function HomePage() {
               <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-primary"><ShieldCheck aria-hidden className="h-5 w-5 text-trust" /> Our commitment to safe care</h3>
               <p className="mt-2 text-ink/85">{clinic.safeCare}</p>
             </Card>
-            <Disclaimer />
           </div>
         </Container>
       </section>

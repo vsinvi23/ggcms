@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Card, Container, Disclaimer } from "@/components/ui/primitives";
+import { Card, Container } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { TreatmentCard } from "@/components/treatments/treatment-card";
 import { BookingCTA } from "@/components/booking/booking-cta";
@@ -48,7 +48,6 @@ export default async function ConditionPage({ params }: Props) {
         )}
         {relatedConditions.length > 0 && (<section aria-labelledby="rc"><h2 id="rc" className="mb-3 font-serif text-2xl text-primary">Related conditions</h2><ul className="flex flex-wrap gap-3">{relatedConditions.map((o) => <li key={o.slug}><Link className="rounded-pill border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-50" href={`/conditions/${o.slug}`}>{o.name}</Link></li>)}</ul></section>)}
         <p className="text-sm text-ink/80">Looking for something else? See all <Link className="underline" href="/conditions">conditions we support</Link>.</p>
-        <Disclaimer />
       </Container>
       <BookingCTA title={`Talk to a physician about ${c.name.toLowerCase()}`} />
     </>

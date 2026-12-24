@@ -1,4 +1,4 @@
-import { Container, Disclaimer } from "@/components/ui/primitives";
+import { Container } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { TreatmentCard } from "@/components/treatments/treatment-card";
 import { BookingCTA } from "@/components/booking/booking-cta";
@@ -26,7 +26,6 @@ export default async function TreatmentsPage() {
             </ul>
           </section>
         ))}
-        <Disclaimer />
       </Container>
       <BookingCTA title="Ask whether a therapy suits you" description="Book an assessment first. Therapies are only offered when clinically suitable." />
     </>

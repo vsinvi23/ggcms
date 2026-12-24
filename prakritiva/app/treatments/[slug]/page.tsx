@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { AlertTriangle, ShieldCheck } from "lucide-react";
-import { ButtonLink, Card, Container, Disclaimer, JsonLd, SiteImage } from "@/components/ui/primitives";
+import { ButtonLink, Card, Container, JsonLd, SiteImage } from "@/components/ui/primitives";
 import { PageHeader } from "@/components/ui/page-header";
 import { BookingCTA } from "@/components/booking/booking-cta";
 import { getTreatment, getTreatments } from "@/lib/data";
@@ -62,7 +62,6 @@ export default async function TreatmentPage({ params }: Props) {
           </Card>
         </aside>
       </Container>
-      <Container className="pb-8"><Disclaimer /></Container>
       <BookingCTA href={`/book?treatment=${t.slug}`} />
     </>
   );
